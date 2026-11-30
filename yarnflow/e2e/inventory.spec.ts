@@ -96,7 +96,10 @@ test.describe('Shared inventory', () => {
     await page.getByLabel('Why are you stepping in?', { exact: true }).fill('Supervisor is away today');
     await page.getByRole('button', { name: 'Review entry', exact: true }).click();
     await page.getByRole('button', { name: 'Save entry', exact: true }).click();
-    await page.waitForTimeout(2000);
+    // The server refuses removing more than is available; the refusal is shown and the entered values stay.
+    await expect(page.getByRole('alert').first()).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: 'Saved. Everyone on the team sees it now.' })).toHaveCount(0);
+    await page.waitForTimeout(1000);
     await context.setOffline(true);
     try {
       await expect(page.getByRole('status').filter({ hasText: 'You are offline' })).toBeVisible({ timeout: 2000 });
@@ -148,7 +151,8 @@ test.describe('Shared inventory', () => {
     }
     await page.goto('/#/inventory/' + lot.id);
     await page.waitForTimeout(2000);
-    await expect(page.locator('.yf-timeline')).toContainText('Label photographed at goods-in. Physical QC pending.');
+    // Audit U13: movements are now a timeline too (.yf-batch-timeline); the note lands in the inspection notes timeline.
+    await expect(page.locator('.yf-timeline:not(.yf-batch-timeline)')).toContainText('Label photographed at goods-in. Physical QC pending.');
     const after = await workspace(page);
     expect(after.lots.find((candidate: { batch: string }) => candidate.batch === 'LOT-1022').quality).toBe('uninspected');
     expect(after.inspections.filter((inspection: { lot_id: string }) => inspection.lot_id === lot.id).length).toBeGreaterThan(0);

@@ -1,6 +1,7 @@
 import { useLanguage } from './i18n';
+import { clearReportingCache } from './AnalyticsKit';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { AsyncForm, Field, errorMessage } from './forms';
+import { AsyncForm, Field, errorMessage, type FormProblem } from './forms';
 import { ArrowRight, Boxes, Camera, CheckCheck, ClipboardList, Factory, Plus, Printer, RefreshCw, Ruler, ScanLine, ShieldCheck, WifiOff, X, CheckCircle2, TriangleAlert, Bell, Settings, Menu, Package, Truck, Search, ChevronRight, ArrowRightLeft, ClipboardCheck, ScanBarcode, LogOut } from 'lucide-react';
 import QRCode from 'qrcode';
 import { QualityBadge, movedName, when, yarnName } from './WorkspaceDashboard';
@@ -35,6 +36,10 @@ import SpecScan from './SpecScan';
 import { Cone, materialHue } from './Cone';
 import { ActionBar, EmptyState, KeyFacts, RowCard, Sheet, Stat, StatusTag } from './ui';
 import type { ScanResult } from './scanner-client';
+import { PARTLY_DISPATCHED_LABEL, STOCK_STATUS_LABEL, inFilter, lotStockStatus, type NextStepKey } from './stock-status';
+import { adjustProblems, finishedProblems, inspectionProblems, productProblems } from './stock-validation';
+import { phoneBarIds } from './stock-nav';
+import './stock-shell.css';
 import { roleLabel, can, gramsFromKg, InventoryError, inventoryRequest as api, stageName, timestamp, weight, type Permission, type Role, type StockLot, type StockMovement, type StockStage, type WorkspaceState } from './inventory-client';
 
 type FormType = 'product' | 'finished' | 'adjust' | 'inspection';
@@ -43,11 +48,17 @@ type Action = { type: FormType; lotId?: string; productId?: string };
 type View = 'all' | 'quality' | 'production' | 'dispatch';
 const aliases: Record<string, [string, View]> = { tracking: ['procurement', 'all'], materials: ['inventory', 'all'], production: ['inventory', 'production'], quality: ['inventory', 'quality'], dispatch: ['inventory', 'dispatch'], overview: ['dashboard', 'all'] };
 const sections = [...new Set([...Object.values(NAV).flat(), CHAT, ...COMMON, PROFILE, APP_SETTINGS])];
-/** Sidebar groups by the job a person comes to do. A section with no group lands under Work. */
+/**
+ * Sidebar groups by the job a person comes to do. A section with no group lands under Work.
+ * The breadcrumb and the search palette read the same groups, so "Group › Page" always matches the sidebar
+ * (audit U5: Procurement, Activity and Reports used to sit under "Stock").
+ */
 const JOB_GROUPS: { en: string; ur: string; ids: string[] }[] = [
   { en: 'Work', ur: 'کام', ids: ['dashboard', 'scanner', 'approvals', 'reviews', 'lots', 'incoming-qc'] },
-  { en: 'Stock', ur: 'اسٹاک', ids: ['inventory', 'procurement', 'dispatches', 'new-dispatch', 'requests', 'report', 'history', 'activity', 'admin-activity', 'claims', 'reports'] },
-  { en: 'Sales', ur: 'سیلز', ids: ['buyers', 'buyer-rfqs', 'invoices', 'dispatch-requests', 'analytics'] },
+  { en: 'Stock', ur: 'اسٹاک', ids: ['inventory', 'dispatches', 'new-dispatch', 'requests', 'report', 'history', 'activity'] },
+  { en: 'Buying', ur: 'خریداری', ids: ['procurement', 'claims'] },
+  { en: 'Sales', ur: 'سیلز', ids: ['buyers', 'buyer-rfqs', 'invoices', 'dispatch-requests'] },
+  { en: 'Records', ur: 'ریکارڈ', ids: ['admin-activity', 'reports', 'analytics'] },
   { en: 'People', ur: 'لوگ', ids: ['team', 'chat', 'help'] },
 ];
 function jobGroups(items: Section[]) {
@@ -60,6 +71,21 @@ const routeFromHash = () => {
   return aliases[section]?.[0] ?? (sections.some(known => known.id === section) ? section : 'dashboard');
 };
 const lotFromHash = () => location.hash.startsWith('#/inventory/') ? location.hash.split('/')[2] || '' : '';
+// An open "Adjust stock" form has no URL of its own (audit W3). Its typed values already live in the
+// localStorage draft below; this per-batch marker reopens the form after a refresh. Cleared on save,
+// Cancel, Close and on leaving the batch. The request sent is unchanged.
+const OPEN_FORM_KEY = (lotId: string) => `yarnflow.openForm:${lotId}`;
+function restoreOpenForm(): Action | null {
+  const lotId = lotFromHash();
+  if (!lotId) return null;
+  try { return sessionStorage.getItem(OPEN_FORM_KEY(lotId)) === 'adjust' ? { type: 'adjust', lotId } : null; } catch { return null; }
+}
+function rememberOpenForm(action: Action | null, lotId: string) {
+  try {
+    for (let i = sessionStorage.length - 1; i >= 0; i--) { const key = sessionStorage.key(i); if (key?.startsWith('yarnflow.openForm:') && key !== OPEN_FORM_KEY(action?.lotId || '')) sessionStorage.removeItem(key); }
+    if (action?.type === 'adjust' && action.lotId && action.lotId === lotId) sessionStorage.setItem(OPEN_FORM_KEY(action.lotId), 'adjust');
+  } catch { /* Without session storage a refresh simply returns to the batch page; the draft values are still kept. */ }
+}
 function saveFile(name: string, value: unknown) {
   const url = URL.createObjectURL(new Blob([JSON.stringify(value, null, 2)], { type: 'application/json' }));
   const a = document.createElement('a'); a.href = url; a.download = name; a.click();
@@ -120,19 +146,25 @@ function InventoryForm({ action, state, result, onSaved, onCancel }: { action: A
     : action.type === 'adjust' ? [[t("Batch"), state.lots.find(l => l.id === draft.lotId)?.batch || ''], [t("Stage"), t(stageName[stage])], [t("Change"), `${draft.change === 'add' ? '+' : '−'}${draft.kg} kg`], [t("Reason"), draft.reason]]
     : [[t("Batch"), state.lots.find(l => l.id === draft.lotId)?.batch || ''],
       ...(action.type === 'inspection' ? [[t("Care label"), draft.labelText || t("Not recorded")]] : [[t("Weight"), `${draft.kg} kg`], [t("Cartons"), draft.cartons]]), [t("Notes"), draft.note || t("None")]] as [string, string][];
-  return <AsyncForm title={titles[action.type]} detail={t("Review the entry, then save it for the whole team.")} submit={action.type === 'inspection' ? t("Save inspection") : t("Save entry")} onSubmit={submit} onCancel={onCancel} review={<dl>{summary.map(([label, value]) => <div key={label}><dt>{t(label)}</dt><dd>{value}</dd></div>)}</dl>}>
+  // Every problem at once, with the server's own rules (stock-validation.ts), before the review step.
+  const isAdmin = state.member.role === 'admin';
+  const validate = (): readonly FormProblem[] => action.type === 'product' ? productProblems({ name: draft.name, sku: draft.sku, barcode: draft.barcode, isAdmin, intervention: draft.intervention })
+    : action.type === 'finished' ? finishedProblems({ productId: draft.productId, batch: draft.batch, kg: draft.kg, cartons: draft.cartons, cones: draft.cones, note: draft.note, isAdmin, intervention: draft.intervention })
+    : action.type === 'adjust' ? adjustProblems({ lotId: draft.lotId, kg: draft.kg, reason: draft.reason, change: draft.change, stage, availableGrams: available?.grams || 0, isAdmin, intervention: draft.intervention })
+    : inspectionProblems({ lotId: draft.lotId, labelText: draft.labelText, note: draft.note });
+  return <AsyncForm title={titles[action.type]} detail={t("Review the entry, then save it for the whole team.")} submit={action.type === 'inspection' ? t("Save inspection") : t("Save entry")} onSubmit={submit} onCancel={onCancel} validate={validate} review={<dl>{summary.map(([label, value]) => <div key={label}><dt>{t(label)}</dt><dd>{value}</dd></div>)}</dl>}>
     {draftError && <p className="live-error" role="alert">{t("This browser could not save the draft. Keep this form open until you finish.")}</p>}
-    {action.type === 'product' && <><Field>{t("Material name")}<input value={draft.name} onChange={e => set('name', e.target.value)} minLength={2} maxLength={160} placeholder={t("e.g. Cotton combed 30/1")} required /></Field><Field>{t("SKU")}<input value={draft.sku} onChange={e => set('sku', e.target.value)} maxLength={80} autoCapitalize="characters" placeholder="e.g. COT-30" required /></Field><Field>{t("Product barcode (optional)")}<input value={draft.barcode} onChange={e => set('barcode', e.target.value)} maxLength={120} autoCapitalize="off" /></Field><p className="live-muted">{t("All weights use kg, stored as whole grams. Each batch gets its own printable QR label.")}</p></>}
-    {action.type === 'finished' && <><Field>{t("Material")}<select value={draft.productId} onChange={e => set('productId', e.target.value)} required><option value="" disabled>{t("Choose a material")}</option>{state.products.map(p => <option key={p.id} value={p.id}>{p.name} · {p.sku}</option>)}</select></Field><Field>{t("Batch / dye lot")}<input value={draft.batch} onChange={e => set('batch', e.target.value)} maxLength={100} required /></Field><div className="live-fields"><Field>{t("Weight (kg)")}<input value={draft.kg} onChange={e => set('kg', e.target.value)} dir="ltr" inputMode="decimal" placeholder="0.000" required /></Field><Field>{t("Cartons")}<input value={draft.cartons} onChange={e => set('cartons', e.target.value)} dir="ltr" inputMode="numeric" pattern="[0-9]+" required /></Field><Field>{t("Cones")}<input value={draft.cones} onChange={e => set('cones', e.target.value)} dir="ltr" inputMode="numeric" pattern="[0-9]+" required /></Field></div><p className="live-muted">{t("Raw stock arrives when you accept an inspection report. Finished goods are recorded here.")}</p></>}
-    {['adjust', 'inspection'].includes(action.type) && <Field>{t("Batch")}<select value={draft.lotId} onChange={e => set('lotId', e.target.value)} required><option value="" disabled>{t("Choose a batch")}</option>{state.lots.map(l => <option key={l.id} value={l.id}>{l.batch} · {state.products.find(p => p.id === l.product_id)?.name}</option>)}</select></Field>}
+    {action.type === 'product' && <><Field>{t("Material name")}<input name="name" value={draft.name} onChange={e => set('name', e.target.value)} minLength={2} maxLength={160} placeholder={t("e.g. Cotton combed 30/1")} required /></Field><Field>{t("SKU")}<input name="sku" value={draft.sku} onChange={e => set('sku', e.target.value)} maxLength={80} autoCapitalize="characters" placeholder="e.g. COT-30" required /></Field><Field>{t("Product barcode (optional)")}<input name="barcode" value={draft.barcode} onChange={e => set('barcode', e.target.value)} maxLength={120} autoCapitalize="off" /></Field><p className="live-muted">{t("All weights use kg, stored as whole grams. Each batch gets its own printable QR label.")}</p></>}
+    {action.type === 'finished' && <><Field>{t("Material")}<select name="productId" value={draft.productId} onChange={e => set('productId', e.target.value)} required><option value="" disabled>{t("Choose a material")}</option>{state.products.map(p => <option key={p.id} value={p.id}>{p.name} · {p.sku}</option>)}</select></Field><Field>{t("Batch / dye lot")}<input name="batch" value={draft.batch} onChange={e => set('batch', e.target.value)} maxLength={100} required /></Field><div className="live-fields"><Field>{t("Weight (kg)")}<input name="kg" value={draft.kg} onChange={e => set('kg', e.target.value)} dir="ltr" inputMode="decimal" placeholder="0.000" required /></Field><Field>{t("Cartons")}<input name="cartons" value={draft.cartons} onChange={e => set('cartons', e.target.value)} dir="ltr" inputMode="numeric" pattern="[0-9]+" required /></Field><Field>{t("Cones")}<input name="cones" value={draft.cones} onChange={e => set('cones', e.target.value)} dir="ltr" inputMode="numeric" pattern="[0-9]+" required /></Field></div><p className="live-muted">{t("Raw stock arrives when you accept an inspection report. Finished goods are recorded here.")}</p></>}
+    {['adjust', 'inspection'].includes(action.type) && <Field>{t("Batch")}<select name="lotId" value={draft.lotId} onChange={e => set('lotId', e.target.value)} required><option value="" disabled>{t("Choose a batch")}</option>{state.lots.map(l => <option key={l.id} value={l.id}>{l.batch} · {state.products.find(p => p.id === l.product_id)?.name}</option>)}</select></Field>}
     {action.type === 'adjust' && <>{adjustStages.length > 1 && <Field>{t("Stage")}<select value={stage} onChange={e => set('stage', e.target.value)}>{adjustStages.map(s => <option key={s} value={s}>{t(stageName[s])}</option>)}</select></Field>}<Field>{t("Change")}<select value={draft.change} onChange={e => set('change', e.target.value)}><option value="write_off">{t("Write off (remove stock)")}</option><option value="remove">{t("Correction: remove stock")}</option><option value="add">{t("Correction: add stock")}</option></select></Field>
       <div className="live-available">{t("Available:")} <strong>{weight(available?.grams || 0)} kg</strong></div>
-      <Field>{t("Weight (kg)")}<input value={draft.kg} onChange={e => set('kg', e.target.value)} dir="ltr" inputMode="decimal" placeholder="0.000" required /></Field>
-      <Field>{t("Reason")}<textarea value={draft.reason} onChange={e => set('reason', e.target.value)} minLength={5} maxLength={1000} rows={3} required placeholder={t("What happened to this stock?")} /></Field>
+      <Field>{t("Weight (kg)")}<input name="kg" value={draft.kg} onChange={e => set('kg', e.target.value)} dir="ltr" inputMode="decimal" placeholder="0.000" required /></Field>
+      <Field>{t("Reason")}<textarea name="reason" value={draft.reason} onChange={e => set('reason', e.target.value)} minLength={5} maxLength={1000} rows={3} required placeholder={t("What happened to this stock?")} /></Field>
       <p className="live-muted">{t("Large changes wait for admin approval and take effect only once approved.")}</p></>}
-    {action.type === 'inspection' && <><Field>{t("Care-label text (optional)")}<textarea value={draft.labelText} onChange={e => set('labelText', e.target.value)} maxLength={4000} rows={3} placeholder={t("Record what the care label actually states.")} /></Field><p className="live-muted">{result ? t('Attaches the TexPilot scan result. Saving it does not approve the batch.', 'TexPilot کا اسکین نتیجہ منسلک ہوگا۔ اسے محفوظ کرنے سے بیچ منظور نہیں ہوتا۔') : t("Manual evidence only. This does not create an AI prediction or release a QC hold.")}</p></>}
-    {state.member.role === 'admin' && ['product', 'finished', 'adjust'].includes(action.type) && <Field>{t("Why are you stepping in?")}<textarea value={draft.intervention} onChange={e => set('intervention', e.target.value)} minLength={5} maxLength={1000} rows={2} required placeholder={t("The reason an admin does this instead of the usual role")} /></Field>}
-    {['finished', 'inspection'].includes(action.type) && <Field>{t("Notes")}<textarea value={draft.note} onChange={e => set('note', e.target.value)} rows={3} maxLength={1000} minLength={action.type === 'inspection' ? 3 : undefined} required={action.type === 'inspection'} placeholder={t("What should the next operator know?")} /></Field>}
+    {action.type === 'inspection' && <><Field>{t("Care-label text (optional)")}<textarea name="labelText" value={draft.labelText} onChange={e => set('labelText', e.target.value)} maxLength={4000} rows={3} placeholder={t("Record what the care label actually states.")} /></Field><p className="live-muted">{result ? t('Attaches the TexPilot scan result. Saving it does not approve the batch.', 'TexPilot کا اسکین نتیجہ منسلک ہوگا۔ اسے محفوظ کرنے سے بیچ منظور نہیں ہوتا۔') : t("Manual evidence only. This does not create an AI prediction or release a QC hold.")}</p></>}
+    {state.member.role === 'admin' && ['product', 'finished', 'adjust'].includes(action.type) && <Field>{t("Why are you stepping in?")}<textarea name="intervention" value={draft.intervention} onChange={e => set('intervention', e.target.value)} minLength={5} maxLength={1000} rows={2} required placeholder={t("The reason an admin does this instead of the usual role")} /></Field>}
+    {['finished', 'inspection'].includes(action.type) && <Field>{t("Notes")}<textarea name="note" value={draft.note} onChange={e => set('note', e.target.value)} rows={3} maxLength={1000} minLength={action.type === 'inspection' ? 3 : undefined} required={action.type === 'inspection'} placeholder={t("What should the next operator know?")} /></Field>}
   </AsyncForm>;
 }
 
@@ -168,22 +200,14 @@ function LotDetail({ lot, state, onAction, onProduce, onFinish, onDispatch, onCh
   const lotMoves = state.movements.filter(m => m.lot_id === lot.id);
   const lotBalances = state.balances.filter(b => b.lot_id === lot.id);
   const at = (...stages: StockStage[]) => lotBalances.filter(b => stages.includes(b.stage)).reduce((sum, b) => sum + b.grams, 0);
-  const inspected = lot.quality !== 'uninspected' || !!evidence?.inspections.length;
-  // Where this batch is in its life, and the one step that moves it on.
-  // Milestones come from the ledger, not only today's balances, so a batch that has moved on keeps its ticks.
-  const reachedStage = (stage: StockStage) => at(stage) > 0 || lotMoves.some(m => m.to_stage === stage);
-  const dispatched = lotMoves.some(m => m.action === 'dispatch');
-  const reached = [
-    lotMoves.some(m => m.action === 'receive') || at('raw', 'wip', 'finished') > 0,
-    inspected,
-    lot.quality === 'approved',
-    reachedStage('wip') || reachedStage('finished'),
-    reachedStage('finished'),
-    dispatched,
-  ];
+  // Where this batch is in its life, and the one step that moves it on: one shared derivation (stock-status.ts)
+  // for the tag, the Stock filters and this page. Milestones come from the ledger, not only today's balances.
+  const stock = lotStockStatus(lot, state.balances, state.movements, !!evidence?.inspections.length);
+  // Action rules below keep their original meaning: "dispatched" is any dispatch on record.
+  const dispatched = stock.dispatchedEver;
   // A later milestone implies the earlier ones (legacy batches skipped recording some of them).
   const steps: [string, boolean][] = [t("Received"), t("Inspected"), lot.quality === 'hold' ? t("On QC hold") : t("QC approved"), t("In production"), t("Finished"), t("Dispatched")]
-    .map((label, i) => [label, reached.slice(i).some(Boolean)]);
+    .map((label, i) => [label, stock.milestones[i]]);
   const actions = { inspection: [t("Add inspection"), ClipboardCheck, 'inspect'], adjust: [t("Adjust stock"), ArrowRightLeft, 'waste'] } as const;
   type Step = keyof typeof actions;
   // Inspectors inspect through the Inspections page, so the old inspection note is not offered to them.
@@ -192,14 +216,18 @@ function LotDetail({ lot, state, onAction, onProduce, onFinish, onDispatch, onCh
   // Work in progress not yet finished is the finish step; once some finished stock exists, dispatch stays the next step.
   const toFinish = at('wip') > 0 && at('finished') === 0;
   // Stock arrives, and a batch becomes QC-approved, only when the supervisor decides an inspection report.
-  const next: [string, string, Step | null] = !steps[0][1] ? [t("Waiting for the first delivery"), t("Stock appears here when the supervisor accepts an inspection report."), null]
-    : !inspected ? [t("Inspect this batch"), t("Record the care label and a physical check. QC approval comes after."), 'inspection']
-    : lot.quality !== 'approved' ? [lot.quality === 'hold' ? t("On QC hold") : t("Waiting for QC approval"), t("The supervisor approves a batch by accepting its inspection report."), null]
-    : !steps[3][1] ? [t("Send to production"), t("This batch passed QC. Move it into production next."), null]
-    : toFinish ? [t("Finish production"), t("Record the yarn that came off the machines as finished stock."), null]
-    : at('finished') > 0 ? [t("Ready to dispatch"), t("Dispatch raises a request for this stock; the sales manager approves it before it leaves."), null]
-    : dispatched ? [t("Dispatched"), t("This batch has left the factory. Nothing is waiting on it."), null]
-    : [t("No stock left"), t("Nothing in this batch is waiting for a step."), null];
+  const nextText: Record<NextStepKey, [string, string, Step | null]> = {
+    await_delivery: [t("Waiting for the first delivery"), t("Stock appears here when the supervisor accepts an inspection report."), null],
+    inspect: [t("Inspect this batch"), t("Record the care label and a physical check. QC approval comes after."), 'inspection'],
+    hold: [t("On QC hold"), t("The supervisor approves a batch by accepting its inspection report."), null],
+    await_qc: [t("Waiting for QC approval"), t("The supervisor approves a batch by accepting its inspection report."), null],
+    to_production: [t("Send to production"), t("This batch passed QC. Move it into production next."), null],
+    finish: [t("Finish production"), t("Record the yarn that came off the machines as finished stock."), null],
+    dispatch: [t("Ready to dispatch"), t("Dispatch raises a request for this stock; the sales manager approves it before it leaves."), null],
+    dispatched: [t("Dispatched"), t("This batch has left the factory. Nothing is waiting on it."), null],
+    empty: [t("No stock left"), t("Nothing in this batch is waiting for a step."), null],
+  };
+  const next = nextText[stock.next];
   // QC-passed raw stock goes to production next; the button only shows for people who can start production.
   const toProduce = lot.quality === 'approved' && !steps[3][1];
   // Finishing is also offered beside the dispatch step when finished stock already exists and work in progress remains.
@@ -215,7 +243,7 @@ function LotDetail({ lot, state, onAction, onProduce, onFinish, onDispatch, onCh
   const others = (Object.keys(actions) as Step[]).filter(type => type !== next[2] && allowed(type)
     && !(dispatched && type === 'inspection'));
   const notes = [...(evidence?.inspections || []).map(i => ({ id: i.id, at: i.created_at, kind: 'inspection' as const, i })), ...(evidence?.qualityEvents || []).map(e => ({ id: e.id, at: e.created_at, kind: 'quality' as const, e }))].sort((a, b) => b.at - a.at);
-  const status = lot.quality === 'approved' ? <StatusTag tone="ok" label={t('QC approved', 'کوالٹی منظور ہے')} /> : lot.quality === 'hold' ? <StatusTag tone="bad" label={t('On QC hold', 'کوالٹی پر روک')} /> : <StatusTag tone="warn" label={t('Needs inspection', 'معائنہ درکار ہے')} />;
+  const status = <StatusTag tone={stock.tone} label={t(...STOCK_STATUS_LABEL[stock.kind])} icon={stock.kind === 'dispatched' ? Truck : undefined} />;
   const primaryAction = nextAllowed && next[2] ? { label: actions[next[2]][0], onClick: () => onAction({ type: next[2]!, lotId: lot.id }), icon: <ArrowRight aria-hidden="true" /> }
     : toProduce && onProduce ? { label: t('To production'), onClick: onProduce, icon: <Factory aria-hidden="true" /> }
     : toFinish && onFinish ? { label: t('Mark finished'), onClick: onFinish, icon: <CheckCircle2 aria-hidden="true" /> }
@@ -236,7 +264,7 @@ function LotDetail({ lot, state, onAction, onProduce, onFinish, onDispatch, onCh
     {evidence?.photos.length ? <section className="yf-batch-photos" aria-label={t('Inspection photos', 'معائنے کی تصاویر')}>{evidence.photos.map(photo => <figure className="live-inspection-photo" key={photo.id}><a href={`/api/photos/${photo.id}`} target="_blank" rel="noreferrer"><img src={`/api/photos/${photo.id}`} alt={`${t('Inspection evidence for batch', 'بیچ کے معائنے کا ثبوت')} ${lot.batch}`} width={420} height={320} loading="lazy" /></a><figcaption>{photo.actor_name} · {timestamp(photo.created_at)}</figcaption></figure>)}</section> : null}
     <details className="yf-batch-details"><summary>{t("History and details", "تاریخ اور تفصیلات")}</summary>
       <h3 className="live-subheading">{t("Movements in this batch")}</h3>
-      {lotMoves.length ? <ul className="yf-undo-list">{lotMoves.map(m => {
+      {lotMoves.length ? <ol className="yf-timeline yf-batch-timeline" aria-label={t("Movements in this batch")}>{lotMoves.map(m => {
         const reversedBy = state.movements.some(x => x.reverses === m.id), isReversal = !!m.reverses;
         const untouched = lotMoves.every(x => x.id === m.id || !!x.reverses);
         const reversible = !isReversal && !reversedBy && (m.action === 'transfer' || (m.action === 'receive' && m.to_stage === 'finished' && untouched));
@@ -244,10 +272,22 @@ function LotDetail({ lot, state, onAction, onProduce, onFinish, onDispatch, onCh
         const stageUr: Record<string, string> = { raw: 'خام مال', wip: 'زیرِ تیاری', finished: 'تیار مال' };
         const impact = isBatch ? t(`Takes ${kgOf} kg out of Finished stock, batch ${lot.batch}.`, `بیچ ${lot.batch} سے ${kgOf} کلوگرام تیار مال سے نکل جائے گا۔`)
           : t(`Puts ${kgOf} kg back into ${stageName[m.from_stage as StockStage] ?? ''}, batch ${lot.batch}, and takes it out of ${stageName[m.to_stage as StockStage] ?? ''}.`, `بیچ ${lot.batch} کے ${kgOf} کلوگرام واپس ${stageUr[m.from_stage ?? ''] ?? ''} میں جائیں گے اور ${stageUr[m.to_stage ?? ''] ?? ''} سے نکلیں گے۔`);
-        return <li key={m.id}><div><strong>{t(movedName[m.action] || m.action)}</strong> · {kgOf} <small>kg</small> · {when.format(m.created_at, language)}{m.note && <span className="live-muted"> · {m.note}</span>}{reversedBy && <span className="live-muted"> · {t("Reversed")}</span>}</div>
-          {reversible && <ReverseControl label={t("Reverse")} confirm={isBatch ? t("Reverse batch entry") : t("Reverse movement")} impact={impact} isAdmin={state.member.role === 'admin'} run={async ({ id, reason, interventionReason }) => { await api(isBatch ? '/erp/stock/batches/reverse' : '/erp/stock/transfers/reverse', { id, movementId: m.id, reason, ...(interventionReason ? { interventionReason } : {}) }); await onChanged(isBatch ? t("Batch entry reversed. Its finished stock is taken back out.") : t("Movement reversed. Stock is back where it was.")); }} />}
+        // Timeline row (audit U13): what happened, from which stage to which, how much, who, when and why.
+        const Icon = moveIcon[m.action] || ArrowRight;
+        const from = m.from_stage ? t(stageName[m.from_stage]) : m.action === 'receive' ? t('Delivery', 'آمد') : '';
+        const to = m.to_stage ? t(stageName[m.to_stage]) : m.action === 'dispatch' ? t('Left the factory', 'فیکٹری سے روانہ') : m.action === 'waste' ? t('Waste') : '';
+        return <li key={m.id} className={reversedBy ? 'is-reversed' : undefined}>
+          <span className="yf-tnode"><Icon size={18} aria-hidden="true" /></span>
+          <div className="yf-move-body">
+            <strong>{t(movedName[m.action] || m.action)}{reversedBy && <StatusTag tone="neutral" label={t('Reversed', 'الٹ دیا گیا')} />}</strong>
+            {(from || to) && <span className="yf-move-stages">{from && <span>{from}</span>}{from && to && <ArrowRight size={16} aria-hidden="true" className="yf-move-arrow" />}{to && <span>{to}</span>}</span>}
+            <span>{t('By', 'از')} {m.actor_name || t('System', 'سسٹم')}{m.cartons || m.cones ? ` · ${m.cartons} ${t('cartons', 'کارٹن')} · ${m.cones} ${t('cones', 'کونز')}` : ''}</span>
+            {m.note && <span className="yf-move-note">{isReversal ? t('Reason', 'وجہ') : t('Note', 'نوٹ')}: {m.note}</span>}
+            {reversible && <ReverseControl label={t("Reverse")} confirm={isBatch ? t("Reverse batch entry") : t("Reverse movement")} impact={impact} isAdmin={state.member.role === 'admin'} adminIntervention run={async ({ id, reason, interventionReason }) => { await api(isBatch ? '/erp/stock/batches/reverse' : '/erp/stock/transfers/reverse', { id, movementId: m.id, reason, ...(interventionReason ? { interventionReason } : {}) }); await onChanged(isBatch ? t("Batch entry reversed. Its finished stock is taken back out.") : t("Movement reversed. Stock is back where it was.")); }} />}
+          </div>
+          <div className="yf-side"><span className="yf-kg" dir="ltr">{kgOf} <small>kg</small></span><time dateTime={new Date(m.created_at).toISOString()}>{when.format(m.created_at, language)}</time></div>
         </li>;
-      })}</ul> : <p className="live-muted">{t("No movements yet.")}</p>}
+      })}</ol> : <p className="live-muted">{t("No movements yet.")}</p>}
       <h3 className="live-subheading">{t("Inspection notes")}</h3>
       {evidenceError && <p className="live-error" role="alert">{t("Batch history could not be refreshed.")}<button className="live-text-button" onClick={() => setEvidenceRetry(value => value + 1)}>{t("Retry history")}</button></p>}
       {!evidence && !evidenceError && <p role="status" className="live-muted">{t("Loading this batch’s inspection history…")}</p>}
@@ -280,7 +320,7 @@ export default function LiveApp() {
   const [loading, setLoading] = useState(true); const [, setRefreshing] = useState(false);
   const [endingSession, setEndingSession] = useState(false);
   const [route, setRoute] = useState(routeFromHash); const [hash, setHash] = useState(location.hash); const [selectedId, setSelectedId] = useState(lotFromHash);
-  const [action, setAction] = useState<Action | null>(null); const [query, setQuery] = useState('');
+  const [action, setAction] = useState<Action | null>(restoreOpenForm); const [query, setQuery] = useState('');
   const [view, setView] = useState<View>(() => aliases[location.hash.split('/')[1]]?.[1] ?? 'all');
   const [online, setOnline] = useState(navigator.onLine); const [savedAt, setSavedAt] = useState(0);
   const [notice, setNotice] = useState(''); const [scanTab, setScanTab] = useState('fabric');
@@ -312,7 +352,7 @@ export default function LiveApp() {
   const signOut = useCallback((force = false, preserveRoute = false) => {
     if (sessionLocked.current && !force) return logoutRequest.current ?? Promise.resolve();
     // Lock before any network work: a pending refresh or a failed logout must never reopen stock.
-    sessionLocked.current = true; requestSequence.current++;
+    sessionLocked.current = true; requestSequence.current++; clearReportingCache();
     setMoreOpen(false); setState(null); setAuthNeeded(true); setLoading(false); setRefreshing(false);
     setError(''); setNotice(''); setAction(null); setHistory([]); setMoreHistory(true);
     setLastResult(null); setMatches([]); setQuery(''); setPaletteOpen(false); setIntegration(''); setInbox({ notifications: [], unread: 0 }); inboxSeen.current = null; workspaceSnapshot.current = ''; setToast(null);
@@ -391,6 +431,12 @@ export default function LiveApp() {
   useEffect(() => { const network = () => { setOnline(navigator.onLine); void refresh(true); }; window.addEventListener('online', network); window.addEventListener('offline', network); return () => { window.removeEventListener('online', network); window.removeEventListener('offline', network); }; }, [refresh]);
   // A form or reversal opens at its top, not wherever the page was scrolled to when it was asked for.
   useLayoutEffect(() => { if (action) window.scrollTo({ top: 0, behavior: 'instant' }); }, [action]);
+  useEffect(() => { rememberOpenForm(action, selectedId); }, [action, selectedId]);
+  // Audit U6: a new page starts at its top. Only a change of section or of the open batch counts; a tab or a
+  // record opened inside the same section keeps the scroll, because those sit beside or under the list the
+  // person was reading (split views) and jumping away would lose their place. In-app links already scroll in navigate().
+  const pageKey = `${route}:${selectedId}`; const lastPageKey = useRef(pageKey);
+  useLayoutEffect(() => { if (lastPageKey.current !== pageKey) { lastPageKey.current = pageKey; window.scrollTo({ top: 0, behavior: 'instant' }); } }, [pageKey]);
   // The white pill in both navs glides to the current tab (yarnflow.css reads --glide-*); segmented controls glide the same way.
   useLayoutEffect(() => {
     const selector = '.live-sidebar nav, .live-bottom-nav, .live-segments';
@@ -471,7 +517,10 @@ export default function LiveApp() {
   const selected = workspace.lots.find(l => l.id === selectedId);
   const productName = (lotId: string) => workspace.products.find(p => p.id === workspace.lots.find(l => l.id === lotId)?.product_id)?.name || t("Material");
   const batchName = (lotId: string) => workspace.lots.find(l => l.id === lotId)?.batch || lotId;
-  const inView = (lot: StockLot, v: View) => v === 'all' || (v === 'quality' ? lot.quality !== 'approved' : v === 'dispatch' ? lot.quality === 'approved' : workspace.balances.some(b => b.lot_id === lot.id && b.stage === 'wip' && b.grams > 0));
+  // Filters, counts and tags all read one display status (stock-status.ts): a batch dispatched down to 0 kg
+  // leaves Needs QC / In production / To dispatch and stays under All. lot.quality itself is not changed.
+  const statusOf = (lot: StockLot) => lotStockStatus(lot, workspace.balances, workspace.movements);
+  const inView = (lot: StockLot, v: View) => inFilter(statusOf(lot), v);
   const filtered = workspace.lots.filter(lot => [lot.batch, lot.supplier, productName(lot.id), workspace.products.find(p => p.id === lot.product_id)?.sku].join(' ').toLowerCase().includes(query.toLowerCase()) && inView(lot, view));
   const views: [View, string][] = [['all', t("All")], ['quality', t("Needs QC")], ['production', t("In production")], ['dispatch', t("To dispatch")]];
   const totalFor = (v: View) => workspace.lots.filter(l => inView(l, v)).length + ((v === 'all' || v === 'quality') ? workspace.qcArrivals?.length ?? 0 : 0);
@@ -494,12 +543,12 @@ export default function LiveApp() {
     const arrivals = view === 'all' || view === 'quality' ? (workspace.qcArrivals ?? []).filter(a => [a.reference, a.supplier_name].join(' ').toLowerCase().includes(q)) : [];
     const groups = workspace.products.map(p => ({ p, lots: filtered.filter(l => l.product_id === p.id), waiting: arrivals.filter(a => a.product_id === p.id) }))
       .filter(({ p, lots, waiting }) => lots.length || waiting.length || (view === 'all' && [p.name, p.sku, p.barcode].join(' ').toLowerCase().includes(q)));
-    const qualityTone = (quality: StockLot['quality']) => quality === 'approved' ? 'ok' as const : quality === 'hold' ? 'bad' as const : 'warn' as const;
-    const qualityLabel = (quality: StockLot['quality']) => quality === 'approved' ? t('QC approved', 'کوالٹی منظور ہے') : quality === 'hold' ? t('On QC hold', 'کوالٹی پر روک') : t('Needs inspection', 'معائنہ درکار ہے');
+    const lotTag = (lot: StockLot) => { const status = statusOf(lot); return <StatusTag tone={status.tone} label={t(...STOCK_STATUS_LABEL[status.kind])} icon={status.kind === 'dispatched' ? Truck : undefined} />; };
+    const lotDetail = (lot: StockLot) => [lot.supplier || t('Supplier not recorded', 'سپلائر درج نہیں'), ...(statusOf(lot).partlyDispatched ? [t(...PARTLY_DISPATCHED_LABEL)] : [])].join(' · ');
     return <div className="yf-stock-content">
       <div className="yf-stock-groups">{groups.length ? groups.map(({ p, lots, waiting }) => <section className="yf-stock-group" key={p.id} aria-label={p.name}>
         <header><span className="yf-material-chip" aria-hidden="true"><Cone hue={materialHue(workspace.products, p.id)} size={30} /></span><strong>{yarnName(p.name)}</strong><strong className="yf-material-total" dir="ltr">{weight(lots.reduce((sum, l) => sum + lotGrams(l.id), 0) + waiting.reduce((sum, a) => sum + a.open_milli * (a.unit === 'tonne' ? 1000 : 1), 0))} kg</strong></header>
-        {lots.map(lot => <RowCard key={lot.id} title={`${t('Batch', 'بیچ')} ${lot.batch}`} detail={lot.supplier || t('Supplier not recorded', 'سپلائر درج نہیں')} leading={<Package aria-hidden="true" />} status={<StatusTag tone={qualityTone(lot.quality)} label={qualityLabel(lot.quality)} />} value={<span dir="ltr">{weight(lotGrams(lot.id))} kg</span>} onClick={() => navigate('inventory', lot.id)} className="yf-stock-row" />)}
+        {lots.map(lot => <RowCard key={lot.id} title={`${t('Batch', 'بیچ')} ${lot.batch}`} detail={lotDetail(lot)} leading={<Package aria-hidden="true" />} status={lotTag(lot)} value={<span dir="ltr">{weight(lotGrams(lot.id))} kg</span>} onClick={() => navigate('inventory', lot.id)} className="yf-stock-row" />)}
         {waiting.map(a => <RowCard key={a.id} title={`${t('Arrival', 'آمد')} ${a.reference}`} detail={`${a.supplier_name} · ${t('Awaiting inspection', 'معائنے کا منتظر')}`} leading={<Truck aria-hidden="true" />} status={<StatusTag tone="warn" label={t('Needs inspection', 'معائنہ درکار ہے')} />} value={<span dir="ltr">{weight(a.open_milli * (a.unit === 'tonne' ? 1000 : 1))} kg</span>} onClick={canInspect ? () => setInspecting(a) : undefined} className="yf-stock-row" />)}
         {!lots.length && !waiting.length && <p className="yf-stock-empty">{t('No batches match this filter.', 'اس فلٹر میں کوئی بیچ نہیں۔')}</p>}
       </section>) : <EmptyState emptyIso={workspace.products.length ? 'inbox' : 'stock'} message={workspace.products.length ? t('Nothing matches. Try another name, batch or filter.', 'کچھ نہیں ملا۔ دوسرا نام، بیچ یا فلٹر آزمائیں۔') : canAddMaterial ? t('Start by adding your first material.', 'اپنا پہلا مٹیریل شامل کریں۔') : t('Materials are added by the supervisor or purchase manager.', 'مٹیریل سپروائزر یا پرچیز مینیجر شامل کرتا ہے۔')} />}</div>
@@ -520,6 +569,8 @@ export default function LiveApp() {
         <span>{t("Recorded by")} {m.actor_name}</span></div>
       <div className="yf-side"><span className="yf-kg">{weight(m.grams)} <small>kg</small></span><time dateTime={new Date(m.created_at).toISOString()}>{clock.format(m.created_at)}</time></div></li>; })])}</ol> : <div className="live-empty"><EmptyIso kind="orders" /><ClipboardList size={32} aria-hidden="true" /><h3>{t("No movements yet")}</h3><p>{t("Receive stock into a batch to start its audit history.")}</p></div>;
   }
+  // Audit F6: a printed batch label (QR "YF:<batch id>") opens that batch; its page shows only the actions this person already has.
+  function openLabelScan() { navigate('scanner'); setScanTab('barcode'); }
   async function lookup(code: string) {
     const found = await api<{ lotId?: string; lots?: typeof matches }>('/lookup?code=' + encodeURIComponent(code));
     await refresh();
@@ -543,7 +594,8 @@ export default function LiveApp() {
     : id === 'team' && workspace.pending > 0 ? <b className="yf-nav-count" aria-label={`${workspace.pending} ${t('waiting', 'منتظر')}`}>{workspace.pending}</b> : null;
   const brand = <a className="live-brand" href="#/dashboard"><Cone hue="var(--brand)" size={30} /><span className="yf-brand-word">yarnflow</span></a>;
   // Breadcrumb group: the job group the page sits under (none for profile and settings).
-  const crumbGroup = page === PROFILE.id || page === APP_SETTINGS.id ? undefined : JOB_GROUPS.find(group => group.ids.includes(page)) ?? JOB_GROUPS[0];
+  // Notifications open from the bell, not the sidebar, so they carry no group either.
+  const crumbGroup = page === PROFILE.id || page === APP_SETTINGS.id || page === 'notifications' ? undefined : JOB_GROUPS.find(group => group.ids.includes(page)) ?? JOB_GROUPS[0];
   const crumbName = crumbGroup ? t(crumbGroup.en, crumbGroup.ur) : '';
   const shortcut = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl K';
   // Palette: every page the role can open, then the most recent batches for roles that work with stock.
@@ -552,8 +604,9 @@ export default function LiveApp() {
     ...(shown.some(section => section.id === 'inventory') ? [...workspace.lots].sort((a, b) => b.created_at - a.created_at).slice(0, 8).map(lot => ({ id: `lot:${lot.id}`, label: `${t("Batch")} ${lot.batch}`, detail: `${productName(lot.id)} · ${t("Stock")}`, text: `${t("Batch")} ${lot.batch} ${productName(lot.id)} ${lot.supplier}`, icon: Boxes, run: () => navigate('inventory', lot.id) })) : []),
   ];
   const barTab = ({ id, en, ur, icon: Icon }: Section) => <button key={id} aria-current={page===id?'page':undefined} className={page===id?'active':''} onClick={()=>navigate(id)}><Icon size={23} aria-hidden="true" /><span>{t(en, ur)}</span>{badge(id)}</button>;
-  const queueId: Record<Role, string> = { admin: 'approvals', quality_inspector: 'lots', supervisor: 'reviews', purchase_manager: 'procurement', sales_manager: 'invoices', dispatch: 'dispatches' };
-  const phonePrimaryIds = ['dashboard', 'inventory', queueId[me.role]];
+  // Audit U7: the bar follows the role's daily job (stock-nav.ts), using only sections this person already has.
+  const phonePrimaryIds = phoneBarIds(me.role, shown.map(section => section.id));
+  const barSection = (id: string | undefined) => shown.find(section => section.id === id) || stockSection;
   const moreIsActive = !phonePrimaryIds.includes(page) && page !== 'scanner';
   const moreSections = shown.filter(section => !phonePrimaryIds.includes(section.id) && section.id !== 'scanner');
   const whoAmI = <div className="yf-me"><button className="yf-me-open" onClick={() => navigate('profile')} ><Avatar name={me.name} /><span><strong>{me.name}</strong><span>{t(...roleLabel[me.role])}</span></span><span className="yf-sr-only">{t('Open my profile', 'میری پروفائل کھولیں')}</span></button><button className="live-icon-button yf-signout" onClick={() => { if (window.confirm(t('Sign out of Yarnflow?', 'کیا آپ یارن فلو سے سائن آؤٹ کرنا چاہتے ہیں؟'))) void signOut(); }} aria-label={`${t('Sign out')} ${me.name}`} title={t("Sign out")}><LogOut size={20} aria-hidden="true" /><span>{t('Sign out', 'سائن آؤٹ')}</span></button></div>;
@@ -584,7 +637,7 @@ export default function LiveApp() {
       {action ? <InventoryForm key={`${action.type}:${action.lotId || ''}`} action={action} state={workspace} result={action.type === 'inspection' ? lastResult : null} onSaved={saved} onCancel={() => setAction(null)} /> : selected ? <LotDetail key={selected.id} lot={selected} state={workspace} onAction={setAction} onChanged={message => saved(message)} onProduce={canProduce(selected) ? () => openProduction(selected) : undefined} onFinish={canFinish(selected) ? () => openFinish(selected) : undefined} onDispatch={me.role === 'dispatch' ? () => go('new-dispatch') : undefined} /> : <>
       {page === 'dashboard' && <Dashboard member={me} inbox={inbox} reload={reloadInbox} state={state} onChanged={() => refresh(true)} />}
       {page === 'notifications' && <Notifications member={me} inbox={inbox} reload={reloadInbox} />}
-      {page === 'inventory' && <section className="yf-stock-panel" aria-label={t("Stock")}><Field className="live-search-label">{t("Search")}<input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder={t("Material, batch or supplier")} /></Field><div className="yf-views" role="group" aria-label={t("Filter stock")}>{views.map(([id, label]) => <button key={id} className="yf-filter-chip" aria-pressed={view === id} onClick={() => setView(id)}><span>{label}</span><b>{totalFor(id)}</b></button>)}</div>{stockList()}</section>}
+      {page === 'inventory' && <section className="yf-stock-panel" aria-label={t("Stock")}><div className="yf-stock-find"><Field className="live-search-label">{t("Search")}<input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder={t("Material, batch or supplier")} /></Field><button type="button" className="button yf-label-scan" onClick={openLabelScan}><ScanBarcode size={20} aria-hidden="true" /><span>{t('Scan batch label', 'بیچ کا لیبل اسکین کریں')}</span></button></div><div className="yf-views" role="group" aria-label={t("Filter stock")}>{views.map(([id, label]) => <button key={id} className="yf-filter-chip" aria-pressed={view === id} onClick={() => setView(id)}><span>{label}</span><b>{totalFor(id)}</b></button>)}</div>{stockList()}</section>}
       {page==='help' && <section className="live-panel yf-help"><h2>{t("Common questions")}</h2>{[[t("How do I receive stock?"),t("The purchase manager registers an arrival, the inspector inspects it, and the supervisor accepts the report. Only then does the stock appear in the batch.")],[t("How does quality approval work?"),t("Record the care label and physical inspection. A QC decision is required before dispatch; a scan result alone never approves a batch.")],[t("How do corrections work?"),t("The supervisor adjusts or writes off stock with a reason. Large changes wait for admin approval, the original entries stay visible and stock cannot become negative.")],[t("Where is my data stored?"),t("In one shared database. Everyone who signs in sees the same stock, and every entry records who made it.")],[t("Who can do what?"),t("Everyone can view stock and use the scanner. The supervisor records finished goods and adjusts stock; materials are added by the supervisor or purchase manager.")],[t("How do new people join?"),t("Ask an admin to create your account. The admin chooses your role in Team and gives you your PIN.")],[t("Forgot your PIN?"),t("Ask an admin to set a new one in Team. Five wrong PINs lock a name for five minutes.")],[t("Phone and computer"),t("Open the same link on any phone or computer and sign in with your name and PIN. On iPhone, Share then Add to Home Screen makes it open like an app.")],[t("Camera and privacy"),t("Camera access is requested when you start a scan. The TexPilot service must be connected for model analysis.")]].map(([q,a])=><details key={q}><summary>{t(q)}</summary><p>{t(a)}</p></details>)}</section>}
       {page === 'scanner' && <><div className="live-segments yf-scan-tabs" aria-label={t("What to scan")}><button aria-pressed={scanTab === 'fabric'} onClick={() => setScanTab('fabric')}><Camera size={22} aria-hidden="true" /><span>{t("Fabric")}</span></button><button aria-pressed={scanTab === 'spec'} onClick={() => setScanTab('spec')}><Ruler size={22} aria-hidden="true" /><span>{t("Yarn count")}</span></button><button aria-pressed={scanTab === 'barcode'} onClick={() => setScanTab('barcode')}><ScanBarcode size={22} aria-hidden="true" /><span>{t("Stock label")}</span></button></div>{scanTab === 'spec' ? <SpecScan /> : scanTab === 'barcode' ? <><BarcodeScanner onFound={lookup} />{!!matches.length && <section className="live-panel"><h2>{t("Choose the batch")}</h2>{matches.map(lot => <button className="live-match" key={lot.id} onClick={() => { navigate('inventory', lot.id); }}><span>{lot.name} · {lot.batch}</span><ArrowRight size={18} /></button>)}</section>}</> : <><Scanner t={t} onInventory={() => navigate('inventory')} onResult={setLastResult} onMeasure={() => { setScanTab('spec'); scrollTo({ top: 0, behavior: 'smooth' }); }} />{lastResult && me.role !== 'quality_inspector' && <section className="live-panel"><h2>{t("Save this scan to a batch")}</h2><p>{t("Keeps the result in the batch's QC history. It does not approve the batch by itself.")}</p>{allow('inspect') ? <><button className="button primary" disabled={!workspace.lots.length} onClick={() => setAction({ type: 'inspection' })}><ClipboardCheck size={18} aria-hidden="true" />{t("Save to a batch")}</button>{!workspace.lots.length && <p>{t("Add a batch in Stock first.")}</p>}</> : <p className="live-muted">{t("Someone with “Inspections” access can save scans to a batch.")}</p>}</section>}</>}</>}
       {page === 'activity' && <section className="live-panel"><div className="live-panel-heading"><h2>{t("Stock movement register")}</h2><span>Asia/Karachi</span></div>{activityList([...workspace.movements, ...history.filter(h => !workspace.movements.some(m => m.id === h.id))])}{workspace.movements.length >= 100 && moreHistory && <button className="button" disabled={historyBusy} onClick={async () => { setHistoryBusy(true); try { const page = await api<{ movements: StockMovement[] }>('/movements?offset=' + (100 + history.length)); setHistory(previous => [...previous, ...page.movements]); setMoreHistory(page.movements.length === 100); } catch (error) { setError(errorMessage(error)); } finally { setHistoryBusy(false); } }}>{historyBusy ? t("Loading…") : t("Load earlier movements")}</button>}</section>}
@@ -604,10 +657,10 @@ export default function LiveApp() {
       </>}
     </main><footer className="live-sync" role="status"><CheckCheck size={17} aria-hidden="true"/><span>{t("All changes saved")}{savedAt ? ' · '+t('checked', 'چیک کیا')+' '+new Intl.DateTimeFormat(language === 'ur' ? 'ur-PK' : 'en-GB',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Karachi'}).format(savedAt) : ''}</span></footer></div>
     <nav className="live-bottom-nav" aria-label={t("Phone navigation")}>
-      {barTab(shown.find(section => section.id === 'dashboard')!)}
-      {barTab(stockSection)}
+      {barTab(barSection(phonePrimaryIds[0]))}
+      {barTab(barSection(phonePrimaryIds[1]))}
       <button className="yf-scan-fab" aria-current={page === 'scanner' ? 'page' : undefined} onClick={() => navigate('scanner')}><ScanLine size={26} aria-hidden="true" /><span>{t('Scan', 'اسکین')}</span></button>
-      {barTab(shown.find(section => section.id === queueId[me.role]) || stockSection)}
+      {barTab(barSection(phonePrimaryIds[2]))}
       <button className={moreIsActive ? 'active' : ''} aria-current={moreIsActive ? 'page' : undefined} onClick={() => setMoreOpen(true)}><Menu size={23} aria-hidden="true" /><span>{t('More', 'مزید')}</span>{workspace.pending > 0 && me.role === 'admin' && <b className="yf-nav-count" aria-hidden="true">{workspace.pending}</b>}</button>
     </nav>
   <CommandPalette items={paletteItems} open={paletteOpen} onOpenChange={setPaletteOpen} />

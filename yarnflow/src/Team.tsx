@@ -90,11 +90,12 @@ function LimitFields({ draft, onChange, factory, disabled }: { draft: Draft; onC
   const update = (type: LimitType, patch: Partial<Draft[LimitType]>) => onChange({ ...draft, [type]: { ...draft[type], ...patch } });
   return <fieldset className="yf-limits" disabled={disabled}>
     <legend>{t('Approval limits', 'منظوری کی حدیں')}</legend>
-    <p className="live-muted">{t('Blank uses the factory limit. Amounts are in the factory currency; stock limits are in kg.', 'خالی چھوڑنے پر فیکٹری کی حد لاگو ہوگی۔ رقم فیکٹری کی کرنسی میں اور اسٹاک کی حد کلوگرام میں ہے۔')}</p>
+    <p className="live-muted">{t('Blank uses the factory limit, shown in grey in each field. Amounts are in the factory currency; stock limits are in kg.', 'خالی چھوڑنے پر فیکٹری کی حد لاگو ہوگی، جو ہر خانے میں ہلکے رنگ میں لکھی ہے۔ رقم فیکٹری کی کرنسی میں اور اسٹاک کی حد کلوگرام میں ہے۔')}</p>
     <div className="live-fields">{limitTypes.map(type => {
       const inherited = factory?.values[type];
       // Nothing while the factory limits are loading or after they failed: the error and its retry sit above the list.
-      const placeholder = !factory ? '' : inherited === undefined ? t('Factory limit not set', 'فیکٹری کی حد مقرر نہیں') : `${t('Factory', 'فیکٹری')}: ${showLimit(type, inherited, factory.currency)}`;
+      // Short enough not to truncate on a phone: the factory value itself, or "Not set".
+      const placeholder = !factory ? '' : inherited === undefined ? t('Not set', 'مقرر نہیں') : showLimit(type, inherited, factory.currency);
       return <Fragment key={type}>
         <Field>{t(...limitName[type])}<input inputMode="decimal" aria-label={t(...limitName[type])} value={draft[type].amount} placeholder={placeholder} onChange={e => update(type, { amount: e.target.value })} /></Field>
         {moneyLimit(type) && <Field>{t('Currency', 'کرنسی')}<select aria-label={t('Currency', 'کرنسی')} value={draft[type].currency || factory?.currency || 'PKR'} onChange={e => update(type, { currency: e.target.value })}>{currencies.map(code => <option key={code} value={code}>{code}</option>)}</select></Field>}
@@ -190,36 +191,69 @@ function Member({ person, self, open, onToggle, onDone, canLimits, factory }: { 
     try { await saveLimitChanges(person.id, limitChanges(limits, savedLimits, factory?.currency ?? '', language)); setSavedLimits(limits); setNotice([`${person.name}'s approval limits are saved.`, `${person.name} کی منظوری کی حدیں محفوظ ہو گئیں۔`]); }
     catch (caught) { setError(errorMessage(caught)); } finally { setBusy(false); }
   }
-  const dirty = role !== person.role;
+  const nameDraft = name.trim();
+  const dirty = role !== person.role || nameDraft !== person.name;
   // Resolves true only when the change was saved, so a typed PIN is cleared only then.
   async function act(path: string, body: object, done: [string, string?] | null): Promise<boolean> {
     setBusy(true); setError(''); setNotice(null);
     try { await api(path, body); setNotice(done); await onDone(); return true; } catch (error) { setError(errorMessage(error)); return false; } finally { setBusy(false); }
   }
+  // One Save for name and role: the same two update requests as before (name, then role), sent only for what changed.
+  async function saveProfile() {
+    setBusy(true); setError(''); setNotice(null);
+    let nameSaved = false;
+    try {
+      if (nameDraft !== person.name) { await api('/erp/admin/users/update', { id: person.id, name: nameDraft }); nameSaved = true; }
+      if (role !== person.role) await api('/erp/admin/users/update', { id: person.id, role });
+      setNotice([`${nameDraft}'s name and access are saved.`, `${nameDraft} کا نام اور اختیارات محفوظ ہو گئے۔`]);
+    } catch (caught) {
+      // Name saved, role refused: say both, so nobody thinks nothing was saved. Saving again sends only the role.
+      setError(nameSaved
+        ? translate(language, `The name is saved. The role was not saved: ${errorMessage(caught)}`, `نام محفوظ ہو گیا۔ کردار محفوظ نہیں ہوا: ${errorMessage(caught, language)}`)
+        : errorMessage(caught));
+    }
+    try { await onDone(); } catch { /* The list refresh failing leaves the saved values; the next load shows them. */ }
+    finally { setBusy(false); }
+  }
+  const messages = <>
+    {error && <p className="live-error" role="alert">{t(error)}</p>}
+    {notice && <p className="live-success" role="status"><span>{t(...notice)}</span></p>}
+  </>;
   return <li className={`yf-member${open ? ' is-open' : ''}`}>
     <RowCard className="yf-member-card" title={`${person.name}${self ? ` · ${t('you', 'آپ')}` : ''}`} detail={person.role ? accessSummary(person.role, language) : t('Role not assigned', 'کردار مقرر نہیں')} leading={<Avatar name={person.name} />} onClick={onToggle} status={person.locked ? <StatusTag tone="bad" label={t('Locked', 'مقفل')} /> : person.needsPin ? <StatusTag tone="warn" label={t('Needs a new PIN', 'نئے پن کی ضرورت')} /> : person.status === 'deactivated' ? <StatusTag tone="neutral" label={t('Deactivated', 'غیر فعال')} /> : undefined} />
     <Sheet open={open} title={person.name} onClose={onToggle} className="yf-person-sheet">
-      <RolePicker value={role} onChange={setRole} disabled={busy} />
-      {dirty && <div className="live-actions"><button className="button primary" disabled={busy} onClick={() => void act('/erp/admin/users/update', { id: person.id, role }, [`${person.name}'s access is saved.`, `${person.name} کے اختیارات محفوظ ہو گئے۔`])}>{t('Save role', 'کردار محفوظ کریں')}</button></div>}
+      <form className="yf-sheet-section" aria-labelledby={`yf-profile-${person.id}`} onSubmit={event => { event.preventDefault(); if (dirty) void saveProfile(); }}>
+        <h3 id={`yf-profile-${person.id}`}>{t('Name and role', 'نام اور کردار')}</h3>
+        <Field>{t('Name', 'نام')}<input value={name} onChange={e => setName(e.target.value)} minLength={2} maxLength={40} required disabled={busy} /></Field>
+        <RolePicker value={role} onChange={setRole} disabled={busy} />
+        <div className="live-actions"><button className="button primary" disabled={busy || !dirty}>{t('Save changes', 'تبدیلیاں محفوظ کریں')}</button></div>
+      </form>
+      {!moreOpen && messages}
       <button className="button" type="button" onClick={() => setMoreOpen(true)}>{t('More actions', 'مزید کام')}</button>
     </Sheet>
     <Sheet open={moreOpen} title={t('More actions', 'مزید کام')} onClose={() => setMoreOpen(false)} className="yf-person-sheet">
-      {showLimits && (limitsReady
+      {showLimits && <section className="yf-sheet-section" aria-label={t('Approval limits', 'منظوری کی حدیں')}>{limitsReady
         ? <><LimitFields draft={limits} onChange={setLimits} factory={factory} disabled={busy} /><div className="live-actions"><button className="button primary" disabled={busy || !factory} onClick={() => void saveLimitsNow()}>{t('Save approval limits', 'منظوری کی حدیں محفوظ کریں')}</button></div></>
         : limitsError ? <p className="live-error" role="alert">{t(limitsError)}<button className="live-text-button" onClick={() => setLimitsAttempt(n => n + 1)}>{t('Retry', 'دوبارہ کوشش کریں')}</button></p>
-        : <p role="status" className="live-muted">{t('Loading approval limits…', 'منظوری کی حدیں لوڈ ہو رہی ہیں…')}</p>)}
-      <form className="yf-pin-reset" onSubmit={event => { event.preventDefault(); void act('/erp/admin/users/update', { id: person.id, name: name.trim() }, [`${name.trim()} is the name now.`, `نام اب ${name.trim()} ہے۔`]); }}>
-        <Field>{t('Name', 'نام')}<input value={name} onChange={e => setName(e.target.value)} minLength={2} maxLength={40} required /></Field>
-        <button className="button" disabled={busy || name.trim() === person.name}>{t('Save name', 'نام محفوظ کریں')}</button>
+        : <p role="status" className="live-muted">{t('Loading approval limits…', 'منظوری کی حدیں لوڈ ہو رہی ہیں…')}</p>}</section>}
+      <form className="yf-sheet-section" aria-labelledby={`yf-pin-${person.id}`} onSubmit={event => { event.preventDefault(); void act('/erp/admin/users/update', { id: person.id, pin }, [`New PIN set. ${self ? 'Sign in again with it.' : `Tell ${person.name} the new PIN.`}`, `نیا پن مقرر ہو گیا۔ ${self ? 'اس سے دوبارہ سائن اِن کریں۔' : `${person.name} کو نیا پن بتا دیں۔`}`]).then(saved => { if (saved) setPin(''); }); }}>
+        <h3 id={`yf-pin-${person.id}`}>{t('PIN', 'پن')}</h3>
+        <div className="yf-pin-reset">
+          <Field>{person.locked ? t('Locked after wrong PINs. Set a new PIN to unlock', 'غلط پن سے اکاؤنٹ مقفل ہے۔ کھولنے کے لیے نیا پن مقرر کریں') : t('Set a new PIN', 'نیا پن مقرر کریں')}<input type="password" dir="ltr" inputMode="numeric" pattern="[0-9]{4}" minLength={4} maxLength={4} autoComplete="new-password" value={pin} onChange={event => setPin(event.target.value.replace(/\D/g, ''))} required /></Field>
+          <button className="button" disabled={busy}><KeyRound size={18} aria-hidden="true" />{t('Set PIN', 'پن مقرر کریں')}</button>
+        </div>
       </form>
-      <form className="yf-pin-reset" onSubmit={event => { event.preventDefault(); void act('/erp/admin/users/update', { id: person.id, pin }, [`New PIN set. ${self ? 'Sign in again with it.' : `Tell ${person.name} the new PIN.`}`, `نیا پن مقرر ہو گیا۔ ${self ? 'اس سے دوبارہ سائن اِن کریں۔' : `${person.name} کو نیا پن بتا دیں۔`}`]).then(saved => { if (saved) setPin(''); }); }}>
-        <Field>{person.locked ? t('Locked after wrong PINs. Set a new PIN to unlock', 'غلط پن سے اکاؤنٹ مقفل ہے۔ کھولنے کے لیے نیا پن مقرر کریں') : t('Set a new PIN', 'نیا پن مقرر کریں')}<input type="password" dir="ltr" inputMode="numeric" pattern="[0-9]{4}" minLength={4} maxLength={4} autoComplete="new-password" value={pin} onChange={event => setPin(event.target.value.replace(/\D/g, ''))} required /></Field>
-        <button className="button" disabled={busy}><KeyRound size={18} aria-hidden="true" />{t('Set PIN', 'پن مقرر کریں')}</button>
-      </form>
-      {error && <p className="live-error" role="alert">{t(error)}</p>}
-      {notice && <p className="live-success" role="status"><span>{t(...notice)}</span></p>}
-      {!self && <button className="live-text-button yf-danger" disabled={busy} onClick={() => void act('/erp/admin/users/update', { id: person.id, active: person.status === 'deactivated' }, null)}>{person.status === 'deactivated' ? t('Reactivate', 'دوبارہ فعال کریں') : t('Deactivate', 'غیر فعال کریں')}</button>}
-      {!self && person.role !== 'admin' && <button className="yf-remove" disabled={busy} onClick={() => { if (window.confirm(t(`Remove ${person.name} from the team? They will be signed out and cannot sign in again.`, `${person.name} کو ٹیم سے ہٹائیں؟ وہ سائن آؤٹ ہو جائیں گے اور دوبارہ سائن اِن نہیں کر سکیں گے۔`))) void act('/erp/admin/users/remove', { userId: person.id }, null); }}><Trash2 size={16} aria-hidden="true" />{t('Remove', 'ہٹائیں')}</button>}
+      {moreOpen && messages}
+      {!self && <section className="yf-danger-zone" aria-labelledby={`yf-danger-${person.id}`}>
+        <h3 id={`yf-danger-${person.id}`}>{t('Danger zone', 'خطرناک کام')}</h3>
+        <p className="live-muted">{person.role === 'admin'
+          ? t('Deactivating stops this person signing in until reactivated. Admins cannot be removed.', 'غیر فعال کرنے سے یہ فرد دوبارہ فعال ہونے تک سائن اِن نہیں کر سکے گا۔ ایڈمن کو ہٹایا نہیں جا سکتا۔')
+          : t('Deactivating stops this person signing in until reactivated. Removing takes them off the team; an admin can restore them later.', 'غیر فعال کرنے سے یہ فرد دوبارہ فعال ہونے تک سائن اِن نہیں کر سکے گا۔ ہٹانے سے وہ ٹیم سے نکل جائیں گے؛ ایڈمن بعد میں بحال کر سکتا ہے۔')}</p>
+        <div className="yf-danger-actions">
+          <button type="button" className={person.status === 'deactivated' ? 'button' : 'yf-remove yf-deactivate'} disabled={busy} onClick={() => void act('/erp/admin/users/update', { id: person.id, active: person.status === 'deactivated' }, null)}>{person.status === 'deactivated' ? t('Reactivate', 'دوبارہ فعال کریں') : t('Deactivate', 'غیر فعال کریں')}</button>
+          {person.role !== 'admin' && <button type="button" className="yf-remove" disabled={busy} onClick={() => { if (window.confirm(t(`Remove ${person.name} from the team? They will be signed out and cannot sign in unless an admin restores them.`, `${person.name} کو ٹیم سے ہٹائیں؟ وہ سائن آؤٹ ہو جائیں گے اور جب تک ایڈمن بحال نہ کرے سائن اِن نہیں کر سکیں گے۔`))) void act('/erp/admin/users/remove', { userId: person.id }, null); }}><Trash2 size={16} aria-hidden="true" />{t('Remove', 'ہٹائیں')}</button>}
+        </div>
+      </section>}
     </Sheet>
   </li>;
 }

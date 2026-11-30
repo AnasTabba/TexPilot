@@ -2,9 +2,17 @@
  * counts may combine, money never does. The period arguments follow server/stock.mjs's validation. */
 import { all, one, fail, json, integer, viewer } from './erp-utils.mjs';
 import { supplierPerformance } from './procurement.mjs';
+import { settingsOf } from './governance.mjs';
 
-const period = params => {
-  const from = Number(params.get('from')), to = Number(params.get('to'));
+export const reportingPeriod = (params, now = Date.now()) => {
+  // Missing bounds mean all records through now, never an accidental [0, 0] epoch window.
+  const bound = (name, fallback) => {
+    const value = params.get(name);
+    if (value === null) return fallback;
+    if (!value.trim()) fail(422, 'Choose a valid reporting period.');
+    return Number(value);
+  };
+  const from = bound('from', 0), to = bound('to', now);
   integer(from, 'From', 0, 8_640_000_000_000_000); integer(to, 'To', 0, 8_640_000_000_000_000);
   if (to < from) fail(422, 'The period must end after it starts.');
   return [from, to];
@@ -27,35 +35,56 @@ const OWED = 'total_minor - credited_minor - paid_minor > 0';
 const PAID = 'total_minor - credited_minor - paid_minor <= 0';
 const DISPATCH_STATUSES = ['pending_approval', 'approved', 'on_hold', 'dispatched', 'delivered'];
 
-/** The sales funnel the sales manager and the admin both read. */
-export async function salesBlock(db, workspaceId, [from, to], now) {
-  const byPeriod = await all(db, `SELECT ${KARACHI_MONTH} AS period, currency, SUM(${NET}) AS totalMinor FROM invoice_balances
-    WHERE workspace_id=? AND issued_at BETWEEN ? AND ? GROUP BY period, currency ORDER BY period, currency`, workspaceId, from, to);
-  const byBuyer = await all(db, `SELECT b.name AS buyer, v.currency, SUM(${NET}) AS totalMinor FROM invoice_balances v
-    JOIN buyers b ON b.id=v.buyer_id WHERE v.workspace_id=? AND v.issued_at BETWEEN ? AND ? GROUP BY v.buyer_id, v.currency ORDER BY b.name, v.currency`, workspaceId, from, to);
-  // One row per distinct invoice-product pair: repeated lines of one product count the invoice once; a multi-product invoice attributes the same net under each named product.
-  const byProductRows = await all(db, `SELECT p.name AS product, v.currency, SUM(${NET}) AS totalMinor FROM (SELECT DISTINCT sales_order_id, product_id FROM sales_order_lines) l
-    JOIN sales_orders o ON o.id=l.sales_order_id JOIN invoice_balances v ON v.sales_order_id=o.id LEFT JOIN products p ON p.id=l.product_id
-    WHERE v.workspace_id=? AND v.issued_at BETWEEN ? AND ? GROUP BY p.name, v.currency ORDER BY p.name IS NULL, p.name, v.currency`, workspaceId, from, to);
-  const settled = await one(db, `SELECT COALESCE(SUM(${PAID}),0) AS paid, COALESCE(SUM(${OWED} AND ${OVERDUE}),0) AS overdue,
-    COALESCE(SUM(${OWED} AND NOT (${OVERDUE}) AND paid_minor>0),0) AS partial, COUNT(*) AS total
-    FROM invoice_balances WHERE workspace_id=? AND issued_at BETWEEN ? AND ?`, now, now, workspaceId, from, to);
-  const paymentStatus = { unpaid: settled.total - settled.paid - settled.overdue - settled.partial, partially_paid: settled.partial, paid: settled.paid, overdue: settled.overdue };
-  return { byPeriod, byBuyer, byProduct: byProductRows.map(row => ({ ...row, product: row.product ?? null })), paymentStatus, overdueByCurrency: await owedPastDue(db, workspaceId, [from, to], now) };
+/** All Home/Analytics money comes from the live invoice ledger, net of credits and payment reversals.
+ * The issue date selects invoices; their balances are current, not an historical as-of reconstruction. */
+export async function invoiceMetrics(db, workspaceId, range, now) {
+  return all(db, `SELECT currency, COUNT(*) AS invoiceCount, SUM(${NET}) AS invoicedMinor,
+    SUM(paid_minor) AS collectedMinor,
+    SUM(MAX(0, ${NET} - paid_minor)) AS outstandingMinor,
+    SUM(CASE WHEN ${OWED} AND ${OVERDUE} THEN ${NET} - paid_minor ELSE 0 END) AS overdueMinor
+    FROM invoice_balances WHERE workspace_id=? AND issued_at BETWEEN ? AND ? GROUP BY currency ORDER BY currency`, now, workspaceId, ...range);
 }
 
-/** A past-due balance exists only while money is still owed; every currency that owes gets its own row. */
-async function owedPastDue(db, workspaceId, [from, to], now) {
-  return all(db, `SELECT currency, SUM(${NET} - paid_minor) AS overdueMinor FROM invoice_balances
-    WHERE workspace_id=? AND issued_at BETWEEN ? AND ? AND ${OWED} AND ${OVERDUE} GROUP BY currency`, workspaceId, from, to, now);
+/** An order is a PO row, at any lifecycle status. Cancelled values stay out of spend, as before. */
+export async function purchaseOrderMetrics(db, workspaceId, range) {
+  const byStatus = await all(db, `SELECT status, COUNT(*) AS count FROM supplier_purchase_orders
+    WHERE workspace_id=? AND created_at BETWEEN ? AND ? GROUP BY status ORDER BY status`, workspaceId, ...range);
+  const totalsByCurrency = await all(db, `SELECT json_extract(terms_snapshot,'$.currency') AS currency, SUM(total_minor) AS poTotalMinor
+    FROM supplier_purchase_orders WHERE workspace_id=? AND status!='cancelled' AND created_at BETWEEN ? AND ? GROUP BY currency ORDER BY currency`, workspaceId, ...range);
+  return { total: byStatus.reduce((sum, row) => sum + row.count, 0), byStatus, totalsByCurrency };
+}
+
+/** Actions retain the existing definition: staff audit events, not stock quantities or duplicated movement rows. */
+export async function peopleMetrics(db, workspaceId, range) {
+  return all(db, `SELECT u.name, u.portal_role AS role, (SELECT COUNT(*) FROM erp_audit_events e WHERE e.actor_id=u.id
+    AND e.workspace_id=u.workspace_id AND e.actor_type='staff' AND e.created_at BETWEEN ? AND ?) AS actions
+    FROM users u WHERE u.workspace_id=? AND u.portal_role IS NOT NULL AND u.removed_at IS NULL ORDER BY actions DESC, u.name`, ...range, workspaceId);
+}
+
+/** The sales funnel the sales manager and the admin both read. */
+export async function salesBlock(db, workspaceId, [from, to], now) {
+  // One row per distinct invoice-product pair: repeated lines of one product count the invoice once; a multi-product invoice attributes the same net under each named product.
+  const [totalsByCurrency, byPeriod, byBuyer, byProductRows, settled] = await Promise.all([
+    invoiceMetrics(db, workspaceId, [from, to], now),
+    all(db, `SELECT ${KARACHI_MONTH} AS period, currency, SUM(${NET}) AS totalMinor FROM invoice_balances
+      WHERE workspace_id=? AND issued_at BETWEEN ? AND ? GROUP BY period, currency ORDER BY period, currency`, workspaceId, from, to),
+    all(db, `SELECT b.name AS buyer, v.currency, SUM(${NET}) AS totalMinor FROM invoice_balances v
+      JOIN buyers b ON b.id=v.buyer_id WHERE v.workspace_id=? AND v.issued_at BETWEEN ? AND ? GROUP BY v.buyer_id, v.currency ORDER BY b.name, v.currency`, workspaceId, from, to),
+    all(db, `SELECT p.name AS product, v.currency, SUM(${NET}) AS totalMinor FROM (SELECT DISTINCT sales_order_id, product_id FROM sales_order_lines) l
+      JOIN sales_orders o ON o.id=l.sales_order_id JOIN invoice_balances v ON v.sales_order_id=o.id LEFT JOIN products p ON p.id=l.product_id
+      WHERE v.workspace_id=? AND v.issued_at BETWEEN ? AND ? GROUP BY p.name, v.currency ORDER BY p.name IS NULL, p.name, v.currency`, workspaceId, from, to),
+    one(db, `SELECT COALESCE(SUM(${PAID}),0) AS paid, COALESCE(SUM(${OWED} AND ${OVERDUE}),0) AS overdue,
+      COALESCE(SUM(${OWED} AND NOT (${OVERDUE}) AND paid_minor>0),0) AS partial, COUNT(*) AS total
+      FROM invoice_balances WHERE workspace_id=? AND issued_at BETWEEN ? AND ?`, now, now, workspaceId, from, to),
+  ]);
+  const paymentStatus = { unpaid: settled.total - settled.paid - settled.overdue - settled.partial, partially_paid: settled.partial, paid: settled.paid, overdue: settled.overdue };
+  return { byPeriod, byBuyer, byProduct: byProductRows.map(row => ({ ...row, product: row.product ?? null })), paymentStatus, totalsByCurrency,
+    overdueByCurrency: totalsByCurrency.filter(row => row.overdueMinor > 0).map(({ currency, overdueMinor }) => ({ currency, overdueMinor })) };
 }
 
 /** Outstanding money per currency, with the overdue share of the same currency merged in (zero when none is past due). */
-async function paymentsBlock(db, workspaceId, range, now) {
-  const outstanding = await all(db, `SELECT currency, SUM(${NET} - paid_minor) AS outstandingMinor FROM invoice_balances
-    WHERE workspace_id=? AND issued_at BETWEEN ? AND ? AND ${OWED} GROUP BY currency ORDER BY currency`, workspaceId, ...range);
-  const overdue = new Map((await owedPastDue(db, workspaceId, range, now)).map(row => [row.currency, row.overdueMinor]));
-  return { byCurrency: outstanding.map(row => ({ currency: row.currency, outstandingMinor: row.outstandingMinor, overdueMinor: overdue.get(row.currency) ?? 0 })) };
+function paymentsBlock(totals) {
+  return { byCurrency: totals.filter(row => row.outstandingMinor > 0).map(({ currency, outstandingMinor, overdueMinor }) => ({ currency, outstandingMinor, overdueMinor })) };
 }
 
 const rfqStatusCounts = async (db, workspaceId, [from, to], now) => {
@@ -98,8 +127,13 @@ const dispatchBlock = async (db, workspaceId, range) => {
 
 export async function analyticsApi(request, env, member, path) {
   if (request.method !== 'GET') fail(405, 'Method not allowed.');
-  const db = env.DB, workspaceId = member.workspace_id, range = period(new URL(request.url).searchParams), now = Date.now();
-  if (path === '/api/erp/analytics/sales') { viewer(member, 'sales_manager'); return json(await salesBlock(db, workspaceId, range, now)); }
+  const db = env.DB, workspaceId = member.workspace_id, now = Date.now(), range = reportingPeriod(new URL(request.url).searchParams, now);
+  const period = { from: range[0], to: range[1], allTime: range[0] === 0, timeZone: 'Asia/Karachi', balanceBasis: 'current_balance_of_invoices_issued_in_period' };
+  if (path === '/api/erp/analytics/summary') {
+    viewer(member, 'sales_manager');
+    return json({ period, currency: (await settingsOf(db, workspaceId)).currency, byCurrency: await invoiceMetrics(db, workspaceId, range, now) });
+  }
+  if (path === '/api/erp/analytics/sales') { viewer(member, 'sales_manager'); return json({ period, ...await salesBlock(db, workspaceId, range, now) }); }
   if (path === '/api/erp/analytics/purchase') {
     viewer(member, 'purchase_manager');
     const statusCounts = await rfqStatusCounts(db, workspaceId, range, now);
@@ -108,27 +142,30 @@ export async function analyticsApi(request, env, member, path) {
     const suppliers = (await all(db, `SELECT id, name FROM suppliers WHERE workspace_id=?
       AND status IN ('pending','approved','rejected','suspended') ORDER BY name COLLATE NOCASE LIMIT 500`, workspaceId));
     const rfqs = Object.values(statusCounts).reduce((sum, count) => sum + count, 0) - statusCounts.draft - statusCounts.cancelled;
-    return json({ suppliers: await Promise.all(suppliers.map(async supplier => ({ ...supplier, ...await supplierPerformance(db, supplier.id) }))),
+    return json({ period, orders: await purchaseOrderMetrics(db, workspaceId, range),
+      suppliers: await Promise.all(suppliers.map(async supplier => ({ ...supplier, ...await supplierPerformance(db, supplier.id) }))),
       bidding: { rfqs, bids,
         averageBidsPerRfq: rfqs ? Math.round(bids / rfqs * 100) / 100 : null,
         awarded: statusCounts.awarded, cancelled: statusCounts.cancelled } });
   }
   if (path === '/api/erp/analytics/admin') {
     viewer(member);
-    const statusCounts = await rfqStatusCounts(db, workspaceId, range, now);
+    const [statusCounts, orders, sales, quality, inventory, dispatch, users, settings] = await Promise.all([
+      rfqStatusCounts(db, workspaceId, range, now), purchaseOrderMetrics(db, workspaceId, range), salesBlock(db, workspaceId, range, now),
+      qualityBlock(db, workspaceId, range), inventoryBlock(db, workspaceId, range), dispatchBlock(db, workspaceId, range),
+      peopleMetrics(db, workspaceId, range), settingsOf(db, workspaceId),
+    ]);
     return json({
-      purchasing: { rfqs: statusCounts, awards: statusCounts.awarded,
+      period, currency: settings.currency,
+      purchasing: { rfqs: statusCounts, awards: statusCounts.awarded, orders: orders.total, orderStatuses: orders.byStatus,
         // PO money groups by the frozen terms currency, never the currently configured factory currency.
-        totalsByCurrency: await all(db, `SELECT json_extract(terms_snapshot,'$.currency') AS currency, SUM(total_minor) AS poTotalMinor
-          FROM supplier_purchase_orders WHERE workspace_id=? AND status!='cancelled' AND created_at BETWEEN ? AND ? GROUP BY currency ORDER BY currency`, workspaceId, ...range) },
-      quality: await qualityBlock(db, workspaceId, range),
-      inventory: await inventoryBlock(db, workspaceId, range),
-      sales: await salesBlock(db, workspaceId, range, now),
-      payments: await paymentsBlock(db, workspaceId, range, now),
-      dispatch: await dispatchBlock(db, workspaceId, range),
-      users: await all(db, `SELECT u.name, u.portal_role AS role, (SELECT COUNT(*) FROM erp_audit_events e WHERE e.actor_id=u.id
-        AND e.actor_type='staff' AND e.created_at BETWEEN ? AND ?) AS actions FROM users u WHERE u.workspace_id=? AND u.portal_role IS NOT NULL AND u.removed_at IS NULL
-        ORDER BY actions DESC, u.name`, ...range, workspaceId),
+        totalsByCurrency: orders.totalsByCurrency },
+      quality,
+      inventory,
+      sales,
+      payments: paymentsBlock(sales.totalsByCurrency),
+      dispatch,
+      users,
     });
   }
   fail(404, 'Analytics route not found.');

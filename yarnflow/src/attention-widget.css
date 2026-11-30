@@ -37,3 +37,5 @@
 .yf-lot-line { display: flex; align-items: center; gap: 8px; }
 .yf-lot-line > .live-lot-row { flex: 1 1 auto; min-width: 0; }
 .yf-to-production { flex: none; min-height: 48px; }
+/* A row a notification linked to takes focus; the ring shows where it is. */
+.att-row:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: var(--r-control); }

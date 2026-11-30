@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { CheckCheck, CheckCircle2, Factory, LoaderCircle, TriangleAlert } from 'lucide-react';
-import { Field, errorMessage } from './forms';
+import { Field, FormProblems, ProblemList, errorMessage } from './forms';
 import { ActionBar, KeyFacts, NumberWithUnit } from './ui';
 import { useLanguage } from './i18n';
 import { ReasonField, portal } from './PortalCommon';
 import { gramsFromKg } from './inventory-client';
+import { productionProblems, textProblem } from './stock-validation';
 import './inspect-arrival.css';
 import './attention-widget.css';
 
@@ -24,6 +25,10 @@ export default function ToProduction({ lotId, batch, productName, rawGrams, mode
   const finishing = mode === 'finish';
   const [kg, setKg] = useState(kgText(rawGrams)), [note, setNote] = useState(''), [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [reviewing, setReviewing] = useState(false);
+  // Every problem at once, with the server's own rules (stock-validation.ts); shown after the first blocked attempt and kept up to date.
+  const [checked, setChecked] = useState(false), [attempt, setAttempt] = useState(0);
+  const problems = productionProblems({ kg, availableGrams: rawGrams, finishing, note, isAdmin, reason });
+  const review = () => { if (problems.length) { setChecked(true); setReviewing(false); setAttempt(value => value + 1); return; } setReviewing(true); setError(''); };
   useEffect(() => { const d = dialog.current; if (d && !d.open) d.showModal(); }, []);
   // Any change to the values makes a new request id, so an edited request is never mistaken for the old one.
   const edit = (change: () => void) => { id.current = crypto.randomUUID(); change(); };
@@ -33,6 +38,7 @@ export default function ToProduction({ lotId, batch, productName, rawGrams, mode
   async function submit(event: FormEvent) {
     event.preventDefault(); if (busy) return;
     const why = reason.trim(), text = note.trim();
+    if (problems.length) { setChecked(true); setReviewing(false); setAttempt(value => value + 1); return; }
     let grams: number;
     try { grams = gramsFromKg(kg); } catch (caught) { setError(errorMessage(caught, language)); return; }
     if (grams > rawGrams) { setError(finishing
@@ -57,17 +63,18 @@ export default function ToProduction({ lotId, batch, productName, rawGrams, mode
         {finishing && <p>{t('Move finished yarn out of work in progress.', 'تیار دھاگہ زیرِ کار اسٹاک سے نکال کر تیار اسٹاک میں ڈالیں۔')}</p>}
         <p>{productName} · {t('Batch', 'بیچ')} {batch}</p>
         <p>{finishing ? t('Work in progress available:', 'دستیاب زیرِ کار اسٹاک:') : t('Raw stock available:', 'دستیاب خام اسٹاک:')} <strong>{kgText(rawGrams)} kg</strong></p></header>
-      <fieldset disabled={busy} className="inspect-arrival-fields" hidden={reviewing}>
-        <NumberWithUnit label={finishing ? t('Finished yarn', 'تیار دھاگہ') : t('Raw stock to send', 'بھیجا جانے والا خام اسٹاک')} unit="kg" value={kg} onChange={value => edit(() => setKg(value))} min={0.001} max={rawGrams / 1000} step={0.001} required />
+      <fieldset disabled={busy} className="inspect-arrival-fields" hidden={reviewing}><FormProblems.Provider value={checked ? problems : []}>
+        <NumberWithUnit label={finishing ? t('Finished yarn', 'تیار دھاگہ') : t('Raw stock to send', 'بھیجا جانے والا خام اسٹاک')} unit="kg" name="kg" value={kg} onChange={value => edit(() => setKg(value))} min={0.001} max={rawGrams / 1000} step={0.001} required />
         <div className="live-segments" role="group" aria-label={t('Quick amounts', 'فوری مقدار')}>
           {shares.map(([label, share]) => <button key={label} type="button" aria-pressed={kg === quick(share)} onClick={() => edit(() => setKg(quick(share)))}>{label}</button>)}
         </div>
-        <Field>{t('Note (optional)', 'نوٹ (اختیاری)')}<textarea rows={2} maxLength={1000} value={note} onChange={e => edit(() => setNote(e.target.value))} /></Field>
+        <Field>{t('Note (optional)', 'نوٹ (اختیاری)')}<textarea name="note" rows={2} maxLength={1000} value={note} onChange={e => edit(() => setNote(e.target.value))} /></Field>
         {isAdmin && <ReasonField label={t('Reason for this admin action', 'ایڈمن کارروائی کی وجہ')} value={reason} onChange={value => edit(() => setReason(value))} />}
-      </fieldset>
+      </FormProblems.Provider></fieldset>
       {reviewing && <section className="live-review" aria-label={t('Entry summary', 'اندراج کا خلاصہ')}><h3>{t('Check before sending', 'بھیجنے سے پہلے جانچیں')}</h3><KeyFacts items={[{label:t('Material and batch', 'میٹیریل اور بیچ'),value:`${productName} · ${batch}`},{label:t('Amount', 'مقدار'),value:`${kg} kg`},{label:t('Note', 'نوٹ'),value:note || t('None', 'کوئی نہیں')}]}/></section>}
+      {checked && !reviewing && <ProblemList problems={problems} attempt={attempt} />}
       {error && <p className="live-error" role="alert"><TriangleAlert size={20} aria-hidden="true" />{error}</p>}
-      <ActionBar primary={{label:busy?t('Sending…','بھیجا جا رہا ہے…'):reviewing?finishing?t('Mark finished','تیار نشان زد کریں'):t('Send to production','پیداوار کے لیے بھیجیں'):t('Review amount','مقدار کا جائزہ لیں'),icon:busy?<LoaderCircle className="live-spinning" size={20} aria-hidden="true"/>:reviewing?finishing?<CheckCircle2 size={20} aria-hidden="true"/>:<Factory size={20} aria-hidden="true"/>:<CheckCheck size={20} aria-hidden="true"/>,onClick:reviewing?()=>{}:()=>{setReviewing(true);setError('');},type:reviewing?'submit':'button',disabled:busy}} secondary={reviewing?{label:t('Edit amount','مقدار بدلیں'),onClick:()=>setReviewing(false),disabled:busy}:{label:t('Cancel','منسوخ کریں'),onClick:()=>dialog.current?.close(),disabled:busy}} />
+      <ActionBar primary={{label:busy?t('Sending…','بھیجا جا رہا ہے…'):reviewing?finishing?t('Mark finished','تیار نشان زد کریں'):t('Send to production','پیداوار کے لیے بھیجیں'):t('Review amount','مقدار کا جائزہ لیں'),icon:busy?<LoaderCircle className="live-spinning" size={20} aria-hidden="true"/>:reviewing?finishing?<CheckCircle2 size={20} aria-hidden="true"/>:<Factory size={20} aria-hidden="true"/>:<CheckCheck size={20} aria-hidden="true"/>,onClick:reviewing?()=>{}:review,type:reviewing?'submit':'button',disabled:busy}} secondary={reviewing?{label:t('Edit amount','مقدار بدلیں'),onClick:()=>setReviewing(false),disabled:busy}:{label:t('Cancel','منسوخ کریں'),onClick:()=>dialog.current?.close(),disabled:busy}} />
     </form>
   </dialog>;
 }
@@ -78,11 +85,13 @@ export interface ReverseControlProps {
   confirm: string; // the save button, already translated
   isAdmin: boolean; // an admin also gives the intervention reason
   minLength?: number; // the server minimum: 3 for reversals, 5 for stock adjustments
+  /** When the admin's reason is also sent as `interventionReason`, the server checks it as one (5–1000 characters). Opt in per route after checking the server handler. */
+  adminIntervention?: boolean;
   run: (request: { id: string; reason: string; interventionReason?: string }) => Promise<void>; // throws on failure
 }
 
 /** A secondary button that opens an inline form: the reason is required and the effect is shown first. The request id changes whenever the reason changes, and stays the same when a failed save is retried, so one reversal is never applied twice. */
-export function ReverseControl({ label, impact, confirm, isAdmin, minLength = 3, run }: ReverseControlProps) {
+export function ReverseControl({ label, impact, confirm, isAdmin, minLength = 3, adminIntervention = false, run }: ReverseControlProps) {
   const { t, language } = useLanguage();
   const [open, setOpen] = useState(false), [why, setWhy] = useState(''), [busy, setBusy] = useState(false), [error, setError] = useState('');
   const id = useRef(crypto.randomUUID());
@@ -91,6 +100,8 @@ export function ReverseControl({ label, impact, confirm, isAdmin, minLength = 3,
     event.preventDefault(); if (busy) return;
     const reason = why.trim();
     if (reason.length < minLength || reason.length > 500) { setError(t(`Give a reason of ${minLength} to 500 characters.`, `${minLength} سے 500 حروف کی وجہ لکھیں۔`)); return; }
+    const asIntervention = isAdmin && adminIntervention ? textProblem(why, ['The reason', 'وجہ'], 5, 1000, 'multiline') : null;
+    if (asIntervention) { setError(t('An admin reversal needs a reason of at least 5 characters.', 'ایڈمن کو الٹنے کے لیے کم از کم 5 حروف کی وجہ لکھنی ہوگی۔')); return; }
     setBusy(true); setError('');
     try { await run({ id: id.current, reason, ...(isAdmin ? { interventionReason: reason } : {}) }); close(); }
     catch (caught) { setError(errorMessage(caught, language)); }

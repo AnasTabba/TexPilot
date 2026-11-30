@@ -118,7 +118,7 @@ test('admin analytics cover every module and user activity', async () => {
     VALUES(?,?,?,?,1000,1000,'pending_approval',?,?,?)`).run(UUID(), f.workspaceId, sale.order.id, finishedLotId, 'test', Date.now(), Date.now());
   const admin = await bill(f, `/erp/analytics/admin?from=${from}&to=${to}`, 'Anas');
   assert.equal(admin.status, 200, admin.text);
-  assert.deepEqual(Object.keys(admin.data).sort(), ['dispatch', 'inventory', 'payments', 'purchasing', 'quality', 'sales', 'users']);
+  assert.deepEqual(Object.keys(admin.data).sort(), ['currency', 'dispatch', 'inventory', 'payments', 'period', 'purchasing', 'quality', 'sales', 'users']);
   assert.deepEqual(admin.data.dispatch, { pending_approval: 1, approved: 0, on_hold: 0, dispatched: 0, delivered: 0 });
   assert.deepEqual(admin.data.purchasing.rfqs, { draft: 0, open: 0, closed: 0, awarded: 2, cancelled: 0 });
   assert.equal(admin.data.purchasing.awards, 2);
@@ -131,7 +131,9 @@ test('admin analytics cover every module and user activity', async () => {
   for (const stage of ['raw', 'cops', 'wip', 'finished']) assert.equal(admin.data.inventory[`${stage}Grams`], balances.find(row => row.stage === stage)?.grams ?? 0);
   assert.deepEqual(admin.data.payments.byCurrency, [{ currency: 'PKR', outstandingMinor: 14750000, overdueMinor: 0 }]);
   const salesOnly = await bill(f, `/erp/analytics/sales?from=${from}&to=${to}`, 'Sana');
-  assert.deepEqual(admin.data.sales, salesOnly.data, "the admin sales block is the sales endpoint's own function");
+  const { period: salesPeriod, ...salesData } = salesOnly.data;
+  assert.deepEqual(admin.data.period, salesPeriod);
+  assert.deepEqual(admin.data.sales, salesData, "the admin sales block is the sales endpoint's own function");
   const expected = f.sql.prepare(`SELECT u.name, u.portal_role AS role, (SELECT COUNT(*) FROM erp_audit_events e WHERE e.actor_id=u.id AND e.actor_type='staff' AND e.created_at BETWEEN ? AND ?) AS actions
     FROM users u WHERE u.workspace_id=? AND u.portal_role IS NOT NULL ORDER BY actions DESC, u.name`).all(from, to, f.workspaceId);
   assert.deepEqual(admin.data.users, expected.map(row => ({ ...row })), 'user activity counts audit rows per actor in range, roles included');

@@ -3,7 +3,7 @@ import { useLanguage } from './i18n';
 import { RANGES, type Range } from './range-buckets';
 import './range-select.css';
 
-export { RANGES, buckets, bucketIndex, type Range, type Bucket } from './range-buckets';
+export { RANGES, buckets, bucketIndex, reportingWindow, type Range, type Bucket } from './range-buckets';
 
 const isRange = (value: string | null): value is Range => RANGES.some(r => r.value === value);
 

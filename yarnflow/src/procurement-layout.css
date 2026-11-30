@@ -1,0 +1,35 @@
+/* Procurement sheet and forms (T4, B5/U12/U3).
+   Below 1200 px the list and the detail sheet no longer fit side by side: the list column collapsed to a
+   few characters and the date fields to "0". There the sheet becomes a full-width sheet over the page,
+   as it already is on phones; the content inside it keeps a readable measure. */
+
+/* Fields inside the sheet pair up only when each one gets at least 15rem, otherwise they stack. */
+.erp-workspace.pb .pb-sheet .live-fields { grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 16px; }
+.erp-workspace.pb .pb-sheet .live-fields .live-field:first-child { grid-column: auto; }
+.erp-workspace.pb .pb-sheet input[type="datetime-local"], .erp-workspace.pb .pb-sheet input[type="date"] { min-inline-size: min(100%, 15rem); }
+.erp-workspace.pb .pb-sheet .live-form { max-width: none; padding: 0; background: none; }
+
+@media (max-width: 1199px) {
+ .erp-workspace.pb .pb-layout.has-sheet { grid-template-columns: minmax(0, 1fr); }
+ .erp-workspace.pb .pb-sheet { position: fixed; inset: 0; z-index: 40; max-height: none; border: 0; border-radius: 0; animation: none; }
+ /* .live-content isolates, which would trap the full-screen sheet under the sticky top bar. */
+ .live-content:has(.pb-sheet) { isolation: auto; }
+ .erp-workspace.pb .pb-sheet-head, .erp-workspace.pb .pb-sheet-body { padding-inline: max(20px, calc((100% - 760px) / 2)); }
+ .erp-workspace.pb .pb-sheet-head { padding-block-start: calc(env(safe-area-inset-top, 0px) + 14px); }
+}
+
+/* One field: label above, hint and error under the control. */
+.pb-field { display: grid; gap: 6px; min-inline-size: 0; }
+.pb-field > label { color: var(--ink); font: 600 14px/1.4 var(--font); }
+.pb-field-hint { color: var(--ink-3); font-size: 14px; line-height: 1.4; }
+.pb-field-error { display: flex; align-items: flex-start; gap: 6px; color: var(--bad); font-size: 14px; font-weight: 600; line-height: 1.4; }
+.pb-field-error svg { flex: none; margin-block-start: 1px; }
+
+.pb-rfq-form fieldset { display: grid; gap: 18px; min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+.pb-form-summary { margin-block: 0 20px; padding: 16px; border: 1px solid var(--bad); border-radius: var(--r-row); background: var(--bad-bg); color: var(--bad); }
+.pb-form-summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.pb-form-summary > p { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 600; }
+.pb-form-summary ul { display: grid; gap: 2px; margin: 8px 0 0; padding-inline-start: 28px; }
+.pb-form-summary li { line-height: 1.4; }
+.pb-form-summary .live-text-button { min-height: 44px; color: inherit; text-decoration-color: currentColor; }
+.pb-draft-note { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0 0 16px; color: var(--ink-2); font-size: 14px; }

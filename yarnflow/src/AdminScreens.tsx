@@ -1,13 +1,14 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
-import { ArrowLeft, Check, ChevronDown, ChevronRight, ClipboardCheck, FileText, History, RotateCw, Save, X } from 'lucide-react';
-import { AnalyticsSection, BarList, KpiStrip, StackedBar, firstCurrency, type BarRow, type Kpi, type Segment, type Tone } from './AnalyticsKit';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { ArrowLeft, ArrowRight, BarChart3, Check, ChevronDown, ChevronRight, ClipboardCheck, Cog, FileText, Filter as FilterIcon, History, RotateCw, Save, UsersRound, X } from 'lucide-react';
+import { AdminAnalytics } from './AnalyticsKit';
 import { Field, errorMessage } from './forms';
-import { useLanguage, type Language } from './i18n';
-import { inventoryRequest as api, roleLabel, type Member, type Role, type WorkspaceState } from './inventory-client';
-import { InterventionField, NextStep, ReasonField, SectionTabs, StatusTag, kg, money, portal } from './PortalCommon';
+import { useLanguage } from './i18n';
+import { inventoryRequest as api, type Member, type WorkspaceState } from './inventory-client';
+import { InterventionField, ReasonField, SectionTabs, StatusTag, kg, money, portal } from './PortalCommon';
 import { Correction } from './CorrectionForm';
 import { when } from './WorkspaceDashboard';
 import { ActionBar, EmptyState, KeyFacts, RowCard, Sheet, Step, Steps, Tabs } from './ui';
+import { AUDIT_KINDS, NO_AUDIT_FILTER, auditDestination, auditFilterFromHash, auditFilterToHash, auditQueries, mergeAuditPages, auditReason, auditSentence, isSystemActor, type AuditEvent, type AuditFilter, type AuditPage } from './audit-text';
 import './admin-screens.css';
 import './approvals-ui.css';
 import './sales-screens.css';
@@ -30,24 +31,13 @@ const groups = [{ id: 'purchase', en: 'Purchase awards', ur: 'خریداری ا�
 const words: Record<string, [string, string]> = { purchase_award: ['Purchase award', 'خریداری ایوارڈ'], po_change: ['PO change', 'پی او تبدیلی'], inventory_adjustment: ['Inventory adjustment', 'اسٹاک کی تبدیلی'], claim: ['Claim', 'دعویٰ'], dispatch_stock_issue: ['Dispatch stock issue', 'ڈسپیچ اسٹاک مسئلہ'], escalation: ['Escalation', 'اضافہ شدہ معاملہ'] };
 const named = (type: string): [string, string] => words[type] || [type, type];
 const outcomes: [string, string, string][] = [['return', 'Return', 'واپسی'], ['replacement', 'Replacement', 'تبدیلی'], ['claim', 'Claim', 'دعویٰ']];
-const auditRoutes: Record<string, string> = { approval: 'approvals', claim: 'claims', supervisor_report: 'reports', user: 'team', threshold: 'thresholds', setting: 'settings' };
-const auditRoute = (event: any): [string, string | undefined] => [auditRoutes[event.object_type] || 'notifications', event.record_id || undefined];
 const amountOf = (row: any, value: number, currency: string) => (row.unit === 'minor' ? money(value, row.currency || currency) : kg(value));
 const dateOnly = (value: number) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Karachi', dateStyle: 'medium' }).format(value);
 const factRows = (value: unknown): [string, unknown][] =>
   value && typeof value === 'object' && !Array.isArray(value) ? Object.entries(value) : [];
 
-type Filter = { objectType: string; action: string; actor: string; from: string; to: string };
-function auditQuery(filter: Filter, before?: string) {
-  const query = new URLSearchParams();
-  if (filter.objectType) query.set('objectType', filter.objectType);
-  if (filter.action) query.set('action', filter.action);
-  if (filter.actor) query.set('actor', filter.actor);
-  if (filter.from) query.set('from', String(new Date(filter.from).getTime()));
-  if (filter.to) query.set('to', String(new Date(filter.to).getTime() + 86399999));
-  if (before) query.set('before', before);
-  return query.toString();
-}
+// The audit log filtered to one record: the place every record without its own admin screen opens.
+const recordHistory = (recordId: string) => auditFilterToHash({ ...NO_AUDIT_FILTER, record: recordId });
 
 function useLoad<T>(path: string) {
   const [value, setValue] = useState<T | null>(null);
@@ -83,36 +73,59 @@ export default function AdminScreens({ member, section, tab, id, navigate }: Pro
   const activeTab = tab === 'audit' ? 'audit' : 'monitor';
   return <div className="yf-admin">
     {['approvals', 'claims', 'thresholds'].includes(section) && settings.error && <RetryError error={settings.error} reload={settings.reload} />}
-    {section === 'approvals' && <Approvals member={member} currency={currency} />}
+    {section === 'approvals' && <Approvals member={member} currency={currency} id={id} />}
     {section === 'thresholds' && <section className="yf-factory-limits"><h2>{t('Factory default limits', 'فیکٹری کی بنیادی حدیں')}</h2><p className="live-muted">{t('Used for anyone who has no approval limit of their own. Set a supervisor’s own limits by opening them above.', 'ان سب کے لیے جن کی اپنی منظوری کی حد نہیں۔ کسی سپروائزر کی اپنی حدیں اوپر ان کو کھول کر مقرر کریں۔')}</p><Thresholds currency={currency} /></section>}
     {section === 'claims' && <Claims member={member} id={id} currency={currency} navigate={navigate} />}
     {section === 'admin-activity' && <>
       <SectionTabs tabs={[{ id: 'monitor', en: 'Monitor', ur: 'نگرانی' }, { id: 'audit', en: 'Audit log', ur: 'آڈٹ لاگ' }]} value={activeTab} onChange={v => navigate('admin-activity', v)} />
-      {activeTab === 'monitor' ? <AuditMonitor navigate={navigate} /> : <AuditLog />}
+      {activeTab === 'monitor' ? <AuditMonitor navigate={navigate} /> : <AuditLog filterHash={tab === 'audit' ? id : ''} navigate={navigate} />}
     </>}
     {section === 'reports' && <Reports id={id} navigate={navigate} />}
-    {section === 'analytics' && <Analytics />}
+    {section === 'analytics' && <AdminAnalytics member={member} />}
     {section === 'settings' && <InvoiceSettings settings={settings.value?.settings ?? null} loadError={settings.error} reload={settings.reload} />}
   </div>;
 }
 
 /** Approvals as a split view: groups filter the list, the chosen request sits beside it with one Approve action. */
-function Approvals({ member, currency }: { member: Member; currency: string }) {
+function Approvals({ member, currency, id }: { member: Member; currency: string; id: string }) {
   const { t } = useLanguage();
   const list = useLoad<{ approvals: any[] }>('/erp/approvals');
   const [group, setGroup] = useState('all');
+  // A link to one request (from a notification) shows every kind, so that request is in the list to scroll to.
+  useEffect(() => { if (id) setGroup('all'); }, [id]);
   return <Loaded res={list}>{data => {
     const rows = (data.approvals || []).filter((row: any) => row.status === 'pending');
     const tabs = [{ id: 'all', label: t('All', 'سب'), count: rows.length }, ...groups.map(g => ({ id: g.id, label: t(g.en, g.ur), count: rows.filter((row: any) => g.types.includes(row.type)).length }))];
     const visible = rows.filter((row: any) => group === 'all' || !!groups.find(g => g.id === group)?.types.includes(row.type));
-    return <section className="yf-approval-queue"><Tabs items={tabs} value={group} onChange={setGroup} label={t('Request kind', 'درخواست کی قسم')} className="yf-kind-tabs" />
-      {visible.length ? visible.map((row: any) => <ApprovalDetail key={row.id} member={member} row={row} currency={currency} reload={list.reload} />) : <EmptyState emptyIso="inbox" message={t('Nothing to approve', 'منظوری کے لیے کچھ نہیں')} action={<button className="button" type="button" onClick={list.reload}><RotateCw size={18} aria-hidden="true" />{t('Refresh', 'تازہ کریں')}</button>} />}
+    const gone = !!id && !rows.some((row: any) => row.id === id);
+    return <section className="yf-approval-queue">
+      {gone && <GoneNotice text={t('This request is no longer waiting: it was decided or withdrawn.', 'یہ درخواست اب منتظر نہیں: اس کا فیصلہ ہو چکا یا واپس لی گئی۔')} recordId={id} />}
+      <Tabs items={tabs} value={group} onChange={setGroup} label={t('Request kind', 'درخواست کی قسم')} className="yf-kind-tabs" />
+      {visible.length ? visible.map((row: any) => <ApprovalDetail key={row.id} member={member} row={row} currency={currency} reload={list.reload} target={row.id === id} />) : <EmptyState emptyIso="inbox" message={t('Nothing to approve', 'منظوری کے لیے کچھ نہیں')} action={<button className="button" type="button" onClick={list.reload}><RotateCw size={18} aria-hidden="true" />{t('Refresh', 'تازہ کریں')}</button>} />}
     </section>;
   }}</Loaded>;
 }
 
-function ApprovalDetail({ member, row, currency, reload }: { member: Member; row: any; currency: string; reload: () => void }) {
+/** A linked record that is no longer in this list: say so plainly, and offer its history instead of a dead end. */
+function GoneNotice({ text, recordId }: { text: string; recordId: string }) {
+  const { t } = useLanguage();
+  return <p className="yf-gone" role="status"><span>{text}</span><a className="live-text-button" href={`#/admin-activity/audit/${recordHistory(recordId)}`}>{t('See its history', 'اس کی تاریخ دیکھیں')}<ArrowRight size={16} aria-hidden="true" /></a></p>;
+}
+
+/** The card a link points at scrolls into view and takes focus once. */
+function useTarget<T extends HTMLElement>(target: boolean) {
+  const ref = useRef<T>(null);
+  useEffect(() => {
+    if (!target) return;
+    const frame = requestAnimationFrame(() => { ref.current?.scrollIntoView({ block: 'start' }); ref.current?.focus({ preventScroll: true }); });
+    return () => cancelAnimationFrame(frame);
+  }, [target]);
+  return ref;
+}
+
+function ApprovalDetail({ member, row, currency, reload, target = false }: { member: Member; row: any; currency: string; reload: () => void; target?: boolean }) {
   const { t, language } = useLanguage();
+  const ref = useTarget<HTMLElement>(target);
   const detail = useLoad<any>(`/erp/approvals/${row.id}`);
   const [reason, setReason] = useState(''), [showReject, setShowReject] = useState(false), [intervention, setIntervention] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false);
   async function decide(decision: 'approve' | 'reject') {
@@ -120,7 +133,7 @@ function ApprovalDetail({ member, row, currency, reload }: { member: Member; row
     try { await portal('/approvals/decide', { id: row.id, decision, ...(decision === 'reject' ? { reason } : {}), ...(member.role === 'admin' ? { interventionReason: intervention } : {}) }); reload(); }
     catch (e) { setError(errorMessage(e)); setBusy(false); }
   }
-  return <article className="yf-approval-card">
+  return <article className={`yf-approval-card${target ? ' is-target' : ''}`} ref={ref} tabIndex={target ? -1 : undefined}>
     <div className="yf-request-head"><span className="yf-icon-chip" aria-hidden="true"><ClipboardCheck /></span>
       <div className="yf-request-copy"><p className="yf-request-sentence">{row.requested_by_name} {t('asks to approve', 'منظوری کی درخواست کرتے ہیں')} {t(...named(row.type))} {t('for', 'کے لیے')} {amountOf(row, row.amount, currency)}.</p>
       <p className="yf-request-meta">{when.format(row.created_at, language)}</p></div></div>
@@ -218,76 +231,141 @@ export function InvoiceSettings({ settings, loadError, reload }: { settings: Set
   </section>;
 }
 
-function activitySentence(event: any, t: (en: string, ur?: string) => string, language: Language) {
-  const action = t(event.action); const object = t(...named(event.object_type));
-  return `${event.actor_name || '—'} ${action} ${object} · ${when.format(event.created_at, language)}`;
+const timeOnly = (value: number, language: 'en' | 'ur') => new Intl.DateTimeFormat(language === 'ur' ? 'ur-PK-u-nu-latn' : 'en-GB', { timeZone: 'Asia/Karachi', hour: '2-digit', minute: '2-digit' }).format(value);
+const isoTime = (value: number) => new Date(value).toISOString();
+
+/** The stored reasons on an audit row, quoted exactly as stored; blank ones are left out, never shown as a placeholder. */
+function AuditReasons({ event }: { event: AuditEvent }) {
+  const { t } = useLanguage();
+  const reason = auditReason(event.reason), stepIn = auditReason(event.intervention_reason);
+  return <>
+    {reason && <small className="yf-audit-reason">{t('Reason', 'وجہ')}: <q>{reason}</q></small>}
+    {stepIn && stepIn !== reason && <small className="yf-audit-reason">{t('Why an admin stepped in', 'ایڈمن نے مداخلت کیوں کی')}: <q>{stepIn}</q></small>}
+  </>;
+}
+
+/** The team's names by id, so team events can say who was changed. Removed people are included. */
+function useTeamNames() {
+  const active = useLoad<{ users: { id: string; name: string }[] }>('/erp/admin/users');
+  const removed = useLoad<{ users: { id: string; name: string }[] }>('/erp/admin/users?removed=1');
+  const people = useMemo(() => [...(active.value?.users || []), ...(removed.value?.users || [])], [active.value, removed.value]);
+  const names = useMemo(() => Object.fromEntries(people.map(person => [person.id, person.name])), [people]);
+  return { people, names };
 }
 
 function AuditMonitor({ navigate }: { navigate: Navigate }) {
   const { t, language } = useLanguage();
-  const audit = useLoad<{ events: any[] }>('/erp/admin/audit');
+  const audit = useLoad<{ events: AuditEvent[] }>('/erp/admin/audit');
+  const { names } = useTeamNames();
+  // Each row opens its record's screen; a record with no admin screen opens its own history in the audit log.
+  const open = (event: AuditEvent) => {
+    const to = auditDestination(event);
+    if (to) { navigate(to); return; }
+    navigate('admin-activity/audit', event.record_id ? recordHistory(event.record_id) : '');
+  };
   return <section className="yf-section"><h2>{t('Recent activity', 'حالیہ سرگرمی')}</h2>
     <Loaded res={audit}>{data => {
       const events = data.events || [];
       if (!events.length) return <EmptyState emptyIso="inbox" message={t('No activity recorded yet.', 'ابھی کوئی سرگرمی درج نہیں ہوئی۔')} />;
-      const days = new Map<string, any[]>();
+      const days = new Map<string, AuditEvent[]>();
       for (const event of events) {
         const label = new Intl.DateTimeFormat(language === 'ur' ? 'ur-PK-u-nu-latn' : 'en-GB', { timeZone: 'Asia/Karachi', dateStyle: 'full' }).format(event.created_at);
         days.set(label, [...(days.get(label) || []), event]);
       }
-      return [...days].map(([day, rows]) => <section key={day}><h3>{day}</h3><ul className="yf-admin-list">{rows.map(event => <li key={event.id}><button onClick={() => { const [to, recordId] = auditRoute(event); navigate(to, recordId); }}><span className="yf-icon-chip" aria-hidden="true"><History /></span><span className="yf-row-copy"><strong>{activitySentence(event, t, language)}</strong><small>{when.format(event.created_at, language)}</small></span><ChevronRight aria-hidden="true" /></button></li>)}</ul></section>);
+      // The day heads each group, so a row shows its time once and nothing else.
+      return [...days].map(([day, rows]) => <section key={day}><h3>{day}</h3><ul className="yf-admin-list">{rows.map(event => <li key={event.id}><button onClick={() => open(event)}>
+        <span className="yf-icon-chip" aria-hidden="true">{isSystemActor(event) ? <Cog /> : <History />}</span>
+        <span className="yf-row-copy"><strong>{auditSentence(event, language, names)}</strong><small><time dateTime={isoTime(event.created_at)}>{timeOnly(event.created_at, language)}</time></small><AuditReasons event={event} /></span>
+        <ChevronRight aria-hidden="true" /></button></li>)}</ul></section>);
     }}</Loaded>
   </section>;
 }
 
-/** Read-only, paged view of the audit trail: entries are only ever appended, never edited here. */
-function AuditLog() {
+/** Read-only, paged view of the audit trail: entries are only ever appended, never edited here.
+ * Filters live in the URL hash (#/admin-activity/audit/<filters>), so Back, Forward and refresh keep them. */
+function AuditLog({ filterHash, navigate }: { filterHash: string; navigate: Navigate }) {
   const { t, language } = useLanguage();
-  const people = useLoad<{ users: { id: string; name: string }[] }>('/erp/admin/users');
-  const [filter, setFilter] = useState<Filter>({ objectType: '', action: '', actor: '', from: '', to: '' });
+  const { people, names } = useTeamNames();
+  const filter = useMemo(() => auditFilterFromHash(filterHash), [filterHash]);
+  const [draft, setDraft] = useState<AuditFilter>(filter);
   const [filterOpen, setFilterOpen] = useState(false);
-  const [rows, setRows] = useState<any[] | null>(null), [next, setNext] = useState<string | null>(null), [error, setError] = useState(''), [revision, setRevision] = useState(0), [busy, setBusy] = useState(false);
-  const key = JSON.stringify(filter);
+  const [rows, setRows] = useState<AuditEvent[] | null>(null), [next, setNext] = useState<string | null>(null), [error, setError] = useState(''), [revision, setRevision] = useState(0), [busy, setBusy] = useState(false);
+  // A kind can cover several stored object types: one read each (the server takes one), merged in server order.
+  const read = (before?: string) => Promise.all(auditQueries(filter, before).map(query => api<AuditPage>(`/erp/admin/audit?${query}`))).then(pages => mergeAuditPages(pages));
+  const key = auditQueries(filter).join('|');
   useEffect(() => {
     let active = true; setRows(null); setError('');
-    api<any>(`/erp/admin/audit?${auditQuery(filter)}`).then(page => { if (active) { setRows(page.events || []); setNext(page.next ?? null); } }).catch(e => { if (active) setError(errorMessage(e)); });
+    read().then(page => { if (active) { setRows(page.events); setNext(page.next); } }).catch(e => { if (active) setError(errorMessage(e)); });
     return () => { active = false; };
   }, [key, revision]);
   async function loadOlder() {
     if (!next) return;
     setBusy(true); setError('');
-    try { const page = await api<any>(`/erp/admin/audit?${auditQuery(filter, next)}`); setRows(old => [...(old || []), ...(page.events || [])]); setNext(page.next ?? null); }
+    try { const page = await read(next); setRows(old => [...(old || []), ...page.events]); setNext(page.next); }
     catch (e) { setError(errorMessage(e)); } finally { setBusy(false); }
   }
   const retry = () => { setError(''); setRevision(x => x + 1); };
-  return <section className="yf-section">
-    <h2>{t('Activity', 'سرگرمی')}</h2>
-    <button className="button" onClick={() => setFilterOpen(true)}>{t('Filter', 'فلٹر')}</button>
-    <Sheet open={filterOpen} title={t('Filter activity', 'سرگرمی چھانٹیں')} onClose={() => setFilterOpen(false)}>
-      <div className="live-fields">
-        <Field>{t('Kind', 'قسم')}<select value={filter.objectType} onChange={e => setFilter({ ...filter, objectType: e.target.value })}><option value="">{t('All kinds', 'تمام اقسام')}</option>{Object.keys(words).map(kind => <option key={kind} value={kind}>{t(...named(kind))}</option>)}</select></Field>
-        <Field>{t('Person', 'شخص')}<select value={filter.actor} onChange={e => setFilter({ ...filter, actor: e.target.value })}><option value="">{t('Everyone', 'سب')}</option>{(people.value?.users || []).map(person => <option key={person.id} value={person.id}>{person.name}</option>)}</select></Field>
-        <Field>{t('From date', 'ابتدائی تاریخ')}<input type="date" value={filter.from} onChange={e => setFilter({ ...filter, from: e.target.value })} /></Field>
-        <Field>{t('To date', 'آخری تاریخ')}<input type="date" value={filter.to} onChange={e => setFilter({ ...filter, to: e.target.value })} /></Field>
-      </div><button className="button primary" onClick={() => setFilterOpen(false)}>{t('Done', 'مکمل')}</button>
+  const apply = (value: AuditFilter) => navigate('admin-activity/audit', auditFilterToHash(value));
+  const kindName = (kind: string) => { const found = AUDIT_KINDS.find(([value]) => value === kind); return found ? t(found[1], found[2]) : kind; };
+  const day = (value: string) => new Intl.DateTimeFormat(language === 'ur' ? 'ur-PK-u-nu-latn' : 'en-GB', { timeZone: 'UTC', dateStyle: 'medium' }).format(new Date(`${value}T00:00:00Z`));
+  const chips: [keyof AuditFilter, string][] = [
+    ...(filter.person ? [['person', `${t('Person', 'شخص')}: ${names[filter.person] || t('Unknown person', 'نامعلوم فرد')}`]] as [keyof AuditFilter, string][] : []),
+    ...(filter.kind ? [['kind', `${t('Kind', 'قسم')}: ${kindName(filter.kind)}`]] as [keyof AuditFilter, string][] : []),
+    ...(filter.record ? [['record', t('One record', 'ایک ریکارڈ')]] as [keyof AuditFilter, string][] : []),
+    ...(filter.from ? [['from', `${t('From', 'سے')}: ${day(filter.from)}`]] as [keyof AuditFilter, string][] : []),
+    ...(filter.to ? [['to', `${t('To', 'تک')}: ${day(filter.to)}`]] as [keyof AuditFilter, string][] : []),
+  ];
+  return <section className="yf-section yf-audit">
+    <h2>{t('Audit log', 'آڈٹ لاگ')}</h2>
+    <div className="yf-audit-tools">
+      <button className="button" onClick={() => { setDraft(filter); setFilterOpen(true); }}><FilterIcon size={18} aria-hidden="true" />{chips.length ? t(`Filter (${chips.length})`, `فلٹر (${chips.length})`) : t('Filter', 'فلٹر')}</button>
+      {chips.length > 0 && <ul className="yf-audit-chips" aria-label={t('Active filters', 'لاگو فلٹرز')}>{chips.map(([field, label]) => <li key={field}><button type="button" className="yf-audit-chip" onClick={() => apply({ ...filter, [field]: '' })} aria-label={`${t('Remove filter', 'فلٹر ہٹائیں')}: ${label}`}><span>{label}</span><X size={16} aria-hidden="true" /></button></li>)}</ul>}
+      {chips.length > 1 && <button type="button" className="live-text-button" onClick={() => apply(NO_AUDIT_FILTER)}>{t('Clear all', 'سب ہٹائیں')}</button>}
+    </div>
+    <Sheet open={filterOpen} title={t('Filter the audit log', 'آڈٹ لاگ چھانٹیں')} onClose={() => setFilterOpen(false)}>
+      <form className="live-fields" onSubmit={event => { event.preventDefault(); setFilterOpen(false); apply(draft); }}>
+        <Field>{t('Person', 'شخص')}<select value={draft.person} onChange={e => setDraft({ ...draft, person: e.target.value })}><option value="">{t('Everyone', 'سب')}</option>{people.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}</select></Field>
+        <Field>{t('Kind of record', 'ریکارڈ کی قسم')}<select value={draft.kind} onChange={e => setDraft({ ...draft, kind: e.target.value })}><option value="">{t('All kinds', 'تمام اقسام')}</option>{AUDIT_KINDS.map(([kind, en, ur]) => <option key={kind} value={kind}>{t(en, ur)}</option>)}</select></Field>
+        <Field>{t('From date', 'ابتدائی تاریخ')}<input type="date" value={draft.from} max={draft.to || undefined} onChange={e => setDraft({ ...draft, from: e.target.value })} /></Field>
+        <Field>{t('To date', 'آخری تاریخ')}<input type="date" value={draft.to} min={draft.from || undefined} onChange={e => setDraft({ ...draft, to: e.target.value })} /></Field>
+        {draft.record && <p className="live-muted">{t('Showing one record. Remove it to see every record.', 'ایک ریکارڈ دکھایا جا رہا ہے۔ سب دیکھنے کے لیے اسے ہٹائیں۔')} <button type="button" className="live-text-button" onClick={() => setDraft({ ...draft, record: '' })}>{t('Remove', 'ہٹائیں')}</button></p>}
+        <p className="live-muted">{t('Dates are factory days (Pakistan time).', 'تاریخیں فیکٹری کے دن ہیں (پاکستانی وقت)۔')}</p>
+        <ActionBar primary={{ label: t('Show results', 'نتائج دکھائیں'), type: 'submit', onClick: () => undefined }} secondary={{ label: t('Clear all', 'سب ہٹائیں'), onClick: () => setDraft(NO_AUDIT_FILTER) }} />
+      </form>
     </Sheet>
     {error && <RetryError error={error} reload={retry} />}
-    {!error && rows === null && <p className="live-muted" role="status">{t('Loading…', 'لوڈ ہو رہا ہے…')}</p>}
-    {rows && !rows.length && !error && <EmptyState emptyIso="inbox" message={t('No activity matches these filters.', 'ان فلٹرز سے کوئی سرگرمی نہیں ملی۔')} />}
-    {rows && rows.length > 0 && <ul className="yf-admin-list">{rows.map(event => <li key={event.id}><div className="yf-activity-row">
-      <span className="yf-icon-chip" aria-hidden="true"><History /></span>
-      <span className="yf-row-copy"><strong>{activitySentence(event, t, language)}</strong>
-      {event.reason && <small>{t('Reason', 'وجہ')}: {event.reason}</small>}
-      {event.intervention_reason && <small>{t('Intervention', 'مداخلت')}: {event.intervention_reason}</small>}</span>
-    </div></li>)}</ul>}
+    {!error && rows === null && <LoadingRows />}
+    {rows && !rows.length && !error && <EmptyState emptyIso="inbox" message={chips.length ? t('No activity matches these filters.', 'ان فلٹرز سے کوئی سرگرمی نہیں ملی۔') : t('No activity recorded yet.', 'ابھی کوئی سرگرمی درج نہیں ہوئی۔')} action={chips.length ? <button className="button" onClick={() => apply(NO_AUDIT_FILTER)}>{t('Clear filters', 'فلٹر ہٹائیں')}</button> : undefined} />}
+    {rows && rows.length > 0 && <ul className="yf-admin-list">{rows.map(event => {
+      const to = auditDestination(event);
+      return <li key={event.id}><div className="yf-activity-row">
+        <span className="yf-icon-chip" aria-hidden="true">{isSystemActor(event) ? <Cog /> : <History />}</span>
+        <span className="yf-row-copy"><strong>{auditSentence(event, language, names)}</strong>
+          <small><time dateTime={isoTime(event.created_at)}>{when.format(event.created_at, language)}</time></small>
+          <AuditReasons event={event} />
+          {(to || (event.record_id && !filter.record)) && <span className="yf-audit-links">
+            {to && <a className="live-text-button" href={`#/${to}`}>{t('Open', 'کھولیں')}<ArrowRight size={16} aria-hidden="true" /></a>}
+            {event.record_id && !filter.record && <button type="button" className="live-text-button" onClick={() => apply({ ...filter, record: event.record_id! })}>{t('This record’s history', 'اس ریکارڈ کی تاریخ')}</button>}
+          </span>}
+        </span>
+      </div></li>;
+    })}</ul>}
     {rows && next && <button className="button" disabled={busy} onClick={() => void loadOlder()}><ChevronDown size={18} aria-hidden="true" />{t('Load older', 'پرانے ریکارڈ')}</button>}
   </section>;
+}
+
+/** Loading: calm rows in the shape of the list, replaced as soon as it loads. */
+function LoadingRows() {
+  const { t } = useLanguage();
+  return <div className="yf-audit-skeleton" role="status" aria-label={t('Loading…', 'لوڈ ہو رہا ہے…')}>{[0, 1, 2].map(i => <span key={i} />)}</div>;
 }
 
 function Reports({ id, navigate }: { id: string; navigate: Navigate }) {
   const { t, language } = useLanguage();
   const list = useLoad<{ reports: any[] }>('/erp/stock/reports');
-  return <section className="yf-section"><h2>{t('Saved reports', 'محفوظ رپورٹیں')}</h2><Loaded res={list}>{data => {
+  return <section className="yf-section"><h2>{t('Supervisor reports', 'سپروائزر رپورٹیں')}</h2>
+    <p className="live-muted">{t('A supervisor sends a report for chosen dates from their Report page. Each one you receive is listed here.', 'سپروائزر اپنے رپورٹ صفحے سے منتخب تاریخوں کی رپورٹ بھیجتا ہے۔ آپ کو ملنے والی ہر رپورٹ یہاں درج ہوتی ہے۔')}</p>
+    <Loaded res={list}>{data => {
     const rows = data.reports || [];
     const report = id ? rows.find((item: any) => item.id === id) : undefined;
     if (report) return <div className="yf-report-detail"><button className="live-text-button" onClick={() => navigate('reports')}><ArrowLeft size={18} aria-hidden="true" />{t('All reports', 'تمام رپورٹیں')}</button>
@@ -301,9 +379,32 @@ function Reports({ id, navigate }: { id: string; navigate: Navigate }) {
         { label: t('Flagged items', 'نشان زد آئٹمز'), value: (report.flagged || []).length ? (report.flagged as any[]).map((item: any) => item.note).join(' · ') : t('None', 'کوئی نہیں') },
       ]} />
     </div>;
-    if (!rows.length) return <EmptyState emptyIso="inbox" message={t('No saved reports yet.', 'ابھی کوئی رپورٹ محفوظ نہیں۔')} />;
-    return <div className="yf-admin-rows">{rows.map((r: any) => <RowCard key={r.id} title={`${dateOnly(r.period_from)} – ${dateOnly(r.period_to)}`} detail={`${r.created_by_name} · ${when.format(r.created_at, language)}`} leading={<FileText aria-hidden="true" />} onClick={() => navigate('reports', r.id)} />)}</div>;
+    const missing = id ? <GoneNotice text={t('This report is not in the list. It may have been voided and replaced.', 'یہ رپورٹ فہرست میں نہیں۔ ممکن ہے منسوخ کر کے بدل دی گئی ہو۔')} recordId={id} /> : null;
+    if (!rows.length) return <>{missing}<ReportsEmpty /></>;
+    return <>{missing}<div className="yf-admin-rows">{rows.map((r: any) => <RowCard key={r.id} title={`${dateOnly(r.period_from)} – ${dateOnly(r.period_to)}`} detail={`${r.created_by_name} · ${when.format(r.created_at, language)}`} leading={<FileText aria-hidden="true" />} onClick={() => navigate('reports', r.id)} />)}</div></>;
   }}</Loaded></section>;
+}
+
+/** No report yet: what a report is, how one is made today, and where to look in the meantime. */
+function ReportsEmpty() {
+  const { t } = useLanguage();
+  const links: [string, string, string, ReactNode][] = [
+    ['#/admin-activity/audit', 'Audit log: everything recorded, by person and date', 'آڈٹ لاگ: ہر درج کام، فرد اور تاریخ کے لحاظ سے', <History aria-hidden="true" />],
+    ['#/analytics', 'Analytics: sales, stock, quality and people figures', 'تجزیات: فروخت، اسٹاک، معیار اور عملے کے اعداد', <BarChart3 aria-hidden="true" />],
+    ['#/team', 'Team: who is a supervisor', 'ٹیم: سپروائزر کون ہے', <UsersRound aria-hidden="true" />],
+  ];
+  return <div className="yf-reports-empty">
+    <EmptyState emptyIso="inbox" message={t('No supervisor reports yet.', 'ابھی کوئی سپروائزر رپورٹ نہیں۔')} />
+    <div className="yf-reports-how">
+      <h3>{t('How a report gets here', 'رپورٹ یہاں کیسے آتی ہے')}</h3>
+      <ol>
+        <li>{t('A supervisor opens Report, chooses the dates and checks the items.', 'سپروائزر رپورٹ کھولتا ہے، تاریخیں چنتا ہے اور آئٹمز دیکھتا ہے۔')}</li>
+        <li>{t('The report gathers that period’s confirmed rejections, items sent to admins and stock corrections. The supervisor can flag items and add a note for you.', 'رپورٹ میں اس مدت کے تصدیق شدہ مسترد مال، ایڈمن کو بھیجے گئے معاملات اور اسٹاک کی درستگیاں شامل ہوتی ہیں۔ سپروائزر آئٹمز پر نشان لگا کر آپ کے لیے نوٹ لکھ سکتا ہے۔')}</li>
+        <li>{t('When they send it, it appears here and stays on record.', 'بھیجنے پر یہ یہاں نظر آتی ہے اور ریکارڈ میں رہتی ہے۔')}</li>
+      </ol>
+    </div>
+    <nav aria-label={t('Where to look meanwhile', 'اس دوران کہاں دیکھیں')}><ul className="yf-reports-links">{links.map(([href, en, ur, icon]) => <li key={href}><a href={href}>{icon}<span>{t(en, ur)}</span><ChevronRight className="yf-flip" aria-hidden="true" /></a></li>)}</ul></nav>
+  </div>;
 }
 
 function Claims({ member, id, currency, navigate }: { member: Member; id: string; currency: string; navigate: Navigate }) {
@@ -313,9 +414,10 @@ function Claims({ member, id, currency, navigate }: { member: Member; id: string
     <Loaded res={list}>{data => {
       const rows = data.claims || [];
       const claim = id ? rows.find(c => c.id === id) : undefined;
-      if (!rows.length) return <EmptyState emptyIso="inbox" message={t('Nothing to approve', 'منظوری کے لیے کچھ نہیں')} />;
+      const missing = id && !claim ? <GoneNotice text={t('This claim is not in the list any more.', 'یہ دعویٰ اب فہرست میں نہیں۔')} recordId={id} /> : null;
+      if (!rows.length) return <>{missing}<EmptyState emptyIso="inbox" message={t('Nothing to approve', 'منظوری کے لیے کچھ نہیں')} /></>;
       const visible = claim ? [claim] : rows;
-      return <div className="yf-claim-queue">{visible.map((c: any) => <ClaimDetail key={c.id} member={member} claim={c} currency={currency} navigate={id ? navigate : undefined} reload={list.reload} />)}</div>;
+      return <>{missing}<div className="yf-claim-queue">{visible.map((c: any) => <ClaimDetail key={c.id} member={member} claim={c} currency={currency} navigate={id ? navigate : undefined} reload={list.reload} />)}</div></>;
     }}</Loaded>
   </section>;
 }
@@ -353,58 +455,4 @@ function ClaimDetail({ member, claim, currency, navigate, reload }: { member: Me
     </>}
     {error && <p role="alert" className="live-error">{t(error)}</p>}
   </article>;
-}
-
-function Analytics() {
-  const { t } = useLanguage();
-  const data = useLoad<any>('/erp/analytics/admin');
-  if (data.error) return <NextStep tone="warn" title={t('Analytics data is not available yet.', 'تجزیاتی ڈیٹا ابھی دستیاب نہیں۔')} reason={t(data.error)} action={<button className="button" onClick={data.reload}><RotateCw size={18} aria-hidden="true" />{t('Retry', 'دوبارہ کوشش کریں')}</button>} />;
-  if (data.value === null) return <p className="live-muted" role="status">{t('Loading…', 'لوڈ ہو رہا ہے…')}</p>;
-  const d = data.value;
-  const buyers: any[] = d.sales?.byBuyer || [];
-  const payments: any[] = d.payments?.byCurrency || [];
-  const currency = firstCurrency(buyers, payments);
-  const sumBuyers = currency ? money(buyers.filter(row => row.currency === currency).reduce((sum, row) => sum + row.totalMinor, 0), currency) : null;
-  const owed = currency ? payments.find(row => row.currency === currency) : undefined;
-  const kpis: Kpi[] = [
-    { label: t('Sales total', 'کل فروخت'), value: sumBuyers },
-    { label: t('Outstanding', 'بقایا'), value: currency ? money(owed?.outstandingMinor ?? 0, currency) : null },
-    { label: t('Overdue', 'مدت گزر گئی'), value: currency ? money(owed?.overdueMinor ?? 0, currency) : null },
-    { label: t('Finished stock', 'تیار مال'), value: kg(d.inventory?.finishedGrams || 0) },
-  ];
-  const roleText = (role: string) => (roleLabel[role as Role] ? t(...roleLabel[role as Role]) : role);
-  const rfqTone: Record<string, Tone> = { draft: 'stone', open: 'warn', closed: 'ink', awarded: 'ok', cancelled: 'bad' };
-  const dispatchTone: Record<string, Tone> = { pending_approval: 'warn', approved: 'kraft', on_hold: 'bad', dispatched: 'ink', delivered: 'ok' };
-  const segmentsOf = (counts: Record<string, number> | undefined, tones: Record<string, Tone>): Segment[] => Object.entries(counts || {}).map(([status, count]) => ({ key: status, label: <StatusTag status={status} />, value: Number(count), text: String(count), tone: tones[status] ?? 'stone' }));
-  const claimOutcomes: Segment[] = outcomes.map(([value, en, ur]) => ({ key: value, label: t(en, ur), value: Number(d.quality?.claims?.[value] ?? 0), text: String(d.quality?.claims?.[value] ?? 0), tone: value === 'return' ? 'bad' : value === 'replacement' ? 'warn' : 'kraft' }));
-  const stock: Segment[] = [
-    { key: 'raw', label: t('Raw material', 'خام مال'), value: d.inventory?.rawGrams || 0, text: kg(d.inventory?.rawGrams || 0), tone: 'kraft' },
-    { key: 'wip', label: t('Work in progress', 'زیرِ تیاری'), value: d.inventory?.wipGrams || 0, text: kg(d.inventory?.wipGrams || 0), tone: 'stone' },
-    { key: 'finished', label: t('Finished stock', 'تیار مال'), value: d.inventory?.finishedGrams || 0, text: kg(d.inventory?.finishedGrams || 0), tone: 'ink' },
-  ];
-  const people: BarRow[] = (d.users || []).map((row: any, i: number) => ({ key: `${row.name}-${i}`, label: row.name, sub: roleText(row.role), value: Number(row.actions), text: String(row.actions) }));
-  return <div className="ak-page">
-    <KpiStrip items={kpis} />
-    <div className="ak-grid">
-      <AnalyticsSection className="ak-money" title={t('Money', 'رقم')} note={t('Sales, balances and purchase values, each in its own currency. Amounts are never converted.', 'فروخت، بقایا اور خریداری کی قدریں، ہر کرنسی میں الگ۔ رقم کو تبدیل نہیں کیا جاتا۔')}>
-        <BarList rows={buyers.map(row => ({ key: `${row.buyer}-${row.currency}`, label: row.buyer, value: row.totalMinor, text: money(row.totalMinor, row.currency), group: row.currency }))} empty={t('No sales in this period.', 'اس مدت میں کوئی فروخت نہیں۔')} />
-        <BarList rows={payments.map(row => ({ key: `owed-${row.currency}`, label: t('Outstanding', 'بقایا'), sub: `${t('Overdue', 'مدت گزر گئی')}: ${money(row.overdueMinor, row.currency)}`, value: row.outstandingMinor, text: money(row.outstandingMinor, row.currency), group: row.currency }))} empty={t('No balances owed.', 'کوئی رقم بقایا نہیں۔')} />
-        <BarList rows={(d.purchasing?.totalsByCurrency || []).map((row: any) => ({ key: `po-${row.currency}`, label: t('Purchase orders', 'خریداری آرڈر'), value: row.poTotalMinor, text: money(row.poTotalMinor, row.currency), group: row.currency }))} empty={t('No purchase orders in this period.', 'اس مدت میں کوئی خریداری آرڈر نہیں۔')} />
-        <BarList rows={(d.quality?.totalsByCurrency || []).map((row: any) => ({ key: `claim-${row.currency}`, label: t('Claims decided', 'طے شدہ دعوے'), value: row.claimMinor, text: money(row.claimMinor, row.currency), group: row.currency }))} empty={t('No claims decided in this period.', 'اس مدت میں کوئی دعویٰ طے نہیں ہوا۔')} />
-      </AnalyticsSection>
-      <AnalyticsSection className="ak-ops" title={t('Operations', 'کاروبار')} note={t('Where requests, dispatches, claims and stock stand.', 'درخواستیں، ڈسپیچ، دعوے اور اسٹاک کہاں کھڑے ہیں۔')}>
-        <h3 className="ak-group-title">{t('Purchasing: RFQs by status', 'خریداری: RFQ بلحاظ حالت')}</h3>
-        <StackedBar segments={segmentsOf(d.purchasing?.rfqs, rfqTone)} />
-        <h3 className="ak-group-title">{t('Dispatch', 'ڈسپیچ')}</h3>
-        <StackedBar segments={segmentsOf(d.dispatch, dispatchTone)} />
-        <h3 className="ak-group-title">{t('Quality: claims', 'معیار: دعوے')}</h3>
-        <StackedBar segments={claimOutcomes} />
-        <h3 className="ak-group-title">{t('Inventory', 'اسٹاک')}</h3>
-        <StackedBar segments={stock} />
-      </AnalyticsSection>
-      <AnalyticsSection className="ak-people" title={t('People', 'عملہ')} note={t('Recorded actions by each team member in this period.', 'اس مدت میں ہر ٹیم ممبر کے ریکارڈ شدہ اعمال۔')}>
-        <BarList rows={people} empty={t('No staff activity in this period.', 'اس مدت میں عملے کی کوئی سرگرمی نہیں۔')} />
-      </AnalyticsSection>
-    </div>
-  </div>;
 }

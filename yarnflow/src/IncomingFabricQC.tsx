@@ -5,6 +5,7 @@ import { ActionBar, ChoiceTiles, KeyFacts, StatusTag, Step, Steps } from './ui';
 import { factoryTime } from './erp-client';
 import { useLanguage } from './i18n';
 import type { Member } from './inventory-client';
+import { NAV } from './roles';
 import { qcClient, QCError, type SpecInput } from './qc-client.ts';
 import { qcDrafts, readOriginal, DraftError, type DraftOriginal } from './qc-drafts.ts';
 import { LIMITS, REQUIRED_AXES, STAGE_NAMES, perInch, type QCResult, type PurchaseSpec, type QCStatus, type PurchaseOrderItem, type ConsentAuthority, type SampleSummary, type CaptureRole, type Construction, type DensityUnit, type Outcome, type SamplingSelection, type Reason } from './qc-types.ts';
@@ -77,6 +78,8 @@ export default function IncomingFabricQC({ member, workspaceId, sessionGeneratio
  const [selectionPage, setSelectionPage] = useState(0);
  const [retaking, setRetaking] = useState<Set<CaptureRole>>(() => new Set());
  const [wizardOverride, setWizardOverride] = useState<number | null>(null);
+ // Loading state of the opening reads: the status check gets 8 s before the screen says it is slow; Retry runs them again.
+ const [ordersLoaded, setOrdersLoaded] = useState(false), [ordersFailed, setOrdersFailed] = useState(false), [statusSlow, setStatusSlow] = useState(false), [attempt, setAttempt] = useState(0);
  const readOnly = ['sales_manager','dispatch'].includes(member.role), admin = member.role === 'admin';
  const canCreate = !readOnly && (member.role === 'quality_inspector' || admin) && status?.can.create_sample;
  const canCapture = member.role === 'quality_inspector' && status?.can.capture;
@@ -109,10 +112,27 @@ export default function IncomingFabricQC({ member, workspaceId, sessionGeneratio
  }, [store]);
  useEffect(() => { if (sampleId && sampleId !== cursor.current?.sample.id) { edit(true); void reload(sampleId); } }, [sampleId]);
  useEffect(() => {
-  const controller = new AbortController(), generation = store.generation; let alive = true;
-  Promise.all([api.getStatus(controller.signal), api.listPurchaseOrders(controller.signal), api.listConsentAuthorities(controller.signal)]).then(([next, pos, consents]) => { if (!alive || !fresh() || generation !== store.generation) return; setStatus(next); setOrders(pos.items); setAuthorities(consents.items); setStatusFailed(false); }).catch(error => { if (alive && fresh()) { setStatusFailed(true); setFailure(failureText(error)); } });
-  return () => { alive = false; controller.abort(); };
- }, [member.user_id, workspaceId, sessionGeneration]);
+  const controller = new AbortController(); let alive = true;
+  // These three reads do not depend on photo drafts, so a draft-generation change (choosing an order calls
+  // edit(true)) must not throw them away. The signed-in person and workspace are still checked (fresh()), and a
+  // read that the client aborted as stale because the generation moved mid-flight is simply asked again.
+  const current = () => alive && fresh();
+  setStatusSlow(false); setStatusFailed(false); setOrdersFailed(false);
+  const slow = setTimeout(() => { if (alive) setStatusSlow(true); }, 8000);
+  function read<T>(ask: () => Promise<T>, apply: (value: T) => void, mark: () => void, tries = 3) {
+   ask().then(value => { if (current()) apply(value); }).catch(error => {
+    if (!current()) return;
+    if (error instanceof QCError && error.code === 'STALE_SESSION' && tries > 1) { read(ask, apply, mark, tries - 1); return; }
+    mark(); setFailure(failureText(error));
+   });
+  }
+  read(() => api.getStatus(controller.signal), next => { setStatus(next); setStatusFailed(false); }, () => setStatusFailed(true));
+  read(() => api.listPurchaseOrders(controller.signal), pos => { setOrders(pos.items); setOrdersLoaded(true); }, () => setOrdersFailed(true));
+  read(() => api.listConsentAuthorities(controller.signal), consents => setAuthorities(consents.items), () => {});
+  return () => { alive = false; controller.abort(); clearTimeout(slow); };
+ }, [member.user_id, workspaceId, sessionGeneration, attempt]);
+ const retry = () => { setFailure(''); setAttempt(n => n + 1); };
+ const navIds = NAV[member.role]?.map(section => section.id) ?? [];
  useEffect(() => {
   if (!po || !version) return;
   const selectedPO = orders.find(p => p.purchase_order_id === po); const specId = record?.sample.purchase_order_id === po ? record.sample.spec_id : selectedPO?.current_spec?.id;
@@ -174,7 +194,10 @@ export default function IncomingFabricQC({ member, workspaceId, sessionGeneratio
   {language === 'ur' && !URDU_REVIEWED && <p className="live-muted">{t('Urdu text: awaiting fluent review.','اردو متن: ماہر کی جانچ کا منتظر۔')}</p>}
   {readOnly && <p>{t('Read-only view','صرف دیکھنے کی رسائی')}</p>}
   {record && <button type="button" className="button qc-reload" disabled={!!busy || !online} onClick={() => void reload()}><RefreshCw aria-hidden="true" />{t('Reload sample','نمونہ دوبارہ لوڈ کریں')}</button>}
-  <div className="qc-connection" role="status">{!online ? t('Offline — draft only. Reconnect before uploading or analysing.','آف لائن — صرف مسودہ۔ اپ لوڈ یا تجزیے سے پہلے رابطہ بحال کریں۔') : !status ? (statusFailed ? t('Scanner status unknown. Reload the page.','اسکینر کی حیثیت نامعلوم۔ صفحہ دوبارہ لوڈ کریں۔') : t('Checking scanner connection…','اسکینر کا رابطہ جانچ رہے ہیں…')) : status.scanner === 'UNAVAILABLE' ? t('Scanner not connected. Capture drafts or inspect by hand; no analysis decision is available.','اسکینر منسلک نہیں۔ مسودے لیں یا ہاتھ سے معائنہ کریں؛ تجزیے کا فیصلہ دستیاب نہیں۔') : t('Scanner connected. Availability does not authorise automatic decisions.','اسکینر منسلک ہے۔ دستیابی خودکار فیصلوں کی اجازت نہیں۔')}</div>
+  <div className="qc-connection" role="status">{!online ? t('Offline — draft only. Reconnect before uploading or analysing.','آف لائن — صرف مسودہ۔ اپ لوڈ یا تجزیے سے پہلے رابطہ بحال کریں۔') : !status ? (statusFailed || statusSlow ? <span className="qc-connection-fallback">
+   <span>{statusFailed ? t('Scanner status could not be loaded, so no analysis is available right now.','اسکینر کی حیثیت لوڈ نہیں ہو سکی، اس لیے ابھی تجزیہ دستیاب نہیں۔') : t('Scanner not reachable after 8 seconds, so no analysis is available right now.','8 سیکنڈ بعد بھی اسکینر سے رابطہ نہیں ہوا، اس لیے ابھی تجزیہ دستیاب نہیں۔')} {navIds.includes('lots') ? t('You can still record the inspection by hand in Inspections.','آپ اب بھی معائنے میں ہاتھ سے معائنہ درج کر سکتے ہیں۔') : t('Try again in a moment.','تھوڑی دیر بعد دوبارہ کوشش کریں۔')}</span>
+   <span className="qc-connection-actions"><button type="button" className="button" onClick={retry}><RefreshCw aria-hidden="true" />{t('Retry','دوبارہ کوشش کریں')}</button>{navIds.includes('lots') && <a className="button" href="#/lots">{t('Open Inspections','معائنے کھولیں')}</a>}</span>
+  </span> : t('Checking scanner connection…','اسکینر کا رابطہ جانچ رہے ہیں…')) : status.scanner === 'UNAVAILABLE' ? t('Scanner not connected. Capture drafts or inspect by hand; no analysis decision is available.','اسکینر منسلک نہیں۔ مسودے لیں یا ہاتھ سے معائنہ کریں؛ تجزیے کا فیصلہ دستیاب نہیں۔') : t('Scanner connected. Availability does not authorise automatic decisions.','اسکینر منسلک ہے۔ دستیابی خودکار فیصلوں کی اجازت نہیں۔')}</div>
   {failure && <p className="qc-error" role="alert"><TriangleAlert aria-hidden="true" />{failure}</p>}
   <Steps label={t('Incoming fabric check','آنے والے کپڑے کی جانچ')} className="qc-wizard">
    <Step title={t('Choose the order','آرڈر چنیں')} state={activeStep === 0 ? 'current' : activeStep > 0 ? 'done' : 'later'}>
@@ -182,7 +205,14 @@ export default function IncomingFabricQC({ member, workspaceId, sessionGeneratio
      <Field>{t('Purchase order','خریداری آرڈر')}<select value={po} disabled={!!record} onChange={e => { edit(true); const p = orders.find(item => item.purchase_order_id === e.target.value); setPO(e.target.value); setVersion(p?.current_spec?.version ?? null); setSpec(null); setVersions([]); setSelectionPage(0); }}><option value="">{t('Choose a purchase order','خریداری آرڈر چنیں')}</option>{orders.map(item => <option key={item.purchase_order_id} value={item.purchase_order_id}>{item.reference} · {item.supplier_name}</option>)}</select></Field>
      {selectedOrder && <KeyFacts className="qc-order-facts" items={[{ label: t('Order','آرڈر'), value: selectedOrder.reference }, { label: t('Supplier','سپلائر'), value: selectedOrder.supplier_name }, ...(spec ? [{ label: t('Requirements','ضروریات'), value: <>{spec.construction === 'knit' ? t('Knit','نِٹ') : t('Woven','بُنا ہوا')} · {spec.allowed_fabric_labels.join(', ')}</> }, ...spec.density.map(d => ({ label: pick(AXIS_TEXT[d.axis], language), value: <><B>{d.target} {d.unit}</B> ({t('limits','حدود')} <B>{d.lower}–{d.upper} {d.unit}</B>)</> }))] : [])]} />}
      {po && <details className="qc-inline-details"><summary>{t('Details','تفصیلات')}</summary><Field>{t('Confirmed spec version','تصدیق شدہ شرائط کا نسخہ')}<select dir="ltr" value={version ?? ''} disabled={!po || !!record} onChange={e => { edit(true); setVersion(Number(e.target.value)); }}><option value="">—</option>{[...new Set([...(poCurrent ? [poCurrent.version] : []), ...versions, ...(version ? [version] : [])])].sort((a,b) => b-a).map(n => <option value={n} key={n}>v{n}</option>)}</select></Field>{samples.length > 0 && <ul>{samples.map(sample => <li key={sample.sample_id}><a href={`#/incoming-qc/${sample.sample_id}`}><B>{sample.roll_ref} · {sample.location_ref} · v{sample.spec_version}</B></a></li>)}</ul>}</details>}
-     {!orders.length && <p>{t('No purchase orders yet.','ابھی کوئی خریداری آرڈر نہیں۔')}</p>}
+     {!orders.length && (ordersFailed ? <p className="qc-orders-empty">{t('Purchase orders could not be loaded.','خریداری آرڈر لوڈ نہیں ہو سکے۔')} <button type="button" className="button" onClick={retry}><RefreshCw aria-hidden="true" />{t('Retry','دوبارہ کوشش کریں')}</button></p>
+      : !ordersLoaded ? <p className="qc-orders-empty" role="status">{statusSlow ? <>{t('Purchase orders are taking longer than usual.','خریداری آرڈر معمول سے زیادہ وقت لے رہے ہیں۔')} <button type="button" className="button" onClick={retry}><RefreshCw aria-hidden="true" />{t('Retry','دوبارہ کوشش کریں')}</button></> : t('Loading purchase orders…','خریداری آرڈر لوڈ ہو رہے ہیں…')}</p>
+      : <div className="qc-orders-empty"><p><strong>{t('No purchase orders yet.','ابھی کوئی خریداری آرڈر نہیں۔')}</strong></p><ol>
+       <li>{t('The purchase manager awards a supplier bid in Procurement. That creates the purchase order, and it appears here.','خریداری مینیجر پروکیورمنٹ میں سپلائر کی بولی منظور کرتا ہے۔ اس سے خریداری آرڈر بنتا ہے اور یہاں نظر آتا ہے۔')}</li>
+       <li>{t('The purchase manager confirms the fabric specification for that order on this page.','خریداری مینیجر اسی صفحے پر اس آرڈر کے کپڑے کی شرائط کی تصدیق کرتا ہے۔')}</li>
+       <li>{t('Then the quality inspector chooses the order and starts a sample.','پھر کوالٹی انسپکٹر آرڈر چن کر نمونہ شروع کرتا ہے۔')}</li>
+      </ol>{navIds.includes('procurement') && <a className="button" href="#/procurement">{t('Open Procurement','پروکیورمنٹ کھولیں')}</a>}</div>)}
+     {selectedOrder && !selectedOrder.current_spec && !record && <p className="qc-orders-empty">{canConfirm ? t('This order has no confirmed specification yet. Confirm it below before a sample can start.','اس آرڈر کی شرائط کی ابھی تصدیق نہیں ہوئی۔ نمونہ شروع کرنے سے پہلے نیچے تصدیق کریں۔') : t('This order has no confirmed specification yet. The purchase manager confirms it on this page; then a sample can start.','اس آرڈر کی شرائط کی ابھی تصدیق نہیں ہوئی۔ خریداری مینیجر اسی صفحے پر تصدیق کرتا ہے؛ پھر نمونہ شروع ہو سکتا ہے۔')}</p>}
      {canConfirm && <ConfirmSpec key={po} po={po} previous={poCurrent?.version ?? null} admin={admin} busy={!!busy || !online} onEdit={() => edit()} onSubmit={data => void run('confirming', async ctx => { const next = await api.confirmSpec(data, keyFor(keys.current, 'spec:' + JSON.stringify(data)), ctx.signal); ctx.check(); setSpec(next); setVersion(next.version); setOrders(old => old.map(item => item.purchase_order_id === po ? { ...item, current_spec: { id: next.id, version: next.version, confirmed_at: next.confirmed_at, construction: next.construction } } : item)); if (cursor.current) ctx.apply({ ...cursor.current, family: { ...cursor.current.family, spec_is_current: false, current_spec_version: next.version } }); })} />}
     <ActionBar primary={{ label: t('Next','اگلا'), onClick: () => setSelectionPage(1), disabled: !po || !spec || !!busy }} />
     </section>

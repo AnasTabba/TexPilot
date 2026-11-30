@@ -31,11 +31,19 @@ button.ui-row:active { background: var(--tint); }
 
 .ui-status { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; padding: 4px 10px; border-radius: var(--r-pill); font: 600 14px/1.4 var(--font); white-space: nowrap; }
 .ui-status svg { flex: none; width: 18px; height: 18px; }
+/* Semantic palette (see StatusTone in ui.tsx): grey info, blue in progress, green passed, green outline done,
+   amber waiting on someone, red failed or blocked. Blue is derived from the focus token so it stays apart from
+   the indigo that means "you can press this"; no hex values here. */
+.ui-status { border: 1.5px solid transparent; }
 .ui-status-ok { background: var(--ok-bg); color: var(--ok); }
+.ui-status-done { border-color: var(--ok); background: var(--sheet); color: var(--ok); }
 .ui-status-warn { background: var(--warn-bg); color: var(--warn); }
 .ui-status-bad { background: var(--bad-bg); color: var(--bad); }
-.ui-status-info { background: var(--raised); color: var(--brand); }
-.ui-status-neutral { background: var(--sunken); color: var(--ink-2); }
+.ui-status-progress { background: var(--raised); color: var(--brand); }
+@supports (color: color-mix(in srgb, red 50%, blue)) {
+  .ui-status-progress { background: color-mix(in srgb, var(--focus) 12%, var(--sheet)); color: color-mix(in srgb, var(--focus) 75%, var(--ink)); }
+}
+.ui-status-neutral, .ui-status-info { background: var(--sunken); color: var(--ink-2); }
 
 .ui-stat-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .ui-stat { display: flex; flex-direction: column; min-width: 0; padding: 16px; border: 1px solid var(--line); border-radius: var(--r-row); background: var(--sheet); }
@@ -172,3 +180,13 @@ button.ui-row:active { background: var(--tint); }
   .ui-banner, .ui-empty { animation: none; }
   .ui-action:active:not(:disabled), .ui-job-tile:active, .ui-choice:active, .ui-tabs [role="tab"]:active { transform: none; }
 }
+
+/* Every problem with a form at once (forms.tsx ProblemList). */
+.live-error.live-problems { align-items: flex-start; flex-wrap: nowrap; font-size: 16px; }
+.live-problems > svg { flex: none; margin-block-start: 2px; }
+.live-problems p { margin: 0; font-weight: 600; }
+.live-problems ul { margin: 6px 0 0; padding-inline-start: 20px; }
+.live-problems li { margin-block: 4px; line-height: 1.4; }
+.live-problems:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.live-problem-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.live-problem-link:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 4px; }

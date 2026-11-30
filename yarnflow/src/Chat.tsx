@@ -6,6 +6,7 @@ import { useLanguage } from './i18n';
 import { type Member, type Role, type WorkspaceState } from './inventory-client';
 import { downloadInvoicePdf, invoiceDocData, type BuyerSource, type InvoiceSource, type SaleLineSource } from './invoice-pdf';
 import './chat.css';
+import './chat-loading.css';
 
 type RefType = 'invoice' | 'shipment' | 'sale' | 'buyer' | 'inspection' | 'lot';
 interface ChatRef { type: RefType; id: string; label: string; detail?: unknown; capturedAt?: number }
@@ -347,7 +348,7 @@ function Thread({ member, state, threadId, title }: ThreadProps) {
   return <section className="yf-chat-thread" aria-label={title}>
     <header className="yf-chat-bar"><h2>{title}</h2></header>
     <div className="yf-chat-log" ref={log} role="log" aria-live="polite">
-      {!ready && failure === null && <p className="yf-chat-note" role="status">{t('Loading messages…', 'پیغامات لوڈ ہو رہے ہیں…')}</p>}
+      {!ready && failure === null && <MessageSkeleton label={t('Loading messages…', 'پیغامات لوڈ ہو رہے ہیں…')} />}
       {ready && messages.length === 0 && <p className="yf-chat-note">{t('No messages yet. Say hello.', 'ابھی کوئی پیغام نہیں۔ سلام کہیں۔')}</p>}
       {ready && hasMore && <button className="yf-chat-older" disabled={loadingEarlier} onClick={() => void loadEarlier()}>
         {loadingEarlier ? t('Loading earlier messages…', 'پرانے پیغامات لوڈ ہو رہے ہیں…') : t('Load earlier messages', 'پرانے پیغامات دیکھیں')}
@@ -397,6 +398,15 @@ function Thread({ member, state, threadId, title }: ThreadProps) {
 }
 
 /** The one permanent Factory room is opened on entry. Inbox refreshes are visibility-aware and never overlap. */
+/** Message bubbles in grey while the conversation loads: the shape of the log, never plain "Loading…" text alone. */
+function MessageSkeleton({ label, announce = false }: { label: string; announce?: boolean }) {
+  // Inside the message log (already a live region) the words are read once by the log; outside it, it is a status.
+  return <div className="yf-chat-skeleton" role={announce ? 'status' : undefined}>
+    <span className="ui-sr-only">{label}</span>
+    {['is-theirs', 'is-theirs is-short', 'is-mine', 'is-theirs', 'is-mine is-short'].map((kind, index) => <span key={index} className={`yf-chat-skel ${kind}`} aria-hidden="true" />)}
+  </div>;
+}
+
 export default function Chat({ member, state, navigate, onUnread }: { member: Member; state: WorkspaceState; navigate: (page: string, id?: string) => void; onUnread?: (n: number) => void }) {
   const { t, language } = useLanguage();
   const [list, setList] = useState<ChatList | null>(null);
@@ -426,7 +436,14 @@ export default function Chat({ member, state, navigate, onUnread }: { member: Me
   const team = list?.threads.find(thread => thread.kind === 'team');
   useEffect(() => { if (team) unreadRef.current?.(0); }, [team?.id]);
   if (failure !== null && !list) return <section className="yf-chat" aria-label={t('Chat', 'چیٹ')}><p className="live-error" role="alert">{errorMessage(failure, language)}</p><button className="button" onClick={() => void loadList()}>{t('Try again', 'دوبارہ کوشش')}</button></section>;
-  if (!list || !team) return <section className="yf-chat" aria-label={t('Chat', 'چیٹ')}><p className="yf-chat-note" role="status">{t('Opening the Factory room…', 'فیکٹری روم کھل رہا ہے…')}</p></section>;
+  if (!list || !team) return <section className="yf-chat" aria-label={t('Chat', 'چیٹ')}>
+    {/* Loading: the room's own frame (title, messages, composer) in grey, replaced as soon as it opens. */}
+    <div className="yf-chat-thread" aria-busy="true">
+      <header className="yf-chat-bar"><h2>{t('Factory room', 'فیکٹری روم')}</h2></header>
+      <div className="yf-chat-log"><MessageSkeleton announce label={t('Opening the Factory room…', 'فیکٹری روم کھل رہا ہے…')} /></div>
+      <div className="yf-chat-composer" aria-hidden="true"><span className="yf-chat-skel-composer" /></div>
+    </div>
+  </section>;
   // The Factory room is the only conversation, so its thread takes the full width.
   return <section className="yf-chat" aria-label={t('Chat', 'چیٹ')}>
     {failure !== null && <p className="live-error" role="alert">{errorMessage(failure, language)}</p>}

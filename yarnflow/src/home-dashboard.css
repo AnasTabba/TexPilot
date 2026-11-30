@@ -1,0 +1,48 @@
+/* Home (Notifications.tsx Dashboard, home-figures.tsx) and the notification centre. Tokens only, logical properties. */
+.home-figure-groups { display: grid; gap: 16px; min-width: 0; }
+.home-figures { display: grid; gap: 8px; min-width: 0; }
+.home-figures-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
+.home-figures-head h2, .home-head h2 { margin: 0; color: var(--ink); font-size: 20px; font-weight: 700; line-height: 1.4; }
+.home-period, .home-period .ak-period { margin: 0; color: var(--ink-2); font-size: 14px; font-weight: 500; line-height: 1.5; }
+.home-period .ak-period { display: inline; }
+.home-figure-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: 8px; }
+.home-figure { display: grid; gap: 4px; min-width: 0; padding: 16px; border: 1px solid var(--line); border-radius: var(--r-row); background: var(--sheet); }
+.home-figure-label { color: var(--ink-2); font-size: 14px; font-weight: 500; line-height: 1.4; }
+.home-figure strong { overflow-wrap: anywhere; color: var(--ink); font-size: 24px; font-weight: 700; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.home-figure-unit { color: var(--ink-2); font-size: 16px; font-weight: 600; }
+.home-figures-note { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; color: var(--ink-2); font-size: 14px; line-height: 1.5; }
+.home-figures-note .live-text-button { min-height: 44px; }
+/* Loading only: replaced by figures or by the "unavailable" note as soon as the read settles. */
+.home-figure-skeleton span { display: block; min-height: 86px; border-radius: var(--r-row); background: var(--sunken); }
+
+.home-action { display: grid; gap: 12px; min-width: 0; }
+.home-head { display: flex; align-items: center; gap: 12px; }
+.home-count { min-width: 32px; padding: 2px 10px; border-radius: var(--r-pill); background: var(--warn-bg); color: var(--warn); font-size: 14px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
+.home-clear { display: flex; align-items: center; gap: 10px; padding: 16px; border: 1px solid var(--line); border-radius: var(--r-row); background: var(--sheet); }
+.home-clear svg { flex: none; color: var(--ok); }
+.home-clear p { margin: 0; color: var(--ink); font-size: 16px; font-weight: 600; line-height: 1.5; }
+
+.home-updates { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 12px 16px; border: 1px solid var(--line); border-radius: var(--r-row); background: var(--sheet); color: var(--ink); text-decoration: none; }
+.home-updates > svg { flex: none; color: var(--brand); }
+.home-updates > span { display: grid; flex: 1 1 auto; gap: 2px; min-width: 0; }
+.home-updates strong { font-weight: 600; }
+.home-updates small { color: var(--ink-2); font-size: 14px; }
+.home-updates:hover { border-color: var(--brand); }
+.home-updates:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+html[dir="rtl"] .home-flip { transform: scaleX(-1); }
+
+/* Notification rows: unread is a neutral dot, not a warning. Only work waiting on you carries the amber tag. */
+.nt-group { min-width: 0; }
+.nt-status { display: inline-flex; align-items: center; gap: 8px; }
+.nt-unread { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; }
+.nt-dot { display: block; width: 10px; height: 10px; border-radius: 50%; background: var(--ink-2); }
+.wd-notice-item .is-info .ui-row-leading { background: var(--ground); color: var(--ink-2); }
+.wd-notice-item .is-unread .ui-row { background: var(--sheet); }
+.wd-notice-item .is-unread.is-action .ui-row { background: var(--tint); }
+.nt-blocked { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 8px 0 0; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--r-control); background: var(--ground); color: var(--ink-2); font-size: 14px; line-height: 1.5; }
+.nt-blocked .live-text-button { min-height: 44px; }
+
+@media (max-width: 600px) {
+  .home-figure-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .home-figure strong { font-size: 20px; }
+}

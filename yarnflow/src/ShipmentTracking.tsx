@@ -86,12 +86,12 @@ function BillCorrection({ member, shipment, onSaved }: { member: Member; shipmen
     <Field>{t('Bill of lading', 'بل آف لیڈنگ')}<input dir="ltr" value={bl} onChange={e => setBl(e.target.value)} minLength={3} maxLength={100} required /></Field>
   </Correction>;
 }
-function ShipmentCard({ shipment, error, busy, moved, onCheck, member, onChanged }: { shipment: Shipment; error: string; busy: boolean; moved: TrackingStage | null; onCheck: () => void; member?: Member; onChanged: () => void }) {
+function ShipmentCard({ shipment, error, busy, moved, onCheck, member, onChanged, target = false }: { shipment: Shipment; error: string; busy: boolean; moved: TrackingStage | null; onCheck: () => void; member?: Member; onChanged: () => void; target?: boolean }) {
   const { t } = useLanguage(); const [open, setOpen] = useState(false);
   const view = trackingView(shipment);
   const note = error || shipment.last_error || '';
   // Provider returned nothing for this bill of lading: the stage stays unknown (see trackingView).
-  return <article className={`trk-card${moved ? ' is-flash' : ''}`}>
+  return <article id={`trk-${shipment.id}`} tabIndex={target ? -1 : undefined} aria-current={target ? 'true' : undefined} className={`trk-card${moved ? ' is-flash' : ''}${target ? ' is-target' : ''}`}>
     <header className="trk-head">
       <div><code className="trk-bl">{shipment.bill_of_lading}</code><p className="trk-muted">{[shipment.reference ?? t('Unknown order', 'نامعلوم آرڈر'), shipment.supplier_name ?? t('Unknown supplier', 'نامعلوم سپلائر')].join(' · ')}</p></div>
       <StagePill stage={view.stage} />
@@ -116,7 +116,8 @@ function ShipmentCard({ shipment, error, busy, moved, onCheck, member, onChanged
 }
 
 /** `member` comes from LiveApp (`workspace.member`); without it the page is read-only for settings. */
-export function ShipmentTracking({ member }: { member?: Member } = {}) {
+/** `focusId` (from #/procurement/tracking/<shipment id>) scrolls to and marks that shipment; `onMissing` runs when it is not in the list. */
+export function ShipmentTracking({ member, focusId = '', onMissing }: { member?: Member; focusId?: string; onMissing?: () => void } = {}) {
   const { language, t } = useLanguage();
   const { data, setData, forbidden, error: loadError, retry } = useShipments();
   const [filter, setFilter] = useState('all'), [busy, setBusy] = useState(''), [errors, setErrors] = useState<Record<string, string>>({});
@@ -126,6 +127,15 @@ export function ShipmentTracking({ member }: { member?: Member } = {}) {
     const timer = setTimeout(() => setMoved(null), 3200);
     return () => clearTimeout(timer);
   }, [moved]);
+  const [target, setTarget] = useState(''), loaded = data !== null;
+  useEffect(() => {
+    if (!focusId || !data) return;
+    if (!data.shipments.some(s => s.id === focusId)) { setTarget(''); onMissing?.(); return; }
+    setFilter('all'); setTarget(focusId);
+    const frame = requestAnimationFrame(() => { const card = document.getElementById(`trk-${focusId}`); card?.scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' }); card?.focus({ preventScroll: true }); });
+    return () => cancelAnimationFrame(frame);
+  // Only on a new link or the first load; later tracking checks update `data` and must not jump the page.
+  }, [focusId, loaded]);
   if (forbidden) return null;
 
   const check = async (id: string) => {
@@ -153,7 +163,7 @@ export function ShipmentTracking({ member }: { member?: Member } = {}) {
     </div>}
     {data && !data.shipments.length && <div className="trk-empty"><Ship size={32} aria-hidden="true" /><h3>{t('No shipments yet', 'ابھی کوئی شپمنٹ نہیں')}</h3></div>}
     {data && data.shipments.length > 0 && !shown.length && <p className="live-muted">{t('Nothing in this view yet.', 'اس فلٹر میں ابھی کچھ نہیں۔')}</p>}
-    <div className="trk-list">{shown.map(s => <ShipmentCard key={s.id} shipment={s} error={errors[s.id] || ''} busy={busy === s.id} moved={moved?.id === s.id ? moved.stage : null} onCheck={() => void check(s.id)} member={member} onChanged={retry} />)}</div>
+    <div className="trk-list">{shown.map(s => <ShipmentCard key={s.id} shipment={s} error={errors[s.id] || ''} busy={busy === s.id} moved={moved?.id === s.id ? moved.stage : null} onCheck={() => void check(s.id)} member={member} onChanged={retry} target={target === s.id} />)}</div>
   </section>;
 }
 

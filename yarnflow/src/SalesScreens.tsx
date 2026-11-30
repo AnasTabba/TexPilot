@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowLeft, ArrowRight, BadgeCheck, Ban, Banknote, ChartNoAxesCombined, ClipboardList, ExternalLink, FileText, Pencil, Plus, Receipt, RefreshCw, RotateCcw, Send, Star } from 'lucide-react';
-import { AnalyticsSection, BarList, StackedBar, firstCurrency, type BarRow, type Tone } from './AnalyticsKit';
+import { AnalyticsSection, BarList, ReportingPeriodLabel, StackedBar, firstCurrency, type BarRow, type ReportingPeriod, type Tone } from './AnalyticsKit';
 import { AsyncForm, Field } from './forms';
 import { useLanguage } from './i18n';
 import { InterventionField, NextStep, ReasonField, SectionTabs, StatusTag, kg, money } from './PortalCommon';
@@ -31,7 +31,7 @@ type StockQuery = { id: string; product_id: string; product_name: string; quanti
 type Props = { member: Member; section: string; tab: string; id: string; navigate: (to: string) => void };
 type BuyerSummary = { id: string; name: string; contact_name: string; email: string; phone: string; city: string; notes: string; version: number; status: string; credit_limit_minor: number | null; credit_limit_currency: string | null; sold: { unit: string; quantity_milli: number }[]; invoiced: { currency: string; total_minor: number; invoices: number }[]; outstanding: { currency: string; outstanding_minor: number }[]; overdue: { currency: string; overdue_minor: number }[]; next_due_at: number | null; days_left: number | null; credit_used_minor: number | null; over_limit: boolean };
 type SalesSettings = { currency: string; tax_rate_bp: number; invoice_format: string; reminder_hours: number; credit_alert_days: number[] };
-type Analytics = { byPeriod: { period: string; currency: string; totalMinor: number }[]; byBuyer: { buyer: string; currency: string; totalMinor: number }[]; byProduct: { product: string | null; currency: string; totalMinor: number }[]; paymentStatus: Record<string, number>; overdueByCurrency: { currency: string; overdueMinor: number }[] };
+type Analytics = { period?: ReportingPeriod; byPeriod: { period: string; currency: string; totalMinor: number }[]; byBuyer: { buyer: string; currency: string; totalMinor: number }[]; byProduct: { product: string | null; currency: string; totalMinor: number }[]; paymentStatus: Record<string, number>; overdueByCurrency: { currency: string; overdueMinor: number }[] };
 
 /** Sections this screen renders; LiveApp routes these to SalesScreens for the sales manager and admin. */
 export const SALES_SECTIONS = ['dashboard', 'buyers', 'buyer-rfqs', 'invoices', 'dispatch-requests', 'analytics'];
@@ -79,6 +79,8 @@ export function SalesScreens({ member, section, tab, id, navigate }: Props) {
   // Set when a voided invoice's "issue corrected invoice" is used: the generator starts from that invoice's values.
   const [regenerateFrom, setRegenerateFrom] = useState('');
   const [from, setFrom] = useState(() => dateInput(Date.now() - 30 * 86400000)), [to, setTo] = useState(today);
+  // All time by default, the same period Home shows, so the two screens read the same invoices (audit B7).
+  const [allTime, setAllTime] = useState(true);
   const allowed = member.role === 'sales_manager' || member.role === 'admin';
 
   const load = useCallback(async () => {
@@ -92,14 +94,17 @@ export function SalesScreens({ member, section, tab, id, navigate }: Props) {
       if (section === 'buyer-rfqs') setQueries((await inventoryRequest<{ queries: StockQuery[] }>('/erp/stock/queries')).queries);
       if (section === 'dashboard' || section === 'dispatch-requests' || section === 'buyers') setDispatches((await inventoryRequest<{ dispatches: DispatchRecord[] }>('/erp/dispatch')).dispatches);
       if (section === 'analytics') {
-        const start = dateAtStart(from), end = dateAtStart(to) + 24 * 60 * 60_000 - 1;
-        if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) throw new Error('Choose a valid date range.');
-        setAnalytics(await inventoryRequest<Analytics>(`/erp/analytics/sales?from=${start}&to=${end}`));
+        if (allTime) setAnalytics(await inventoryRequest<Analytics>('/erp/analytics/sales'));
+        else {
+          const start = dateAtStart(from), end = dateAtStart(to) + 24 * 60 * 60_000 - 1;
+          if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) throw new Error('Choose a valid date range.');
+          setAnalytics(await inventoryRequest<Analytics>(`/erp/analytics/sales?from=${start}&to=${end}`));
+        }
       }
       setError('');
     } catch (caught) { setError(caught instanceof Error ? caught.message : 'Could not load sales records.'); }
     finally { setLoading(false); }
-  }, [section, tab, from, to, allowed, member.admin]);
+  }, [section, tab, from, to, allTime, allowed, member.admin]);
   useEffect(() => { void load(); }, [load]);
   useEffect(() => {
     const changed = () => setOnline(navigator.onLine);
@@ -296,7 +301,7 @@ export function SalesScreens({ member, section, tab, id, navigate }: Props) {
   };
 
   const analyticsView = () => {
-    const rangeValid = Number.isFinite(dateAtStart(from)) && Number.isFinite(dateAtStart(to)) && dateAtStart(to) >= dateAtStart(from);
+    const rangeValid = allTime || Number.isFinite(dateAtStart(from)) && Number.isFinite(dateAtStart(to)) && dateAtStart(to) >= dateAtStart(from);
     const currency = analytics ? firstCurrency(analytics.byPeriod, analytics.byBuyer, analytics.overdueByCurrency) : undefined;
     const invoiced = analytics && currency ? money(analytics.byPeriod.filter(row => row.currency === currency).reduce((sum, row) => sum + row.totalMinor, 0), currency) : null;
     const overdue = analytics && currency ? money(analytics.overdueByCurrency.find(row => row.currency === currency)?.overdueMinor ?? 0, currency) : null;
@@ -309,12 +314,19 @@ export function SalesScreens({ member, section, tab, id, navigate }: Props) {
     })).sort((a, b) => b.value - a.value);
     return <div className="ak-page">
       <div className="ak-toolbar">
-        <Field>{t('From', 'سے')}<input type="date" value={from} onChange={event => setFrom(event.target.value)} /></Field>
-        <Field>{t('To', 'تک')}<input type="date" value={to} onChange={event => setTo(event.target.value)} /></Field>
+        <div className="live-segments" role="group" aria-label={t('Reporting period', 'رپورٹ کی مدت')}>
+          <button type="button" aria-pressed={allTime} onClick={() => setAllTime(true)}>{t('All time', 'تمام وقت')}</button>
+          <button type="button" aria-pressed={!allTime} onClick={() => setAllTime(false)}>{t('Date range', 'تاریخوں کی حد')}</button>
+        </div>
+        {!allTime && <>
+          <Field>{t('From', 'سے')}<input type="date" value={from} onChange={event => setFrom(event.target.value)} /></Field>
+          <Field>{t('To', 'تک')}<input type="date" value={to} onChange={event => setTo(event.target.value)} /></Field>
+        </>}
         <button className="button" onClick={() => void load()} disabled={loading}><ChartNoAxesCombined size={18} aria-hidden="true" />{t('Refresh analytics', 'تجزیہ تازہ کریں')}</button>
       </div>
       {!analytics ? (rangeValid && error ? <p role="alert">{t('Could not load analytics.', 'تجزیہ لوڈ نہیں ہو سکا۔')} <button className="live-text-button" onClick={() => void load()}>{t('Retry', 'دوبارہ کوشش کریں')}</button></p>
         : <p role="status">{t('Choose a valid period to load analytics.', 'تجزیے کے لیے درست مدت منتخب کریں۔')}</p>) : <>
+        {analytics.period && <p className="live-muted"><ReportingPeriodLabel period={analytics.period} /></p>}
         <StatRow className="sales-analytics-stats">
           <Stat label={t('Total invoiced', 'کل انوائس')} value={invoiced ?? '—'} />
           <Stat label={t('Overdue', 'مدت گزر گئی')} value={overdue ?? '—'} />

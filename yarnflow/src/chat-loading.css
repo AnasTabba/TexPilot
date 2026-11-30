@@ -1,0 +1,6 @@
+/* Chat loading (U11): grey bubbles in the layout the messages take. No shimmer animation. */
+.yf-chat-skeleton { display: flex; flex-direction: column; gap: 12px; width: 100%; }
+.yf-chat-skel { display: block; width: min(60%, 420px); height: 52px; border-radius: 16px; border-start-start-radius: 6px; background: var(--sunken); }
+.yf-chat-skel.is-short { width: min(36%, 260px); }
+.yf-chat-skel.is-mine { margin-inline-start: auto; border-start-start-radius: 16px; border-start-end-radius: 6px; background: var(--raised); }
+.yf-chat-skel-composer { display: block; height: 48px; border-radius: var(--r-control); background: var(--sunken); }

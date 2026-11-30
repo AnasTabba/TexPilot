@@ -99,7 +99,8 @@ export function AttentionWidget({ member, onChanged, queue }: { member: Member; 
   const rowDelay = (index: number) => ({ '--d': `${index * 40}ms` }) as CSSProperties;
   // One tap opens the item where this role has a screen for it; admins without one get no link.
   const openRoute = (type: string, id: string) => objectRoute(type, id, { role: member.role, installedModules: INSTALLED_MODULES });
-  const openLink = (href: string, label: string) => href === '#/notifications' ? null
+  // No link when there is no screen for it, or when that screen is Home itself (admins decide QC reports here).
+  const openLink = (href: string, label: string) => href === '#/notifications' || href.startsWith('#/dashboard') ? null
     : <a className="button att-open" href={href} aria-label={`${t('Open', 'کھولیں')}: ${label}`}>{t('Open', 'کھولیں')}<ArrowRight size={18} aria-hidden="true" /></a>;
 
   return <section className="att-card" aria-labelledby="att-title">
@@ -132,7 +133,7 @@ export function AttentionWidget({ member, onChanged, queue }: { member: Member; 
 
     {reports.length > 0 && <section className="att-section" aria-labelledby="att-reports">
       <h3 id="att-reports"><span className="att-tally">{reports.length}</span>{t('QC reports to accept', 'قبول کرنے کے لیے QC رپورٹیں')}</h3>
-      <ul>{reports.map((report, index) => <li key={report.inspectionId} className="att-row" style={rowDelay(index)}>
+      <ul>{reports.map((report, index) => <li key={report.inspectionId} id={`att-report-${report.inspectionId}`} tabIndex={-1} className="att-row" style={rowDelay(index)}>
         <div className="att-row-main">
           <strong>{report.lotReference}</strong>
           <span>{report.supplierName} · {kgOf(report.acceptedMilli, report.unit)} kg · {when.format(report.submittedAt, language)}</span>

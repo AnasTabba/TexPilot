@@ -1,7 +1,13 @@
 /* Sign-in screen layout. Shared base controls live in yarnflow.css. */
 @keyframes yf-pin-shake { 20% { transform: translateX(-7px); } 45% { transform: translateX(6px); } 70% { transform: translateX(-3px); } }
 
-.yf-signin-rail { grid-template-columns: 1fr auto; grid-template-rows: auto; align-items: center; gap: 12px; }
+.yf-signin-rail { grid-template-columns: 1fr auto; grid-template-rows: auto 1fr; align-items: center; gap: 12px; }
+/* The rail's panel (U14): factory, time and date, at the foot of the blue rail. Hidden where the rail is a top bar. */
+.yf-signin-place { grid-column: 1 / -1; align-self: end; display: grid; gap: 4px; min-width: 0; }
+.yf-signin-rail .yf-signin-place p { max-width: none; margin: 0; }
+.yf-signin-rail .yf-signin-factory { color: var(--rail-ink); font-size: 20px; font-weight: 700; line-height: 1.4; overflow-wrap: anywhere; }
+.yf-signin-rail .yf-signin-time { color: var(--rail-ink); font-size: 40px; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.yf-signin-rail .yf-signin-date { color: var(--rail-muted); font-size: 16px; line-height: 1.5; }
 .yf-signin-languages { display: flex; gap: 4px; padding: 3px; border: 1px solid var(--rail-line); border-radius: var(--r-control); background: var(--rail-line); }
 .yf-signin-languages button { min-width: 86px; min-height: 44px; padding: 8px 12px; border: 1px solid transparent; border-radius: 9px; background: transparent; color: var(--rail-soft); font: 600 16px/1.3 var(--font); cursor: pointer; }
 .yf-signin-languages button[aria-pressed="true"] { border-color: var(--rail-line); background: var(--panel); color: var(--brand); }
@@ -41,6 +47,7 @@
 @media (max-width: 900px) {
   .yf-signin-rail { display: flex; justify-content: space-between; gap: 12px; padding: calc(10px + var(--safe-top)) calc(16px + var(--safe-right)) 10px calc(16px + var(--safe-left)); }
   .yf-signin-rail .live-brand { padding: 0; font-size: 21px; }
+  .yf-signin-place { display: none; }
   .yf-signin-languages { width: auto; }
   .yf-signin-languages button { min-width: 72px; }
   .yf-signin-sheet { padding: 12px calc(16px + var(--safe-right)) calc(12px + var(--safe-bottom)) calc(16px + var(--safe-left)); }

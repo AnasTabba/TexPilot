@@ -285,7 +285,8 @@ test.describe("desktop", () => {
     await expect(page.getByRole("heading", { name: "Attach TexPilot evidence" })).toBeVisible();
     await page.getByLabel("Notes", { exact: true }).fill("Scan matches the order");
     await reviewAndSave(page, "Save inspection");
-    await expect(page.locator(".yf-timeline")).toContainText("TexPilot evidence");
+    // Audit U13: movements are now a timeline too (.yf-batch-timeline); the evidence lands in the inspection notes timeline.
+    await expect(page.locator(".yf-timeline:not(.yf-batch-timeline)")).toContainText("TexPilot evidence");
   });
 });
 
@@ -319,10 +320,17 @@ test.describe("phone", () => {
     await bar.getByRole("button", { name: "More", exact: true }).click();
     await sheet.getByRole("button", { name: "Close", exact: true }).click();
     await expect(sheet).toBeHidden();
-    // The phone top bar has no search button (yarnflow.css: search stays on the keyboard shortcut); Ctrl+K opens the palette, and Enter on a filtered page navigates there.
-    await expect(page.getByRole("button", { name: /Search pages and batches/ })).toBeHidden();
-    await page.keyboard.press("Control+k");
+    // Audit U7: the phone top bar keeps search as an icon button (stock-shell.css); it and Ctrl+K open the palette, and Enter on a filtered page navigates there.
+    const searchButton = page.getByRole("button", { name: /Search pages and batches/ });
+    await expect(searchButton).toBeVisible();
     const palette = page.getByRole("dialog", { name: "Search pages and batches" });
+    await searchButton.click();
+    await expect(palette).toBeVisible();
+    await palette.getByRole("combobox").fill("chat");
+    await page.keyboard.press("Enter");
+    await title(page, "Chat");
+    await expect(palette).toBeHidden();
+    await page.keyboard.press("Control+k");
     await expect(palette).toBeVisible();
     await palette.getByRole("combobox").fill("team");
     await page.keyboard.press("Enter");

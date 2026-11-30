@@ -1,5 +1,5 @@
 import { Children, cloneElement, isValidElement, useEffect, useId, useRef, type ReactNode } from 'react';
-import { AlertCircle, Check, CheckCircle2, ChevronRight, Circle, Info, X } from 'lucide-react';
+import { AlertCircle, Check, CheckCheck, CheckCircle2, ChevronRight, Circle, CircleDot, Clock3, Info, OctagonAlert, X } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useLanguage } from './i18n';
 import { Field } from './forms';
@@ -17,12 +17,23 @@ export function RowCard({ title, detail, leading, status, value, onClick, action
   return <div className={`ui-row-wrap ${className}`}>{onClick ? <button type="button" className="ui-row" onClick={onClick}>{content}</button> : <div className="ui-row">{content}</div>}{action && <span className="ui-row-action">{action}</span>}</div>;
 }
 
-export type StatusTone = 'ok' | 'warn' | 'bad' | 'info' | 'neutral';
-const statusIcons: Record<StatusTone, LucideIcon> = { ok: CheckCircle2, warn: AlertCircle, bad: AlertCircle, info: Info, neutral: Circle };
+/**
+ * One semantic status palette (audit U4). Colour is never the only signal: every tone has its own icon and
+ * the tag always carries a word.
+ * - `neutral` / `info`: grey. Information, nothing to do.
+ * - `progress`: blue. Under way, nobody needs to act yet (ordered, in transit, in production).
+ * - `ok`: solid green. Passed a check (QC approved, accepted, paid).
+ * - `done`: green outline with a double tick. Finished and closed (dispatched, delivered); unlike `ok`, nothing more happens.
+ * - `warn`: amber with a clock. Waiting on someone to act.
+ * - `bad`: red. Failed or blocked (on hold, rejected, overdue beyond terms).
+ * `info` was a blue-indigo tag; it now means information (grey). Use `progress` for things under way.
+ */
+export type StatusTone = 'neutral' | 'info' | 'progress' | 'ok' | 'done' | 'warn' | 'bad';
+const statusIcons: Record<StatusTone, LucideIcon> = { neutral: Circle, info: Info, progress: CircleDot, ok: CheckCircle2, done: CheckCheck, warn: Clock3, bad: OctagonAlert };
 /** Use for a worded status. Example: `<StatusTag tone="ok" label={t('Saved','محفوظ')} />`. */
 export function StatusTag({ tone, label, icon: Icon }: { tone: StatusTone; label: string; icon?: LucideIcon }) {
-  const Mark = Icon || statusIcons[tone];
-  return <span className={`ui-status ui-status-${tone}`}><Mark size={18} aria-hidden="true" />{label}</span>;
+  const Mark = Icon || statusIcons[tone] || Circle;
+  return <span className={`ui-status ui-status-${tone}`} data-tone={tone}><Mark size={18} aria-hidden="true" />{label}</span>;
 }
 
 /** Use for one prominent value. Example: `<Stat label={t('Orders')} value="12" unit={t('open')} />`. */

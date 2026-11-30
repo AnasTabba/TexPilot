@@ -104,3 +104,14 @@
   .yf-inbox .yf-notice { animation: none; transition: none; }
   .yf-team-page, .yf-profile, .yf-app-settings { animation: none; }
 }
+
+/* Person sheet (U10): one titled section per job, each with its own single Save; destructive actions last, apart. */
+.yf-sheet-section { display: grid; gap: 12px; min-width: 0; padding-block-end: 16px; border-block-end: 1px solid var(--line); }
+.yf-sheet-section > h3, .yf-danger-zone > h3 { margin: 0; color: var(--ink); font-size: 18px; font-weight: 700; line-height: 1.4; }
+.yf-sheet-section .live-actions { margin: 0; }
+.yf-sheet-section .yf-pin-reset { flex-wrap: wrap; }
+.yf-danger-zone { display: grid; gap: 12px; margin-block-start: 8px; padding: 16px; border: 1px solid var(--bad); border-radius: var(--r-row); background: var(--sheet); }
+.yf-danger-zone > h3 { color: var(--bad); }
+.yf-danger-zone > p { margin: 0; }
+.yf-danger-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.yf-danger-actions .button, .yf-danger-actions .yf-remove { min-height: 48px; }

@@ -78,3 +78,11 @@
 @media (prefers-reduced-motion: reduce) {
  .incoming-qc *, .incoming-qc *::before, .incoming-qc *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* Scanner status fallback and the empty order list (W1): what to do next, and a Retry. */
+.qc-connection-fallback { display: grid; gap: 12px; padding: 16px; border-radius: var(--r-row); background: var(--warn-bg); color: var(--warn); font-size: 16px; font-weight: 600; }
+.qc-connection-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.qc-connection-actions .button, .qc-orders-empty .button { display: inline-flex; align-items: center; gap: 8px; }
+.qc-orders-empty { margin-block: 16px 0; color: var(--ink-2); }
+.qc-orders-empty p { margin-block: 0 8px; }
+.qc-orders-empty ol { display: grid; gap: 6px; margin-block: 0 16px; padding-inline-start: 24px; }

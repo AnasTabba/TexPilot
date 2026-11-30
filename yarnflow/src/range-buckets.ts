@@ -8,7 +8,7 @@ export const RANGES: { value: Range; en: string; ur: string }[] = [
   { value: '30d', en: '30 days', ur: '30 دن' },
   { value: '6m', en: '6 months', ur: '6 ماہ' },
   { value: '1y', en: '1 year', ur: '1 سال' },
-  { value: 'all', en: 'All time', ur: 'سب' },
+  { value: 'all', en: 'All time', ur: 'تمام وقت' },
 ];
 
 const DAY = 86_400_000;
@@ -65,3 +65,8 @@ export function buckets(range: Range, now: number, firstTime?: number): Bucket[]
 
 /** Index of the bucket containing `time`, or -1 when it falls outside all buckets. */
 export const bucketIndex = (list: Bucket[], time: number) => list.findIndex(b => time >= b.start && time < b.end);
+
+/** Reporting reads all history for All time. Chart bucket limits must never truncate ledger totals. */
+export function reportingWindow(range: Range, now: number): { from: number; to: number } {
+  return { from: range === 'all' ? 0 : buckets(range, now)[0].start, to: now };
+}

@@ -29,6 +29,7 @@ export default function SignIn({ onSignedIn, sessionEnded = false }: { onSignedI
         <button type="button" aria-pressed={language === 'en'} onClick={() => setLanguage('en')}>English</button>
         <button type="button" aria-pressed={language === 'ur'} onClick={() => setLanguage('ur')}>اردو</button>
       </div>
+      <FactoryClock workspace={list?.workspace ?? ''} />
     </header>
     <section className="yf-signin-sheet">
       {step.at === 'people' && <div className="yf-signin-step" key="people">
@@ -42,6 +43,21 @@ export default function SignIn({ onSignedIn, sessionEnded = false }: { onSignedI
       {step.at === 'pin' && <PinPad key={step.name} name={step.name} onBack={back} onSignedIn={onSignedIn} />}
     </section>
   </main>;
+}
+
+/** The rail's panel: which factory this is, today's date and the time there. Display only; the name is shown as stored. */
+function FactoryClock({ workspace }: { workspace: string }) {
+  const { t, language } = useLanguage();
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), 15000); return () => window.clearInterval(timer); }, []);
+  const locale = language === 'ur' ? 'ur-PK-u-nu-latn' : 'en-GB';
+  const date = new Intl.DateTimeFormat(locale, { timeZone: 'Asia/Karachi', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(now);
+  const time = new Intl.DateTimeFormat(locale, { timeZone: 'Asia/Karachi', hour: '2-digit', minute: '2-digit' }).format(now);
+  return <section className="yf-signin-place" aria-label={t('Factory and time', 'فیکٹری اور وقت')}>
+    {workspace && <p className="yf-signin-factory"><bdi>{workspace}</bdi></p>}
+    <p className="yf-signin-time"><time dateTime={new Date(now).toISOString()}><bdi dir="ltr">{time}</bdi></time></p>
+    <p className="yf-signin-date">{date} · {t('Pakistan time', 'پاکستانی وقت')}</p>
+  </section>;
 }
 
 function PinPad({ name, onBack, onSignedIn }: { name: string; onBack: () => void; onSignedIn: () => Promise<void> }) {

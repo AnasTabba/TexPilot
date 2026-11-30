@@ -1,0 +1,53 @@
+/* Shell and stock screens (LiveApp.tsx). Tokens only; logical properties so Urdu (RTL) mirrors. */
+
+/* U8: the pinned "Add a material" / batch action bar floats over the page bottom. Leave room under the last
+   row and under the "All changes saved" footer equal to the bar plus its gap from the edge.
+   Bar = 8 px padding × 2 + 1 px border × 2 + the button (48 px, 52 px on phones). */
+.live-main-shell { --yf-pinned-bar: 66px; --yf-pinned-gap: 20px; }
+.live-main-shell:has(.yf-stock-actions, .yf-batch-actions) .live-sync { padding-block-end: calc(var(--yf-pinned-bar) + var(--yf-pinned-gap) + 16px); }
+.live-main-shell .yf-stock-content { padding-block-end: calc(var(--yf-pinned-bar) + var(--yf-pinned-gap) + 24px); }
+@media (max-width: 900px) {
+  /* On phones and tablets the bar sits above the bottom navigation (72 px + the safe area). */
+  .live-main-shell { --yf-pinned-bar: 70px; --yf-pinned-gap: calc(72px + var(--safe-bottom)); }
+  .live-main-shell:has(.yf-stock-actions, .yf-batch-actions) .live-sync { padding-block-end: calc(var(--yf-pinned-bar) + var(--yf-pinned-gap) + 16px); }
+}
+@media (max-width: 640px) { .live-main-shell { --yf-pinned-bar: 74px; } }
+
+/* U7: below the desktop layout, search stays in the top bar as a 48 px icon button (the label is its aria-label). */
+@media (max-width: 900px) {
+  .live-topbar .yf-search { display: inline-grid; place-items: center; width: 48px; min-width: 48px; height: 48px; margin: 0; padding: 0; border-radius: var(--r-control); color: var(--ink); }
+  .live-topbar .yf-search > span, .live-topbar .yf-search > kbd { display: none; }
+}
+.live-topbar .yf-search { margin-inline-end: 8px; margin-inline-start: 0; }
+@media (max-width: 900px) { .live-topbar .yf-search { margin: 0; } }
+
+/* U5: the breadcrumb chevron and its spacing follow the reading direction. */
+.live-topbar-title .yf-crumb-group { margin-inline-end: 8px; margin-inline-start: 0; }
+html[dir="rtl"] .yf-crumb-group svg { transform: scaleX(-1); }
+
+/* F6: the Stock search sits beside a button that opens the batch-label scanner. */
+.yf-stock-find { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px; min-width: 0; }
+.yf-stock-find .live-field { flex: 1 1 280px; }
+.yf-stock-find .yf-label-scan { flex: none; }
+@media (max-width: 640px) { .yf-stock-find .yf-label-scan { width: 100%; } }
+.barcode-code-hint { margin: 8px 0 0; font-size: 14px; }
+
+/* U13: batch movements as a timeline (stage → stage, kg, who, when, why). The shared .yf-timeline line and day
+   indent are physical in yarnflow.css; mirror them here for the timelines this file owns. */
+.yf-batch-timeline { margin-block-end: 8px; }
+.yf-batch-timeline > li > .yf-move-body { display: grid; gap: 4px; min-width: 0; }
+.yf-batch-timeline > li > .yf-move-body > strong { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.yf-batch-timeline > li > .yf-move-body > span { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--ink-2); font-size: 14px; overflow-wrap: anywhere; }
+.yf-batch-timeline .yf-move-stages { color: var(--ink); font-weight: 600; }
+.yf-batch-timeline .yf-move-arrow { flex: none; color: var(--ink-2); }
+.yf-batch-timeline .yf-move-note { color: var(--ink-2); }
+.yf-batch-timeline .reverse-form, .yf-batch-timeline > li > .yf-move-body > .button { justify-self: start; margin-block-start: 6px; }
+.yf-batch-timeline > li.is-reversed .yf-kg { text-decoration: line-through; color: var(--ink-2); }
+.yf-batch-timeline .yf-kg { font-weight: 700; white-space: nowrap; }
+html[dir="rtl"] :is(.yf-batch-timeline, .live-history)::before { left: auto; right: 19px; }
+html[dir="rtl"] .live-history > .yf-day { padding-left: 0; padding-right: 54px; }
+html[dir="rtl"] .yf-batch-timeline .yf-move-arrow { transform: scaleX(-1); }
+@media (max-width: 640px) {
+  .yf-timeline.yf-batch-timeline > li { grid-template-columns: 40px minmax(0, 1fr); }
+  .yf-timeline.yf-batch-timeline > li > .yf-side { grid-column: 2; justify-items: start; }
+}

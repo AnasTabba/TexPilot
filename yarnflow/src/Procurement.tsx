@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Ban, Building2, ClipboardList, ExternalLink, Lock, Mail, Pencil, Phone, Plus, RefreshCw, Scale, Ship, ShieldCheck, Star, Truck } from 'lucide-react';
 import { inventoryRequest as api, can, type Member } from './inventory-client';
 import { AsyncForm, Field, errorMessage } from './forms';
@@ -7,7 +7,7 @@ import { useLanguage } from './i18n';
 import { urdu } from './translations';
 import { BidTerms, CategoryPicker, RfqSummary } from './ErpCommon';
 import { ORDER_LABEL, OrderFacts, type OrderRecord } from './PurchaseOrders';
-import { type SupplierCategory, type Supplier, type SupplierRating, type ProcurementState, type ProcurementRfq, type SupplierBid, type PendingPurchasing, type PurchaseOrder, rate, factoryTime, quantity, factoryInput, localFactoryInput, fixedInput } from './erp-client';
+import { type SupplierCategory, type Supplier, type SupplierRating, type ProcurementState, type ProcurementRfq, type SupplierBid, type PendingPurchasing, type PurchaseOrder, rate, factoryTime, quantity, fixedInput } from './erp-client';
 import './erp.css';
 import './people-ui.css';
 import IncomingStock, { type QcLot } from './IncomingStock';
@@ -15,9 +15,14 @@ import { ShipmentTracking } from './ShipmentTracking';
 import { Correction } from './CorrectionForm';
 import { StageIcon, type StageIconName } from './iso/StageIcons';
 import { ActionBar, EmptyState, RowCard, StatusTag, Tabs, Sheet, Section } from './ui';
+import { CheckedField, RfqForm } from './procurement-rfq';
+import { orderQuantityProblem, parseProcurementHash, procurementHash, type ProcurementStage, type ProcurementView } from './procurement-rules';
+import './procurement-layout.css';
 
-type View = 'board' | 'suppliers' | 'tracking' | 'incoming';
-type Stage = 'rfq' | 'bids' | 'po' | 'incoming' | 'inspect';
+type View = ProcurementView;
+type Stage = ProcurementStage;
+// Below this width the detail sheet covers the page (procurement-layout.css), so it behaves as a modal dialog.
+const OVERLAY = '(max-width: 1199px)';
 type Rec = { kind: 'rfq'; rfq: ProcurementRfq } | { kind: 'bid'; bid: SupplierBid; rfq: ProcurementRfq } | { kind: 'order'; order: OrderRecord } | { kind: 'lot'; lot: QcLot };
 // One card. `stage` is the column it sits in; null means finished, kept so an open sheet survives a status change.
 interface Item { key: string; stage: Stage | null; title: string; meta: string; tag: string; supplier: string; material: string; amount: string; date: string; action: string; overdue: boolean; mine: boolean; rec: Rec }
@@ -35,20 +40,73 @@ const RFQ_UR: Record<string, string> = { draft: 'مسودہ', open: 'کھلا', 
 export default function Procurement({ member, onInventoryChanged }: { member: Member; onInventoryChanged: () => Promise<void> }) {
  const { language, t } = useLanguage(); const directoryAllowed = can(member, 'suppliers'), buyingAllowed = can(member, 'procure');
  const canManage = member.role === 'purchase_manager' || member.admin, canAct = buyingAllowed && canManage;
- const [view, setView] = useState<View>(() => buyingAllowed && (location.hash.split('/')[2] === 'tracking' || location.hash.startsWith('#/tracking')) ? 'tracking' : buyingAllowed ? 'board' : directoryAllowed ? 'suppliers' : 'incoming');
+ // The view and the Buying stage live in the hash (#/procurement/<view>/<stage>), so refresh, Back and Forward keep them.
+ const fallback: View = buyingAllowed ? 'board' : directoryAllowed ? 'suppliers' : 'incoming';
+ const allowed = (wanted: View | null): View => wanted === 'board' || wanted === 'tracking' ? (buyingAllowed ? wanted : fallback) : wanted === 'suppliers' ? (directoryAllowed ? wanted : fallback) : wanted === 'incoming' && !buyingAllowed && can(member, 'receive') ? wanted : fallback;
+ const [view, setView] = useState<View>(() => allowed(parseProcurementHash(location.hash).view));
  const [category, setCategory] = useState('all'), [search, setSearch] = useState('');
  const [suppliers, setSuppliers] = useState<Supplier[]>([]), [categories, setCategories] = useState<SupplierCategory[]>([]), [state, setState] = useState<ProcurementState>({ rfqs: [], bids: [], orders: [], shipments: [] }), [lots, setLots] = useState<QcLot[]>([]);
  const [pending, setPending] = useState<PendingPurchasing>({ awards: [], changes: [] }), [loading, setLoading] = useState(true), [error, setError] = useState(''), [open, setOpen] = useState(''), [notice, setNotice] = useState('');
  const [sel, setSel] = useState(''), [chip, setChip] = useState<'all' | 'mine' | 'overdue'>('all'), [supplierFilter, setSupplierFilter] = useState('');
- const [stage, setStage] = useState<Stage>('rfq'), [filtersOpen, setFiltersOpen] = useState(false);
+ const [stage, setStage] = useState<Stage>(() => parseProcurementHash(location.hash).stage ?? 'rfq'), [filtersOpen, setFiltersOpen] = useState(false);
+ const wantedRecord = useRef(parseProcurementHash(location.hash).recordId), [linkTick, setLinkTick] = useState(0);
+ const [overlay, setOverlay] = useState(() => matchMedia(OVERLAY).matches), [loadedOk, setLoadedOk] = useState(false);
+ // The hash this screen wrote itself (a view or stage press); a hashchange to anything else is Back, Forward or a link.
+ const pushed = useRef('');
+ useEffect(() => { const query = matchMedia(OVERLAY), update = () => setOverlay(query.matches); query.addEventListener('change', update); return () => query.removeEventListener('change', update); }, []);
  const load = useCallback(async () => {
   try {
    const [cat, list, procurement, waiting, qc] = await Promise.all([api<{ categories: SupplierCategory[] }>('/erp/categories'), directoryAllowed ? api<{ suppliers: Supplier[] }>('/erp/suppliers') : Promise.resolve({ suppliers: [] }), buyingAllowed ? api<ProcurementState>('/erp/procurement') : Promise.resolve({ rfqs: [], bids: [], orders: [], shipments: [] }), buyingAllowed ? api<PendingPurchasing>('/erp/orders/pending-approvals') : Promise.resolve({ awards: [], changes: [] }), buyingAllowed ? api<{ lots: QcLot[] }>('/erp/qc/lots') : Promise.resolve({ lots: [] })]);
    setPending(waiting); setCategories(cat.categories); setSuppliers(list.suppliers); setState(procurement); setLots(qc.lots); setError('');
+   setLoadedOk(true);
   } catch (e) { setError(errorMessage(e)); } finally { setLoading(false); }
  }, [directoryAllowed, buyingAllowed]);
  useEffect(() => { void load(); }, [load]);
- const close = () => { setSel(''); setOpen(''); };
+ // A record id in the hash (#/procurement/<id>, #/procurement/board/order:<id>, #/procurement/suppliers/<id>; notification links)
+ // opens that record once the lists are loaded. Display only: the same sheet or details a click would open.
+ const [missing, setMissing] = useState(false), [trackTarget, setTrackTarget] = useState('');
+ useEffect(() => {
+  const wanted = wantedRecord.current;
+  // Kept until a load succeeds: a failed first load (then Retry) must not use up the link.
+  if (!wanted || loading || !loadedOk) return;
+  wantedRecord.current = ''; setMissing(false);
+  if (view === 'tracking') { setTrackTarget(wanted); return; }
+  if (view === 'suppliers') {
+   if (!suppliers.some(x => x.id === wanted)) { setMissing(true); return; }
+   // Clear the directory filters so the linked supplier's card is in the list, then bring it into view.
+   setCategory('all'); setSearch(''); setOpen('detail:' + wanted);
+   requestAnimationFrame(() => document.getElementById(`pb-supplier-${wanted}`)?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
+   return;
+  }
+  const [kind, id] = wanted.includes(':') ? wanted.split(':', 2) : ['', wanted];
+  const found = [...state.rfqs.map(r => ['rfq', r.id]), ...state.bids.map(b => ['bid', b.id]), ...state.orders.map(o => ['order', o.id]), ...lots.map(l => ['lot', l.id])].find(([k, x]) => x === id && (!kind || k === kind));
+  if (!found || !buyingAllowed) { setMissing(true); return; }
+  setView('board'); setSel(`${found[0]}:${id}`);
+ }, [loading, loadedOk, state, lots, suppliers, buyingAllowed, linkTick]);
+ // All-time purchase order total (T3's read-only GET /erp/analytics/purchase, orders.total), shown beside the
+ // current "Orders awaiting dispatch" stage so the two numbers are never read as the same thing.
+ const [orderTotal, setOrderTotal] = useState<number | null>(null);
+ useEffect(() => { if (!buyingAllowed || !canManage) return; let alive = true; api<{ orders?: { total?: number } }>('/erp/analytics/purchase').then(r => { if (alive && typeof r.orders?.total === 'number') setOrderTotal(r.orders.total); }, () => {}); return () => { alive = false; }; }, [buyingAllowed, canManage, state.orders.length]);
+ const close = () => { setSel(''); setOpen(''); if (parseProcurementHash(location.hash).recordId) history.replaceState(history.state, '', location.hash.replace(/\/[^/]*$/, '')); };
+ // Pressing a view or stage adds a history entry; the hashchange listener below applies Back and Forward.
+ const go = (nextView: View, nextStage: Stage = stage) => { const target = '#' + procurementHash(nextView, nextStage); if (location.hash !== target) { pushed.current = target; location.hash = target; } };
+ const goView = (next: View) => { setView(next); setOpen(''); go(next); };
+ const goStage = (next: Stage) => { setStage(next); go('board', next); };
+ useEffect(() => {
+  const sync = () => {
+   if (!/^#\/(procurement|tracking)(\/|$)/.test(location.hash)) return;
+   const route = parseProcurementHash(location.hash), own = location.hash === pushed.current;
+   pushed.current = '';
+   setView(allowed(route.view));
+   // Views other than Buying carry no stage in the hash: keep the stage the person was on, so Tracking → Buying returns to it.
+   setStage(current => route.stage ?? (route.view === 'board' ? 'rfq' : current)); setOpen(''); setMissing(false); setTrackTarget('');
+   if (route.recordId) { wantedRecord.current = route.recordId; setLinkTick(n => n + 1); }
+   // Back or Forward to a hash without a record closes the sheet that was open; a tab press keeps it.
+   else if (!own) setSel('');
+  };
+  window.addEventListener('hashchange', sync);
+  return () => window.removeEventListener('hashchange', sync);
+ }, [buyingAllowed, directoryAllowed]);
  const select = (key: string) => { setOpen(''); setSel(key); };
  const saved = async (message?: string, key?: string) => { setOpen(''); if (key) setSel(key); setNotice(message ?? t('Saved.', 'محفوظ ہو گیا۔')); await load(); };
  // Opening a card moves focus into its sheet; Escape closes it.
@@ -58,7 +116,17 @@ export default function Procurement({ member, onInventoryChanged }: { member: Me
   if (!sel) { opener.current?.focus({ preventScroll: true }); opener.current = null; return; }
   opener.current ??= document.activeElement as HTMLElement;
   document.getElementById('pb-sheet-title')?.focus({ preventScroll: true });
-  const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') { setSel(''); setOpen(''); } };
+  const onKey = (event: KeyboardEvent) => {
+   if (event.key === 'Escape') { close(); return; }
+   // Full-screen below 1200 px: Tab stays inside the sheet, like any modal dialog.
+   const sheet = document.querySelector<HTMLElement>('.pb-sheet');
+   if (event.key !== 'Tab' || !sheet || !matchMedia(OVERLAY).matches) return;
+   // :disabled also matches controls disabled by a parent <fieldset disabled> (a form while it saves).
+   const stops = [...sheet.querySelectorAll<HTMLElement>('a[href], button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"])')].filter(el => !el.matches(':disabled') && !el.closest('fieldset:disabled') && el.getClientRects().length > 0);
+   if (!stops.length) return;
+   const first = stops[0], last = stops[stops.length - 1], at = document.activeElement;
+   if (!sheet.contains(at) || (event.shiftKey ? at === first || at === sheet.querySelector('#pb-sheet-title') : at === last)) { event.preventDefault(); (event.shiftKey ? last : first).focus(); }
+  };
   window.addEventListener('keydown', onKey);
   return () => window.removeEventListener('keydown', onKey);
  }, [sel]);
@@ -96,14 +164,14 @@ export default function Procurement({ member, onInventoryChanged }: { member: Me
  const COLUMNS: { stage: Stage; name: string; next: string }[] = [
   { stage: 'rfq', name: t('Price requests', 'قیمت کی درخواستیں'), next: drafts ? t(`Publish ${drafts} draft${drafts === 1 ? '' : 's'}`, `${drafts} مسودہ شائع کریں`) : openRfqs ? t('Bidding is open. Review bids as they arrive.', 'بولی کھلی ہے۔ بولیاں آتے ہی جائزہ لیں۔') : t('Create the first price request', 'پہلی قیمت کی درخواست بنائیں') },
   { stage: 'bids', name: t('Bids', 'بولیاں'), next: bidsToReview ? t('Review and accept a bid', 'بولی کا جائزہ لے کر منظور کریں') : t('Waiting for supplier bids', 'سپلائر کی بولیوں کا انتظار') },
-  { stage: 'po', name: t('Orders', 'آرڈر'), next: accepted ? t('Attach the bill of lading at dispatch', 'روانگی پر بل آف لیڈنگ لگائیں') : t('An order is created when a bid is accepted', 'بولی منظور ہونے پر آرڈر بنتا ہے') },
+  { stage: 'po', name: t('Orders awaiting dispatch', 'روانگی کے منتظر آرڈر'), next: accepted ? t('Attach the bill of lading at dispatch', 'روانگی پر بل آف لیڈنگ لگائیں') : t('An order is created when a bid is accepted', 'بولی منظور ہونے پر آرڈر بنتا ہے') },
   { stage: 'incoming', name: t('Arriving', 'راستے میں'), next: dispatched ? t('Register the arrival for inspection', 'معائنے کے لیے آمد درج کریں') : t('Nothing is on the way', 'ابھی کچھ راستے میں نہیں') },
   { stage: 'inspect', name: t('To inspect', 'معائنے کے لیے'), next: t('The inspector records the report, then the supervisor decides', 'معائنہ کار رپورٹ درج کرے، پھر سپروائزر فیصلہ کرے') },
  ];
 
  // The sheet body for the selected card: its facts, its own timeline and one primary next step (--pop).
  const detail = (): { kicker: string; heading: string; body: ReactNode } | null => {
-  if (sel === 'new') return { kicker: t('Price request', 'قیمت کی درخواست'), heading: t('Ask for prices', 'قیمت پوچھیں'), body: <RfqForm member={member} categories={categories} onSaved={id => saved(undefined, `rfq:${id}`)} onCancel={close} /> };
+  if (sel === 'new') return { kicker: t('Price request', 'قیمت کی درخواست'), heading: t('Ask for prices', 'قیمت پوچھیں'), body: <RfqForm member={member} categories={categories} labelledBy="pb-sheet-title" onSaved={id => saved(undefined, `rfq:${id}`)} /> };
   const current = items.find(i => i.key === sel);
   if (!current) return null;
   const rec = current.rec;
@@ -162,17 +230,18 @@ export default function Procurement({ member, onInventoryChanged }: { member: Me
 
  const portal = <a className="button" href="#/supplier" target="_blank" rel="noreferrer"><ExternalLink size={18} />{t('Open supplier registration portal', 'سپلائر رجسٹریشن پورٹل کھولیں')}</a>;
  return <div className="erp-workspace pb">
-  <div className="pb-bar"><div className="live-segments" aria-label={t('Procurement views', 'خریداری کے حصے')}>{buyingAllowed && <button aria-pressed={view === 'board'} onClick={() => { setView('board'); setOpen(''); }}>{t('Buying', 'خریداری')}</button>}{directoryAllowed && <button aria-pressed={view === 'suppliers'} onClick={() => { setView('suppliers'); setOpen(''); }}>{t('Suppliers', 'سپلائرز')}</button>}{buyingAllowed && <button aria-pressed={view === 'tracking'} onClick={() => { setView('tracking'); setOpen(''); }}><Ship size={18} />{t('Tracking', 'ٹریکنگ')}</button>}{!buyingAllowed && can(member, 'receive') && <button aria-pressed={view === 'incoming'} onClick={() => { setView('incoming'); setOpen(''); }}><Truck size={18} />{t('Incoming stock', 'آنے والا اسٹاک')}</button>}</div></div>
-  {error && <p className="live-error" role="alert">{t(error, urdu[error] || 'کچھ غلط ہو گیا۔ دوبارہ کوشش کریں۔')}<button className="live-text-button" onClick={() => void load()}>{t('Retry', 'دوبارہ کوشش کریں')}</button></p>}{notice && <p className="live-success" role="status">{notice}</p>}{loading && <p role="status">{t('Loading procurement…', 'خریداری کی تفصیلات لوڈ ہو رہی ہیں…')}</p>}
+  <div className="pb-bar"><div className="live-segments" aria-label={t('Procurement views', 'خریداری کے حصے')}>{buyingAllowed && <button aria-pressed={view === 'board'} onClick={() => goView('board')}>{t('Buying', 'خریداری')}</button>}{directoryAllowed && <button aria-pressed={view === 'suppliers'} onClick={() => goView('suppliers')}>{t('Suppliers', 'سپلائرز')}</button>}{buyingAllowed && <button aria-pressed={view === 'tracking'} onClick={() => goView('tracking')}><Ship size={18} />{t('Tracking', 'ٹریکنگ')}</button>}{!buyingAllowed && can(member, 'receive') && <button aria-pressed={view === 'incoming'} onClick={() => goView('incoming')}><Truck size={18} />{t('Incoming stock', 'آنے والا اسٹاک')}</button>}</div></div>
+  {error && <p className="live-error" role="alert">{t(error, urdu[error] || 'کچھ غلط ہو گیا۔ دوبارہ کوشش کریں۔')}<button className="live-text-button" onClick={() => void load()}>{t('Retry', 'دوبارہ کوشش کریں')}</button></p>}{notice && <p className="live-success" role="status">{notice}</p>}{missing && <p className="live-warning" role="status">{t('This record is no longer here. It may have finished or been removed.', 'یہ ریکارڈ اب یہاں نہیں۔ ہو سکتا ہے مکمل ہو گیا ہو یا ہٹا دیا گیا ہو۔')}<button type="button" className="live-text-button" onClick={() => setMissing(false)}>{t('Dismiss', 'ہٹائیں')}</button></p>}{loading && <p role="status">{t('Loading procurement…', 'خریداری کی تفصیلات لوڈ ہو رہی ہیں…')}</p>}
   {view === 'board' && buyingAllowed && !loading && <>
-   <Tabs label={t('Buying stages', 'خریداری کے مراحل')} value={stage} onChange={v => setStage(v as Stage)} items={COLUMNS.map(c => ({ id: c.stage, label: c.name, count: count(c.stage) }))} />
+   <Tabs label={t('Buying stages', 'خریداری کے مراحل')} value={stage} onChange={v => goStage(v as Stage)} items={COLUMNS.map(c => ({ id: c.stage, label: c.name, count: count(c.stage) }))} />
    <div className={`pb-layout${shown ? ' has-sheet' : ''}`}>
     <div className="pb-main">
      {(() => { const col = COLUMNS.find(c => c.stage === stage)!, n = count(stage), rows = items.filter(i => i.stage === stage && pass(i)); return <>
       <Section title={col.name} action={<div className="pb-list-actions"><button type="button" className="pb-refresh" onClick={() => void load()}><RefreshCw size={18} aria-hidden="true" />{t('Refresh', 'تازہ کریں')}</button><button type="button" className="button" onClick={() => setFiltersOpen(true)}>{t('Filter', 'فلٹر')}</button></div>}>
        <p className="pb-next">{col.next}</p>
+       {stage === 'po' && <p className="pb-next">{t('Current', 'موجودہ')}: {t(`${n} awaiting dispatch`, `${n} روانگی کے منتظر`)}{orderTotal !== null && <> · {t('All time', 'تمام وقت')}: {t(`${orderTotal} purchase order${orderTotal === 1 ? '' : 's'}`, `${orderTotal} خریداری آرڈر`)}</>}</p>}
        <div className="pb-list-view" data-stage={stage}>
-        {rows.length ? rows.map(i => <RowCard key={i.key} title={i.title} detail={`${i.supplier || t('Approved suppliers', 'منظور سپلائرز')} · ${i.material} · ${i.amount} · ${i.date}`} leading={<StageIcon name={pipelineIcon[stage]} state="current" />} status={<StatusTag tone={i.overdue ? 'warn' : stage === 'incoming' ? 'ok' : 'info'} label={i.overdue ? `${i.tag} · ${t('Overdue', 'تاخیر شدہ')}` : i.tag} />} value={i.action} onClick={() => select(i.key)} />)
+        {rows.length ? rows.map(i => <RowCard key={i.key} title={i.title} detail={`${i.supplier || t('Approved suppliers', 'منظور سپلائرز')} · ${i.material} · ${i.amount} · ${i.date}`} leading={<StageIcon name={pipelineIcon[stage]} state="current" />} status={<StatusTag tone={i.overdue ? 'warn' : 'progress'} label={i.overdue ? `${i.tag} · ${t('Overdue', 'تاخیر شدہ')}` : i.tag} />} value={i.action} onClick={() => select(i.key)} />)
          : error ? null : <EmptyState message={n ? t('Nothing matches these filters.', 'ان فلٹرز سے کوئی مطابقت نہیں۔') : t(EMPTY[stage].en, EMPTY[stage].ur)} emptyIso={EMPTY[stage].kind} action={stage === 'rfq' && canAct && !n ? <button type="button" className="button primary" onClick={() => select('new')}><Plus size={18} />{t('Ask for prices', 'قیمت پوچھیں')}</button> : undefined} />}
        </div>
       </Section>
@@ -180,7 +249,7 @@ export default function Procurement({ member, onInventoryChanged }: { member: Me
      </>; })()}
      <Sheet open={filtersOpen} title={t('Filter', 'فلٹر')} onClose={() => setFiltersOpen(false)}><div className="pb-filter-options"><button className="button" aria-pressed={chip === 'all'} onClick={() => setChip('all')}>{t('All', 'سب')}</button><button className="button" aria-pressed={chip === 'mine'} onClick={() => setChip('mine')}>{t('Needs my action', 'میرے عمل کا منتظر')}</button><button className="button" aria-pressed={chip === 'overdue'} onClick={() => setChip('overdue')}>{t('Overdue', 'تاخیر شدہ')}</button><Field>{t('Supplier', 'سپلائر')}<select value={supplierFilter} onChange={e => setSupplierFilter(e.target.value)}><option value="">{t('All suppliers', 'تمام سپلائرز')}</option>{supplierNames.map(name => <option key={name}>{name}</option>)}</select></Field></div></Sheet>
     </div>
-    {shown && <aside className="pb-sheet" role="dialog" aria-labelledby="pb-sheet-title">
+    {shown && <aside className="pb-sheet" role="dialog" aria-modal={overlay || undefined} aria-labelledby="pb-sheet-title">
      <header className="pb-sheet-head"><div><p className="pb-kicker">{shown.kicker}</p><h2 id="pb-sheet-title" tabIndex={-1}>{shown.heading}</h2></div><button type="button" className="button pb-close" onClick={close}>{t('Close', 'بند کریں')}</button></header>
      <div className="pb-sheet-body">{shown.body}</div>
     </aside>}
@@ -192,7 +261,7 @@ export default function Procurement({ member, onInventoryChanged }: { member: Me
     <div className="live-fields erp-filters"><Field>{t('Yarn category', 'دھاگے کی قسم')}<select value={category} onChange={e => setCategory(e.target.value)}><option value="all">{t('All categories', 'تمام اقسام')}</option>{categories.map(c => <option value={c.id} key={c.id}>{title(c.id)}</option>)}</select></Field><Field>{t('Search suppliers', 'سپلائر تلاش کریں')}<input type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder={t('Company, contact, city', 'کمپنی، رابطہ، شہر')} /></Field></div>
     {!loading && !error && !suppliers.length && <EmptyState message={t('Share the registration portal link with your suppliers.', 'اپنے سپلائرز کو رجسٹریشن پورٹل کا لنک دیں۔')} emptyIso="people" action={portal} />}
     {suppliers.length > 0 && !matches.length && <p className="live-muted">{t('No supplier matches this search.', 'اس تلاش سے کوئی سپلائر نہیں ملا۔')}</p>}
-    <div className="erp-records">{matches.map(s => <article className="erp-record" key={s.id}><div className="erp-record-head"><div className="pb-record-title"><span className="pb-chip-icon"><Building2 aria-hidden="true" /></span><div><h3>{s.name}</h3><p>{s.contact_name}{s.city ? ' · ' + s.city : ''}</p></div></div><span className={`erp-status is-${s.status}`}>{t({pending:'Pending',approved:'Approved',rejected:'Rejected',suspended:'Suspended'}[s.status] ?? s.status, {pending:'زیرِ التوا',approved:'منظور',rejected:'مسترد',suspended:'معطل'}[s.status])}</span></div><p className="live-muted">{s.categories.map(title).join(' · ')}</p><StarSummary rating={s.rating} /><div className="live-actions"><a className="button" href={`tel:${s.phone}`}><Phone size={18} />{t('Call', 'کال کریں')} <bdi>{s.phone}</bdi></a><a className="button" href={`mailto:${encodeURIComponent(s.email)}`}><Mail size={18} />{s.email}</a>{s.website && <a className="button" href={s.website} target="_blank" rel="noreferrer">{t('Website', 'ویب سائٹ')}<ExternalLink size={16} /></a>}</div>{s.source_url && <p className="live-muted"><a href={s.source_url} target="_blank" rel="noreferrer">{t('Published contact source', 'شائع شدہ رابطے کا ذریعہ')}</a>{s.source_checked_at ? ' · ' + factoryTime(s.source_checked_at) : ''}</p>}
+    <div className="erp-records">{matches.map(s => <article className="erp-record" key={s.id} id={`pb-supplier-${s.id}`}><div className="erp-record-head"><div className="pb-record-title"><span className="pb-chip-icon"><Building2 aria-hidden="true" /></span><div><h3>{s.name}</h3><p>{s.contact_name}{s.city ? ' · ' + s.city : ''}</p></div></div><span className={`erp-status is-${s.status}`}>{t({pending:'Pending',approved:'Approved',rejected:'Rejected',suspended:'Suspended'}[s.status] ?? s.status, {pending:'زیرِ التوا',approved:'منظور',rejected:'مسترد',suspended:'معطل'}[s.status])}</span></div><p className="live-muted">{s.categories.map(title).join(' · ')}</p><StarSummary rating={s.rating} /><div className="live-actions"><a className="button" href={`tel:${s.phone}`}><Phone size={18} />{t('Call', 'کال کریں')} <bdi>{s.phone}</bdi></a><a className="button" href={`mailto:${encodeURIComponent(s.email)}`}><Mail size={18} />{s.email}</a>{s.website && <a className="button" href={s.website} target="_blank" rel="noreferrer">{t('Website', 'ویب سائٹ')}<ExternalLink size={16} /></a>}</div>{s.source_url && <p className="live-muted"><a href={s.source_url} target="_blank" rel="noreferrer">{t('Published contact source', 'شائع شدہ رابطے کا ذریعہ')}</a>{s.source_checked_at ? ' · ' + factoryTime(s.source_checked_at) : ''}</p>}
      {member.admin && s.status === 'rejected' && (open === 'reopen:' + s.id ? <ReinstateSupplier supplier={s} onSaved={saved} onCancel={() => setOpen('')} /> : <button className="button" onClick={() => setOpen('reopen:' + s.id)}>{t('Reopen supplier', 'سپلائر دوبارہ کھولیں')}</button>)}
      {(member.role === 'purchase_manager' || member.admin) && s.status === 'approved' && (open === 'rate:' + s.id ? <RateSupplier member={member} supplier={s} onSaved={saved} onCancel={() => setOpen('')} /> : <button className="button" onClick={() => setOpen('rate:' + s.id)}><Star size={18} />{t('Rate supplier', 'سپلائر کی ریٹنگ دیں')}</button>)}
      {(member.role === 'purchase_manager' || member.admin) && SUPPLIER_MOVES[s.status].length > 0 && (open === 'review:' + s.id ? <SupplierReview supplier={s} admin={member.admin} categories={categories} onSaved={saved} onCancel={() => setOpen('')} /> : <button className="button" onClick={() => setOpen('review:' + s.id)}><ShieldCheck size={18} />{t('Review supplier access', 'سپلائر رسائی کا جائزہ لیں')}</button>)}
@@ -202,7 +271,7 @@ export default function Procurement({ member, onInventoryChanged }: { member: Me
     </article>)}</div>
    </section>
   </>}
-  {view === 'tracking' && buyingAllowed && <ShipmentTracking member={member} />}
+  {view === 'tracking' && buyingAllowed && <ShipmentTracking member={member} focusId={trackTarget} onMissing={() => setMissing(true)} />}
   {view === 'incoming' && !buyingAllowed && <IncomingStock member={member} onInventoryChanged={onInventoryChanged} />}
  </div>;
 }
@@ -284,13 +353,6 @@ function ReinstateSupplier({ supplier, onSaved, onCancel }: { supplier: Supplier
   <Field>{t('Reason', 'وجہ')}<textarea value={reason} onChange={e => setReason(e.target.value)} minLength={5} maxLength={1000} required /></Field>
  </AsyncForm>;
 }
-function RfqForm({ member, categories, onSaved, onCancel }: { member: Member; categories: SupplierCategory[]; onSaved: (id: string) => Promise<void>; onCancel: () => void }) {
- const { language, t } = useLanguage(); const [id] = useState(crypto.randomUUID()); const [title, setTitle] = useState(''), [categoryId, setCategory] = useState(categories[0]?.id || ''), [specifications, setSpecifications] = useState(''), [qty, setQty] = useState(''), [unit, setUnit] = useState('kg'), [deliveryLocation, setLocation] = useState(''), [intervention, setIntervention] = useState('');
- const [deadline, setDeadline] = useState(localFactoryInput(Date.now() + 2 * 86400000)), [delivery, setDelivery] = useState(localFactoryInput(Date.now() + 14 * 86400000));
- return <AsyncForm title={t('New price request', 'نئی قیمت کی درخواست')} submit={t('Save draft price request', 'قیمت کی درخواست کا مسودہ محفوظ کریں')} onCancel={onCancel} note={t('Saving a draft does not send it. Publish after reviewing the requirements.', 'مسودہ محفوظ کرنے سے نہیں بھیجا جائے گا۔ ضروریات کا جائزہ لے کر شائع کریں۔')} onSubmit={async () => { await api('/erp/rfqs', { id, title, categoryId, specifications, quantityMilli: fixedInput(qty, 3, 'Quantity'), unit, deliveryLocation, deadlineAt: factoryInput(deadline), requestedDeliveryAt: factoryInput(delivery), ...(intervention ? { interventionReason: intervention } : {}) }); await onSaved(id); }}>
-  <Field>{t('Price request title', 'قیمت کی درخواست کا عنوان')}<input value={title} onChange={e => setTitle(e.target.value)} minLength={3} maxLength={120} required /></Field><Field>{t('Yarn category', 'دھاگے کی قسم')}<select value={categoryId} onChange={e => setCategory(e.target.value)} required>{categories.map(c => <option value={c.id} key={c.id}>{language === 'ur' ? c.urdu_name : c.name}</option>)}</select></Field><Field>{t('Specifications (count, composition, quality)', 'تفصیلات (کاؤنٹ، مرکب، معیار)')}<textarea value={specifications} onChange={e => setSpecifications(e.target.value)} minLength={5} maxLength={4000} required /></Field><div className="live-fields"><Field>{t('Required quantity', 'مطلوبہ مقدار')}<input inputMode="decimal" value={qty} onChange={e => setQty(e.target.value)} required /></Field><Field>{t('Unit', 'اکائی')}<select value={unit} onChange={e => setUnit(e.target.value)}><option value="kg">kg</option><option value="tonne">tonne</option></select></Field></div><Field>{t('Delivery location', 'ترسیل کی جگہ')}<input value={deliveryLocation} onChange={e => setLocation(e.target.value)} minLength={3} maxLength={200} required /></Field><div className="live-fields"><Field>{t('Bid deadline (PKT)', 'بولی کی آخری تاریخ (پاکستان)')}<input type="datetime-local" value={deadline} onChange={e => setDeadline(e.target.value)} required /></Field><Field>{t('Requested delivery (PKT)', 'مطلوبہ ترسیل (پاکستان)')}<input type="datetime-local" value={delivery} onChange={e => setDelivery(e.target.value)} required /></Field></div><InterventionField member={member} owners={['purchase_manager']} value={intervention} onChange={setIntervention} />
- </AsyncForm>;
-}
 function BidDecision({ member, bid, rfq, accepting, onSaved, onCancel }: { member: Member; bid: SupplierBid; rfq: ProcurementRfq; accepting: boolean; onSaved: (message?: string) => Promise<void>; onCancel: () => void }) {
  const { t } = useLanguage(); const [reason, setReason] = useState(''), [intervention, setIntervention] = useState('');
  return <AsyncForm title={accepting ? t('Accept this supplier bid', 'اس سپلائر کی بولی منظور کریں') : t('Reject this bid', 'یہ بولی مسترد کریں')} detail={bid.supplier_name} submit={accepting ? t('Accept and create purchase order', 'منظور کریں اور خریداری آرڈر بنائیں') : t('Confirm rejection', 'مسترد کرنے کی تصدیق کریں')} onCancel={onCancel} note={accepting ? t('Only one bid can win this price request. The accepted rate, terms and delivery date are preserved.', 'اس درخواست میں صرف ایک بولی منظور ہو سکتی ہے۔ منظور شدہ قیمت، شرائط اور ترسیل کی تاریخ محفوظ رہیں گی۔') : undefined} onSubmit={async () => {
@@ -315,11 +377,14 @@ function RfqStep({ member, kind, rfq, onSaved }: { member: Member; kind: 'publis
  </AsyncForm>;
 }
 function QuantityForm({ member, order, onSaved, onCancel }: { member: Member; order: PurchaseOrder; onSaved: (message?: string) => Promise<void>; onCancel: () => void }) {
- const { t } = useLanguage(); const [qty, setQty] = useState(String(order.quantity_milli / 1000)), [intervention, setIntervention] = useState('');
+ const { t } = useLanguage(); const [qty, setQty] = useState(String(order.quantity_milli / 1000)), [intervention, setIntervention] = useState(''), [checked, setChecked] = useState(false), [edited, setEdited] = useState(false), fieldId = useId();
+ // The same checks the server makes (positive, at most 3 decimals, different from today's quantity), shown when leaving the field.
+ const problem = orderQuantityProblem(qty, order.quantity_milli), shownProblem = checked && problem ? t(problem[0], problem[1]) : undefined;
  return <AsyncForm title={t('Change order quantity', 'آرڈر کی مقدار تبدیل کریں')} detail={order.reference} submit={t('Save quantity', 'مقدار محفوظ کریں')} onCancel={onCancel} note={t('A large order waits for admin approval before the quantity changes.', 'بڑے آرڈر کی مقدار تبدیل ہونے سے پہلے ایڈمن کی منظوری درکار ہے۔')}
-  onSubmit={async () => { const answer = await api<{ pendingApproval?: boolean }>('/erp/orders/quantity', { id: order.id, version: order.version, quantityMilli: fixedInput(qty, 3, 'Quantity'), ...(intervention ? { interventionReason: intervention } : {}) });
+  onSubmit={async () => { if (problem) { setChecked(true); throw new Error(t(problem[0], problem[1])); }
+   const answer = await api<{ pendingApproval?: boolean }>('/erp/orders/quantity', { id: order.id, version: order.version, quantityMilli: fixedInput(qty, 3, 'Quantity'), ...(intervention ? { interventionReason: intervention } : {}) });
    await onSaved(answer.pendingApproval ? t('Sent to the admin for approval. The quantity changes once approved.', 'منظوری کے لیے ایڈمن کو بھیج دیا گیا۔ منظوری کے بعد مقدار تبدیل ہو گی۔') : undefined); }}>
-  <Field>{t('New quantity', 'نئی مقدار')}<input inputMode="decimal" value={qty} onChange={e => setQty(e.target.value)} required /></Field>
+  <CheckedField id={fieldId} label={t('New quantity', 'نئی مقدار')} error={shownProblem} hint={t(`Now ${quantity(order.quantity_milli)} ${order.terms.unit}`, `ابھی ${quantity(order.quantity_milli)} ${order.terms.unit}`)}><input inputMode="decimal" autoComplete="off" value={qty} onChange={e => { setQty(e.target.value); setEdited(true); }} onBlur={() => { if (edited) setChecked(true); }} required /></CheckedField>
   <InterventionField member={member} owners={['purchase_manager']} value={intervention} onChange={setIntervention} />
  </AsyncForm>;
 }

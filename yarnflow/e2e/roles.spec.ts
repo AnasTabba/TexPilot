@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { signIn, onPhone, openProfile, signOutAs } from './helpers';
 import { NAV, COMMON, CHAT, type Section } from '../src/roles';
+import { phoneBarIds } from '../src/stock-nav';
 
 test.beforeEach(async ({ page }) => { await page.request.post('/__test/reset'); });
 
@@ -13,7 +14,9 @@ const sidebarFor = (role: keyof typeof NAV): Section[] => {
 // Notifications live behind the bell in the top bar, so the sidebar lists only Help beside Chat from COMMON.
 const sidebarCommon = [CHAT, ...COMMON.filter(section => section.id !== 'notifications')];
 
-const PHONE_QUEUE = { admin: 'approvals', quality_inspector: 'lots', supervisor: 'reviews', purchase_manager: 'procurement', sales_manager: 'invoices', dispatch: 'dispatches' } as const;
+// Audit U7: the phone bar is role-aware (src/stock-nav.ts). It picks its two slots from the sections the person already has,
+// so the inspector gets Incoming QC and Inspections, the purchase manager Procurement and Incoming QC; Stock moves to More for them.
+const phoneBarFor = (role: keyof typeof NAV) => phoneBarIds(role, [...sidebarFor(role), CHAT, ...COMMON].map(section => section.id));
 
 for (const [name, role] of [
   ['Anas', 'admin'],
@@ -26,12 +29,13 @@ for (const [name, role] of [
   await signIn(page, name);
   const expected = [...sidebarFor(role), ...sidebarCommon];
   if (await onPhone(page)) {
-    // Phone: Home, Stock, Scan and the role's queue sit on the bottom bar; every other section (plus Notifications) is in the More sheet.
+    // Phone: Home, the role's two job sections and Scan sit on the bottom bar; every other section (plus Notifications) is in the More sheet.
     const bar = page.getByRole('navigation', { name: 'Phone navigation' });
     await expect(bar.getByRole('button')).toHaveCount(5);
     await bar.getByRole('button', { name: /^More/ }).click();
     const more = page.getByRole('navigation', { name: 'More sections' });
-    const onBar = ['dashboard', 'inventory', 'scanner', PHONE_QUEUE[role]];
+    const onBar = [...phoneBarFor(role), 'scanner'];
+    expect(onBar).toHaveLength(4);
     const inMore = [...expected, COMMON.find(section => section.id === 'notifications')!].filter(section => !onBar.includes(section.id));
     for (const section of expected.filter(section => onBar.includes(section.id) && section.id !== 'scanner')) await expect(bar.getByRole('button', { name: new RegExp(`^${section.en}`) })).toBeVisible();
     for (const section of inMore) await expect(more.getByRole('button', { name: new RegExp(`^${section.en}`) })).toBeVisible();
@@ -53,7 +57,8 @@ test('a hash for a section the role lacks falls back to the dashboard', async ({
 
 test('a notification appears with its unread count and opens its item', async ({ page }) => {
   // The supplier intake API arrives with a later task; the test server raises the same event directly.
-  const made = await page.request.post('/__test/notify', { data: { role: 'purchase_manager', event: 'supplier.pending', objectType: 'supplier', objectId: crypto.randomUUID(), label: 'Noor Spinning' } });
+  const supplierId = crypto.randomUUID();
+  const made = await page.request.post('/__test/notify', { data: { role: 'purchase_manager', event: 'supplier.pending', objectType: 'supplier', objectId: supplierId, label: 'Noor Spinning' } });
   expect(made.ok()).toBeTruthy();
   await signIn(page, 'Pervaiz');
   const bell = page.locator('.live-head-actions').getByRole('button', { name: /^Notifications/ });
@@ -65,10 +70,14 @@ test('a notification appears with its unread count and opens its item', async ({
   await expect(notice).toContainText('Unread');
   await bell.click();
   await expect(page.getByRole('heading', { level: 1, name: 'Notifications', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: /New supplier pending/ }).click();
-  await expect(page).toHaveURL(/#\/notifications$/);
-  await expect(bell.locator('.yf-nav-count')).toHaveCount(0);
+  // Audit B6: the notice opens its record (the supplier's details in Procurement) and is marked read only once that route is open.
   await expect(page.getByRole('button', { name: /New supplier pending/ })).toContainText('Noor Spinning');
+  await page.getByRole('button', { name: /New supplier pending/ }).click();
+  await expect(page).toHaveURL(new RegExp(`#/procurement/suppliers/${supplierId}$`));
+  await expect(page.getByRole('heading', { level: 1, name: 'Procurement', exact: true })).toBeVisible();
+  // The test server raised the notice for an id that has no supplier row, so Procurement says the record is gone.
+  await expect(page.getByRole('status').filter({ hasText: 'This record is no longer here.' })).toBeVisible();
+  await expect(bell.locator('.yf-nav-count')).toHaveCount(0);
 });
 
 test('My profile shows the role and switches language', async ({ page }) => {

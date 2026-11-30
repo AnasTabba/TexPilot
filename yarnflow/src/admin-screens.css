@@ -32,3 +32,38 @@
 .yf-report-detail summary{min-height:48px;display:flex;align-items:center;cursor:pointer;font-weight:600}
 .yf-report-detail pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}
 @media (max-width:600px){.yf-facts>li,.yf-facts>div{flex-direction:column;align-items:stretch}.yf-facts dd{text-align:start}}
+
+/* Linked record that is no longer listed (B6): a plain note with a way on, not a dead end. */
+.yf-gone{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin:0 0 12px;padding:10px 14px;border:1px solid var(--line);border-radius:var(--r-control);background:var(--ground);color:var(--ink-2);font-size:14px;line-height:1.5}
+.yf-gone .live-text-button{display:inline-flex;align-items:center;gap:6px;min-height:44px}
+.yf-approval-card.is-target{border-color:var(--brand);outline:none}
+.yf-approval-card.is-target:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+html[dir="rtl"] .yf-gone svg,html[dir="rtl"] .yf-audit-links svg,html[dir="rtl"] .yf-flip{transform:scaleX(-1)}
+
+/* Audit log (U9, F10): one sentence per row, the time once, stored reasons quoted; filters shown as removable chips. */
+.yf-audit-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-block:8px}
+.yf-audit-tools .button{display:inline-flex;align-items:center;gap:8px;min-height:48px}
+.yf-audit-chips{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}
+.yf-audit-chip{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;border:1px solid var(--line-strong);border-radius:var(--r-pill);background:var(--sheet);color:var(--ink);font:500 14px/1.4 var(--font);cursor:pointer}
+.yf-audit-chip:hover{border-color:var(--brand)}
+.yf-audit-chip:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.yf-activity-row{cursor:default;align-items:flex-start}
+.yf-activity-row>.yf-icon-chip{flex:none}
+.yf-audit-reason{overflow-wrap:anywhere}
+.yf-audit-reason q{color:var(--ink)}
+.yf-audit-links{display:flex;flex-wrap:wrap;gap:4px 16px}
+.yf-audit-links .live-text-button{display:inline-flex;align-items:center;gap:6px;min-height:44px}
+.yf-audit-skeleton{display:grid;gap:8px;margin-block:12px}
+.yf-audit-skeleton span{display:block;min-height:64px;border-radius:var(--r-row);background:var(--sunken)}
+
+/* Reports with none yet (W2): what a report is, how one arrives, and where to look meanwhile. */
+.yf-reports-empty{display:grid;gap:16px}
+.yf-reports-how{display:grid;gap:8px;padding:16px;border:1px solid var(--line);border-radius:var(--r-row);background:var(--sheet)}
+.yf-reports-how h3{margin:0;font-size:18px;line-height:1.4}
+.yf-reports-how ol{display:grid;gap:6px;margin:0;padding-inline-start:22px;color:var(--ink-2);line-height:1.5}
+.yf-reports-links{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.yf-reports-links a{display:flex;align-items:center;gap:12px;min-height:56px;padding:10px 14px;border:1px solid var(--line);border-radius:var(--r-row);background:var(--sheet);color:var(--ink);text-decoration:none}
+.yf-reports-links a>svg:first-child{flex:none;color:var(--brand)}
+.yf-reports-links a>span{flex:1 1 auto;min-width:0}
+.yf-reports-links a:hover{border-color:var(--brand)}
+.yf-reports-links a:focus-visible{outline:3px solid var(--focus);outline-offset:2px}

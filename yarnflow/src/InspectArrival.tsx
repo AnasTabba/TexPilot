@@ -48,7 +48,7 @@ export default function InspectArrival({ arrival, isAdmin, onClose, onDone }: Pr
   const ids = useRef({ inspection: arrival.draft_id || crypto.randomUUID(), issue: crypto.randomUUID(), photo: crypto.randomUUID(), issuePhoto: crypto.randomUUID() });
   const [accepted, setAccepted] = useState(resuming ? String((arrival.draft_accepted ?? 0) / 1000) : ''), [rejected, setRejected] = useState(resuming ? String((arrival.draft_rejected ?? 0) / 1000) : '');
   const [issueType, setIssueType] = useState(''), [severity, setSeverity] = useState<Severity>('major'), [description, setDescription] = useState(''), [comment, setComment] = useState(''), [reason, setReason] = useState('');
-  const [file, setFile] = useState<File | null>(null), [issueFile, setIssueFile] = useState<File | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState('');
+  const [file, setFile] = useState<File | null>(null), [issueFile, setIssueFile] = useState<File | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState(''), [errors, setErrors] = useState<string[]>([]);
   const preview = usePreview(file), issuePreview = usePreview(issueFile);
   useEffect(() => { const d = dialog.current; if (d && !d.open) d.showModal(); }, []);
 
@@ -62,11 +62,16 @@ export default function InspectArrival({ arrival, isAdmin, onClose, onDone }: Pr
   async function save(event: FormEvent) {
     event.preventDefault(); if (busy) return;
     const why = reason.trim(), type = issueType.trim(), text = description.trim();
-    if (quantityMessage) { setError(quantityMessage); return; }
-    if (acc > 0 && !file) { setError(t('Add a photo of the accepted goods.', 'قبول شدہ مال کی تصویر شامل کریں۔')); return; }
-    if (rej > 0 && type.length < 2) { setError(t('Give the issue a type of at least 2 characters.', 'مسئلے کی قسم کم از کم 2 حروف میں لکھیں۔')); return; }
-    if (rej > 0 && text.length < 5) { setError(t('Describe the rejected goods in at least 5 characters.', 'مسترد مال کی تفصیل کم از کم 5 حروف میں لکھیں۔')); return; }
-    if (isAdmin && why.length < 5) { setError(t('Give a reason of at least 5 characters for this admin action.', 'ایڈمن کارروائی کی کم از کم 5 حروف کی وجہ لکھیں۔')); return; }
+    // Every problem at once (audit U2/U3); the same checks as before, no longer one per attempt.
+    const problems = [
+      quantityMessage,
+      acc > 0 && !file ? t('Add a photo of the accepted goods.', 'قبول شدہ مال کی تصویر شامل کریں۔') : '',
+      rej > 0 && type.length < 2 ? t('Give the issue a type of at least 2 characters.', 'مسئلے کی قسم کم از کم 2 حروف میں لکھیں۔') : '',
+      rej > 0 && text.length < 5 ? t('Describe the rejected goods in at least 5 characters.', 'مسترد مال کی تفصیل کم از کم 5 حروف میں لکھیں۔') : '',
+      isAdmin && why.length < 5 ? t('Give a reason of at least 5 characters for this admin action.', 'ایڈمن کارروائی کی کم از کم 5 حروف کی وجہ لکھیں۔') : '',
+    ].filter(Boolean);
+    if (problems.length) { setError(''); setErrors(problems); return; }
+    setErrors([]);
     setBusy(true); setError('');
     try {
       const { inspection, issue, photo, issuePhoto } = ids.current;
@@ -91,6 +96,7 @@ export default function InspectArrival({ arrival, isAdmin, onClose, onDone }: Pr
   async function deleteDraft() {
     if (busy) return;
     const why = reason.trim();
+    setErrors([]);
     if (isAdmin && why.length < 5) { setError(t('Give a reason of at least 5 characters for this admin action.', 'ایڈمن کارروائی کی کم از کم 5 حروف کی وجہ لکھیں۔')); return; }
     setBusy(true); setError('');
     try {
@@ -156,6 +162,7 @@ export default function InspectArrival({ arrival, isAdmin, onClose, onDone }: Pr
           <small className="live-muted">{t('Admins record inspections as an intervention, so a reason is required.', 'ایڈمن معائنہ مداخلت کے طور پر درج کرتے ہیں، اس لیے وجہ ضروری ہے۔')}</small>
         </div>}
       </fieldset>
+      {errors.length > 0 && <div className="live-error live-problems" role="alert"><TriangleAlert size={20} aria-hidden="true" /><div><p>{t('Check these before submitting:', 'جمع کرنے سے پہلے یہ درست کریں:')}</p><ul>{errors.map(item => <li key={item}>{item}</li>)}</ul></div></div>}
       {error && <p className="live-error" role="alert"><TriangleAlert size={20} aria-hidden="true" />{error}</p>}
       <div className="live-actions">
         <button className="button primary" disabled={busy}>{busy ? <LoaderCircle className="live-spinning" size={20} aria-hidden="true" /> : <CheckCheck size={20} aria-hidden="true" />}{busy ? t('Saving…', 'محفوظ ہو رہا ہے…') : t('Submit inspection', 'معائنہ جمع کریں')}</button>

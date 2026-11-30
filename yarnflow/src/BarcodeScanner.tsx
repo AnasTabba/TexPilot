@@ -89,11 +89,12 @@ export default function BarcodeScanner({ onFound }: { onFound: (code: string) =>
     finally { setBusy(false); }
   }
   return <section className="live-panel barcode-panel" aria-label={t('Barcode scanner', 'بارکوڈ اسکینر')}>
-    <div className="live-panel-heading"><div><h2>{t('Stock label', 'اسٹاک لیبل')}</h2></div></div>
+    <div className="live-panel-heading"><div><h2>{t('Stock label', 'اسٹاک لیبل')}</h2><p>{t('Scan the QR on a batch label to open that batch and its next step.', 'بیچ کے لیبل کا QR اسکین کریں تاکہ وہ بیچ اور اس کا اگلا مرحلہ کھل جائے۔')}</p></div></div>
     <form onSubmit={event => { event.preventDefault(); void lookup(code); }} className="barcode-code-form">
       <label htmlFor="barcode-code">{t('Or type the code', 'یا کوڈ لکھیں')}</label>
-      <div><input id="barcode-code" dir="ltr" value={code} onChange={event => setCode(event.target.value)} autoCapitalize="off" autoCorrect="off" maxLength={200} required /><button className="button primary" disabled={busy || !code.trim()}><Search size={18} />{busy ? t('Finding…', 'تلاش ہو رہا ہے…') : t('Find batch', 'بیچ تلاش کریں')}</button></div>
+      <div><input id="barcode-code" dir="ltr" value={code} onChange={event => setCode(event.target.value)} autoCapitalize="off" autoCorrect="off" spellCheck={false} enterKeyHint="search" maxLength={200} placeholder="YF:…" aria-describedby="barcode-code-hint" required /><button className="button primary" disabled={busy || !code.trim()}><Search size={18} />{busy ? t('Finding…', 'تلاش ہو رہا ہے…') : t('Find batch', 'بیچ تلاش کریں')}</button></div>
     </form>
+    <p id="barcode-code-hint" className="live-muted barcode-code-hint">{t('The code is printed under the QR and starts with YF:. A product barcode, SKU or batch number also works.', 'کوڈ QR کے نیچے لکھا ہوتا ہے اور YF: سے شروع ہوتا ہے۔ پروڈکٹ بارکوڈ، SKU یا بیچ نمبر بھی چلتا ہے۔')}</p>
     <div className={`barcode-view ${active ? 'is-active' : ''}`}>
       <video ref={video} autoPlay muted playsInline aria-label={t('Barcode camera preview', 'بارکوڈ کیمرے کا منظر')} hidden={!active} />
       {!active && <div><ScanLine size={48} aria-hidden="true" /><p>{t('Camera ready', 'کیمرہ تیار ہے')}</p></div>}
