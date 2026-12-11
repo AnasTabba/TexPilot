@@ -103,6 +103,99 @@ Rebuild the report with `scripts/real_uploads.py triage|rerun|report`.
 
 ## No-fabric gate (scanner-v8)
 
+### Round 3 (current): in-the-wild positives and hard negatives
+
+**Held-out macro F1 0.9796, accuracy 97.98%** (2,474 test photos, phone, catalogue and web photos mixed, so not
+comparable with the catalogue-only round 2). Fabric recall **99.78%** (1,344/1,347); non-fabric rejection
+**95.83%** (1,080/1,127). Every one of the 22 positive sources kept at least 96.6% of its photos, and 21 of them kept
+at least 98%. Test was scored once, after the cutoff was frozen on validation.
+
+| Positive source (test) | n | Kept |
+|---|---:|---:|
+| Phone uploads (real phone photos) | 42 | 100% |
+| WFDD, TextileNet crops, DeepFashion2 (round 2 sources) | 64 / 76 / 140 | 100% each |
+| South Asian clothing: Pakistani cultural clothes, BanglaDressNet, IndoFashion sarees, Palestinian thobes, bridal | 100 / 100 / 80 / 29 / 54 | 99%, 100%, 100%, 100%, 100% |
+| Saree patterns, Anatolian kilims, carpets, handlooms | 59 / 60 / 46 / 46 | 98.3%, 100%, 100%, 100% |
+| People in clothing, street and group scenes: Open Images worn clothing, COCO person, COCO crowd, DressCode | 80 / 80 / 50 / 80 | 100% each |
+| Home textiles, Open Images boxes: towels, curtains, pillows | 20 / 29 / 30 | 100%, **96.6% (28/29)**, 100% |
+| Textile-factory floor (egocentric video frames, 4 s apart) | 78 | 100% |
+| Open Images looms and lace, reviewed by eye | 4 | 100% (too few to mean anything) |
+
+| Non-fabric source (test) | n | Rejected |
+|---|---:|---:|
+| COCO: food, drink, electronics, animals, vehicles, outdoors, paper | 24 / 21 / 20 / 21 / 23 / 23 / 18 | 100%, 100%, 100%, 100%, 95.7%, 91.3%, 94.4% |
+| Cardboard: Kaggle, Open Images | 80 / 30 | 100%, 93.3% |
+| Paper: Kaggle, Open Images | 90 / 160 | 100%, **93.1%** |
+| Plastic (Kaggle), marble (Kaggle) | 90 / 99 | 100%, 98.0% |
+| Wood (Open Images) | 180 | **91.1%** |
+| Hair crops (Kaggle) | 111 | **90.1%** |
+| Leaves (Open Images), grass, animal fur | 120 / 14 / 3 | 99.2%, 100%, 100% (grass and fur: too few) |
+
+**Targets.** At least 97% recall on every positive source: met on 21 of 22, missed by one photo on Open Images
+curtains. At least 95% non-fabric rejection: met overall (95.83%), **not met for four hard-negative sources**:
+wood (91.1%), hair crops (90.1%), Open Images paper (93.1%) and Open Images cardboard (93.3%).
+
+**Trade-off on test (not used to choose the cutoff).** Raising the cutoff buys rejection and costs recall:
+
+| Cutoff (logit) | Recall | Worst source recall (n ≥ 40) | Rejection | Worst hard negative |
+|---:|---:|---:|---:|---:|
+| −3.00 | 99.93% | 100% | 91.8% | 82.0% |
+| **−2.26 (frozen on validation)** | **99.78%** | **98.3%** | **95.8%** | **90.1%** |
+| −1.42 | 99.48% | 97.8% | 98.1% | 93.8% |
+| −0.99 | 99.41% | 97.8% | 98.9% | 95.6% |
+| −0.42 | 99.18% | 95.7% | 99.2% | 96.3% |
+
+The frozen cutoff was chosen on validation as the cutoff that keeps 97% of each positive source with at least
+40 validation photos and then rejects the most non-fabric. A cutoff near −1.0 would have met both targets on
+this test set. It was not applied because that choice would be made on test. The curve is in the gitignored
+`scanner/data/fabric_presence/test-curve.json`.
+
+**Rule for ambiguous things, applied in every split.** Positive: woven or knitted cloth that fills a good part of
+the frame, garments worn by a clearly visible person, towels, bedding, curtains, rugs and carpets, bolts and
+stacks, looms with cloth on them, lace and doilies. Negative: wood, paper, cardboard, plastic, marble, animal
+fur, hair, grass and leaves. **Excluded from every split:** leather and fur clothing, yarn and thread (cones,
+skeins, spools), upholstered furniture (only a close-up of the cloth would count), and any photo where the
+fabric is incidental (a dog on a blanket). Hair photos are Kaggle portraits cropped to the top 40% of the frame
+so no clothing shows.
+
+**Data (all splits by group, never by image).** Training used 8,696 photos: 3,919 positive, 4,777 negative.
+New positives come from Kaggle (Pakistani cultural clothes, BanglaDressNet, IndoFashion sarees, saree patterns,
+DressCode, rani-phee and wangkhei-phee handlooms, carpets, Anatolian kilims, bridal dresses, Palestinian thobes,
+an egocentric textile-factory video sample), Open Images v7 (towel, curtain and pillow boxes covering at least
+30–40% of the frame; clothing boxes covering at least 45%; looms and lace kept by eye from numbered contact
+sheets, `training/fabric_presence/curated/`), and COCO train2017 (large person boxes with clothing captions,
+and groups of four or more people covering at least half the frame). New hard negatives come from Open Images
+(wood, paper, cardboard, leaves, grass, fur; any photo with a person, clothing or textile label was removed) and
+Kaggle (marble, hair crops, paper, cardboard, plastic). Each wild source was grouped with single-link clustering
+at cosine 0.90 on the DINOv2 vector, and whole clusters were assigned 60/20/20 to train, validation and test
+(the factory video by clip). Exact duplicates across splits were dropped by SHA-256. Training manifest SHA-256
+`742dc80e7cb5cc1e6c3700ff1d89249cbeb61d13b2c4274bdb871f1b0fb917f2`. Validation: macro F1 0.9776, accuracy
+0.9779, rejection 95.4% at the −2.26 cutoff, logistic regression `C=10`, source weights ∝ 1/n^0.5.
+
+**What did not help or is still weak.**
+- Hair, wood and paper still fool the gate about one time in ten. A non-linear head (RBF SVM) gave 95.1% validation
+  rejection against 93.2% for the linear head on one intermediate dataset; adding more negatives helped more and
+  kept the head linear, so no SVM was shipped.
+- The Open Images and COCO "positives" carry label noise: the lowest-scoring validation positives were an astronaut
+  helmet, a basketball game, a dog and a pizza table. The gate was right and the label was wrong. Test recall on
+  those sources is therefore a floor, and the misses were not hand-cleaned.
+- **Looms, lace and doilies are barely covered.** Open Images has only about 20 usable loom and lace photos and
+  Kaggle has no loom photo set. Shelves of folded bolts and stacked towels in a shop are covered only by the
+  towel boxes and the factory-floor frames. An unseen Wikipedia diagnostic (not used for training or for choosing
+  anything; 288 non-lead article photos) still rejected a lace doily, a grid of carpet swatches and several
+  hand looms at this cutoff.
+- Curtains in a room are borderline by nature and stay the weakest home-textile source.
+
+**Speed and wiring are unchanged.** The scoring is the same dot product (0.0025 ms median, 0.0030 ms p95 on 20
+cached embeddings, M3 CPU); the six real API requests recorded 0.023 to 0.511 ms in the gate. The three fabric
+smoke photos (phone garment, phone blue fabric, WFDD swatch) continued to the fault model, and cup and scissors,
+bare building and bus returned `INSUFFICIENT_EVIDENCE` with only `NO_FABRIC_FOUND`. Weights are 6,950 bytes.
+
+**Rebuild.** `training/fabric_presence/README.md` lists the commands. Data, features and manifests stay in the
+gitignored `scanner/data/fabric_presence/`.
+
+### Round 2 reference (DINOv2 logistic regression on catalogue and COCO photos)
+
 **Held-out macro F1 was 0.9951, and accuracy was 99.58%.** Fabric recall was **99.38%**
 (320/322), with at least 98% recall on each positive source. Non-fabric rejection was
 **100%** (150/150) on the reviewed COCO sample.

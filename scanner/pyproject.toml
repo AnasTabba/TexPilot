@@ -63,3 +63,7 @@ select = ["E", "F", "I", "UP", "B", "SIM"]
 # B008: FastAPI's File()/Form()/Depends() defaults are the framework's
 # documented signature style, not the mutable-default bug B008 targets.
 ignore = ["B008"]
+
+# One-off data-building scripts for the fabric-presence gate: long docstrings and loop-local helpers.
+[tool.ruff.lint.per-file-ignores]
+"training/fabric_presence/**" = ["E501", "B007", "B023", "B905", "F841"]
