@@ -23,7 +23,13 @@ from services.api.schemas import (
 from services.consistency.engine import evaluate, yarn_advice
 from services.ocr.parser import parse_composition
 from services.vision.errors import UnsupportedImage
-from services.vision.predictor import FaultOutput, HeadOutput, Predictor, structure_answer
+from services.vision.predictor import (
+    NO_FABRIC_FOUND,
+    FaultOutput,
+    HeadOutput,
+    Predictor,
+    structure_answer,
+)
 
 log = logging.getLogger(__name__)
 _REASONS = {
@@ -142,9 +148,21 @@ def run_scan(
     start = time.perf_counter()
     vision = predictor.predict(surface_image)
     notes = [_info(n.code, n.message) for n in vision.notes]
+    timings = dict(vision.timings_ms)
+    no_fabric = next((flag for flag in notes if flag.code == NO_FABRIC_FOUND), None)
+    if no_fabric is not None:
+        verdict = evaluate(vision, None)
+        timings["total"] = round(1000 * (time.perf_counter() - start), 1)
+        return ScanResult(
+            scan_id=str(uuid.uuid4()),
+            verdict=Outcome.INSUFFICIENT_EVIDENCE,
+            flags=[no_fabric],
+            timings_ms=timings,
+            model_version=model_version,
+            kb_version=str(verdict.kb_version),
+        )
     t = time.perf_counter()
     composition, stated = stated_composition(label_text, label_image, ocr, notes)
-    timings = dict(vision.timings_ms)
     if label_image is not None and not label_text:
         timings["label_reader"] = round(1000 * (time.perf_counter() - t), 1)
     timings["total"] = round(1000 * (time.perf_counter() - start), 1)

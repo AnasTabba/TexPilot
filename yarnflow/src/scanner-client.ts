@@ -54,6 +54,10 @@ export interface ScanResult {
 }
 /** What the answer card shows for a head: its accepted prediction, else its best guess (the user wants an answer
  * with its confidence, never "not sure"). */
+export function noFabricFound(result: ScanResult): boolean {
+  return result.flags.some(({ code }) => code === "NO_FABRIC_FOUND");
+}
+
 export function topGuess(
   head: Pick<HeadPrediction, "label" | "confidence"> | null | undefined,
   near: [string, number][] | undefined,

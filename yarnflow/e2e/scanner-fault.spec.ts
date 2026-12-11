@@ -61,4 +61,29 @@ test("the fault check shows fault, no fault, not run and nothing at all, without
   await analyzeAgain(page);
   await expect(page.locator(".scan-rows")).toBeVisible();
   await expect(block).toHaveCount(0);
+
+  result = {
+    ...base,
+    structure: null,
+    garment: null,
+    fault: null,
+    flags: [{
+      code: "NO_FABRIC_FOUND",
+      severity: "info",
+      message: "No fabric found in this photo. Photograph a garment or a close-up of the fabric.",
+    }],
+  };
+  await analyzeAgain(page);
+  await expect(page.getByRole("heading", { name: "No fabric found" })).toBeVisible();
+  await expect(page.getByText("Photograph a garment or a close-up of the fabric.")).toBeVisible();
+  await expect(page.locator(".scan-rows")).toHaveCount(0);
+  await expect(block).toHaveCount(0);
+  await page.evaluate(() => {
+    localStorage.setItem("yf-language", "ur");
+    window.dispatchEvent(new StorageEvent("storage", { key: "yf-language", newValue: "ur" }));
+  });
+  await expect(page.getByRole("heading", { name: "تصویر میں کپڑا نہیں ملا" })).toBeVisible();
+  await expect(page.getByText("کسی لباس کی یا کپڑے کی قریب سے تصویر لیں۔")).toBeVisible();
+  await page.getByRole("button", { name: "نیا اسکین", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "تصویر میں کپڑا نہیں ملا" })).toHaveCount(0);
 });

@@ -1,6 +1,6 @@
 # TexPilot results
 
-All benchmark results below use the TextileNet catalog test split. They do not measure factory-phone performance.
+The structure and fibre benchmarks use the TextileNet catalogue test split. The tables below identify other image sources separately.
 
 ## Fabric structure
 
@@ -100,6 +100,61 @@ Labels pending: there is no real-photo accuracy yet. To get one, a person labels
 (`cd scanner && ../.venv/bin/python scripts/label_sheet.py --out runs/real_uploads/2026-11-22`, then save the downloaded CSV in `labels/`)
 and `scripts/eval_real_set.py --out runs/real_uploads/2026-11-22` scores it from human labels only.
 Rebuild the report with `scripts/real_uploads.py triage|rerun|report`.
+
+## No-fabric gate
+
+**Held-out macro F1 0.796, accuracy 79.7%.** Fabric recall was **98.9%** (90/91) and
+non-fabric rejection was **68.0%** (102/150).
+
+| Actual source | Kept for scanning | Rejected as no fabric |
+|---|---:|---:|
+| Fabric, phone uploads | 43 | 0 |
+| Fabric, WFDD close-ups | 47 | 1 |
+| Non-fabric, COCO val2017 | 48 | 102 |
+
+The default OWLv2 detector compares its existing patch embeddings with cached text prompts for
+fabric and other subjects only if the garment detector returns no usable box. It subtracts the
+largest non-fabric cosine similarity from the largest fabric cosine similarity across unpadded
+patches. The global OWLv2 embedding gave nearly constant scores in a validation pilot and was
+dropped. The patch score requires one projection-free similarity calculation on the detector's
+output, with no second image encoder pass or new weights.
+
+The evaluation uses visually reviewed phone positives from the November real-upload manifest,
+WFDD swatches sampled from its existing test split, and visually reviewed COCO val2017 negatives
+with no annotated person or clothing. The negatives include food, cups, electronics, animals,
+vehicles, vegetation, buildings and rooms without visible textiles. Phone photos were grouped by
+garment or fabric. WFDD validation and test use disjoint fabric types. Related COCO scenes were
+kept in one partition. Photos below the API's 224-pixel minimum short side were excluded. All
+splits were assigned before scoring.
+
+Validation macro F1 was **0.791**, accuracy **79.1%**, fabric recall **100%** (71/71),
+and non-fabric rejection **65.1%** (69/106). The selected cutoff was **−0.033**, the highest
+cutoff at 0.001 resolution that retained at least 98% of each positive source on validation.
+Seven of the 37 validation non-fabric misses had a garment box. The cutoff was frozen before
+the held-out run.
+
+The missed fabric was a yellow woven WFDD swatch (`yellow_cloth/test/defect/001.png`,
+margin −0.071). No held-out phone fabric was rejected. Of the 48 missed non-fabric photos,
+14 bypassed the gate because OWLv2 returned a garment box, and 34 scored above the cutoff
+without a box. Misses by COCO sampling group were food 10, drinks and tableware 9,
+electronics 8, animals 8, vehicles 4, outdoors 1, and books and indoor objects 8.
+
+The validation and held-out runs used MPS on an Apple M3. On the same machine with CPU inference,
+120 measurements over three validation detector outputs put the added gate calculation at
+**2.0 ms median, 2.7 ms p95, and 3.0 ms maximum**. CPU and MPS margins agreed within 0.000002
+on those three photos. The three existing detector passes used for this measurement each took
+2.9 to 4.2 seconds.
+
+A local CPU scan with the real scanner and fault bundle kept all three fabric examples
+(a phone garment, blue phone fabric and WFDD swatch). The bare building and bus returned
+`INSUFFICIENT_EVIDENCE` with only `NO_FABRIC_FOUND` and empty model answers. A photo of a cup
+and scissors still reached the fabric and fault models. The calibration manifest, per-image
+scores, complete miss lists, timing and six smoke responses are in the gitignored
+`scanner/data/no_fabric_gate/` directory.
+
+Incoming QC defects already abstains when the swatch is outside the fault model's trained domain.
+That stage does not run OWLv2, so using this gate there would require a fresh OWLv2 image pass for
+every capture. The incremental cost measured here depends on an existing detector pass.
 
 ## Other evaluations
 

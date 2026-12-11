@@ -57,7 +57,7 @@ class StatedComposition(BaseModel):
 
 
 class FlagModel(BaseModel):
-    code: str
+    code: str  # Includes NO_FABRIC_FOUND when the surface photo is rejected.
     message: str
     severity: str  # "high" | "medium" | "info" (info explains an abstention)
 

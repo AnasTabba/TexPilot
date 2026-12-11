@@ -13,10 +13,12 @@ from pathlib import Path
 
 from services.vision.garment import choose_primary
 from services.vision.imageio import decode_image
-from services.vision.predictor import GarmentOutput, Note, VisionOutput
+from services.vision.predictor import NO_FABRIC_FOUND, GarmentOutput, Note, VisionOutput
 from services.vision.quality import capture_quality
 
 log = logging.getLogger(__name__)
+# Minimum OWLv2 cosine margin to keep the whole-photo fallback (see docs/results.md).
+MIN_FABRIC_MARGIN = -0.033
 
 
 class ScannerPredictor:
@@ -50,14 +52,26 @@ class ScannerPredictor:
         notes: list[Note] = []
         timings: dict[str, float] = {}
         t = time.perf_counter()
-        dets = self._try(notes, "garment detector", lambda: self.detector.detect(image))
-        detector_failed = dets is None
-        dets = dets or []
+        surface = self._try(notes, "garment detector", lambda: self._detect_surface(image))
         timings["garment_detector"] = round(1000 * (time.perf_counter() - t), 1)
-        primary = choose_primary(dets, w, h, self.min_det_score)
+        primary, margin = surface if surface is not None else (None, None)
         garment = None
         if primary is None:
-            if not detector_failed:
+            if margin is not None and margin < MIN_FABRIC_MARGIN:
+                return VisionOutput(
+                    None,
+                    None,
+                    None,
+                    notes=(
+                        Note(
+                            NO_FABRIC_FOUND,
+                            "No fabric found in this photo. "
+                            "Photograph a garment or a close-up of the fabric.",
+                        ),
+                    ),
+                    timings_ms=timings,
+                )
+            if surface is not None:
                 notes.append(
                     Note("NO_GARMENT_DETECTED", "No garment found; the whole photo was classified.")
                 )
@@ -97,6 +111,13 @@ class ScannerPredictor:
             timings_ms=timings,
             fault=fault,
         )
+
+    def _detect_surface(self, image):
+        detect_surface = getattr(self.detector, "detect_surface", None)
+        if detect_surface is not None:
+            return detect_surface(image, self.min_det_score)
+        h, w = image.shape[:2]
+        return choose_primary(self.detector.detect(image), w, h, self.min_det_score), None
 
     @staticmethod
     def _try(notes: list[Note], component: str, fn):

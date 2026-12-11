@@ -143,3 +143,51 @@ def test_whole_photo_mode_classifies_the_whole_image_but_still_reports_the_garme
     out = ScannerPredictor(det, seg, crop, heads, whole_photo=True).predict(_jpeg())
     assert [v.shape for v in heads.views[0]] == [(100, 200, 3)] and crop.masks == []
     assert out.garment.label == "pants" and not out.notes  # no COMPONENT_FAILED from the segmenter
+
+
+@pytest.mark.parametrize("garment, fabric", [(False, False), (False, True), (True, False)])
+def test_owlv2_fabric_fallback(garment, fabric, monkeypatch):
+    from unittest.mock import Mock
+
+    from services.api.pipeline import run_scan
+    from services.vision.detectors.owlv2 import Owlv2Detector
+    from services.vision.scanner import MIN_FABRIC_MARGIN
+
+    detector = Owlv2Detector.__new__(Owlv2Detector)
+    detection = Detection("pants", 0.9, (50, 10, 150, 90))
+    detections = [detection] if garment else []
+    monkeypatch.setattr(detector, "_detect", Mock(return_value=(detections, None)))
+    margin = Mock(return_value=MIN_FABRIC_MARGIN + (0.1 if fabric else -0.1))
+    monkeypatch.setattr(detector, "_fabric_margin", margin)
+    head = HeadOutput("denim", 0.9, [])
+    heads = Mock()
+    heads.predict.return_value = VisionOutput(head, head, head, custom={"finish": head})
+    fault = Mock()
+    fault.detect.return_value = None
+    scanner = ScannerPredictor(detector, Seg(), Crop(), heads, fault=fault)
+    ocr = Mock()
+
+    label_image = None if garment or fabric else _jpeg()
+    result = run_scan(scanner, _jpeg(), label_image=label_image, ocr=ocr)
+
+    assert margin.call_count == (0 if garment else 1)
+    assert (result.garment is not None) == garment
+    if garment or fabric:
+        assert result.structure.label == "denim"
+        assert result.custom["finish"].label == "denim"
+        heads.predict.assert_called_once()
+        fault.detect.assert_called_once()
+        assert not any(flag.code == "NO_FABRIC_FOUND" for flag in result.flags)
+    else:
+        assert result.verdict == "INSUFFICIENT_EVIDENCE"
+        assert [flag.code for flag in result.flags] == ["NO_FABRIC_FOUND"]
+        assert result.flags[0].message == (
+            "No fabric found in this photo. Photograph a garment or a close-up of the fabric."
+        )
+        assert result.structure is result.structure_answer is result.treatment is None
+        assert result.fibre_family is result.fault is None
+        assert result.custom == result.candidates == {}
+        assert result.stated_composition.fibers == result.yarn_advice == []
+        heads.predict.assert_not_called()
+        fault.detect.assert_not_called()
+        assert ocr.mock_calls == []

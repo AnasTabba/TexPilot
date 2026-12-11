@@ -9,6 +9,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Protocol, runtime_checkable
 
+NO_FABRIC_FOUND = "NO_FABRIC_FOUND"
+
 
 @dataclass(frozen=True)
 class HeadOutput:
@@ -28,7 +30,7 @@ class GarmentOutput:
 class Note:
     """Why a scan abstained or degraded; surfaces as an `info` flag."""
 
-    code: str  # NO_GARMENT_DETECTED | COMPONENT_FAILED
+    code: str
     message: str
 
 

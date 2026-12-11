@@ -29,6 +29,7 @@ import {
   validateImage,
   resultFilename,
   topGuess,
+  noFabricFound,
   ScanError,
   type ScanResult,
   type ModelInfo,
@@ -51,7 +52,7 @@ export default function Scanner({
 }: {
   t: T;
   onInventory: () => void;
-  onResult?: (result: ScanResult) => void;
+  onResult?: (result: ScanResult | null) => void;
   /** Opens the Yarn spec scan (printed card + weight), which measures the exact count. */
   onMeasure?: () => void;
 }) {
@@ -325,7 +326,7 @@ export default function Scanner({
       );
       if (mounted.current && !controller.signal.aborted) {
         setResult(response);
-        onResult?.(response);
+        onResult?.(noFabricFound(response) ? null : response);
         setInfo({
           ready: true,
           model_version: response.model_version,
@@ -416,6 +417,7 @@ export default function Scanner({
         : !online
           ? t("Connect to the internet to analyze.", "تجزیے کے لیے انٹرنیٹ سے جڑیں۔")
           : null;
+  const noFabric = result && noFabricFound(result);
   // Known flag codes get a translated sentence; unknown codes keep the server's text.
   const flagText = (code: string, message: string) => {
     const known: Record<string, string> = {
@@ -818,13 +820,28 @@ export default function Scanner({
           >
             <div className="panel-heading">
               <div>
-                <h2 ref={resultHeading} tabIndex={-1}>
+                <h2 ref={noFabric ? null : resultHeading} tabIndex={-1}>
                   {t("Result", "نتیجہ")}
                 </h2>
                 <p>{t(copy.evidenceFirstAConfidentNextStep, copy.urdu480)}</p>
               </div>
             </div>
-            {result ? (() => {
+            {noFabric ? (
+              <>
+                <div className="scan-verdict flag">
+                  <AlertTriangle size={24} aria-hidden="true" />
+                  <div>
+                    <h3 ref={resultHeading} tabIndex={-1}>{t("No fabric found", "تصویر میں کپڑا نہیں ملا")}</h3>
+                    <p>{t("Photograph a garment or a close-up of the fabric.", "کسی لباس کی یا کپڑے کی قریب سے تصویر لیں۔")}</p>
+                  </div>
+                </div>
+                <div className="scan-actions">
+                  <button className="button primary" type="button" onClick={removePhoto}>
+                    <RefreshCw size={20} aria-hidden="true" />{t("New scan", "نیا اسکین")}
+                  </button>
+                </div>
+              </>
+            ) : result ? (() => {
               // Every row shows the model's top answer with its confidence (colour-coded), never "not sure".
               const garment: [string, number | null] | null =
                 topGuess(result.custom.garment_type, result.candidates.garment_type) ??
