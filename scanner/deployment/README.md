@@ -36,6 +36,35 @@ uvx --python 3.12 --from modal==1.6.4 modal deploy deployment/modal_scanner.py \
 and function names retains the URL, proxy authentication and Volume. Keep the URL
 and token in the Worker secrets.
 
+## Cold start (memory snapshot)
+
+The scanner is an `@app.cls` with `enable_memory_snapshot=True`. `@modal.enter(snap=True)`
+loads scanner-v8, OWLv2, the heads and both Dinomaly copies, then runs one throwaway scan so
+first-inference setup is in the snapshot. A restored container skips all of that; the FastAPI
+lifespan reuses the loaded models (`services/api/main.py: load_models`). The PaddleOCR
+subprocess cannot be snapshotted: `@modal.enter(snap=False)` starts it in a background
+thread after restore, and the first label read waits for it. `/api/v1/model` never waits.
+The endpoint label `texpilot-scanner-scanner` keeps the URL the Worker uses.
+
+Measured 11 December 2026, CPU only, snapshot already built, three cold starts
+(`modal container list` empty before each):
+
+| Request after sleep | Run 1 | Run 2 | Run 3 | Before |
+| --- | ---: | ---: | ---: | ---: |
+| `GET /api/v1/model` | 10.4 s | 7.2 s | 6.1 s | ~30-45 s |
+| `POST /api/v1/scan` (garment + label) | 37.5 s | 69.0 s | 42.6 s | 65.75 s |
+
+Warm scan: 29-30 s right after a cold start (OCR still starting), about 20 s later.
+Model target (15 s) is met. The 30 s scan target is not: a restored scan takes about
+40 s, because PaddleOCR boots (~15 s) after restore and the scan competes with it for two
+cores. Run 2 hit a start where Modal built a fresh snapshot instead of restoring (log:
+`Creating CPU memory snapshot`), which adds about 30 s. The first requests after every
+`modal deploy` build the snapshot and are slow (62 s and 71 s here), so send a request or
+two after deploying before demonstrating. Cold scan cost at $0.00005284 per second (2 cores,
+12 GiB, request seconds as proxy): about $0.0021 for 40 s, $0.0036 for the 69 s start.
+No errors in `modal app logs`, including OCR, after restore. The care label was a rendered
+text image (no real label photo was on hand); the garment was a stored phone photo.
+
 ## Authentication and cutover
 
 Modal proxy authentication accepts `Authorization: Bearer <proxy-key>.<proxy-secret>`.

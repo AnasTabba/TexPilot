@@ -30,17 +30,26 @@ log = logging.getLogger(__name__)
 _state: dict = {"predictor": StubPredictor(), "ocr": None, "model_version": "stub-0", "store": None}
 
 
+def load_models(settings: Settings | None = None) -> None:
+    """Load the predictor and warm QC. Idempotent: a host that loaded them earlier (the Modal
+    memory snapshot, deployment/modal_scanner.py) is not loaded twice."""
+    if _state.get("loaded"):
+        return
+    settings = settings or Settings.from_env()
+    predictor, version = build_predictor(settings)
+    _state.update(predictor=predictor, model_version=version, loaded=True)
+    get_qc_predictor()  # warm: the fault model must not load inside the first QC request's deadline
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     settings = Settings.from_env()
-    predictor, version = build_predictor(settings)
-    _state.update(
-        predictor=predictor,
-        ocr=build_ocr(settings),
-        model_version=version,
-        store=build_store(settings),
-    )
-    get_qc_predictor()  # warm: the fault model must not load inside the first QC request's deadline
+    load_models(settings)
+    # Process-bound resources (OCR subprocess, store) may be supplied by the host; else build here.
+    if _state["ocr"] is None:
+        _state["ocr"] = build_ocr(settings)
+    if _state["store"] is None:
+        _state["store"] = build_store(settings)
     yield
 
 

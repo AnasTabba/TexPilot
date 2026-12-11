@@ -86,10 +86,27 @@ image = (
 )
 
 
-@app.function(
+class _LazyOcr:
+    """PaddleOCR starts in a background thread after restore (a subprocess cannot be
+    snapshotted); the first label read waits for it, so /api/v1/model never does."""
+
+    def __init__(self):
+        from concurrent.futures import ThreadPoolExecutor
+
+        from services.api.config import Settings, build_ocr
+
+        self._pool = ThreadPoolExecutor(max_workers=1)
+        self._engine = self._pool.submit(build_ocr, Settings.from_env())
+
+    def read(self, image):
+        return self._engine.result().read(image)
+
+
+@app.cls(
     image=image,
     cpu=2,
     memory=12288,
+    enable_memory_snapshot=True,
     min_containers=0,
     max_containers=1,
     scaledown_window=30,
@@ -98,8 +115,34 @@ image = (
     volumes={"/app/data/scans": scan_store},
 )
 @modal.concurrent(max_inputs=1)
-@modal.asgi_app(requires_proxy_auth=True)
-def scanner():
-    from services.api.main import app as api
+class Scanner:
+    @modal.enter(snap=True)
+    def load(self):
+        import io
 
-    return api
+        import numpy as np
+        from PIL import Image
+
+        from services.api.main import _state, load_models
+        from services.api.pipeline import run_scan
+
+        load_models()
+        # One throwaway scan so first-inference setup (kernels, allocator, lazy init) is in the
+        # snapshot too. Textured noise stands in for a photo; its verdict is discarded.
+        rng = np.random.default_rng(0)
+        buf = io.BytesIO()
+        Image.fromarray(rng.integers(0, 255, (512, 512, 3), dtype=np.uint8)).save(buf, "PNG")
+        run_scan(_state["predictor"], buf.getvalue(), "100% COTTON")
+
+    @modal.enter(snap=False)
+    def start_ocr(self):
+        from services.api.main import _state
+
+        _state["ocr"] = _LazyOcr()
+
+    # The label keeps the URL the Yarnflow Worker already uses.
+    @modal.asgi_app(label="texpilot-scanner-scanner", requires_proxy_auth=True)
+    def serve(self):
+        from services.api.main import app as api
+
+        return api
