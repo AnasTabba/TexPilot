@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ArrowLeft, ArrowRight, BarChart3, Check, ChevronDown, ChevronRight, ClipboardCheck, Cog, FileText, Filter as FilterIcon, History, RotateCw, Save, UsersRound, X } from 'lucide-react';
 import { AdminAnalytics } from './AnalyticsKit';
-import { Field, errorMessage } from './forms';
-import { useLanguage } from './i18n';
+import { Field, errorMessage } from './shared/forms';
+import { useLanguage } from './shared/i18n';
 import { inventoryRequest as api, type Member, type WorkspaceState } from './inventory-client';
 import { InterventionField, ReasonField, SectionTabs, StatusTag, kg, money, portal } from './PortalCommon';
 import { Correction } from './CorrectionForm';
 import { when } from './WorkspaceDashboard';
-import { ActionBar, EmptyState, KeyFacts, RowCard, Sheet, Step, Steps, Tabs } from './ui';
+import { ActionBar, EmptyState, KeyFacts, RowCard, Sheet, Step, Steps, Tabs } from './shared/ui';
 import { AUDIT_KINDS, NO_AUDIT_FILTER, auditDestination, auditFilterFromHash, auditFilterToHash, auditQueries, mergeAuditPages, auditReason, auditSentence, isSystemActor, type AuditEvent, type AuditFilter, type AuditPage } from './audit-text';
 import './admin-screens.css';
 import './approvals-ui.css';

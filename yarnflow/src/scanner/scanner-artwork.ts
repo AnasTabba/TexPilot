@@ -1,4 +1,4 @@
-import manifest from "../artwork/scanner-outcomes/manifest.json" with { type: "json" };
+import manifest from "../../artwork/scanner-outcomes/manifest.json" with { type: "json" };
 
 export type ArtworkKind = "structure" | "fibre_family" | "treatment" | "garment" | "verdict";
 

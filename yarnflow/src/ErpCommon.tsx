@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { AsyncForm, Field } from './forms';
-import { useLanguage } from './i18n';
+import { AsyncForm, Field } from './shared/forms';
+import { useLanguage } from './shared/i18n';
 import { inventoryRequest as api } from './inventory-client';
 import { type SupplierCategory, type ProcurementRfq, type SupplierBid, type PurchaseOrder, type ProcurementShipment, quantity, rate, factoryTime, fixedInput, localFactoryInput, factoryInput } from './erp-client';
 

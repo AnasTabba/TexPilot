@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CheckCircle2, CircleHelp, CircleCheck, Clock3, FileText, LogOut, RefreshCw, Truck, XCircle } from 'lucide-react';
-import { AsyncForm, Field, errorMessage } from './forms';
-import { LanguageSelect, useLanguage } from './i18n';
+import { AsyncForm, Field, errorMessage } from './shared/forms';
+import { LanguageSelect, useLanguage } from './shared/i18n';
 import { factoryInput, fixedInput, localFactoryInput, factoryTime, quantity, rate } from './erp-client';
 import { Cone } from './Cone';
 import { InventoryError } from './inventory-client';
@@ -13,7 +13,7 @@ import type { SalesDispatch } from './sales-client';
 import { PdfDownloadButton } from './InvoiceDocument';
 import { invoiceDocData, type BuyerSource, type InvoiceSource, type SaleLineSource } from './invoice-pdf';
 import { StepFlow } from './SplitView';
-import { ActionBar, EmptyState, KeyFacts, RowCard, Section, Stat, StatusTag, Step, Steps, Tabs } from './ui';
+import { ActionBar, EmptyState, KeyFacts, RowCard, Section, Stat, StatusTag, Step, Steps, Tabs } from './shared/ui';
 import './erp.css';
 import './sales-screens.css';
 import './approvals-ui.css';

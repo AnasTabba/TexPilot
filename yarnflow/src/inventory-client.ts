@@ -1,3 +1,5 @@
+import type { Role } from './shared/session.ts';
+export { InventoryError, inventoryRequest, roleLabel, type Role } from './shared/session.ts';
 export type StockStage = 'raw' | 'wip' | 'finished' | 'cops';
 export type Quality = 'uninspected' | 'approved' | 'hold';
 export interface Product { id: string; sku: string; name: string; barcode: string | null }
@@ -14,12 +16,6 @@ export interface Inspection {
 }
 // What an admin can let each person record. Admins can do all of it; scanning and viewing need none.
 export type Permission = 'receive' | 'produce' | 'dispatch' | 'catalog' | 'inspect' | 'qc' | 'waste' | 'reverse' | 'suppliers' | 'procure' | 'sales' | 'production' | 'payments';
-export type Role = 'admin' | 'purchase_manager' | 'quality_inspector' | 'supervisor' | 'sales_manager' | 'dispatch';
-export const roleLabel: Record<Role, [string, string]> = {
-  admin: ['Admin', 'ایڈمن'], purchase_manager: ['Purchase Manager', 'خریداری مینیجر'],
-  quality_inspector: ['Quality Inspector', 'کوالٹی انسپکٹر'], supervisor: ['Supervisor', 'سپروائزر'],
-  sales_manager: ['Sales Manager', 'سیلز مینیجر'], dispatch: ['Dispatch', 'ڈسپیچ'],
-};
 export interface Member { user_id: string; name: string; role: Role; admin: boolean; permissions: Permission[] }
 export interface WorkspaceState {
   workspace: { id: string; name: string };
@@ -31,35 +27,6 @@ export interface WorkspaceState {
   qualityEvents: { id: string; lot_id: string; status: Quality; note: string; actor_name: string; created_at: number }[];
   pending: number; serverTime: number; backend: string;
   qcArrivals?: { id: string; product_id: string; reference: string; unit: 'kg' | 'tonne'; arrived_at: number; open_milli: number; supplier_name: string; draft_id?: string | null; draft_accepted?: number | null; draft_rejected?: number | null }[];
-}
-export class InventoryError extends Error {
-  status: number;
-  constructor(message: string, status = 0) { super(message); this.status = status; }
-}
-export async function inventoryRequest<T>(path: string, data?: unknown, signal?: AbortSignal): Promise<T> {
-  const controller = new AbortController();
-  const abort = () => controller.abort();
-  if (signal?.aborted) controller.abort();
-  signal?.addEventListener('abort', abort, { once: true });
-  const timer = setTimeout(abort, 20000);
-  try {
-    const response = await fetch('/api' + path, {
-      method: data === undefined ? 'GET' : 'POST',
-      ...(data === undefined ? {} : { body: JSON.stringify(data), headers: { 'Content-Type': 'application/json' } }),
-      credentials: 'same-origin', cache: 'no-store', redirect: 'error', signal: controller.signal,
-    });
-    const result = await response.json().catch(() => null);
-    if (!response.ok) throw new InventoryError(result?.error || 'The request was not saved. Refresh and try again.', response.status);
-    if (result === null) throw new InventoryError('The server returned an unreadable response.');
-    return result as T;
-  } catch (error) {
-    if (error instanceof InventoryError) throw error;
-    // Reads and sign-in save nothing, so they must not say a save is unconfirmed.
-    if (data === undefined || path === '/auth/login') throw new InventoryError('No connection. Check the network and try again.');
-    throw new InventoryError('Could not confirm a save. Check the connection and retry with the same values; duplicate requests are safe.');
-  } finally {
-    clearTimeout(timer); signal?.removeEventListener('abort', abort);
-  }
 }
 export const can = (member: Member, permission: Permission) => member.admin || member.permissions.includes(permission);
 export const stockStages: StockStage[] = ['raw', 'wip', 'finished'];

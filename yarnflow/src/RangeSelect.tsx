@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { useLanguage } from './i18n';
+import { useLanguage } from './shared/i18n';
 import { RANGES, type Range } from './range-buckets';
 import './range-select.css';
 

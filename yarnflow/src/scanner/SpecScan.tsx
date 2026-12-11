@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from "react";
 import { Check, ClipboardCopy, LoaderCircle, Ruler, TriangleAlert } from "lucide-react";
-import { ActionBar, Stat, Step, Steps } from './ui';
+import { ActionBar, Stat, Step, Steps } from '../shared/ui';
 import { analyzeSpec, ScanError, type SpecResult } from "./scanner-client";
-import { translate, useLanguage } from "./i18n";
+import { translate, useLanguage } from "../shared/i18n";
+import { ScanProgress, useSlowScanner } from "./scan-status";
 import "./spec-scan.css";
 
 /** The model server: the one the fabric scanner connected to, else this page's own origin
@@ -60,6 +61,7 @@ export default function SpecScan() {
   const [labelText, setLabelText] = useState("");
   const [label, setLabel] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
+  const slow = useSlowScanner(busy);
   const [error, setError] = useState<{ cause: unknown } | null>(null);
   const [result, setResult] = useState<SpecResult | null>(null);
   const [copied, setCopied] = useState(false);
@@ -103,7 +105,7 @@ export default function SpecScan() {
               {result.yarn ? (
                 <>
                   <h2>{t('Yarn count', 'دھاگے کا کاؤنٹ')}</h2>
-                  <p>{t('Measured from your scan; check the first orders against a pick glass.', 'یہ پیمائش آپ کے اسکین سے ہے؛ پہلے آرڈر کی پک گلاس سے تصدیق کریں۔')}</p>
+                  <p>{t('Measured from your scan. Verify the thread count with a pick glass.', 'یہ پیمائش آپ کے اسکین سے ہے۔ دھاگوں کی تعداد پک گلاس سے تصدیق کریں۔')}</p>
                 </>
               ) : (
                 <>
@@ -134,7 +136,7 @@ export default function SpecScan() {
             </p>
           )}
           {result.yarn && (
-            <h3 className="spec-order-title">{t('What to order', 'کیا آرڈر کریں')}</h3>
+            <h3 className="spec-order-title">{t('Yarn specification', 'دھاگے کی تفصیل')}</h3>
           )}
           {result.yarn && (
             <ul className="spec-order">
@@ -308,6 +310,7 @@ export default function SpecScan() {
               />
             </label>
           </details>
+          {busy && <ScanProgress slow={slow} />}
           <ActionBar primary={step < 3 ? { label: t('Next', 'اگلا'), onClick: () => setStep(step + 1), icon: <Ruler aria-hidden="true" />, disabled: step === 1 && !scan } : { label: busy ? t('Measuring…', 'پیمائش جاری ہے…') : t('Work out yarn count', 'دھاگے کا کاؤنٹ معلوم کریں'), onClick: () => { const form = document.querySelector<HTMLFormElement>('.spec-form'); form?.requestSubmit(); }, icon: busy ? <LoaderCircle className="spin" /> : <Ruler aria-hidden="true" />, disabled: !scan || busy }} secondary={step > 1 ? { label: t('Back', 'واپس'), onClick: () => setStep(step - 1) } : undefined} />
         </form>
         {error && (

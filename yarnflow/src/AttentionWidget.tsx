@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type CSSProperties } from 'react';
 import { AlertCircle, ArrowRight, BellRing, Check, CheckCircle2, Factory, LoaderCircle, RotateCcw } from 'lucide-react';
-import { errorMessage } from './forms';
-import { useLanguage } from './i18n';
+import { errorMessage } from './shared/forms';
+import { useLanguage } from './shared/i18n';
 import { portal } from './PortalCommon';
 import { InventoryError, weight, type Member } from './inventory-client';
 import ToProduction, { type ProductionJob } from './ToProduction';

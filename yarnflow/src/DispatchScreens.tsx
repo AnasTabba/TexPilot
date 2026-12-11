@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ArrowRight, RefreshCw, TriangleAlert } from 'lucide-react';
-import { AsyncForm, Field } from './forms';
-import { useLanguage } from './i18n';
+import { AsyncForm, Field } from './shared/forms';
+import { useLanguage } from './shared/i18n';
 import { inventoryRequest, type Member, type WorkspaceState } from './inventory-client';
 import { ReverseControl } from './ToProduction';
 import { InterventionField, NextStep, ReasonField, StatusTag, kg } from './PortalCommon';

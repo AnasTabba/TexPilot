@@ -1,0 +1,17 @@
+.attach-scan {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-row);
+  background: var(--panel);
+}
+.attach-scan > p { margin: 0; }
+.attach-scan img { width: 112px; height: 84px; object-fit: cover; border-radius: var(--r-control); }
+.attach-scan-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.attach-scan-actions label { white-space: normal; }
+.attach-scan-actions label:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
+.attach-scan-ready, .texpilot-progress { display: flex; align-items: center; gap: 8px; font-size: 16px; }
+.attach-scan-ready { color: var(--ok); }
+.texpilot-progress { color: var(--ink-2); }
+.texpilot-progress svg { flex: none; }

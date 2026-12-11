@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowLeft, Search } from 'lucide-react';
-import { useLanguage } from './i18n';
+import { useLanguage } from './shared/i18n';
 import { StageIcon, stageState, type StageIconName } from './iso/StageIcons';
 import './sales-ui.css';
 

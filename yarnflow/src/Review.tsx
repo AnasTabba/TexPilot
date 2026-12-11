@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ArrowUpRight, Ban, Check, CheckCheck, CircleX, RefreshCw, RotateCcw, TriangleAlert } from 'lucide-react';
-import { AsyncForm, Field, errorMessage } from './forms';
+import { AsyncForm, Field, errorMessage } from './shared/forms';
 import { SectionTabs } from './PortalCommon';
 import { inventoryRequest as api } from './inventory-client';
-import { useLanguage } from './i18n';
+import { useLanguage } from './shared/i18n';
 import { factoryTime, quantity, rate } from './erp-client';
 
 interface Photo { id: string; issue_id: string | null; taken_at: number }

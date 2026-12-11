@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { AsyncForm, Field } from './forms';
-import { useLanguage } from './i18n';
+import { AsyncForm, Field } from './shared/forms';
+import { useLanguage } from './shared/i18n';
 import { InterventionField, money } from './PortalCommon';
 import { fixedInput } from './erp-client';
 import { factoryDate, factoryDateValue } from './sales-client';

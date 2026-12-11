@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowLeft, ArrowRight, BadgeCheck, Ban, Banknote, ChartNoAxesCombined, ClipboardList, ExternalLink, FileText, Pencil, Plus, Receipt, RefreshCw, RotateCcw, Send, Star } from 'lucide-react';
 import { AnalyticsSection, BarList, ReportingPeriodLabel, StackedBar, firstCurrency, type BarRow, type ReportingPeriod, type Tone } from './AnalyticsKit';
-import { AsyncForm, Field } from './forms';
-import { useLanguage } from './i18n';
+import { AsyncForm, Field } from './shared/forms';
+import { useLanguage } from './shared/i18n';
 import { InterventionField, NextStep, ReasonField, SectionTabs, StatusTag, kg, money } from './PortalCommon';
 import { StageIcon, stageState, type StageIconName } from './iso/StageIcons';
 import { StepFlow } from './SplitView';
-import { ActionBar, Banner, EmptyState, RowCard, Section, Sheet, Stat, StatRow, Tabs } from './ui';
+import { ActionBar, Banner, EmptyState, RowCard, Section, Sheet, Stat, StatRow, Tabs } from './shared/ui';
 import { inventoryRequest, type Member } from './inventory-client';
 import { factoryTime, fixedInput } from './erp-client';
 import { InvoiceGenerator } from './InvoiceGenerator';

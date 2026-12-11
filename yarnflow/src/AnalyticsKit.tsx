@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { useLanguage } from './i18n';
+import { useLanguage } from './shared/i18n';
 import { inventoryRequest, InventoryError, roleLabel, type Member, type Role } from './inventory-client';
 import { kg, money, StatusTag } from './PortalCommon';
 import { RangeSelect, RANGES, reportingWindow, useRange, type Range } from './RangeSelect';

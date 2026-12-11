@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Camera, Upload, ScanLine, Square, Search, TriangleAlert } from 'lucide-react';
 import type { IScannerControls } from '@zxing/browser';
-import { useLanguage } from './i18n';
+import { useLanguage } from './shared/i18n';
 import { InventoryError } from './inventory-client';
-import { RowCard } from './ui';
-import './spec-scan.css';
+import { RowCard } from './shared/ui';
+import './barcode.css';
 
 /** Phone photos can be larger than the reader needs: draw them at most 2000 px on the long side first. */
 async function downscale(file: File): Promise<string> {

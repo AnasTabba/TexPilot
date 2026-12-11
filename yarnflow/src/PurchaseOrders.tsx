@@ -1,5 +1,5 @@
 import { Truck } from 'lucide-react';
-import { useLanguage } from './i18n';
+import { useLanguage } from './shared/i18n';
 import { factoryTime, quantity, rate, type ProcurementState, type PurchaseOrder } from './erp-client';
 import './purchase-orders.css';
 

@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { Download, UserRound, Languages } from 'lucide-react';
-import { errorMessage } from './forms';
-import { useLanguage } from './i18n';
+import { errorMessage } from './shared/forms';
+import { useLanguage } from './shared/i18n';
 import { inventoryRequest, roleLabel, type WorkspaceState } from './inventory-client';
-import { ChoiceTiles, Section } from './ui';
+import { ChoiceTiles, Section } from './shared/ui';
 
 /** Admin-only: asks the server whether the optional InvenTree link answers. */
 function InventreeCheck() {

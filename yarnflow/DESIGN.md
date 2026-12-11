@@ -82,8 +82,7 @@ letter-spaced capitals.
   status tag and a chevron when it opens something.
 - **Sidebar (desktop)**: solid indigo, white text, sections grouped by job under plain group names; the
   active item is a white pill with indigo text and icon.
-- **Bottom bar (phone)**: white with a hairline, five items at most, icon above a 14 px label; Scan is the
-  raised centre button in indigo; the rest sits under "More", a sheet of large rows.
+- **Bottom bar (phone)**: Factory shows Home, two role-specific tabs, and More, with an icon above each label. TexPilot uses two mode controls under its title.
 - **Top bar**: where you are, then search, notifications and settings.
 - **Steps**: numbered circles with the name beside each; done is indigo with a tick, current is an indigo
   ring, later is grey. Only the current step is open.
@@ -117,5 +116,4 @@ Small and useful, 200 ms or less, off under `prefers-reduced-motion`. The floati
 
 ## Short screens
 
-On phones and short laptop screens the Scan page starts at the camera: the camera button must sit above
-the bottom bar at 375 x 548.
+On phones and short laptop screens, TexPilot starts at the camera. Its camera button must fit within a 375 × 548 viewport.

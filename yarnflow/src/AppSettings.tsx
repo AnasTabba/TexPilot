@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Languages, Moon, Sun, Laptop } from 'lucide-react';
-import { useLanguage } from './i18n';
-import { ChoiceTiles, Section } from './ui';
+import { useLanguage } from './shared/i18n';
+import { ChoiceTiles, Section } from './shared/ui';
 
 /** Per-device app preferences. 'system' follows the device's light or dark setting. */
 export type Theme = 'light' | 'dark' | 'system';

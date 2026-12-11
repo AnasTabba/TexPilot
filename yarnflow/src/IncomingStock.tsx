@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Plus, RefreshCw } from 'lucide-react';
-import { AsyncForm, Field, errorMessage } from './forms';
+import { AsyncForm, Field, errorMessage } from './shared/forms';
 import { can, inventoryRequest as api, type Member, type Product } from './inventory-client';
-import { useLanguage } from './i18n';
+import { useLanguage } from './shared/i18n';
 import { InterventionField } from './PortalCommon';
-import { KeyFacts, NumberWithUnit } from './ui';
+import { KeyFacts, NumberWithUnit } from './shared/ui';
 import { factoryInput, factoryTime, fixedInput, localFactoryInput, quantity } from './erp-client';
 
 interface InboundOrder { id: string; reference: string; status: string; supplier_name: string; title: string; specifications: string; quantity_milli: number; arrived_milli: number; unit: string }

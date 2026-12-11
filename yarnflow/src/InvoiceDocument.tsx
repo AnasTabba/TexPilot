@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Download, Printer } from 'lucide-react';
-import { useLanguage } from './i18n';
+import { useLanguage } from './shared/i18n';
 import { money } from './PortalCommon';
 import { factoryDate } from './sales-client';
 import { downloadInvoicePdf, type InvoiceDocData } from './invoice-pdf';

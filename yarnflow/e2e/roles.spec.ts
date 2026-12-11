@@ -29,15 +29,15 @@ for (const [name, role] of [
   await signIn(page, name);
   const expected = [...sidebarFor(role), ...sidebarCommon];
   if (await onPhone(page)) {
-    // Phone: Home, the role's two job sections and Scan sit on the bottom bar; every other section (plus Notifications) is in the More sheet.
+    // Phone: Home, the role's two job sections sit on the bottom bar; every other section (plus Notifications) is in the More sheet.
     const bar = page.getByRole('navigation', { name: 'Phone navigation' });
-    await expect(bar.getByRole('button')).toHaveCount(5);
+    await expect(bar.getByRole('button')).toHaveCount(4);
     await bar.getByRole('button', { name: /^More/ }).click();
     const more = page.getByRole('navigation', { name: 'More sections' });
-    const onBar = [...phoneBarFor(role), 'scanner'];
-    expect(onBar).toHaveLength(4);
+    const onBar = phoneBarFor(role);
+    expect(onBar).toHaveLength(3);
     const inMore = [...expected, COMMON.find(section => section.id === 'notifications')!].filter(section => !onBar.includes(section.id));
-    for (const section of expected.filter(section => onBar.includes(section.id) && section.id !== 'scanner')) await expect(bar.getByRole('button', { name: new RegExp(`^${section.en}`) })).toBeVisible();
+    for (const section of expected.filter(section => onBar.includes(section.id))) await expect(bar.getByRole('button', { name: new RegExp(`^${section.en}`) })).toBeVisible();
     for (const section of inMore) await expect(more.getByRole('button', { name: new RegExp(`^${section.en}`) })).toBeVisible();
     await expect(more.getByRole('button')).toHaveCount(inMore.length + 2); // + Settings and Sign out
     return;

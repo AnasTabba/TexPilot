@@ -1,5 +1,5 @@
 import { RotateCw } from 'lucide-react';
-import { useLanguage } from './i18n';
+import { useLanguage } from './shared/i18n';
 import { useReportingSummary, ReportingPeriodLabel, type InvoiceMetric } from './AnalyticsKit';
 import { weight, type Member, type WorkspaceState } from './inventory-client';
 import { money } from './PortalCommon';

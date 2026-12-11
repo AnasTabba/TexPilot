@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, ClipboardList, LogOut, PackageCheck, RefreshCw, Send, ShieldCheck } from 'lucide-react';
-import { AsyncForm, Field, errorMessage } from './forms';
+import { AsyncForm, Field, errorMessage } from './shared/forms';
 import { inventoryRequest as api, InventoryError } from './inventory-client';
-import { LanguageSelect, useLanguage } from './i18n';
+import { LanguageSelect, useLanguage } from './shared/i18n';
 import { Cone } from './Cone';
 import { CategoryPicker, DispatchNotice } from './ErpCommon';
 import { StatusTag } from './PortalCommon';
-import { EmptyState, JobTile, LoadingLines, RowCard } from './ui';
+import { EmptyState, JobTile, LoadingLines, RowCard } from './shared/ui';
 import { type ProcurementState, type SupplierCategory, type SupplierIdentity, quantity, rate, fixedInput, factoryInput, localFactoryInput } from './erp-client';
 import './erp.css';
 

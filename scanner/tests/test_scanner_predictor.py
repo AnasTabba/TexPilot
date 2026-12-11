@@ -171,8 +171,10 @@ def test_fabric_presence_runs_before_garment_detection(garment, fabric):
     )
     ocr = Mock()
 
-    label_image = None if fabric else _jpeg()
-    result = run_scan(scanner, _jpeg(), label_image=label_image, ocr=ocr)
+    label_image = None if garment or fabric else _jpeg()
+    # A typed label that parses cleanly: it must never reach a no-fabric answer.
+    label_text = None if garment or fabric else "60% COTTON 40% POLYESTER"
+    result = run_scan(scanner, _jpeg(), label_text=label_text, label_image=label_image, ocr=ocr)
 
     heads.features.assert_called_once()
     assert (result.garment is not None) == (garment and fabric)
@@ -197,4 +199,6 @@ def test_fabric_presence_runs_before_garment_detection(garment, fabric):
         assert result.stated_composition.fibers == result.yarn_advice == []
         heads.predict.assert_not_called()
         fault.detect.assert_not_called()
-        assert ocr.mock_calls == []
+        # The label reader runs beside the vision models; nothing from it may leak.
+        assert result.stated_composition.source is None
+        assert "label_reader" not in result.timings_ms

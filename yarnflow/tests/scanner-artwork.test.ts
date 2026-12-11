@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { existsSync } from "node:fs";
 import manifest from "../artwork/scanner-outcomes/manifest.json" with { type: "json" };
-import { scannerArtworkId, type ArtworkKind } from "../src/scanner-artwork.ts";
+import { scannerArtworkId, type ArtworkKind } from "../src/scanner/scanner-artwork.ts";
 
 test("every fixed scanner outcome maps to an existing deployable illustration", () => {
   const kinds: Record<string, ArtworkKind> = {

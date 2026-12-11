@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { Ban, Building2, ClipboardList, ExternalLink, Lock, Mail, Pencil, Phone, Plus, RefreshCw, Scale, Ship, ShieldCheck, Star, Truck } from 'lucide-react';
+import { Ban, Building2, ClipboardList, ExternalLink, Lock, Mail, Pencil, Phone, Plus, RefreshCw, Scale, ShieldCheck, Star, Truck } from 'lucide-react';
 import { inventoryRequest as api, can, type Member } from './inventory-client';
-import { AsyncForm, Field, errorMessage } from './forms';
+import { AsyncForm, Field, errorMessage } from './shared/forms';
 import { InterventionField } from './PortalCommon';
-import { useLanguage } from './i18n';
-import { urdu } from './translations';
+import { useLanguage } from './shared/i18n';
+import { urdu } from './shared/translations';
 import { BidTerms, CategoryPicker, RfqSummary } from './ErpCommon';
 import { ORDER_LABEL, OrderFacts, type OrderRecord } from './PurchaseOrders';
 import { type SupplierCategory, type Supplier, type SupplierRating, type ProcurementState, type ProcurementRfq, type SupplierBid, type PendingPurchasing, type PurchaseOrder, rate, factoryTime, quantity, fixedInput } from './erp-client';
@@ -14,7 +14,7 @@ import IncomingStock, { type QcLot } from './IncomingStock';
 import { ShipmentTracking } from './ShipmentTracking';
 import { Correction } from './CorrectionForm';
 import { StageIcon, type StageIconName } from './iso/StageIcons';
-import { ActionBar, EmptyState, RowCard, StatusTag, Tabs, Sheet, Section } from './ui';
+import { ActionBar, EmptyState, RowCard, StatusTag, Tabs, Sheet, Section } from './shared/ui';
 import { CheckedField, RfqForm } from './procurement-rfq';
 import { orderQuantityProblem, parseProcurementHash, procurementHash, type ProcurementStage, type ProcurementView } from './procurement-rules';
 import './procurement-layout.css';
@@ -230,7 +230,7 @@ export default function Procurement({ member, onInventoryChanged }: { member: Me
 
  const portal = <a className="button" href="#/supplier" target="_blank" rel="noreferrer"><ExternalLink size={18} />{t('Open supplier registration portal', 'سپلائر رجسٹریشن پورٹل کھولیں')}</a>;
  return <div className="erp-workspace pb">
-  <div className="pb-bar"><div className="live-segments" aria-label={t('Procurement views', 'خریداری کے حصے')}>{buyingAllowed && <button aria-pressed={view === 'board'} onClick={() => goView('board')}>{t('Buying', 'خریداری')}</button>}{directoryAllowed && <button aria-pressed={view === 'suppliers'} onClick={() => goView('suppliers')}>{t('Suppliers', 'سپلائرز')}</button>}{buyingAllowed && <button aria-pressed={view === 'tracking'} onClick={() => goView('tracking')}><Ship size={18} />{t('Tracking', 'ٹریکنگ')}</button>}{!buyingAllowed && can(member, 'receive') && <button aria-pressed={view === 'incoming'} onClick={() => goView('incoming')}><Truck size={18} />{t('Incoming stock', 'آنے والا اسٹاک')}</button>}</div></div>
+  <div className="pb-bar"><div className="live-segments" aria-label={t('Procurement views', 'خریداری کے حصے')}>{buyingAllowed && <button aria-pressed={view === 'board'} onClick={() => goView('board')}>{t('Buying', 'خریداری')}</button>}{directoryAllowed && <button aria-pressed={view === 'suppliers'} onClick={() => goView('suppliers')}>{t('Suppliers', 'سپلائرز')}</button>}{buyingAllowed && <button aria-pressed={view === 'tracking'} onClick={() => goView('tracking')}>{t('Tracking', 'ٹریکنگ')}</button>}{!buyingAllowed && can(member, 'receive') && <button aria-pressed={view === 'incoming'} onClick={() => goView('incoming')}><Truck size={18} />{t('Incoming stock', 'آنے والا اسٹاک')}</button>}</div></div>
   {error && <p className="live-error" role="alert">{t(error, urdu[error] || 'کچھ غلط ہو گیا۔ دوبارہ کوشش کریں۔')}<button className="live-text-button" onClick={() => void load()}>{t('Retry', 'دوبارہ کوشش کریں')}</button></p>}{notice && <p className="live-success" role="status">{notice}</p>}{missing && <p className="live-warning" role="status">{t('This record is no longer here. It may have finished or been removed.', 'یہ ریکارڈ اب یہاں نہیں۔ ہو سکتا ہے مکمل ہو گیا ہو یا ہٹا دیا گیا ہو۔')}<button type="button" className="live-text-button" onClick={() => setMissing(false)}>{t('Dismiss', 'ہٹائیں')}</button></p>}{loading && <p role="status">{t('Loading procurement…', 'خریداری کی تفصیلات لوڈ ہو رہی ہیں…')}</p>}
   {view === 'board' && buyingAllowed && !loading && <>
    <Tabs label={t('Buying stages', 'خریداری کے مراحل')} value={stage} onChange={v => goStage(v as Stage)} items={COLUMNS.map(c => ({ id: c.stage, label: c.name, count: count(c.stage) }))} />

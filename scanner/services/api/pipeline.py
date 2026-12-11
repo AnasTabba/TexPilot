@@ -6,6 +6,7 @@ import logging
 import re
 import time
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 
 from services.api.schemas import (
     CaptureQuality,
@@ -146,25 +147,40 @@ def run_scan(
     model_version: str = "stub-0",
 ) -> ScanResult:
     start = time.perf_counter()
-    vision = predictor.predict(surface_image)
-    notes = [_info(n.code, n.message) for n in vision.notes]
-    timings = dict(vision.timings_ms)
-    no_fabric = next((flag for flag in notes if flag.code == NO_FABRIC_FOUND), None)
-    if no_fabric is not None:
-        verdict = evaluate(vision, None)
-        timings["total"] = round(1000 * (time.perf_counter() - start), 1)
-        return ScanResult(
-            scan_id=str(uuid.uuid4()),
-            verdict=Outcome.INSUFFICIENT_EVIDENCE,
-            flags=[no_fabric],
-            timings_ms=timings,
-            model_version=model_version,
-            kb_version=str(verdict.kb_version),
-        )
-    t = time.perf_counter()
-    composition, stated = stated_composition(label_text, label_image, ocr, notes)
+    label_notes: list[FlagModel] = []
+    label_ms = 0.0
+
+    def read_label():
+        nonlocal label_ms
+        t = time.perf_counter()
+        out = stated_composition(label_text, label_image, ocr, label_notes)
+        label_ms = round(1000 * (time.perf_counter() - t), 1)
+        return out
+
+    # The label reader is a separate OCR process, so it runs while the vision models do.
+    # The executor context waits for the reader on every exit, so no thread outlives the call.
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        label_job = pool.submit(read_label)
+        vision = predictor.predict(surface_image)
+        notes = [_info(n.code, n.message) for n in vision.notes]
+        timings = dict(vision.timings_ms)
+        no_fabric = next((flag for flag in notes if flag.code == NO_FABRIC_FOUND), None)
+        if no_fabric is not None:
+            label_job.cancel()
+            verdict = evaluate(vision, None)
+            timings["total"] = round(1000 * (time.perf_counter() - start), 1)
+            return ScanResult(
+                scan_id=str(uuid.uuid4()),
+                verdict=Outcome.INSUFFICIENT_EVIDENCE,
+                flags=[no_fabric],
+                timings_ms=timings,
+                model_version=model_version,
+                kb_version=str(verdict.kb_version),
+            )
+        composition, stated = label_job.result()
+    notes += label_notes
     if label_image is not None and not label_text:
-        timings["label_reader"] = round(1000 * (time.perf_counter() - t), 1)
+        timings["label_reader"] = label_ms
     timings["total"] = round(1000 * (time.perf_counter() - start), 1)
 
     verdict = evaluate(vision, composition)

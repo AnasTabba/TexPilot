@@ -190,3 +190,10 @@ button.ui-row:active { background: var(--tint); }
 .live-problems:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .live-problem-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .live-problem-link:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+
+/* Phone: the step body drops under the marker row instead of sitting in a 50px-indented column. */
+@media (max-width: 640px) {
+  .ui-steps:not(.scan-stepper) .ui-step { grid-template-columns: 36px minmax(0, 1fr); align-items: center; row-gap: 8px; }
+  .ui-steps:not(.scan-stepper) .ui-step-body { display: contents; }
+  .ui-steps:not(.scan-stepper) .ui-step-content { grid-column: 1 / -1; margin-block-start: 0; }
+}

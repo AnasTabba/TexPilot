@@ -12,9 +12,10 @@ const settle = async (f, inspectionId) => {
   assert.ok(confirmed.status < 300, confirmed.text);
   return f.sql.prepare('SELECT id FROM claims WHERE inspection_id=?').get(inspectionId).id;
 };
-// A direct-issued invoice for an active buyer with its own revision and a named product line; total stored exactly.
-async function issued(f, { currency = 'PKR', totalMinor = 14750000, issuedAt, dueAt }) {
-  const productId = await f.insertProduct(), buyerId = await f.insertBuyer({ status: 'active' });
+// A direct-issued invoice for an active buyer with its own revision and one product line; the line's product is
+// NULL when namedProduct is false, as for a quote that names no product; the total is stored exactly.
+async function issued(f, { currency = 'PKR', totalMinor = 14750000, issuedAt, dueAt, namedProduct = true }) {
+  const productId = namedProduct ? await f.insertProduct() : null, buyerId = await f.insertBuyer({ status: 'active' });
   const rfqId = await f.insertBuyerRfq({ buyerId }), revisionId = UUID(), order = UUID(), invoiceId = UUID();
   f.sql.prepare(`INSERT INTO sales_quote_revisions(id,workspace_id,buyer_po_id,buyer_id,version,quantity_milli,unit,price_minor,currency,specifications,requested_delivery_at,payment_terms,credit_days,status,created_by,created_at,updated_at)
     VALUES(?,?,?,?,1,100000,'kg',125000,?,'Specified yarn lot',?,'Net 30 days after delivery',30,'approved','test',?,?)`)
@@ -26,7 +27,7 @@ async function issued(f, { currency = 'PKR', totalMinor = 14750000, issuedAt, du
     .run(UUID(), f.workspaceId, order, productId, 'Specified yarn lot', issuedAt);
   f.sql.prepare('INSERT INTO invoices(id,workspace_id,number,sales_order_id,revision_id,buyer_id,lines_json,total_minor,currency,issued_at,due_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)')
     .run(invoiceId, f.workspaceId, `X-${invoiceId.slice(0, 8)}`, order, revisionId, buyerId, '[]', totalMinor, currency, issuedAt, dueAt);
-  return { invoiceId, buyerId, productId };
+  return { invoiceId, buyerId, productId, invoice: f.sql.prepare('SELECT * FROM invoices WHERE id=?').get(invoiceId) };
 }
 const monthOf = ms => new Date(ms + 18000000).toISOString().slice(0, 7); // Asia/Karachi calendar month, per the plan's strftime formula
 const past = Date.UTC(2026, 7, 15); // historical issued date: month 2026-08 forever, due long since passed on every run after Oct 2026
@@ -37,8 +38,9 @@ test('sales analytics group by Karachi month, buyer and product, with payment st
   const f = await portalFixture();
   await f.person('Sana', 'sales_manager');
   const lateNight = Date.UTC(2026, 9, 31, 20, 0); // 1 Nov 01:00 PKT
-  const first = await f.acceptedQuote(), second = await f.acceptedQuote();
-  const a = await noteSale(f.env.DB, await f.member('Sana'), { id: UUID(), revisionId: first.revisionId }, lateNight);
+  const second = await f.acceptedQuote();
+  // The 1 Nov PKT invoice keeps an open credit window relative to the run, so it stays unpaid and not yet due.
+  const a = await issued(f, { issuedAt: lateNight, dueAt: Date.now() + 30 * DAY, namedProduct: false });
   assert.equal(a.invoice.issued_at, lateNight);
   assert.equal(a.invoice.total_minor, 14750000);
   const b = await noteSale(f.env.DB, await f.member('Sana'), { id: UUID(), revisionId: second.revisionId }, past);
@@ -187,8 +189,9 @@ test('analytics never sum unlike currencies', async () => {
   f.sql.prepare('INSERT INTO invoice_payments(id,workspace_id,invoice_id,amount_minor,received_at,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)')
     .run(UUID(), f.workspaceId, usd.invoiceId, 20000, Date.now(), 'test', Date.now(), Date.now()); // settled in full before the move back
   assert.equal((await f.call('/erp/admin/settings', { key: 'currency', value: 'PKR' }, 'Anas')).status, 200, 'the paid USD invoice unblocks the move back');
-  const first = await f.acceptedQuote(); // PKR 14,750,000 including GST, still unpaid and not due
-  await noteSale(f.env.DB, await f.member('Sana'), { id: UUID(), revisionId: first.revisionId }, lateNight);
+  // PKR 14,750,000 including GST, issued at the Karachi month boundary with its credit window open relative to the run,
+  // so it stays unpaid and not due without expiring.
+  await issued(f, { issuedAt: lateNight, dueAt: Date.now() + 30 * DAY });
   const overdue = await issued(f, { totalMinor: 25000, issuedAt: past, dueAt: past + 45 * DAY }); // historical PKR invoice, long overdue
   assert.equal((await f.call('/erp/sales/credit-notes', { id: UUID(), invoiceId: overdue.invoiceId, amountMinor: 10000, reason: 'Short delivery agreed' }, 'Sana')).status, 201);
   const sales = await bill(f, `/erp/analytics/sales?${range()}`, 'Sana');
