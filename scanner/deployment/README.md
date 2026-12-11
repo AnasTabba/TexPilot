@@ -2,7 +2,7 @@
 
 The `texpilot-scanner` app serves the FastAPI scanner at
 `https://anastabba--texpilot-scanner-scanner.us-east.modal.run`. The deployment requests
-two physical CPU cores and 12 GiB RAM, allows one container, and scales to zero with
+four physical CPU cores and 8 GiB RAM, allows one container, and scales to zero with
 a 30-second scaledown window. One scan can run at a time. The Yarnflow client allows
 120 seconds per request.
 
@@ -64,6 +64,26 @@ two after deploying before demonstrating. Cold scan cost at $0.00005284 per seco
 12 GiB, request seconds as proxy): about $0.0021 for 40 s, $0.0036 for the 69 s start.
 No errors in `modal app logs`, including OCR, after restore. The care label was a rendered
 text image (no real label photo was on hand); the garment was a stored phone photo.
+
+## Scan speed (4 cores, 8 GiB)
+
+Where a warm scan went on 2 cores (`timings_ms`, ms): garment detector 7,800, fault model
+9,500, fabric heads 3,500, fibre model 400, label reader 3,600, total 25,000. The vision
+models dominate; OCR (a separate process) now runs in a thread while they run
+(`services/api/pipeline.py`). Settings changed: `cpu=4`, torch/MKL threads 4, `memory=8192`
+(5 scans in a row with no out-of-memory error; 12 GiB was not needed). Not tried: skipping
+OCR rotations (needs `services/ocr`, untouched) and `cpu=8`.
+
+| Setting (11 Dec 2026) | Warm scan, client | Cold scan, client | Cost warm | Cost cold |
+| --- | ---: | ---: | ---: | ---: |
+| Before: 2 cores, 12 GiB | ~30 s (25 s exec) | 37-69 s | ~$0.0013-0.0016 | $0.0021-0.0036 |
+| 4 cores, 12 GiB, OCR serial | 19.4 s | not run | $0.0015 | not run |
+| 4 cores, 12 GiB, OCR parallel | 18.2-19.1 s | not run | $0.0014 | not run |
+| After: 4 cores, 8 GiB, OCR parallel | 14.7-16.7 s (13-14 s exec) | 20.2, 24.7, 26.1 s | $0.0010 | $0.0014-0.0018 |
+
+Cost uses $0.00007016 per second (4 cores, 8 GiB) on request seconds. Cold `/api/v1/model`
+read 5.2 s, 22.6 s and 50.3 s; the last two coincided with Modal building a fresh snapshot
+instead of restoring, so the 15 s model target holds only when a snapshot restores.
 
 ## Authentication and cutover
 

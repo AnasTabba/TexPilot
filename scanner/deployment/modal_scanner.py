@@ -52,8 +52,8 @@ image = (
             "TEXPILOT_DEVICE": "cpu",
             "TEXPILOT_SCAN_STORE": "/app/data/scans",
             "TEXPILOT_CORS_ORIGINS": "",  # Requests arrive through the authenticated Worker.
-            "OMP_NUM_THREADS": "2",
-            "MKL_NUM_THREADS": "2",
+            "OMP_NUM_THREADS": "4",
+            "MKL_NUM_THREADS": "4",
             "HF_HOME": "/opt/hf-cache",
         }
     )
@@ -104,8 +104,8 @@ class _LazyOcr:
 
 @app.cls(
     image=image,
-    cpu=2,
-    memory=12288,
+    cpu=4,
+    memory=8192,
     enable_memory_snapshot=True,
     min_containers=0,
     max_containers=1,
