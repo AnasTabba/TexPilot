@@ -64,3 +64,4 @@
 .texpilot-wake-bar::after { content: ""; position: absolute; inset-block: 0; inset-inline-start: 0; width: 35%; background: currentColor; opacity: .45; border-radius: 2px; animation: texpilot-wake 1.8s ease-in-out infinite alternate; }
 @keyframes texpilot-wake { to { inset-inline-start: 65%; } }
 @media (prefers-reduced-motion: reduce) { .texpilot-wake-bar::after { animation: none; width: 100%; } }
+.texpilot-modes button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }

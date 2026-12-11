@@ -526,7 +526,7 @@ export default function Scanner({
       <Steps className="scan-stepper" label={t("Scan steps", "اسکین کے مراحل")}>
         <Step title={t("Photo", "تصویر")} state={step > 0 ? "done" : "current"} />
         <Step title={t("Analysing", "تجزیہ جاری ہے")} state={step === 1 ? "current" : step > 1 ? "done" : "later"} />
-        <Step title={t("Result", "نتیجہ")} state={step === 2 ? "current" : "later"} />
+        <Step title={t("Result", "نتیجہ")} state={step === 2 ? "done" : "later"} />
       </Steps>
       <div className="scanner-grid">
         <section className="scan-capture-panel panel">

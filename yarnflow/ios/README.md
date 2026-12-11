@@ -30,3 +30,25 @@ with the existing account provider.
 
 Debug-only review launch: `xcrun simctl launch booted com.texpilot.yarnflow --review`.
 Review a page directly: append `--page inventory` (or any AppPage raw value).
+
+## Matching the web split (Factory + Scanner)
+
+Not done; the Swift code is unchanged. The web app is now two entries (`/` Factory, `/scan` TexPilot Scanner)
+that share one PIN session. A matching native split needs:
+
+1. **Second app target** `TexPilot` in `Yarnflow.xcodeproj` (own bundle id, icon, display name) next to
+   `Yarnflow`. Both sign with the same Apple team; sharing the PIN session across apps needs a shared
+   Keychain access group (or the user signs in twice, which is the cheap option).
+2. **Move the scanner code** out of the Factory target: `NativeScanner` (`Workflows.swift`), the `.scanner` page in `AppPage` (`Models.swift`), the
+   "Scan fabric" button on Overview and `ScannerOutcomeArtwork.swift` go to a `Scanner/` group in the new target. The `QCClient` network code that calls `/api/v1/*`
+   (model check, scan, spec) becomes a small shared Swift package used by both targets, so Factory keeps
+   the inspection attach-scan hook and Incoming QC without importing scanner screens.
+3. **Remove** the `.scanner` page and the Overview button from the Factory app; keep "Scan batch label" (barcode) and attach-scan.
+4. **Scanner app shell**: sign-in (name + PIN), Fabric / Yarn count modes, the same "Waking the scanner,
+   this can take up to a minute" state (call `/api/v1/model` on launch, 120 s timeout), No fabric found,
+   result with fault heat map, sign out. Copy and Urdu strings move to the target's own
+   `Localizable.xcstrings`.
+5. **Tests**: split `QCWorkflowTests` UI tests per target; add a boundary check that the Scanner target
+   does not import Factory sources.
+
+Estimate: 2 to 3 days with a Mac and a device, mostly project plumbing and the shared Keychain choice.

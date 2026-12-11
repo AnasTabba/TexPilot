@@ -300,3 +300,8 @@ html[dir="rtl"] .yf-signin-rail .live-brand { direction: ltr; }
 @media (max-width: 900px) { .yf-signin-sheet { align-content: start; padding: clamp(14px, 3.5dvh, 32px) calc(18px + var(--safe-right)) calc(clamp(14px, 3.5dvh, 32px) + var(--safe-bottom)) calc(18px + var(--safe-left)); border-radius: 24px 24px 0 0; } }
 @media (max-width: 900px) { .yf-signin-rail > .yf-language { margin-inline-start: auto; } }
 @media (max-width: 900px) { html[dir="rtl"] .yf-signin-sheet { border-radius: 24px 24px 0 0; } }
+
+/* A heading with a close button keeps it beside the title, also on a phone. */
+.live-panel-heading:has(> .live-icon-button) { flex-wrap: nowrap; }
+.live-panel-heading:has(> .live-icon-button) > div { flex: 1 1 0; min-width: 0; }
+.live-panel-heading > .live-icon-button { flex: none; }
