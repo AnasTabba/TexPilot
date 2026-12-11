@@ -101,7 +101,63 @@ Labels pending: there is no real-photo accuracy yet. To get one, a person labels
 and `scripts/eval_real_set.py --out runs/real_uploads/2026-11-22` scores it from human labels only.
 Rebuild the report with `scripts/real_uploads.py triage|rerun|report`.
 
-## No-fabric gate
+## No-fabric gate (scanner-v8)
+
+**Held-out macro F1 was 0.9951, and accuracy was 99.58%.** Fabric recall was **99.38%**
+(320/322), with at least 98% recall on each positive source. Non-fabric rejection was
+**100%** (150/150) on the reviewed COCO sample.
+
+| Actual source | Kept for scanning | Rejected | Fabric recall |
+|---|---:|---:|---:|
+| Phone uploads | 42 | 0 | 100% |
+| WFDD close-ups | 64 | 0 | 100% |
+| TextileNet catalogue crops | 76 | 0 | 100% |
+| DeepFashion2 garment photos | 138 | 2 | 98.57% |
+| COCO val2017 non-fabric | 0 | 150 | — |
+
+Both misses were DeepFashion2 photos with substantial background: a white dress among
+plants (`000995.jpg`, logit −0.706) and a standing person in front of a shop counter
+(`017227.jpg`, logit −0.686).
+
+The gate scores every photo before garment detection, so a false garment box cannot bypass it.
+It is a CPU-fitted logistic regression on the L2-normalized DINOv2 vector that the scanner
+already computes for its fibre head. Accepted photos reuse that vector. Rejected photos get
+only `NO_FABRIC_FOUND` and skip the garment detector, classification heads and fault model.
+The packaged weights are 6,947 bytes and include the backbone transform fingerprint and
+the training manifest SHA-256
+`5c0c17b1969ecbb0ad06053344460374ed2c2887aa7d0eb1655cdd6b2c89d415`.
+
+The CPU fit used 1,830 COCO train2017 negatives and 776 positives: 13 reviewed phone
+uploads, 129 WFDD close-ups, 57 TextileNet crops and 577 DeepFashion2 garment photos.
+The COCO training set included 350 cup, plate and tableware examples, plus food, screens,
+books, rigid furniture, animals, vehicles and outdoor scenes. Annotation and caption filters
+removed person or textile evidence. Bags, shoes, luggage and upholstered furniture were
+excluded where fabric content was uncertain. Validation and test reused the reviewed
+COCO val2017 partitions from round 1.
+
+The positive splits held out phone garment or fabric groups, WFDD fabric types, TextileNet
+fabric types and DeepFashion2 product pairs. TextileNet crops were visually reviewed for
+visible cloth and came from SHA-1-verified originals in the repository's existing fabric
+test manifest. These are cropped catalogue photos. A phone upload that matched a WFDD
+image byte-for-byte was excluded from the phone set. The final manifest used SHA-256 to
+deduplicate across corpora and partitions.
+
+Validation macro F1 and accuracy were both **1.000** (377/377). The frozen cutoff was
+**0.11190 logit**. Validation selected the greatest non-fabric rejection while protecting
+at least 98% recall for each positive source. Ties favored higher macro F1 and a wider
+margin around the cutoff. The per-source weighted L2 logistic model used `C=1`.
+
+On an Apple M3 CPU the score calculation took **0.0025 ms median and 0.0030 ms p95**
+over 1,600 calls on 20 cached embeddings. The six real API requests recorded between
+0.060 and 2.861 ms in the gate. All three fabric smoke photos continued to the fault
+model. The cup and scissors, bare building and bus each returned `INSUFFICIENT_EVIDENCE`
+with only `NO_FABRIC_FOUND` and no model answers.
+
+Incoming QC uses a separate fault-stage path and would need its own DINOv2 image pass to use
+this gate. The manifests, score curves and six real API responses are in the gitignored
+`scanner/data/fabric_presence/` directory.
+
+### Round 1 reference (OWLv2 patch margin)
 
 **Held-out macro F1 0.796, accuracy 79.7%.** Fabric recall was **98.9%** (90/91) and
 non-fabric rejection was **68.0%** (102/150).

@@ -269,18 +269,27 @@ class LinearHeads:
                     self.custom_encoder = enc
                     self.custom += load_custom_heads(root, enc.encoder_id)
 
-    def predict(self, views: list[np.ndarray]) -> VisionOutput:
+    def features(self, views: list[np.ndarray]) -> np.ndarray:
         from services.vision.backbone import pool_features, preprocess
 
         x = np.stack(
             [preprocess(v, self.mean, self.std, self.img_size, self.crop_pct) for v in views]
         )
-        clock = time.perf_counter()
         t = self._torch.from_numpy(x).to(self.device)
         with self._torch.no_grad():
-            f = pool_features(self.model, t.half() if self.half else t).float().cpu().numpy()
+            return pool_features(self.model, t.half() if self.half else t).float().cpu().numpy()
+
+    def predict(
+        self,
+        views: list[np.ndarray],
+        *,
+        backbone_features: np.ndarray | None = None,
+        backbone_ms: float = 0.0,
+    ) -> VisionOutput:
+        clock = time.perf_counter()
+        f = self.features(views) if backbone_features is None else backbone_features
         probs = {n: head_probs(f, self.specs[n]) for n in HEAD_NAMES if n in self.specs}
-        timings = {"fibre_model": round(1000 * (time.perf_counter() - clock), 1)}
+        timings = {"fibre_model": round(backbone_ms + 1000 * (time.perf_counter() - clock), 1)}
         clock = time.perf_counter()
         classes = {n: self.specs[n].classes for n in probs}
         features = None

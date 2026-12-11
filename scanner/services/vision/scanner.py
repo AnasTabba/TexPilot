@@ -11,14 +11,13 @@ import time
 from dataclasses import replace
 from pathlib import Path
 
+from services.vision.fabric_presence import FabricPresence, load_fabric_presence
 from services.vision.garment import choose_primary
 from services.vision.imageio import decode_image
 from services.vision.predictor import NO_FABRIC_FOUND, GarmentOutput, Note, VisionOutput
 from services.vision.quality import capture_quality
 
 log = logging.getLogger(__name__)
-# Minimum OWLv2 cosine margin to keep the whole-photo fallback (see docs/results.md).
-MIN_FABRIC_MARGIN = -0.033
 
 
 class ScannerPredictor:
@@ -31,6 +30,7 @@ class ScannerPredictor:
         min_det_score: float | None = None,
         whole_photo: bool = False,
         fault=None,
+        fabric_presence: FabricPresence | None = None,
     ):
         self.detector, self.segmenter, self.cropper, self.heads = (
             detector,
@@ -42,6 +42,7 @@ class ScannerPredictor:
         # Classify the whole photo, not the garment cut-out: heads trained on whole catalog
         # images (e.g. scanner-v4's SigLIP2) lose ~11 pts top-1 on the white-filled cut-out.
         self.whole_photo = whole_photo
+        self.fabric_presence = fabric_presence
         self.min_det_score = detector.default_min_score if min_det_score is None else min_det_score
 
     def predict(self, image_bytes: bytes) -> VisionOutput:
@@ -51,27 +52,39 @@ class ScannerPredictor:
         h, w = image.shape[:2]
         notes: list[Note] = []
         timings: dict[str, float] = {}
+        backbone_features = None
+        backbone_ms = 0.0
+        if self.fabric_presence is not None:
+            t = time.perf_counter()
+            backbone_features = self._try(
+                notes, "fabric backbone", lambda: self.heads.features([image])
+            )
+            backbone_ms = 1000 * (time.perf_counter() - t)
+            timings["fibre_model"] = round(backbone_ms, 1)
+            if backbone_features is None:
+                return VisionOutput(None, None, None, notes=tuple(notes), timings_ms=timings)
+            t = time.perf_counter()
+            present = self._try(
+                notes, "fabric presence", lambda: self.fabric_presence.keeps(backbone_features)
+            )
+            timings["fabric_presence"] = round(1000 * (time.perf_counter() - t), 3)
+            if present is False:
+                notes.append(
+                    Note(
+                        NO_FABRIC_FOUND,
+                        "No fabric found in this photo. "
+                        "Photograph a garment or a close-up of the fabric.",
+                    )
+                )
+            if present is not True:
+                return VisionOutput(None, None, None, notes=tuple(notes), timings_ms=timings)
         t = time.perf_counter()
-        surface = self._try(notes, "garment detector", lambda: self._detect_surface(image))
+        dets = self._try(notes, "garment detector", lambda: self.detector.detect(image))
         timings["garment_detector"] = round(1000 * (time.perf_counter() - t), 1)
-        primary, margin = surface if surface is not None else (None, None)
+        primary = choose_primary(dets or [], w, h, self.min_det_score)
         garment = None
         if primary is None:
-            if margin is not None and margin < MIN_FABRIC_MARGIN:
-                return VisionOutput(
-                    None,
-                    None,
-                    None,
-                    notes=(
-                        Note(
-                            NO_FABRIC_FOUND,
-                            "No fabric found in this photo. "
-                            "Photograph a garment or a close-up of the fabric.",
-                        ),
-                    ),
-                    timings_ms=timings,
-                )
-            if surface is not None:
+            if dets is not None:
                 notes.append(
                     Note("NO_GARMENT_DETECTED", "No garment found; the whole photo was classified.")
                 )
@@ -89,7 +102,12 @@ class ScannerPredictor:
                     mask = box_mask((h, w), primary.box)
                 views = self._try(notes, "cropper", lambda: self.cropper.views(image, mask))
                 views = views or [image]
-        heads = self._try(notes, "fabric heads", lambda: self.heads.predict(views))
+        cached = (
+            {"backbone_features": backbone_features, "backbone_ms": backbone_ms}
+            if backbone_features is not None and self.whole_photo
+            else {}
+        )
+        heads = self._try(notes, "fabric heads", lambda: self.heads.predict(views, **cached))
         fault = None
         if self.fault is not None:
             t = time.perf_counter()
@@ -111,13 +129,6 @@ class ScannerPredictor:
             timings_ms=timings,
             fault=fault,
         )
-
-    def _detect_surface(self, image):
-        detect_surface = getattr(self.detector, "detect_surface", None)
-        if detect_surface is not None:
-            return detect_surface(image, self.min_det_score)
-        h, w = image.shape[:2]
-        return choose_primary(self.detector.detect(image), w, h, self.min_det_score), None
 
     @staticmethod
     def _try(notes: list[Note], component: str, fn):
@@ -144,7 +155,12 @@ def build_scanner(
     from services.vision.heads import LinearHeads
     from services.vision.segment import Sam2Segmenter
 
-    whole = json.loads((Path(bundle_dir) / "bundle.json").read_text()).get("views") == "whole"
+    meta = json.loads((Path(bundle_dir) / "bundle.json").read_text())
+    whole = meta.get("views") == "whole"
+    # The probe was fitted on scanner-v8's whole-photo embedding.
+    presence = (
+        load_fabric_presence(meta["backbone"]) if meta.get("version") == 8 and whole else None
+    )
     return ScannerPredictor(
         load_detector(detector_name, device),
         None if whole else Sam2Segmenter(device),  # the cut-out is all SAM is for
@@ -152,4 +168,5 @@ def build_scanner(
         LinearHeads(bundle_dir, device),
         whole_photo=whole,
         fault=None if fault_dir is None else FaultDetector(Path(fault_dir), device),
+        fabric_presence=presence,
     )

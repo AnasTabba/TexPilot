@@ -145,40 +145,47 @@ def test_whole_photo_mode_classifies_the_whole_image_but_still_reports_the_garme
     assert out.garment.label == "pants" and not out.notes  # no COMPONENT_FAILED from the segmenter
 
 
-@pytest.mark.parametrize("garment, fabric", [(False, False), (False, True), (True, False)])
-def test_owlv2_fabric_fallback(garment, fabric, monkeypatch):
+@pytest.mark.parametrize(
+    "garment, fabric", [(False, False), (False, True), (True, False), (True, True)]
+)
+def test_fabric_presence_runs_before_garment_detection(garment, fabric):
     from unittest.mock import Mock
 
     from services.api.pipeline import run_scan
-    from services.vision.detectors.owlv2 import Owlv2Detector
-    from services.vision.scanner import MIN_FABRIC_MARGIN
+    from services.vision.fabric_presence import FabricPresence
 
-    detector = Owlv2Detector.__new__(Owlv2Detector)
     detection = Detection("pants", 0.9, (50, 10, 150, 90))
     detections = [detection] if garment else []
-    monkeypatch.setattr(detector, "_detect", Mock(return_value=(detections, None)))
-    margin = Mock(return_value=MIN_FABRIC_MARGIN + (0.1 if fabric else -0.1))
-    monkeypatch.setattr(detector, "_fabric_margin", margin)
+    detector = Det(detections)
+    detector.detect = Mock(return_value=detections)
+    presence = FabricPresence(np.array([1.0, 0.0]), bias=0.0, threshold=0.0)
+    features = np.array([[1.0 if fabric else -1.0, 0.0]])
     head = HeadOutput("denim", 0.9, [])
     heads = Mock()
+    heads.features.return_value = features
     heads.predict.return_value = VisionOutput(head, head, head, custom={"finish": head})
     fault = Mock()
     fault.detect.return_value = None
-    scanner = ScannerPredictor(detector, Seg(), Crop(), heads, fault=fault)
+    scanner = ScannerPredictor(
+        detector, Seg(), Crop(), heads, whole_photo=True, fault=fault, fabric_presence=presence
+    )
     ocr = Mock()
 
-    label_image = None if garment or fabric else _jpeg()
+    label_image = None if fabric else _jpeg()
     result = run_scan(scanner, _jpeg(), label_image=label_image, ocr=ocr)
 
-    assert margin.call_count == (0 if garment else 1)
-    assert (result.garment is not None) == garment
-    if garment or fabric:
+    heads.features.assert_called_once()
+    assert (result.garment is not None) == (garment and fabric)
+    if fabric:
+        detector.detect.assert_called_once()
         assert result.structure.label == "denim"
         assert result.custom["finish"].label == "denim"
         heads.predict.assert_called_once()
+        assert heads.predict.call_args.kwargs["backbone_features"] is features
         fault.detect.assert_called_once()
         assert not any(flag.code == "NO_FABRIC_FOUND" for flag in result.flags)
     else:
+        detector.detect.assert_not_called()
         assert result.verdict == "INSUFFICIENT_EVIDENCE"
         assert [flag.code for flag in result.flags] == ["NO_FABRIC_FOUND"]
         assert result.flags[0].message == (
