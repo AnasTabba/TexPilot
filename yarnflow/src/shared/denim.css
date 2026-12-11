@@ -305,3 +305,17 @@ html[dir="rtl"] .yf-signin-rail .live-brand { direction: ltr; }
 .live-panel-heading:has(> .live-icon-button) { flex-wrap: nowrap; }
 .live-panel-heading:has(> .live-icon-button) > div { flex: 1 1 0; min-width: 0; }
 .live-panel-heading > .live-icon-button { flex: none; }
+
+/* Phone: a tab or chip strip wider than the screen fades at its far edge so it reads as scrollable.
+   The end padding lets the last item scroll clear of the fade. */
+@media (max-width: 640px) {
+  .ui-tabs, .yf-views {
+    padding-inline-end: 32px;
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+  }
+  [dir="rtl"] .ui-tabs, [dir="rtl"] .yf-views {
+    -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 32px), transparent);
+    mask-image: linear-gradient(to left, #000 calc(100% - 32px), transparent);
+  }
+}

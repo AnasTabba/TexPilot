@@ -61,7 +61,8 @@ const server = createServer(async (incoming, outgoing) => {
   try {
     const url = new URL(incoming.url || '/', `http://${incoming.headers.host || `127.0.0.1:${port}`}`);
     if (url.pathname === '/__test/reset' && incoming.method === 'POST' && process.env.YARNFLOW_TEST_MODE === '1' && dbPath === ':memory:') {
-      database.close(); ({ database, DB } = await open()); env.DB = DB;
+      // Open the new database before closing the old one, so a request during the swap never meets a closed handle.
+      const previous = database; ({ database, DB } = await open()); env.DB = DB; previous.close();
       outgoing.writeHead(204); outgoing.end(); return;
     }
     // Tests raise a notification the way a later intake route will: for every active person of a role.

@@ -65,3 +65,7 @@
 @keyframes texpilot-wake { to { inset-inline-start: 65%; } }
 @media (prefers-reduced-motion: reduce) { .texpilot-wake-bar::after { animation: none; width: 100%; } }
 .texpilot-modes button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+
+/* Before a result the page is one narrow column, centred; a result or yarn table gets the full width. */
+.texpilot-main:not(:has(.scanner-stage-result, .spec-result)) { width: min(100%, 780px); }
+.scanner-page .scan-stepper li { justify-content: center; }
