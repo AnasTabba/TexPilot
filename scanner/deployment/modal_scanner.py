@@ -1,7 +1,7 @@
 """Private, scale-to-zero CPU deployment of the existing TexPilot scanner.
 
-Read deployment/README.md and set the account's spend limit to $0 before deploying.
-Run from the repository root: modal deploy deployment/modal_scanner.py
+Read deployment/README.md for the budget and deployment steps.
+Run from scanner/: modal deploy deployment/modal_scanner.py
 Only serving source and the selected model bundles are uploaded, never the ledger.
 """
 
@@ -78,7 +78,11 @@ image = (
         copy=True,
         ignore=["**/__pycache__/**"],
     )
-    .run_function(warm_models, cpu=2, memory=12288, timeout=1200, include_source=False)
+    # PaddleOCR's OpenCV wheel imports libGL even for headless inference.
+    .apt_install("libgl1")
+    .run_function(warm_models, cpu=2, memory=12288, timeout=1200)
+    # PP-OCR's Linux oneDNN executor rejects some PIR attributes during inference.
+    .env({"PADDLE_PDX_ENABLE_MKLDNN_BYDEFAULT": "False"})
 )
 
 
@@ -92,7 +96,6 @@ image = (
     timeout=180,
     startup_timeout=240,
     volumes={"/app/data/scans": scan_store},
-    include_source=False,
 )
 @modal.concurrent(max_inputs=1)
 @modal.asgi_app(requires_proxy_auth=True)
