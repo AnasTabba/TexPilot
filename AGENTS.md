@@ -78,7 +78,7 @@ shasum -a 256 -c SHA256SUMS && cat scraped.tar.part-* | tar -xf - -C scanner/dat
 tar -xzf fabric.tar.gz -C scanner/data && tar -xzf fibre.tar.gz -C scanner/data
 ```
 
-## State (21 Nov 2026)
+## State (11 Dec 2026)
 
 - Installed: scanner-v8 (fabric structure, test macro F1 0.767), 8-group composition head
   (`models/custom/mix`, test macro F1 0.714), fault model `models/fault-wfdd-v1` (WFDD test macro F1 0.871).
@@ -87,8 +87,12 @@ tar -xzf fabric.tar.gz -C scanner/data && tar -xzf fibre.tar.gz -C scanner/data
   fabrics; it needs 50-100 good photos per real fabric to retrain.
 - Real uploads (21 Nov run, `scanner/runs/real_uploads/2026-11-22/`, gitignored): 125 evaluated photos, coverage only,
   no labels, so no accuracy yet. The fault check judged 121 of them `self_relative`. See `scanner/docs/results.md`.
-- The live Worker is NOT redeployed with these changes; the owner runs `npm run deploy:cloudflare`.
-  The Modal recipe now ships the fault model; it is not deployed.
-- iPhone WebKit e2e runs and passes (21 Nov). Not done: scanner hosting (`scanner/deployment/README.md`, not deployed).
-- The live app reaches a scanner through the Worker secret `TEXPILOT_API_URL`; deploying needs the
-  Cloudflare account (`npm run deploy:cloudflare`).
+- TexPilot is deployed on Modal at `https://anastabba--texpilot-scanner-scanner.us-east.modal.run`
+  with scanner-v8, OWLv2, six custom heads, Dinomaly, and PaddleOCR. The live Yarnflow Worker
+  has the Modal URL and proxy token in its secrets. The Worker returned its PIN-session gate
+  during verification. A signed-in scan through the Worker remains unverified.
+- Direct scans passed with a catalogue garment photo and a real care-label photo. Warm took
+  21.03 s (~$0.00111) and cold took 65.75 s (~$0.00347) in estimated CPU and RAM per request.
+  See [the deployment guide](scanner/deployment/README.md) for the persistent `modal deploy`
+  command, pricing assumptions, and verification steps.
+- iPhone WebKit e2e ran and passed on 21 Nov.

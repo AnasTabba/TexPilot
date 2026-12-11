@@ -1,112 +1,162 @@
-# Run TexPilot while the Mac is off
+# Host TexPilot on Modal
 
-Prepared on 27 October 2026. **Not deployed:** this machine has no Modal login. The
-deployment graph imports successfully with Modal 1.6.2, but its Linux image,
-startup memory and scan latency still need remote verification. Yarnflow currently
-continues to use its existing scanner URL.
+The `texpilot-scanner` app serves the FastAPI scanner at
+`https://anastabba--texpilot-scanner-scanner.us-east.modal.run`. The deployment requests
+four physical CPU cores and 8 GiB RAM, allows one container, and scales to zero with
+a 30-second scaledown window. One scan can run at a time. The Yarnflow client allows
+120 seconds per request.
 
-## Free-budget option: Modal Starter, CPU, scale to zero
+The deployment packages scanner-v8, six taught heads in `models/custom`, and the
+Dinomaly fault bundle in `models/fault-wfdd-v1`. The image build caches OWLv2 and DINO
+weights and the PaddleOCR assets. PaddleOCR runs in its own Linux virtual environment
+with oneDNN disabled to avoid a Paddle inference error on this CPU image.
+Scan records and photos are stored in the private `texpilot-scanner-scans` Modal Volume.
+The image build uses the scanner's serving code and model bundles. Scan history,
+training datasets, and credentials stay out of the image.
 
-Modal currently supplies $30/month in free compute credits. It requires a payment
-method even for Starter. Before uploading or deploying, open **Settings → Usage &
-Billing** and set **Spend limit = $0**, and keep the usage budget within the
-currently available free credits. The spend limit is the out-of-pocket cap; a $30
-usage budget alone is not enough if credits expire or are used by another app.
-Never upgrade the plan or raise the cap for this deployment.
+## Deploy or redeploy
 
-This setup uses two CPU cores, 12 GiB RAM, at most one container and no permanently
-warm container. It shuts down after 30 seconds without requests. The first scan
-after sleeping can be slow. When free credits run out, scanning must stop until
-credits renew; this is not unlimited free compute. No GPU is requested.
+Use the owner's `anastabba` Modal profile in the `main` environment. The same workspace
+runs `facescan` and shares the Starter plan's $30 monthly compute credit. Check the
+remaining credit and the workspace out-of-pocket cap in **Settings → Usage & Billing**
+before a new build. Leave the shared account settings and `facescan` in place.
 
-- [Current pricing](https://modal.com/pricing)
-- [Billing requirements](https://modal.com/docs/guide/billing)
-- [Spend limits](https://modal.com/docs/guide/budgets)
-
-Hugging Face was checked with the existing AnasTabba account: creating a private
-Docker Space on `cpu-basic` returned **402 Payment Required**, requiring Pro. No
-Space or subscription was created. Oracle Always Free is another possible CPU
-host (currently 2 OCPUs / 12 GB for free-only accounts), but requires an account and
-available regional capacity; there is no configured Oracle account here.
-
-## What is deployed
-
-`modal_scanner.py` uploads only `services/`, scanner-v8, the fault model
-(`models/fault-wfdd-v1`, with its `training/fault/methods` code) and the six taught heads in
-`models/custom` (all on v8's encoder since 27 Oct, so one encoder pass per scan). It does not upload the repository's data,
-training images, ledger, environment files or credentials. Public detector/DINO
-weights and OCR assets are cached during image build. It retains v8; the completed
-ensemble did not meet its promotion gate.
-
-Linux uses the project's existing PaddleOCR implementation in an isolated venv,
-because Apple's OCR is macOS-only. This needs a real label-photo check before
-cutover. Scan records use a private Modal Volume; the Cloudflare D1 inventory
-remains unchanged. Modal snapshots Volume writes in the background; check that a
-record survives a container restart during validation. The volume is not a backup
-of existing Mac scan history.
-
-The endpoint requires Modal proxy authentication. Yarnflow's Worker adds the
-server-only bearer token after checking the person's PIN session. Browser cookies
-and browser-supplied credentials are never forwarded to the scanner.
-
-## Deploy after account setup and $0-cap verification
-
-From the repository root, with the ignored local model files still present:
+Run from the repository root. If you work in a separate worktree, symlink
+`scanner/models/` to the trained models in the main checkout. With the models
+already present, skip the `ln` command. Keep the symlink out of Git.
 
 ```sh
-python3 -m venv /tmp/texpilot-hosting-cli
-/tmp/texpilot-hosting-cli/bin/pip install modal==1.6.2
-/tmp/texpilot-hosting-cli/bin/modal token new
-/tmp/texpilot-hosting-cli/bin/modal deploy deployment/modal_scanner.py
+cd scanner
+ln -s /absolute/path/to/main/checkout/scanner/models models
+uvx --python 3.12 --from modal==1.6.4 modal deploy deployment/modal_scanner.py \
+  --profile anastabba --env main
 ```
 
-`modal deploy` creates a persistent deployment; it does not require the Mac to stay
-on. Do not use `modal serve` as the production host: that session ends with the Mac.
+`modal deploy` publishes a persistent HTTPS endpoint. Redeploying under the same app
+and function names retains the URL, proxy authentication and Volume. Keep the URL
+and token in the Worker secrets.
 
-Create a proxy token in Modal's dashboard (or `modal workspace proxy-tokens create`).
-Its combined bearer credential is the token ID, a period, and the token secret.
-Keep it out of Git and frontend settings. Use it to check the printed HTTPS endpoint:
+## Cold start (memory snapshot)
 
-1. Without credentials, `/api/v1/model` must return 401.
-2. With credentials, `/api/v1/model` must return `ready: true`, `mode: scanner`,
-   scanner-v8, `ocr=paddle`, and all six current taught head IDs.
-3. Submit a real fabric photo and care-label photo to `/api/v1/scan`; confirm a real
-   model version, meaningful outputs and OCR text. Do not write a test inspection
-   to the live inventory.
-4. Let the container sleep; repeat readiness and a scan within the client's
-   120-second timeout. Inspect memory, latency and remaining credits. Verify the
-   scan record survives restart. If these fail, retain the current endpoint.
+The scanner is an `@app.cls` with `enable_memory_snapshot=True`. `@modal.enter(snap=True)`
+loads scanner-v8, OWLv2, the heads and both Dinomaly copies, then runs one throwaway scan so
+first-inference setup is in the snapshot. A restored container skips all of that; the FastAPI
+lifespan reuses the loaded models (`services/api/main.py: load_models`). The PaddleOCR
+subprocess cannot be snapshotted: `@modal.enter(snap=False)` starts it in a background
+thread after restore, and the first label read waits for it. `/api/v1/model` never waits.
+The endpoint label `texpilot-scanner-scanner` keeps the URL the Worker uses.
 
-After verification, preserve the old scanner URL for rollback, then store both
-secrets using Wrangler's interactive prompts from `yarnflow/`:
+Measured 11 December 2026, CPU only, snapshot already built, three cold starts
+(`modal container list` empty before each):
 
-Stop any supervisor that reruns `scripts/scanner-tunnel.sh` before changing the
-URL. That script overwrites `TEXPILOT_API_URL`; do not run it after hosted cutover
-unless deliberately rolling back.
+| Request after sleep | Run 1 | Run 2 | Run 3 | Before |
+| --- | ---: | ---: | ---: | ---: |
+| `GET /api/v1/model` | 10.4 s | 7.2 s | 6.1 s | ~30-45 s |
+| `POST /api/v1/scan` (garment + label) | 37.5 s | 69.0 s | 42.6 s | 65.75 s |
+
+Warm scan: 29-30 s right after a cold start (OCR still starting), about 20 s later.
+Model target (15 s) is met. The 30 s scan target is not: a restored scan takes about
+40 s, because PaddleOCR boots (~15 s) after restore and the scan competes with it for two
+cores. Run 2 hit a start where Modal built a fresh snapshot instead of restoring (log:
+`Creating CPU memory snapshot`), which adds about 30 s. The first requests after every
+`modal deploy` build the snapshot and are slow (62 s and 71 s here), so send a request or
+two after deploying before demonstrating. Cold scan cost at $0.00005284 per second (2 cores,
+12 GiB, request seconds as proxy): about $0.0021 for 40 s, $0.0036 for the 69 s start.
+No errors in `modal app logs`, including OCR, after restore. The care label was a rendered
+text image (no real label photo was on hand); the garment was a stored phone photo.
+
+## Scan speed (4 cores, 8 GiB)
+
+Where a warm scan went on 2 cores (`timings_ms`, ms): garment detector 7,800, fault model
+9,500, fabric heads 3,500, fibre model 400, label reader 3,600, total 25,000. The vision
+models dominate; OCR (a separate process) now runs in a thread while they run
+(`services/api/pipeline.py`). Settings changed: `cpu=4`, torch/MKL threads 4, `memory=8192`
+(5 scans in a row with no out-of-memory error; 12 GiB was not needed). Not tried: skipping
+OCR rotations (needs `services/ocr`, untouched) and `cpu=8`.
+
+| Setting (11 Dec 2026) | Warm scan, client | Cold scan, client | Cost warm | Cost cold |
+| --- | ---: | ---: | ---: | ---: |
+| Before: 2 cores, 12 GiB | ~30 s (25 s exec) | 37-69 s | ~$0.0013-0.0016 | $0.0021-0.0036 |
+| 4 cores, 12 GiB, OCR serial | 19.4 s | not run | $0.0015 | not run |
+| 4 cores, 12 GiB, OCR parallel | 18.2-19.1 s | not run | $0.0014 | not run |
+| After: 4 cores, 8 GiB, OCR parallel | 14.7-16.7 s (13-14 s exec) | 20.2, 24.7, 26.1 s | $0.0010 | $0.0014-0.0018 |
+
+Cost uses $0.00007016 per second (4 cores, 8 GiB) on request seconds. Cold `/api/v1/model`
+read 5.2 s, 22.6 s and 50.3 s; the last two coincided with Modal building a fresh snapshot
+instead of restoring, so the 15 s model target holds only when a snapshot restores.
+
+## Authentication and cutover
+
+Modal proxy authentication accepts `Authorization: Bearer <proxy-key>.<proxy-secret>`.
+The Yarnflow Worker sends that header upstream after validating the Yarnflow PIN
+session. Browser cookies and browser-supplied authorization headers stay with Yarnflow.
+All Modal routes require proxy credentials.
+
+Use a dedicated proxy token for Yarnflow and allow it to authenticate in `main`
+with `modal workspace proxy-tokens allow <proxy-key> main`. Keep the combined
+credential out of files, command arguments, logs and frontend settings. Updating
+either secret publishes a configuration version of the existing Worker. Change the URL
+before writing a new token so the new credential only goes to its intended origin.
 
 ```sh
-npx wrangler secret put TEXPILOT_API_TOKEN
+cd yarnflow
 npx wrangler secret put TEXPILOT_API_URL
-npm run deploy:cloudflare
+npx wrangler secret put TEXPILOT_API_TOKEN
 ```
 
-Paste the combined Modal credential for the first prompt and the deployment's
-HTTPS origin for the second. Secrets never belong in `wrangler.jsonc` or the
-browser's scanner connection field. The new Worker source supports either the
-existing tunnel or the authenticated hosted service.
+Stop the Yarnflow tunnel supervisor before setting the secrets. Avoid running
+`yarnflow/scripts/scanner-tunnel.sh` after cutover. It can overwrite the Worker's
+scanner URL with a temporary tunnel. The previous `trycloudflare.com` endpoint
+returned HTTP 502 before cutover and stopped resolving after the Yarnflow launch
+agent was disabled. It provides no rollback target.
 
-Then verify a real scan through Yarnflow while the Mac scanner/tunnel are stopped.
-Do not stop them before the hosted scan works. For rollback, restore the old URL
-and remove `TEXPILOT_API_TOKEN` with `wrangler secret delete TEXPILOT_API_TOKEN`.
+## Verification on 11 December 2026
 
-## Verification performed locally
+Unauthenticated `GET /api/v1/model` returned HTTP 401. The same request with a
+scoped Modal bearer credential returned HTTP 200 with `ready: true`,
+`mode: scanner`, and this version:
 
-- Modal 1.6.2 imports the deployment graph; Ruff and Python syntax checks pass.
-- Worker request tests cover private credentials, stripped session cookies,
-  preserved multipart payloads, redirects blocked, HTTPS required for credentials,
-  and the existing token-free tunnel.
-- Scanner-client test covers a real-model readiness response after a simulated
-  30-second cold start; the old 10-second timeout failed this case.
-- Remote container build and real hosted inference remain blocked on account access.
+```text
+scanner-v8+det=owlv2+ocr=paddle+blend=386066eb+fibre=e02607d1+finish=4cbf6aab+garment_type=f3d9b849+local_fabric=3b72706d+mix=7d19f289+fault=fault-wfdd-v1
+```
 
-Not deployed. Remaining step: owner runs `modal deploy` with their account; the image build was not run here.
+Both scans used a catalogue photo of jeans and an independent real care-label photo.
+Each returned HTTP 200 with `pants`, `denim`, a Dinomaly `self_relative` fault result,
+and OCR composition of 100% cotton. The cold request was sent after Modal reported
+zero containers and completed on a different container. The warm scan's photo
+remained in the Volume after restart.
+
+The live `yarnflow` Worker now has both Modal secrets. Its unauthenticated model
+route returned HTTP 401 with the PIN sign-in message. A signed-in Worker scan
+remains unverified because there was no available PIN session. No verification
+inspection was written to `yarnflow-db`.
+
+| Request | End-to-end time | Estimated CPU and RAM |
+| --- | ---: | ---: |
+| Warm scan | 21.03 s | $0.00111 |
+| Cold scan | 65.75 s | $0.00347 |
+
+The cold request took 44.72 seconds longer than the warm request and finished within
+Yarnflow's 120-second timeout. The estimates use end-to-end request seconds as a
+proxy for container time at Modal's standard rates of $0.0000131 per physical CPU
+core per second and $0.00000222 per GiB per second. Two cores and 12 GiB cost
+$0.00005284 per second at those rates. The estimates exclude idle time, image builds,
+storage, and network charges. The workspace billing cap was not verified.
+
+## Checks after future redeployments
+
+- Check unauthenticated `GET /api/v1/model` for HTTP 401.
+- Check the same route with the proxy token for `ready: true`, `mode: scanner`, and a
+  version string containing `scanner-v8`, `det=owlv2`, `ocr=paddle`, the six taught
+  heads and `+fault=`.
+- Send a real garment photo and an independently photographed care label to
+  `POST /api/v1/scan` using multipart fields `surface_image` and `label_image`. Confirm
+  garment, fabric, fault and OCR output. Keep test inspections out of `yarnflow-db`.
+- Confirm that `modal container list --app-id <app-id>` shows zero scanner containers,
+  then repeat the scan within 120 seconds. Check the first scan's files in the Volume
+  after the restart.
+- Check the Worker route using a signed-in Yarnflow session when one is available.
+  Keep the inventory record unsaved.
+
+[Modal pricing](https://modal.com/pricing) · [Billing limits](https://modal.com/docs/guide/budgets) ·
+[Proxy authentication](https://modal.com/docs/guide/webhook-proxy-auth)

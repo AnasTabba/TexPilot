@@ -1,7 +1,7 @@
 """Private, scale-to-zero CPU deployment of the existing TexPilot scanner.
 
-Read deployment/README.md and set the account's spend limit to $0 before deploying.
-Run from the repository root: modal deploy deployment/modal_scanner.py
+Read deployment/README.md for the budget and deployment steps.
+Run from scanner/: modal deploy deployment/modal_scanner.py
 Only serving source and the selected model bundles are uploaded, never the ledger.
 """
 
@@ -52,8 +52,8 @@ image = (
             "TEXPILOT_DEVICE": "cpu",
             "TEXPILOT_SCAN_STORE": "/app/data/scans",
             "TEXPILOT_CORS_ORIGINS": "",  # Requests arrive through the authenticated Worker.
-            "OMP_NUM_THREADS": "2",
-            "MKL_NUM_THREADS": "2",
+            "OMP_NUM_THREADS": "4",
+            "MKL_NUM_THREADS": "4",
             "HF_HOME": "/opt/hf-cache",
         }
     )
@@ -78,25 +78,71 @@ image = (
         copy=True,
         ignore=["**/__pycache__/**"],
     )
-    .run_function(warm_models, cpu=2, memory=12288, timeout=1200, include_source=False)
+    # PaddleOCR's OpenCV wheel imports libGL even for headless inference.
+    .apt_install("libgl1")
+    .run_function(warm_models, cpu=2, memory=12288, timeout=1200)
+    # PP-OCR's Linux oneDNN executor rejects some PIR attributes during inference.
+    .env({"PADDLE_PDX_ENABLE_MKLDNN_BYDEFAULT": "False"})
 )
 
 
-@app.function(
+class _LazyOcr:
+    """PaddleOCR starts in a background thread after restore (a subprocess cannot be
+    snapshotted); the first label read waits for it, so /api/v1/model never does."""
+
+    def __init__(self):
+        from concurrent.futures import ThreadPoolExecutor
+
+        from services.api.config import Settings, build_ocr
+
+        self._pool = ThreadPoolExecutor(max_workers=1)
+        self._engine = self._pool.submit(build_ocr, Settings.from_env())
+
+    def read(self, image):
+        return self._engine.result().read(image)
+
+
+@app.cls(
     image=image,
-    cpu=2,
-    memory=12288,
+    cpu=4,
+    memory=8192,
+    enable_memory_snapshot=True,
     min_containers=0,
     max_containers=1,
     scaledown_window=30,
     timeout=180,
     startup_timeout=240,
     volumes={"/app/data/scans": scan_store},
-    include_source=False,
 )
 @modal.concurrent(max_inputs=1)
-@modal.asgi_app(requires_proxy_auth=True)
-def scanner():
-    from services.api.main import app as api
+class Scanner:
+    @modal.enter(snap=True)
+    def load(self):
+        import io
 
-    return api
+        import numpy as np
+        from PIL import Image
+
+        from services.api.main import _state, load_models
+        from services.api.pipeline import run_scan
+
+        load_models()
+        # One throwaway scan so first-inference setup (kernels, allocator, lazy init) is in the
+        # snapshot too. Textured noise stands in for a photo; its verdict is discarded.
+        rng = np.random.default_rng(0)
+        buf = io.BytesIO()
+        Image.fromarray(rng.integers(0, 255, (512, 512, 3), dtype=np.uint8)).save(buf, "PNG")
+        run_scan(_state["predictor"], buf.getvalue(), "100% COTTON")
+
+    @modal.enter(snap=False)
+    def start_ocr(self):
+        from services.api.main import _state
+
+        _state["ocr"] = _LazyOcr()
+
+    # The label keeps the URL the Yarnflow Worker already uses.
+    @modal.asgi_app(label="texpilot-scanner-scanner", requires_proxy_auth=True)
+    def serve(self):
+        from services.api.main import app as api
+
+        return api
