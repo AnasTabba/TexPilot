@@ -1,0 +1,67 @@
+
+.barcode-panel { max-width: 820px; }
+.barcode-panel .live-panel-heading > svg { order: 2; }
+.barcode-view { position: relative; display: grid; place-items: center; aspect-ratio: 16 / 9; overflow: hidden; border-radius: var(--r-field); background: var(--rail); color: var(--rail-ink); text-align: center; }
+.barcode-view > div { display: grid; justify-items: center; gap: 10px; padding: 24px; }
+.barcode-view video { width: 100%; height: 100%; object-fit: cover; }
+.barcode-opening { position: absolute; left: 16px; bottom: 16px; padding: 5px 12px; border-radius: var(--r-pill); background: var(--scrim-strong); color: #fff; font-size: 14px; }
+.barcode-code-form { display: grid; gap: 8px; margin-bottom: 12px; }
+.barcode-code-form label { font-size: 15px; font-weight: 600; }
+.barcode-code-form div { display: flex; gap: 10px; }
+.barcode-panel .live-error { margin: 16px 0 0; }
+@media (max-width: 640px) {
+  .barcode-code-form div { flex-direction: column; }
+}
+@media (max-width: 640px), (max-height: 820px) {
+  .live-content[data-page="scanner"] > .barcode-panel { margin-top: 0; }
+  .barcode-view { aspect-ratio: auto; height: clamp(100px, calc(100dvh - 470px), 240px); }
+  .barcode-panel .barcode-view { min-height: 0; }
+  .barcode-panel .live-panel-heading { margin-bottom: 12px; }
+  .barcode-panel .live-panel-heading > svg { display: none; }
+  .barcode-view > div { gap: 6px; padding: 12px 20px; }
+  .barcode-panel .live-actions { margin-top: 12px; }
+  .barcode-code-form { margin-bottom: 8px; }
+}
+@media (max-width: 640px) and (max-height: 600px) {
+  .barcode-panel .live-panel-heading p, .barcode-view > div p { display: none; }
+  .barcode-view { height: clamp(90px, calc(100dvh - 390px), 140px); }
+  .barcode-panel .live-actions { gap: 8px; }
+}
+
+@media (max-width: 640px) {
+  html[lang="ur"] .barcode-view { height: clamp(90px, calc(100dvh - 490px), 220px); }
+}
+.barcode-panel .barcode-view {
+  display: grid;
+  place-items: center;
+  min-height: 220px;
+  border-radius: var(--r-field);
+  background: var(--sunken);
+  overflow: hidden;
+}
+.barcode-panel .barcode-view video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.barcode-panel .live-actions .button {
+  min-height: 48px;
+}
+
+.barcode-panel .barcode-view { display: grid; place-items: center; min-height: 236px; margin-block: 8px; border: 1px solid var(--line); border-radius: var(--r-field); background: var(--sunken); color: var(--ink); overflow: hidden; }
+.barcode-panel .barcode-view video { width: 100%; height: 100%; object-fit: cover; }
+.barcode-panel .barcode-view > div { padding: 20px; text-align: center; }
+.barcode-panel .barcode-view > div p { margin: 8px 0 0; }
+.barcode-panel .live-actions { display: grid; gap: 8px; }
+.barcode-panel .live-actions .button, .barcode-panel .barcode-code-form button { min-height: 52px; justify-content: center; }
+.barcode-panel .live-upload { position: relative; overflow: hidden; }
+.barcode-panel .live-upload input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.barcode-panel .barcode-code-form { display: grid; gap: 10px; margin-block-end: 8px; }
+.barcode-panel .barcode-code-form > label { font-size: 16px; font-weight: 600; }
+.barcode-panel .barcode-code-form > div { display: grid; gap: 8px; }
+.barcode-panel .barcode-error { margin-block-start: 16px; }
+.barcode-panel .barcode-error-wrap > .button { min-height: 48px; margin-block-start: 8px; }
+.barcode-panel .barcode-found { margin-block-start: 12px; }
+.barcode-panel :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+@media (max-width: 640px) { .barcode-panel .live-actions > .button:first-child { position: sticky; inset-block-end: calc(72px + var(--safe-bottom)); z-index: 20; min-height: 52px; background: var(--brand); color: var(--on-ink); } }
+@media (min-width: 760px) { .barcode-panel .barcode-code-form > div { grid-template-columns: minmax(0, 1fr) auto; } }

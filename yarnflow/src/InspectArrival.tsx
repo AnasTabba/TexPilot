@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Camera, CheckCheck, LoaderCircle, Trash2, TriangleAlert } from 'lucide-react';
-import { errorMessage } from './forms';
-import { useLanguage } from './i18n';
+import { errorMessage } from './shared/forms';
+import { useLanguage } from './shared/i18n';
 import { quantity } from './erp-client';
 import { inventoryRequest as api, type WorkspaceState } from './inventory-client';
 import { upload } from './Inspections';

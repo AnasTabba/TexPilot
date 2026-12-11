@@ -1,9 +1,9 @@
 import { cloneElement, useEffect, useId, useRef, useState, type FormEvent, type ReactElement } from 'react';
 import { CheckCheck, LoaderCircle, TriangleAlert } from 'lucide-react';
 import { inventoryRequest as api, type Member } from './inventory-client';
-import { afterPress, errorMessage } from './forms';
-import { useLanguage } from './i18n';
-import { ActionBar } from './ui';
+import { afterPress, errorMessage } from './shared/forms';
+import { useLanguage } from './shared/i18n';
+import { ActionBar } from './shared/ui';
 import { factoryInput, fixedInput, localFactoryInput, type SupplierCategory } from './erp-client';
 import { RFQ_FIELDS, rfqProblems, type Msg, type RfqField, type RfqValues } from './procurement-rules';
 import './procurement-layout.css';

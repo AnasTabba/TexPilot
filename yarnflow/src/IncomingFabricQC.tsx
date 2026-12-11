@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Camera, CheckCircle2, CircleHelp, Info, RefreshCw, ShieldAlert, TriangleAlert, Upload, X } from 'lucide-react';
-import { Field } from './forms';
-import { ActionBar, ChoiceTiles, KeyFacts, StatusTag, Step, Steps } from './ui';
+import { Field } from './shared/forms';
+import { ActionBar, ChoiceTiles, KeyFacts, StatusTag, Step, Steps } from './shared/ui';
 import { factoryTime } from './erp-client';
-import { useLanguage } from './i18n';
+import { useLanguage } from './shared/i18n';
 import type { Member } from './inventory-client';
 import { NAV } from './roles';
 import { qcClient, QCError, type SpecInput } from './qc-client.ts';

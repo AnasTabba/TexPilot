@@ -2,8 +2,8 @@ import { useEffect, useId, useState, type CSSProperties, type FormEvent } from '
 import { ChevronDown, CircleAlert, CircleCheck, KeyRound, LoaderCircle, Plug, RefreshCw, Save } from 'lucide-react';
 import { InventoryError } from './inventory-client';
 import { portal } from './PortalCommon';
-import { Field, errorMessage } from './forms';
-import { useLanguage } from './i18n';
+import { Field, errorMessage } from './shared/forms';
+import { useLanguage } from './shared/i18n';
 import { factoryTime } from './erp-client';
 import type { TrackingContract, TrackingSettings as SettingsData, TrackingStatus } from './tracking';
 import './shipment-tracking.css';

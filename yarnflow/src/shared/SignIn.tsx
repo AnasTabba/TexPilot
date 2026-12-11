@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { ArrowLeft, ChevronRight, Delete, LockKeyhole, LoaderCircle, RefreshCw, TriangleAlert } from 'lucide-react';
 import { errorMessage } from './forms';
-import { InventoryError, inventoryRequest as api, roleLabel, type Role } from './inventory-client';
+import { InventoryError, inventoryRequest as api, roleLabel, type Role } from './session';
 import { useLanguage } from './i18n';
 import './auth.css';
 
@@ -12,7 +12,7 @@ const pinInput = { type: 'password', inputMode: 'numeric', pattern: '[0-9]{4}', 
 type Step = { at: 'people' } | { at: 'pin'; name: string };
 
 /** Sign-in: choose your name, enter your 4-digit PIN. Admins create accounts. */
-export default function SignIn({ onSignedIn, sessionEnded = false }: { onSignedIn: () => Promise<void>; sessionEnded?: boolean }) {
+export default function SignIn({ onSignedIn, sessionEnded = false, scanner = false }: { onSignedIn: () => Promise<void>; sessionEnded?: boolean; scanner?: boolean }) {
   const { t, language, setLanguage } = useLanguage();
   const [list, setList] = useState<{ workspace: string; people: { name: string; role: Role }[] } | null>(null);
   const [loadError, setLoadError] = useState(''); const [retry, setRetry] = useState(0);
@@ -22,23 +22,26 @@ export default function SignIn({ onSignedIn, sessionEnded = false }: { onSignedI
     api<{ workspace: string; people: { name: string; role: Role }[] }>('/auth/people').then(setList).catch(error => setLoadError(errorMessage(error)));
   }, [retry]);
   const back = () => setStep({ at: 'people' });
-  return <main className="yf-signin">
+  return <main className={scanner ? "yf-signin texpilot-signin" : "yf-signin"}>
     <header className="yf-signin-rail">
-      <span className="live-brand">yarnflow</span>
+      <span className="live-brand">{scanner ? "TexPilot" : "yarnflow"}</span>
       <div className="yf-signin-languages" role="group" aria-label={t('Language', 'زبان')} dir="ltr">
         <button type="button" aria-pressed={language === 'en'} onClick={() => setLanguage('en')}>English</button>
         <button type="button" aria-pressed={language === 'ur'} onClick={() => setLanguage('ur')}>اردو</button>
       </div>
-      <FactoryClock workspace={list?.workspace ?? ''} />
+      {!scanner && <FactoryClock workspace={list?.workspace ?? ''} />}
     </header>
     <section className="yf-signin-sheet">
       {step.at === 'people' && <div className="yf-signin-step" key="people">
         <h1>{t('Who are you?', 'آپ کون ہیں؟')}</h1>
-        <p className="yf-signin-welcome">{t('Choose your name to get started.', 'شروع کرنے کے لیے اپنا نام منتخب کریں۔')}</p>
+        <p className="yf-signin-welcome">{scanner
+          ? t('Choose your name and enter your Yarnflow PIN.', 'اپنا نام منتخب کریں اور یارن فلو پن درج کریں۔')
+          : t('Choose your name to get started.', 'شروع کرنے کے لیے اپنا نام منتخب کریں۔')}</p>
         {sessionEnded && <p className="live-warning" role="status">{t('Your session ended. Sign in again to continue.', 'آپ کا سیشن ختم ہو گیا۔ جاری رکھنے کے لیے دوبارہ سائن اِن کریں۔')}</p>}
         {loadError && <p className="live-error" role="alert"><TriangleAlert size={20} aria-hidden="true" />{t(loadError)}<button className="live-text-button" onClick={() => setRetry(n => n + 1)}><RefreshCw size={16} aria-hidden="true" />{t('Retry', 'دوبارہ کوشش کریں')}</button></p>}
         {!list && !loadError && <p role="status" className="live-muted">{t('Loading names…', 'نام لوڈ ہو رہے ہیں…')}</p>}
-        {list && <ul className="yf-people">{list.people.map(({ name, role }) => <li key={name}><button className="yf-person" onClick={() => setStep({ at: 'pin', name })}><Avatar name={name} /><span><strong>{name}</strong><small>{t(...roleLabel[role])}</small></span><ChevronRight size={20} aria-hidden="true" /></button></li>)}</ul>}
+        {list?.people.length === 0 && <p role="status" className="live-muted">{t("Ask your admin to set up a PIN account.", "پن اکاؤنٹ بنانے کے لیے اپنے ایڈمن سے کہیں۔")}</p>}
+        {!!list?.people.length && <ul className="yf-people">{list.people.map(({ name, role }) => <li key={name}><button className="yf-person" onClick={() => setStep({ at: 'pin', name })}><Avatar name={name} /><span><strong>{name}</strong><small>{t(...roleLabel[role])}</small></span><ChevronRight size={20} aria-hidden="true" /></button></li>)}</ul>}
       </div>}
       {step.at === 'pin' && <PinPad key={step.name} name={step.name} onBack={back} onSignedIn={onSignedIn} />}
     </section>

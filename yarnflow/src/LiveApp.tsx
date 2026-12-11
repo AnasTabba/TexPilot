@@ -1,8 +1,8 @@
-import { useLanguage } from './i18n';
+import { useLanguage } from './shared/i18n';
 import { clearReportingCache } from './AnalyticsKit';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { AsyncForm, Field, errorMessage, type FormProblem } from './forms';
-import { ArrowRight, Boxes, Camera, CheckCheck, ClipboardList, Factory, Plus, Printer, RefreshCw, Ruler, ScanLine, ShieldCheck, WifiOff, X, CheckCircle2, TriangleAlert, Bell, Settings, Menu, Package, Truck, Search, ChevronRight, ArrowRightLeft, ClipboardCheck, ScanBarcode, LogOut } from 'lucide-react';
+import { AsyncForm, Field, errorMessage, type FormProblem } from './shared/forms';
+import { ArrowRight, Boxes, CheckCheck, ClipboardList, Factory, Plus, Printer, RefreshCw, ShieldCheck, WifiOff, X, CheckCircle2, TriangleAlert, Bell, Settings, Menu, Package, Truck, Search, ChevronRight, ArrowRightLeft, ClipboardCheck, ScanBarcode, LogOut } from 'lucide-react';
 import QRCode from 'qrcode';
 import { QualityBadge, movedName, when, yarnName } from './WorkspaceDashboard';
 import { moveIcon } from './icons';
@@ -11,7 +11,7 @@ import { NoticeToast } from './NoticeToast';
 import Profile from './Profile';
 import AppSettings from './AppSettings';
 import { portal } from './PortalCommon';
-import { EmptyIso } from './iso/EmptyIso';
+import { EmptyIso } from './shared/iso/EmptyIso';
 import { APP_SETTINGS, CHAT, COMMON, NAV, PROFILE, type Section } from './roles';
 import Chat from './Chat';
 import Inspections from './Inspections';
@@ -26,16 +26,15 @@ import { DispatchScreens, DISPATCH_SECTIONS } from './DispatchScreens';
 import { SupervisorScreens, SUPERVISOR_SECTIONS } from './SupervisorScreens';
 import Review from './Review';
 import { parseHash } from './routes.ts';
-import SignIn, { Avatar } from './SignIn';
+import SignIn, { Avatar } from './shared/SignIn';
 import Team, { permissionInfo } from './Team';
 import Procurement from './Procurement';
 import CommandPalette, { type PaletteItem } from './CommandPalette';
 import BarcodeScanner from './BarcodeScanner';
-import Scanner from './Scanner';
-import SpecScan from './SpecScan';
+import { AttachScan, type ScanResult } from './scanner/inspection';
+import { clearPendingSignOut, markPendingSignOut, pendingSignOut, postLogout, PENDING_SIGN_OUT_KEY } from './shared/session';
 import { Cone, materialHue } from './Cone';
-import { ActionBar, EmptyState, KeyFacts, RowCard, Sheet, Stat, StatusTag } from './ui';
-import type { ScanResult } from './scanner-client';
+import { ActionBar, EmptyState, KeyFacts, RowCard, Sheet, Stat, StatusTag } from './shared/ui';
 import { PARTLY_DISPATCHED_LABEL, STOCK_STATUS_LABEL, inFilter, lotStockStatus, type NextStepKey } from './stock-status';
 import { adjustProblems, finishedProblems, inspectionProblems, productProblems } from './stock-validation';
 import { phoneBarIds } from './stock-nav';
@@ -54,7 +53,7 @@ const sections = [...new Set([...Object.values(NAV).flat(), CHAT, ...COMMON, PRO
  * (audit U5: Procurement, Activity and Reports used to sit under "Stock").
  */
 const JOB_GROUPS: { en: string; ur: string; ids: string[] }[] = [
-  { en: 'Work', ur: 'کام', ids: ['dashboard', 'scanner', 'approvals', 'reviews', 'lots', 'incoming-qc'] },
+  { en: 'Work', ur: 'کام', ids: ['dashboard', 'approvals', 'reviews', 'lots', 'incoming-qc'] },
   { en: 'Stock', ur: 'اسٹاک', ids: ['inventory', 'dispatches', 'new-dispatch', 'requests', 'report', 'history', 'activity'] },
   { en: 'Buying', ur: 'خریداری', ids: ['procurement', 'claims'] },
   { en: 'Sales', ur: 'سیلز', ids: ['buyers', 'buyer-rfqs', 'invoices', 'dispatch-requests'] },
@@ -91,19 +90,7 @@ function saveFile(name: string, value: unknown) {
   const a = document.createElement('a'); a.href = url; a.download = name; a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
-// A sign-out that could not reach the server is remembered here. The next start asks the server to
-// drop that session before any workspace request can restore the previous person's data.
-const PENDING_SIGN_OUT_KEY = 'yarnflow.pendingSignOut';
-const pendingSignOut = () => { try { return localStorage.getItem(PENDING_SIGN_OUT_KEY) === '1'; } catch { return false; } };
-const markPendingSignOut = () => { try { localStorage.setItem(PENDING_SIGN_OUT_KEY, '1'); } catch { /* Without storage this tab still locks; the server session stays until it expires. */ } };
-const clearPendingSignOut = () => { try { localStorage.removeItem(PENDING_SIGN_OUT_KEY); } catch { /* Nothing more this tab can do. */ } };
-function postLogout() {
-  return fetch('/api/auth/logout', {
-    method: 'POST', credentials: 'same-origin', cache: 'no-store', redirect: 'error', keepalive: true,
-    headers: { 'Content-Type': 'application/json' }, body: '{}', signal: AbortSignal.timeout(20000),
-  });
-}
-function InventoryForm({ action, state, result, onSaved, onCancel }: { action: Action; state: WorkspaceState; result: ScanResult | null; onSaved: (message: string, lotId?: string) => Promise<void>; onCancel: () => void }) {
+function InventoryForm({ action, state, onSaved, onCancel }: { action: Action; state: WorkspaceState; onSaved: (message: string, lotId?: string) => Promise<void>; onCancel: () => void }) {
   const { t } = useLanguage();
   const key = `yf-live-draft:${state.workspace.id}:${state.member.user_id}:${action.type}:${action.lotId || action.productId || ''}`;
   const initial = { id: crypto.randomUUID(), sku: '', name: '', barcode: '', productId: action.productId || state.products[0]?.id || '', batch: '', supplier: '', lotId: action.lotId || state.lots[0]?.id || '', stage: 'raw', toStage: 'wip', kg: '', cartons: '0', cones: '0', note: '', quality: 'approved', labelText: '', change: 'write_off', reason: '', intervention: '' };
@@ -112,6 +99,8 @@ function InventoryForm({ action, state, result, onSaved, onCancel }: { action: A
     catch { return initial; }
   });
   const set = (field: keyof typeof draft, value: string) => setDraft(old => ({ ...old, [field]: value, id: crypto.randomUUID() }));
+  const [result, setResult] = useState<ScanResult | null>(null);
+  const [scanBusy, setScanBusy] = useState(false);
   const [draftError, setDraftError] = useState(false);
   useEffect(() => { try { localStorage.setItem(key, JSON.stringify(draft)); setDraftError(false); } catch { setDraftError(true); } }, [draft, key]);
   const selected = state.lots.find(lot => lot.id === draft.lotId);
@@ -122,7 +111,7 @@ function InventoryForm({ action, state, result, onSaved, onCancel }: { action: A
   const stage: StockStage = action.type === 'adjust' && !adjustStages.includes(draft.stage as StockStage) ? adjustStages[0] : draft.stage as StockStage;
   const available = state.balances.find(b => b.lot_id === draft.lotId && b.stage === stage);
   const stepIn = state.member.role === 'admin' ? { interventionReason: draft.intervention } : {};
-  const titles: Record<FormType, string> = { product: t("Add a material"), finished: t("Add finished goods"), adjust: t("Adjust stock"), inspection: result ? t("Attach TexPilot evidence") : t("Record a manual inspection") };
+  const titles: Record<FormType, string> = { product: t("Add a material"), finished: t("Add finished goods"), adjust: t("Adjust stock"), inspection: t("Record an inspection", "معائنہ درج کریں") };
   async function submit() {
     let lotId = draft.lotId, pending = false;
     const counted = () => { if (!/^\d+$/.test(draft.cartons) || !/^\d+$/.test(draft.cones)) throw new Error('Cartons and cones must be whole numbers.'); return { cartons: Number(draft.cartons), cones: Number(draft.cones) }; };
@@ -145,10 +134,14 @@ function InventoryForm({ action, state, result, onSaved, onCancel }: { action: A
     : action.type === 'finished' ? [[t("Material"), state.products.find(p => p.id === draft.productId)?.name || ''], [t("Batch / dye lot"), draft.batch], [t("Weight"), `${draft.kg} kg`], [t("Cartons"), draft.cartons], [t("Cones"), draft.cones], [t("Notes"), draft.note || t("None")]]
     : action.type === 'adjust' ? [[t("Batch"), state.lots.find(l => l.id === draft.lotId)?.batch || ''], [t("Stage"), t(stageName[stage])], [t("Change"), `${draft.change === 'add' ? '+' : '−'}${draft.kg} kg`], [t("Reason"), draft.reason]]
     : [[t("Batch"), state.lots.find(l => l.id === draft.lotId)?.batch || ''],
-      ...(action.type === 'inspection' ? [[t("Care label"), draft.labelText || t("Not recorded")]] : [[t("Weight"), `${draft.kg} kg`], [t("Cartons"), draft.cartons]]), [t("Notes"), draft.note || t("None")]] as [string, string][];
+      [t("Care label"), draft.labelText || t("Not recorded")],
+      ...(result ? [[t("TexPilot evidence"), t("Scan attached", "اسکین منسلک ہے")]] : []),
+      [t("Notes"), draft.note || t("None")]] as [string, string][];
   // Every problem at once, with the server's own rules (stock-validation.ts), before the review step.
   const isAdmin = state.member.role === 'admin';
-  const validate = (): readonly FormProblem[] => action.type === 'product' ? productProblems({ name: draft.name, sku: draft.sku, barcode: draft.barcode, isAdmin, intervention: draft.intervention })
+  const validate = (): readonly FormProblem[] => scanBusy
+    ? [['Wait for the scan or cancel it before saving.', 'محفوظ کرنے سے پہلے اسکین مکمل ہونے دیں یا اسے منسوخ کریں۔']]
+    : action.type === 'product' ? productProblems({ name: draft.name, sku: draft.sku, barcode: draft.barcode, isAdmin, intervention: draft.intervention })
     : action.type === 'finished' ? finishedProblems({ productId: draft.productId, batch: draft.batch, kg: draft.kg, cartons: draft.cartons, cones: draft.cones, note: draft.note, isAdmin, intervention: draft.intervention })
     : action.type === 'adjust' ? adjustProblems({ lotId: draft.lotId, kg: draft.kg, reason: draft.reason, change: draft.change, stage, availableGrams: available?.grams || 0, isAdmin, intervention: draft.intervention })
     : inspectionProblems({ lotId: draft.lotId, labelText: draft.labelText, note: draft.note });
@@ -162,7 +155,7 @@ function InventoryForm({ action, state, result, onSaved, onCancel }: { action: A
       <Field>{t("Weight (kg)")}<input name="kg" value={draft.kg} onChange={e => set('kg', e.target.value)} dir="ltr" inputMode="decimal" placeholder="0.000" required /></Field>
       <Field>{t("Reason")}<textarea name="reason" value={draft.reason} onChange={e => set('reason', e.target.value)} minLength={5} maxLength={1000} rows={3} required placeholder={t("What happened to this stock?")} /></Field>
       <p className="live-muted">{t("Large changes wait for admin approval and take effect only once approved.")}</p></>}
-    {action.type === 'inspection' && <><Field>{t("Care-label text (optional)")}<textarea name="labelText" value={draft.labelText} onChange={e => set('labelText', e.target.value)} maxLength={4000} rows={3} placeholder={t("Record what the care label actually states.")} /></Field><p className="live-muted">{result ? t('Attaches the TexPilot scan result. Saving it does not approve the batch.', 'TexPilot کا اسکین نتیجہ منسلک ہوگا۔ اسے محفوظ کرنے سے بیچ منظور نہیں ہوتا۔') : t("Manual evidence only. This does not create an AI prediction or release a QC hold.")}</p></>}
+    {action.type === 'inspection' && <><Field>{t("Care-label text (optional)")}<textarea name="labelText" value={draft.labelText} onChange={e => { setResult(null); set('labelText', e.target.value); }} disabled={scanBusy} maxLength={4000} rows={3} placeholder={t("Record what the care label actually states.")} /></Field>{state.member.role !== 'quality_inspector' && can(state.member, 'inspect') && <AttachScan labelText={draft.labelText} result={result} onResult={next => { setResult(next); setDraft(old => ({ ...old, id: crypto.randomUUID() })); }} onBusy={setScanBusy} />}</>}
     {state.member.role === 'admin' && ['product', 'finished', 'adjust'].includes(action.type) && <Field>{t("Why are you stepping in?")}<textarea name="intervention" value={draft.intervention} onChange={e => set('intervention', e.target.value)} minLength={5} maxLength={1000} rows={2} required placeholder={t("The reason an admin does this instead of the usual role")} /></Field>}
     {['finished', 'inspection'].includes(action.type) && <Field>{t("Notes")}<textarea name="note" value={draft.note} onChange={e => set('note', e.target.value)} rows={3} maxLength={1000} minLength={action.type === 'inspection' ? 3 : undefined} required={action.type === 'inspection'} placeholder={t("What should the next operator know?")} /></Field>}
   </AsyncForm>;
@@ -323,11 +316,10 @@ export default function LiveApp() {
   const [action, setAction] = useState<Action | null>(restoreOpenForm); const [query, setQuery] = useState('');
   const [view, setView] = useState<View>(() => aliases[location.hash.split('/')[1]]?.[1] ?? 'all');
   const [online, setOnline] = useState(navigator.onLine); const [savedAt, setSavedAt] = useState(0);
-  const [notice, setNotice] = useState(''); const [scanTab, setScanTab] = useState('fabric');
+  const [notice, setNotice] = useState(''); const [labelScanOpen, setLabelScanOpen] = useState(false);
   const [inspecting, setInspecting] = useState<Arrival | null>(null);
   const [producing, setProducing] = useState<ProductionJob | null>(null);
   const [matches, setMatches] = useState<{ id: string; batch: string; name: string }[]>([]);
-  const [lastResult, setLastResult] = useState<ScanResult | null>(null);
   const [exportBusy, setExportBusy] = useState(false); const [, setIntegration] = useState('');
   const [inbox, setInbox] = useState<Inbox>({ notifications: [], unread: 0 });
   const [chatUnread, setChatUnread] = useState(0);
@@ -349,16 +341,17 @@ export default function LiveApp() {
       .catch(() => { /* The local lock and invalidate still purge what this tab can reach. */ })
       .then(() => { qcDrafts().invalidate('signed-out'); });
   }, []);
-  const signOut = useCallback((force = false, preserveRoute = false) => {
+  const signOut = useCallback((force = false, preserveRoute = false, remote = false) => {
     if (sessionLocked.current && !force) return logoutRequest.current ?? Promise.resolve();
     // Lock before any network work: a pending refresh or a failed logout must never reopen stock.
     sessionLocked.current = true; requestSequence.current++; clearReportingCache();
     setMoreOpen(false); setState(null); setAuthNeeded(true); setLoading(false); setRefreshing(false);
     setError(''); setNotice(''); setAction(null); setHistory([]); setMoreHistory(true);
-    setLastResult(null); setMatches([]); setQuery(''); setPaletteOpen(false); setIntegration(''); setInbox({ notifications: [], unread: 0 }); inboxSeen.current = null; workspaceSnapshot.current = ''; setToast(null);
+    setLabelScanOpen(false); setMatches([]); setQuery(''); setPaletteOpen(false); setIntegration(''); setInbox({ notifications: [], unread: 0 }); inboxSeen.current = null; workspaceSnapshot.current = ''; setToast(null);
     if (!preserveRoute) location.hash = '/dashboard';
     // Remember the sign-out until the server confirms it: an offline request leaves the session
     // valid, and the next start must finish the sign-out instead of restoring the workspace.
+    if (remote) return purgeQCDrafts();
     markPendingSignOut();
     if (logoutRequest.current) return logoutRequest.current;
     setEndingSession(true);
@@ -378,6 +371,13 @@ export default function LiveApp() {
   useEffect(() => qcDrafts().subscribe(cause => {
     if ((cause === 'other-tab' || cause === 'signed-out') && !sessionLocked.current) void signOut();
   }), [signOut]);
+  useEffect(() => {
+    const lock = (event: StorageEvent) => {
+      if (event.key === PENDING_SIGN_OUT_KEY && event.newValue === '1' && !sessionLocked.current) void signOut(false, true, true);
+    };
+    window.addEventListener('storage', lock);
+    return () => window.removeEventListener('storage', lock);
+  }, [signOut]);
   const refresh = useCallback(async (quiet = false) => {
     if (sessionLocked.current) { setLoading(false); setRefreshing(false); return; }
     const sequence = ++requestSequence.current;
@@ -427,7 +427,7 @@ export default function LiveApp() {
   // The chat badge shows as soon as someone signs in, not only after the first 20 s poll.
   const signedInId = state?.member.user_id;
   useEffect(() => { if (signedInId) void portal<{ unread: number }>('/chat/unread').then(chat => setChatUnread(current => current === chat.unread ? current : chat.unread), () => {}); }, [signedInId]);
-  useEffect(() => { const update = () => { setMoreOpen(false); const alias = aliases[location.hash.split('/')[1]]; if (alias) setView(alias[1]); setRoute(routeFromHash()); setHash(location.hash); setSelectedId(lotFromHash()); setAction(null); }; window.addEventListener('hashchange', update); return () => window.removeEventListener('hashchange', update); }, []);
+  useEffect(() => { const update = () => { setMoreOpen(false); const alias = aliases[location.hash.split('/')[1]]; if (alias) setView(alias[1]); setRoute(routeFromHash()); setHash(location.hash); setSelectedId(lotFromHash()); setAction(null); setLabelScanOpen(false); }; window.addEventListener('hashchange', update); return () => window.removeEventListener('hashchange', update); }, []);
   useEffect(() => { const network = () => { setOnline(navigator.onLine); void refresh(true); }; window.addEventListener('online', network); window.addEventListener('offline', network); return () => { window.removeEventListener('online', network); window.removeEventListener('offline', network); }; }, [refresh]);
   // A form or reversal opens at its top, not wherever the page was scrolled to when it was asked for.
   useLayoutEffect(() => { if (action) window.scrollTo({ top: 0, behavior: 'instant' }); }, [action]);
@@ -484,7 +484,7 @@ export default function LiveApp() {
     discover();
     return () => { watch.disconnect(); flips.disconnect(); if (frame) cancelAnimationFrame(frame); };
   }, []);
-  function navigate(to: string, lotId = '') { setMoreOpen(false); const alias = aliases[to]; if (alias) { to = alias[0]; setView(alias[1]); } else if (to === 'inventory' && !lotId) setView('all'); location.hash = '/' + to + (lotId ? '/' + lotId : ''); setRoute(to); setSelectedId(lotId); setAction(null); setMatches([]); setQuery(''); setNotice(''); window.scrollTo({ top: 0, behavior: 'instant' }); }
+  function navigate(to: string, lotId = '') { setMoreOpen(false); const alias = aliases[to]; if (alias) { to = alias[0]; setView(alias[1]); } else if (to === 'inventory' && !lotId) setView('all'); location.hash = '/' + to + (lotId ? '/' + lotId : ''); setRoute(to); setSelectedId(lotId); setLabelScanOpen(false); setAction(null); setMatches([]); setQuery(''); setNotice(''); window.scrollTo({ top: 0, behavior: 'instant' }); }
   async function saved(message: string, lotId?: string) { setAction(null); if (lotId) navigate('inventory', lotId); setNotice(message); await refresh(); }
   if (loading || endingSession) return <main className="live-loading" aria-busy="true"><Cone hue="var(--brand)" size={48} /><h1>{endingSession ? t('Signing out…', 'سائن آؤٹ ہو رہا ہے…') : t("Opening stock…")}</h1><p>{endingSession ? t('Your PIN is needed to open the workspace again.', 'ورک اسپیس دوبارہ کھولنے کے لیے پن درج کرنا ہوگا۔') : t("Loading stock records.")}</p></main>;
   if (!state && authNeeded) return <SignIn sessionEnded={sessionEnded} onSignedIn={async () => {
@@ -500,7 +500,6 @@ export default function LiveApp() {
   // The draft store's generation is the session boundary the QC screen checks; refresh() begins
   // it for the signed-in actor/workspace before this render.
   const qcSessionGeneration = qcDrafts().generation;
-  const allow = (permission: Permission) => can(me, permission);
   const roleNav = NAV[me.role];
   const stockSection = sections.find(section => section.id === 'inventory')!;
   const shown = [...roleNav, ...(roleNav.some(section => section.id === 'inventory') ? [] : [stockSection]), CHAT, ...COMMON];
@@ -570,7 +569,7 @@ export default function LiveApp() {
       <div className="yf-side"><span className="yf-kg">{weight(m.grams)} <small>kg</small></span><time dateTime={new Date(m.created_at).toISOString()}>{clock.format(m.created_at)}</time></div></li>; })])}</ol> : <div className="live-empty"><EmptyIso kind="orders" /><ClipboardList size={32} aria-hidden="true" /><h3>{t("No movements yet")}</h3><p>{t("Receive stock into a batch to start its audit history.")}</p></div>;
   }
   // Audit F6: a printed batch label (QR "YF:<batch id>") opens that batch; its page shows only the actions this person already has.
-  function openLabelScan() { navigate('scanner'); setScanTab('barcode'); }
+  function openLabelScan() { setMatches([]); setLabelScanOpen(true); }
   async function lookup(code: string) {
     const found = await api<{ lotId?: string; lots?: typeof matches }>('/lookup?code=' + encodeURIComponent(code));
     await refresh();
@@ -607,8 +606,8 @@ export default function LiveApp() {
   // Audit U7: the bar follows the role's daily job (stock-nav.ts), using only sections this person already has.
   const phonePrimaryIds = phoneBarIds(me.role, shown.map(section => section.id));
   const barSection = (id: string | undefined) => shown.find(section => section.id === id) || stockSection;
-  const moreIsActive = !phonePrimaryIds.includes(page) && page !== 'scanner';
-  const moreSections = shown.filter(section => !phonePrimaryIds.includes(section.id) && section.id !== 'scanner');
+  const moreIsActive = !phonePrimaryIds.includes(page);
+  const moreSections = shown.filter(section => !phonePrimaryIds.includes(section.id));
   const whoAmI = <div className="yf-me"><button className="yf-me-open" onClick={() => navigate('profile')} ><Avatar name={me.name} /><span><strong>{me.name}</strong><span>{t(...roleLabel[me.role])}</span></span><span className="yf-sr-only">{t('Open my profile', 'میری پروفائل کھولیں')}</span></button><button className="live-icon-button yf-signout" onClick={() => { if (window.confirm(t('Sign out of Yarnflow?', 'کیا آپ یارن فلو سے سائن آؤٹ کرنا چاہتے ہیں؟'))) void signOut(); }} aria-label={`${t('Sign out')} ${me.name}`} title={t("Sign out")}><LogOut size={20} aria-hidden="true" /><span>{t('Sign out', 'سائن آؤٹ')}</span></button></div>;
   // Settings is the admin screen; everyone else's settings (language) live on their profile.
   const settingsPage = 'app-settings';
@@ -619,6 +618,10 @@ export default function LiveApp() {
   </>;
   return <div className="live-app"><a className="skip-link" href="#live-main" onClick={event => { event.preventDefault(); document.getElementById('live-main')?.focus(); }}>{t("Skip to content")}</a>
     <aside className="live-sidebar"><div className="yf-rail-head">{brand}</div><div className="live-factory">{workspace.workspace.name}</div><nav aria-label={t("Main navigation")}>{jobGroups(shown.filter(section => section.id !== 'notifications')).map(({ group, items }) => <div className="yf-nav-group" key={group.en}><span className="yf-nav-label" aria-hidden="true">{t(group.en, group.ur)}</span>{items.map(({ id, en, ur, icon: Icon }) => <button key={id} aria-current={page===id?'page':undefined} className={page===id?'active':''} onClick={()=>navigate(id)}><Icon size={19} aria-hidden="true" /><span>{t(en, ur)}</span>{badge(id)}</button>)}</div>)}</nav>{whoAmI}</aside>
+    <Sheet open={labelScanOpen} title={t('Scan batch label', 'بیچ کا لیبل اسکین کریں')} onClose={() => { setLabelScanOpen(false); setMatches([]); }}>
+      {labelScanOpen && <BarcodeScanner onFound={lookup} />}
+      {!!matches.length && <section className="live-panel"><h2>{t("Choose the batch")}</h2>{matches.map(lot => <button className="live-match" key={lot.id} onClick={() => navigate('inventory', lot.id)}><span>{lot.name} · {lot.batch}</span><ArrowRight size={18} /></button>)}</section>}
+    </Sheet>
     {inspecting && <InspectArrival arrival={inspecting} isAdmin={me.role === 'admin'} onClose={() => setInspecting(null)} onDone={async message => { setInspecting(null); setNotice(message); await refresh(true); }} />}
     {producing && <ToProduction {...producing} isAdmin={me.role === 'admin'} onClose={() => setProducing(null)} onDone={async message => { setProducing(null); setNotice(message); await refresh(true); }} />}
     <Sheet open={moreOpen} title={t('More', 'مزید')} onClose={() => setMoreOpen(false)} className="yf-phone-more-sheet">
@@ -630,16 +633,15 @@ export default function LiveApp() {
     </Sheet>
     <div className="live-main-shell"><header className="live-topbar">{brand}<p className="live-topbar-title">{crumbName && crumbName !== pageTitle && <span className="yf-crumb-group">{crumbName}<ChevronRight size={14} aria-hidden="true" /></span>}{pageTitle}</p><div className="live-head-actions"><button className="yf-search" onClick={() => setPaletteOpen(true)} aria-label={`${t("Search")} ${shortcut}: ${t("Search pages and batches")}`} aria-keyshortcuts="Control+K Meta+K" title={`${t("Search")} (${shortcut})`}><Search size={20} aria-hidden="true" /><span>{t("Search")}</span><kbd aria-hidden="true">{shortcut}</kbd></button>{actionIcons}</div></header>
     <main id="live-main" key={`${route}:${selected?.id || ''}:${action?.type || ''}`} className="live-content" data-page={action ? 'form' : selected ? 'batch' : page} tabIndex={-1}>
-      <div className="live-page-heading"><div><h1>{pageTitle}</h1><p hidden={!!(action || selected) || !['dashboard', 'inventory', 'scanner', 'activity', 'notifications', 'help', 'lots', 'team', 'procurement', 'profile'].includes(page)}>{page === 'dashboard' && !action && !selected ? `${workspace.workspace.name} · ${today}` : page === 'inventory' ? t("Your materials and their batches, from delivery to dispatch.") : page === 'scanner' ? t("Photograph a fabric, measure its yarn, or scan a stock label.") : page === 'activity' ? t("Every stock movement, oldest records kept.") : page === 'notifications' ? t('What needs your attention, newest first.', 'جن چیزوں پر توجہ چاہیے، تازہ ترین پہلے۔') : page === 'help' ? t("Answers to common questions.") : page === 'lots' ? t("Batches waiting for you, and your inspection drafts.", "آپ کے منتظر بیچ اور معائنے کے مسودے۔") : page === 'team' ? t("Who can sign in, and what each person can record.") : page === 'procurement' ? t("Buying from suppliers: directory, bids, orders and incoming stock.", "سپلائرز سے خریداری: ڈائریکٹری، بولیاں، آرڈر اور آنے والا اسٹاک۔") : page === 'profile' ? t("Your access, and the records everyone shares.") : ''}</p></div></div>
+      <div className="live-page-heading"><div><h1>{pageTitle}</h1><p hidden={!!(action || selected) || !['dashboard', 'inventory', 'scanner', 'activity', 'notifications', 'help', 'lots', 'team', 'procurement', 'profile'].includes(page)}>{page === 'dashboard' && !action && !selected ? `${workspace.workspace.name} · ${today}` : page === 'inventory' ? t("Your materials and their batches, from delivery to dispatch.") : page === 'activity' ? t("Every stock movement, oldest records kept.") : page === 'notifications' ? t('What needs your attention, newest first.', 'جن چیزوں پر توجہ چاہیے، تازہ ترین پہلے۔') : page === 'help' ? t("Answers to common questions.") : page === 'lots' ? t("Batches waiting for you, and your inspection drafts.", "آپ کے منتظر بیچ اور معائنے کے مسودے۔") : page === 'team' ? t("Who can sign in, and what each person can record.") : page === 'procurement' ? t("Buying from suppliers: directory, bids, orders and incoming stock.", "سپلائرز سے خریداری: ڈائریکٹری، بولیاں، آرڈر اور آنے والا اسٹاک۔") : page === 'profile' ? t("Your access, and the records everyone shares.") : ''}</p></div></div>
       {error && <div className="live-error" role="alert"><TriangleAlert size={20} aria-hidden="true" />{t(error)}<button className="live-text-button" onClick={() => void refresh()}>{t("Retry connection")}</button></div>}
       {!online && <div className="live-warning" role="status"><WifiOff size={18} />{t("You are offline. Entries are not saved until the connection is back.")}</div>}
       {notice && <div className="live-success" role="status"><CheckCheck size={19} /><span>{t(notice)}</span><button aria-label={t("Dismiss message")} className="live-icon-button" onClick={() => setNotice('')}><X size={17} /></button></div>}
-      {action ? <InventoryForm key={`${action.type}:${action.lotId || ''}`} action={action} state={workspace} result={action.type === 'inspection' ? lastResult : null} onSaved={saved} onCancel={() => setAction(null)} /> : selected ? <LotDetail key={selected.id} lot={selected} state={workspace} onAction={setAction} onChanged={message => saved(message)} onProduce={canProduce(selected) ? () => openProduction(selected) : undefined} onFinish={canFinish(selected) ? () => openFinish(selected) : undefined} onDispatch={me.role === 'dispatch' ? () => go('new-dispatch') : undefined} /> : <>
+      {action ? <InventoryForm key={`${action.type}:${action.lotId || ''}`} action={action} state={workspace} onSaved={saved} onCancel={() => setAction(null)} /> : selected ? <LotDetail key={selected.id} lot={selected} state={workspace} onAction={setAction} onChanged={message => saved(message)} onProduce={canProduce(selected) ? () => openProduction(selected) : undefined} onFinish={canFinish(selected) ? () => openFinish(selected) : undefined} onDispatch={me.role === 'dispatch' ? () => go('new-dispatch') : undefined} /> : <>
       {page === 'dashboard' && <Dashboard member={me} inbox={inbox} reload={reloadInbox} state={state} onChanged={() => refresh(true)} />}
       {page === 'notifications' && <Notifications member={me} inbox={inbox} reload={reloadInbox} />}
       {page === 'inventory' && <section className="yf-stock-panel" aria-label={t("Stock")}><div className="yf-stock-find"><Field className="live-search-label">{t("Search")}<input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder={t("Material, batch or supplier")} /></Field><button type="button" className="button yf-label-scan" onClick={openLabelScan}><ScanBarcode size={20} aria-hidden="true" /><span>{t('Scan batch label', 'بیچ کا لیبل اسکین کریں')}</span></button></div><div className="yf-views" role="group" aria-label={t("Filter stock")}>{views.map(([id, label]) => <button key={id} className="yf-filter-chip" aria-pressed={view === id} onClick={() => setView(id)}><span>{label}</span><b>{totalFor(id)}</b></button>)}</div>{stockList()}</section>}
       {page==='help' && <section className="live-panel yf-help"><h2>{t("Common questions")}</h2>{[[t("How do I receive stock?"),t("The purchase manager registers an arrival, the inspector inspects it, and the supervisor accepts the report. Only then does the stock appear in the batch.")],[t("How does quality approval work?"),t("Record the care label and physical inspection. A QC decision is required before dispatch; a scan result alone never approves a batch.")],[t("How do corrections work?"),t("The supervisor adjusts or writes off stock with a reason. Large changes wait for admin approval, the original entries stay visible and stock cannot become negative.")],[t("Where is my data stored?"),t("In one shared database. Everyone who signs in sees the same stock, and every entry records who made it.")],[t("Who can do what?"),t("Everyone can view stock and use the scanner. The supervisor records finished goods and adjusts stock; materials are added by the supervisor or purchase manager.")],[t("How do new people join?"),t("Ask an admin to create your account. The admin chooses your role in Team and gives you your PIN.")],[t("Forgot your PIN?"),t("Ask an admin to set a new one in Team. Five wrong PINs lock a name for five minutes.")],[t("Phone and computer"),t("Open the same link on any phone or computer and sign in with your name and PIN. On iPhone, Share then Add to Home Screen makes it open like an app.")],[t("Camera and privacy"),t("Camera access is requested when you start a scan. The TexPilot service must be connected for model analysis.")]].map(([q,a])=><details key={q}><summary>{t(q)}</summary><p>{t(a)}</p></details>)}</section>}
-      {page === 'scanner' && <><div className="live-segments yf-scan-tabs" aria-label={t("What to scan")}><button aria-pressed={scanTab === 'fabric'} onClick={() => setScanTab('fabric')}><Camera size={22} aria-hidden="true" /><span>{t("Fabric")}</span></button><button aria-pressed={scanTab === 'spec'} onClick={() => setScanTab('spec')}><Ruler size={22} aria-hidden="true" /><span>{t("Yarn count")}</span></button><button aria-pressed={scanTab === 'barcode'} onClick={() => setScanTab('barcode')}><ScanBarcode size={22} aria-hidden="true" /><span>{t("Stock label")}</span></button></div>{scanTab === 'spec' ? <SpecScan /> : scanTab === 'barcode' ? <><BarcodeScanner onFound={lookup} />{!!matches.length && <section className="live-panel"><h2>{t("Choose the batch")}</h2>{matches.map(lot => <button className="live-match" key={lot.id} onClick={() => { navigate('inventory', lot.id); }}><span>{lot.name} · {lot.batch}</span><ArrowRight size={18} /></button>)}</section>}</> : <><Scanner t={t} onInventory={() => navigate('inventory')} onResult={setLastResult} onMeasure={() => { setScanTab('spec'); scrollTo({ top: 0, behavior: 'smooth' }); }} />{lastResult && me.role !== 'quality_inspector' && <section className="live-panel"><h2>{t("Save this scan to a batch")}</h2><p>{t("Keeps the result in the batch's QC history. It does not approve the batch by itself.")}</p>{allow('inspect') ? <><button className="button primary" disabled={!workspace.lots.length} onClick={() => setAction({ type: 'inspection' })}><ClipboardCheck size={18} aria-hidden="true" />{t("Save to a batch")}</button>{!workspace.lots.length && <p>{t("Add a batch in Stock first.")}</p>}</> : <p className="live-muted">{t("Someone with “Inspections” access can save scans to a batch.")}</p>}</section>}</>}</>}
       {page === 'activity' && <section className="live-panel"><div className="live-panel-heading"><h2>{t("Stock movement register")}</h2><span>Asia/Karachi</span></div>{activityList([...workspace.movements, ...history.filter(h => !workspace.movements.some(m => m.id === h.id))])}{workspace.movements.length >= 100 && moreHistory && <button className="button" disabled={historyBusy} onClick={async () => { setHistoryBusy(true); try { const page = await api<{ movements: StockMovement[] }>('/movements?offset=' + (100 + history.length)); setHistory(previous => [...previous, ...page.movements]); setMoreHistory(page.movements.length === 100); } catch (error) { setError(errorMessage(error)); } finally { setHistoryBusy(false); } }}>{historyBusy ? t("Loading…") : t("Load earlier movements")}</button>}</section>}
       {page === 'chat' && <Chat member={me} state={workspace} navigate={navigate} onUnread={setChatUnread} />}
       {page === 'app-settings' && <AppSettings />}
@@ -659,7 +661,6 @@ export default function LiveApp() {
     <nav className="live-bottom-nav" aria-label={t("Phone navigation")}>
       {barTab(barSection(phonePrimaryIds[0]))}
       {barTab(barSection(phonePrimaryIds[1]))}
-      <button className="yf-scan-fab" aria-current={page === 'scanner' ? 'page' : undefined} onClick={() => navigate('scanner')}><ScanLine size={26} aria-hidden="true" /><span>{t('Scan', 'اسکین')}</span></button>
       {barTab(barSection(phonePrimaryIds[2]))}
       <button className={moreIsActive ? 'active' : ''} aria-current={moreIsActive ? 'page' : undefined} onClick={() => setMoreOpen(true)}><Menu size={23} aria-hidden="true" /><span>{t('More', 'مزید')}</span>{workspace.pending > 0 && me.role === 'admin' && <b className="yf-nav-count" aria-hidden="true">{workspace.pending}</b>}</button>
     </nav>

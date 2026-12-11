@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { faultHeadline } from "../src/scan-fault-text.ts";
+import { faultHeadline } from "../src/scanner/scan-fault-text.ts";
 
 const base = { score: 0.4, is_fault: false, threshold: 0.5, heatmap_png_b64: null, model_version: "f", skipped_reason: null };
 

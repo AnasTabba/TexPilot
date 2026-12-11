@@ -1,13 +1,13 @@
 import { Fragment, useCallback, useEffect, useState } from 'react';
 import { ArrowRightLeft, ClipboardCheck, KeyRound, Package, PackagePlus, ShieldCheck, Trash2, Truck, Undo2, UserCheck, UserPlus, type LucideIcon } from 'lucide-react';
-import { AsyncForm, Field, errorMessage } from './forms';
+import { AsyncForm, Field, errorMessage } from './shared/forms';
 import { Correction } from './CorrectionForm';
-import { Avatar } from './SignIn';
+import { Avatar } from './shared/SignIn';
 import { when } from './WorkspaceDashboard';
 import { inventoryRequest as api, roleLabel, type Role, type Member, type Permission } from './inventory-client';
-import { translate, useLanguage } from './i18n';
+import { translate, useLanguage } from './shared/i18n';
 import { kg, money } from './PortalCommon';
-import { ChoiceTiles, EmptyState, ErrorState, LoadingLines, RowCard, Sheet, StatusTag, Step, Steps, Tabs } from './ui';
+import { ChoiceTiles, EmptyState, ErrorState, LoadingLines, RowCard, Sheet, StatusTag, Step, Steps, Tabs } from './shared/ui';
 import './people-ui.css';
 
 interface Person { id: string; name: string; role: Role | null; status: 'active' | 'pending' | 'deactivated'; created_at: number; locked: boolean; needsPin?: boolean }

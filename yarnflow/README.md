@@ -11,24 +11,28 @@ npm install
 npm run dev
 ```
 
-Open the local URL printed by Vite and sign in.
+Open the local URL printed by Vite. **Yarnflow Factory** opens at `/` and **TexPilot Scanner**
+opens at `/scan`. Both use the same name, four-digit PIN and sign-in session. For local PIN sign-in
+and inventory, run `YARNFLOW_SEED_PIN=2468 npm run api:dev` in a second terminal to seed a new local
+SQLite database. Use a local PIN of your choice.
 
 ## What is in it
 
 - **Stock:** materials, batches, receiving, stage transfers, holds, dispatch and reversals with a
   reason. Balances are checked before dispatch or reversal.
-- **Quality:** incoming-fabric QC wizard (a supervisor checks every result), batch inspections.
+- **Quality:** incoming-fabric QC wizard (a supervisor checks every result), batch inspections and optional TexPilot evidence. Scan a batch's barcode from Stock to look it up.
 - **Buying and selling:** price requests to suppliers, purchase orders, sales orders, invoices,
   buyer and supplier portals, shipment tracking.
-- **Scan:** one photo of a garment or fabric, optionally its care label. Shows the garment, fabric,
-  composition (from the label, or the photo model's group when it is confident; otherwise "Can't
-  tell from the photo. Scan the care label."), finish, and the fabric fault check with its heat map.
 - **Team:** roles, permissions, chat, notifications.
 
 Design rules are in [`DESIGN.md`](DESIGN.md) ("Denim": white cards, one deep indigo, status colour
 only with an icon and a word). Product scope is in [`PRODUCT.md`](PRODUCT.md).
 
 ## TexPilot scanner
+
+Photograph a garment or fabric, optionally with its care label, to see the garment, fabric,
+composition, finish and fault check with its heat map. TexPilot asks for a new photo when it
+finds no fabric. Use Yarn count to measure a close-up fabric scan against a scale.
 
 With the scanner running at `http://127.0.0.1:8000`, `npm run dev` forwards scanner requests to it.
 Change the target with `TEXPILOT_API_URL=http://127.0.0.1:PORT`. The published app reaches the

@@ -90,7 +90,8 @@ const server = createServer(async (incoming, outgoing) => {
       outgoing.writeHead(response.status, Object.fromEntries(response.headers)); outgoing.end(Buffer.from(await response.arrayBuffer())); return;
     }
     const dist = resolve(root, 'dist');
-    const target = resolve(dist, '.' + decodeURIComponent(url.pathname));
+    const pathname = /^\/scan\/?$/.test(url.pathname) ? '/scan.html' : url.pathname;
+    const target = resolve(dist, '.' + decodeURIComponent(pathname));
     const file = target.startsWith(dist + '/') && existsSync(target) && extname(target) ? target : resolve(dist, 'index.html');
     if (!existsSync(file)) { outgoing.writeHead(503, { 'Content-Type': 'text/plain' }); outgoing.end('Run npm run build first, or use the Vite dev server on port 5174.'); return; }
     const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };

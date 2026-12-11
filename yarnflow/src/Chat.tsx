@@ -1,8 +1,8 @@
 import { Fragment, useCallback, useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { Camera, ChevronRight, Factory, FileText, Package, Send, Truck, UserRound, ClipboardCheck, X } from 'lucide-react';
-import { errorMessage } from './forms';
+import { errorMessage } from './shared/forms';
 import { portal } from './PortalCommon';
-import { useLanguage } from './i18n';
+import { useLanguage } from './shared/i18n';
 import { type Member, type Role, type WorkspaceState } from './inventory-client';
 import { downloadInvoicePdf, invoiceDocData, type BuyerSource, type InvoiceSource, type SaleLineSource } from './invoice-pdf';
 import './chat.css';

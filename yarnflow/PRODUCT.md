@@ -14,7 +14,7 @@ Secondary: the project team, who install the app as a Home Screen web app on the
 
 ## Product Purpose
 
-Yarnflow is the stock and quality workspace; TexPilot is the fabric scanner inside it. Point a phone at a garment or fabric and get what it is: garment, fabric, what it is made of, the mix, and the finish. That answer feeds goods-in QC for a batch, and the batch's stock moves through receiving, production, approval and dispatch.
+Yarnflow Factory is the stock and quality workspace at `/`. TexPilot is the fabric and yarn-count scanner at `/scan`. Point a phone at a garment or fabric to identify its garment type, structure, composition and finish. A factory inspection can attach TexPilot evidence in place. The batch's stock moves through receiving, production, approval and dispatch.
 
 Success is a demo in which every answer on screen visibly comes from the project's own trained models, label reads or measurements, and the stock it acts on stays correct.
 
@@ -24,11 +24,11 @@ The answers come from the project's trained vision models (scanner-v8 for fabric
 
 ## Operating Context
 
-Role menus include Dashboard, Stock and Scan; supervisors see History and admins see Activity. Help is available to all roles. Settings opens from the top-right gear. Stock is one page (material, then its batches) with filters for Needs QC, In production and To dispatch.
+Factory role menus include Home and Stock. Supervisors see History and admins see Activity. Help is available to all roles. Stock lists materials and batches, with filters for Needs QC, In production and To dispatch. Its batch-label scanner looks up barcodes and QR codes.
 
 Stock workflows: add a material, create a dye lot or batch, receive and move integer-gram quantities between stages, record inspection evidence, get owner QC approval before dispatch, and correct mistakes with reversals that keep the original entry.
 
-Scanning: the Scan page opens on the capture flow, with **Fabric / garment** and **Care label** photo controls. The scanner API runs from `scanner/` with `make api-scanner` (port 8000); the phone reaches it over the network. A published HTTPS app needs an HTTPS scanner URL. **Measure yarn count** opens a separate measurement flow. Barcode/QR lookup and manual inspection work without model inference.
+TexPilot opens on the fabric capture flow, with an optional care-label photo. **Yarn count** opens a measurement flow. Both apps share the same PIN sign-in and session. The scanner API runs from `scanner/` with `make api-scanner` (port 8000). The published Worker connects to an HTTPS scanner endpoint. Barcode lookup and manual inspection work independently of model inference.
 
 ## Capabilities and Constraints
 

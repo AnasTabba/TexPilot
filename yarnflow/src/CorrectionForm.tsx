@@ -1,8 +1,8 @@
 import { useState, type ReactNode } from 'react';
 import { inventoryRequest as api, type Member, type Role } from './inventory-client';
-import { AsyncForm, Field } from './forms';
+import { AsyncForm, Field } from './shared/forms';
 import { InterventionField } from './PortalCommon';
-import { useLanguage } from './i18n';
+import { useLanguage } from './shared/i18n';
 
 interface CorrectionProps {
   member: Member;

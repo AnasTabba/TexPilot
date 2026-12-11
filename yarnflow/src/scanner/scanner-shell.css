@@ -1,0 +1,66 @@
+.texpilot-header {
+  padding-block-start: var(--safe-top);
+  border-block-end: 1px solid var(--line);
+  background: var(--sheet);
+}
+.texpilot-header-inner, .texpilot-main {
+  width: min(100%, 1080px);
+  margin-inline: auto;
+  padding-inline: clamp(12px, 3vw, 28px);
+}
+.texpilot-header-inner, .texpilot-account, .texpilot-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.texpilot-header-inner { min-height: 68px; padding-block: 6px; }
+.texpilot-brand { font-size: 24px; font-weight: 700; }
+.texpilot-account { gap: 6px 12px; }
+.texpilot-account .yf-language button { min-width: 48px; min-height: 48px; }
+.texpilot-main { padding-block: 22px calc(32px + var(--safe-bottom)); }
+.texpilot-heading { margin-block-end: 10px; }
+.texpilot-heading h1, .texpilot-state h1 { font-size: 28px; line-height: 1.4; }
+.texpilot-modes { margin-block-end: 14px; }
+.texpilot .texpilot-modes button { flex-direction: row; padding-inline: 16px; }
+.texpilot .scan-capture-panel, .texpilot .spec-scan { max-width: 720px; }
+.texpilot .spec-scan:has(.spec-result) { max-width: none; }
+.texpilot .spec-scan .ui-action-bar {
+  inset-block-end: var(--safe-bottom);
+}
+.texpilot-state { display: grid; justify-items: start; gap: 12px; width: min(94%, 540px); margin: 10vh auto; }
+.texpilot-progress { display: flex; align-items: center; gap: 8px; }
+.texpilot-progress svg { flex: none; }
+.texpilot-signin { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+.texpilot-signin .yf-signin-rail {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: min(100%, 1080px);
+  margin-inline: auto;
+  padding: calc(12px + var(--safe-top)) clamp(12px, 3vw, 28px) 12px;
+}
+.texpilot-signin .yf-signin-sheet { border-radius: 0; }
+@media (max-width: 640px) {
+  .texpilot-header-inner { min-height: 56px; }
+  .texpilot-header-inner .yf-language { padding: 0; }
+  .texpilot-header-inner .yf-language-globe { display: none; }
+  .texpilot-brand { font-size: 20px; }
+  .texpilot-main { padding-block-start: 12px; }
+  .texpilot-heading h1 { font-size: 24px; }
+  .texpilot-heading .live-text-button { min-height: 48px; }
+  .texpilot-modes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .texpilot .scanner-page .scan-analyze-row { inset-block-end: var(--safe-bottom); }
+}
+@media (max-width: 640px) and (max-height: 620px) {
+  .texpilot .scanner-page .scan-viewfinder { height: 110px; }
+}
+
+@media (min-width: 641px) and (min-height: 821px) {
+  .texpilot .scanner-stage-photo .scan-viewfinder { aspect-ratio: 16 / 9; }
+}
+.texpilot-wake-bar { display: block; height: 3px; margin-top: 6px; border-radius: 2px; background: var(--line, #d8dde3); overflow: hidden; position: relative; }
+.texpilot-wake-bar::after { content: ""; position: absolute; inset-block: 0; inset-inline-start: 0; width: 35%; background: currentColor; opacity: .45; border-radius: 2px; animation: texpilot-wake 1.8s ease-in-out infinite alternate; }
+@keyframes texpilot-wake { to { inset-inline-start: 65%; } }
+@media (prefers-reduced-motion: reduce) { .texpilot-wake-bar::after { animation: none; width: 100%; } }

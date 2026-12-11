@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import type { ScanResult } from "../src/scanner-client";
+import type { ScanResult } from "../src/scanner/scanner-client";
 import { signIn, analyzeAgain } from "./helpers";
 
 // Route fixtures must reach the test rather than the production offline worker.
@@ -21,7 +21,7 @@ test("model responses choose illustrations; abstentions ignore candidates and la
   await page.context().setExtraHTTPHeaders({ "x-yarnflow-test-user": "artwork-" + crypto.randomUUID() });
   // The scanner lives behind the shared PIN sign-in now.
   await signIn(page, "Qasim");
-  await page.goto("/#/scanner");
+  await page.goto("/scan");
   await page.locator("input[type=file]").first().setInputFiles("src/assets/fabrics/denim.webp");
   const analyze = page.getByRole("button", { name: "Analyze material", exact: true });
   await expect(analyze).toBeEnabled();

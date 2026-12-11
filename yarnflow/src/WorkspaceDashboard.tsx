@@ -1,6 +1,6 @@
 import { CheckCircle2, ClipboardList, TriangleAlert } from 'lucide-react';
 import { qualityName, type Quality } from './inventory-client';
-import { useLanguage } from './i18n';
+import { useLanguage } from './shared/i18n';
 import './WorkspaceDashboard.css';
 
 export function QualityBadge({ value }: { value: Quality }) {

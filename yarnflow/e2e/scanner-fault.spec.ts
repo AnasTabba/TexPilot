@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import type { ScanResult } from "../src/scanner-client";
+import type { ScanResult } from "../src/scanner/scanner-client";
 import { signIn, analyzeAgain } from "./helpers";
 
 // Route fixtures must reach the test rather than the production offline worker.
@@ -23,7 +23,7 @@ test("the fault check shows fault, no fault, not run and nothing at all, without
   await page.route("**/api/v1/scan", route => route.fulfill({ json: result }));
   await page.context().setExtraHTTPHeaders({ "x-yarnflow-test-user": "fault-" + crypto.randomUUID() });
   await signIn(page, "Qasim");
-  await page.goto("/#/scanner");
+  await page.goto("/scan");
   await page.locator("input[type=file]").first().setInputFiles("src/assets/fabrics/denim.webp");
   const analyze = page.getByRole("button", { name: "Analyze material", exact: true });
   const block = page.locator(".scan-fault");

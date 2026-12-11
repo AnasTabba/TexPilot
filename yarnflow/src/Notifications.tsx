@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { CheckCheck, CheckCircle2, ClipboardList, Info, ScanLine, Truck, ClipboardCheck, Boxes, FileText, ShoppingCart, Package, Bell, UserPlus, ListChecks, ArrowRight } from 'lucide-react';
-import { RowCard, StatusTag, ActionBar, EmptyState, Section, Banner, JobTile } from './ui';
+import { CheckCheck, CheckCircle2, ClipboardList, Info, Truck, ClipboardCheck, Boxes, FileText, ShoppingCart, Package, Bell, UserPlus, ListChecks, ArrowRight } from 'lucide-react';
+import { RowCard, StatusTag, ActionBar, EmptyState, Section, Banner, JobTile } from './shared/ui';
 import { portal } from './PortalCommon';
 import { when } from './WorkspaceDashboard';
-import { useLanguage } from './i18n';
+import { useLanguage } from './shared/i18n';
 import { eventTitle, INSTALLED_MODULES, objectRoute } from './roles';
 import { NO_ROUTE, needsAction } from './routes.ts';
 import { inventoryRequest, type Member, type StockMovement, type WorkspaceState } from './inventory-client';
@@ -97,12 +97,12 @@ export function Notifications({ member, inbox, reload }: { member: Member; inbox
 }
 
 const JOBS = {
-  admin: [['Scan', 'اسکین', 'scanner', ScanLine], ['Approvals', 'منظوریاں', 'approvals', ClipboardCheck], ['Stock', 'اسٹاک', 'inventory', Boxes], ['Reports', 'رپورٹس', 'reports', FileText]],
-  supervisor: [['Scan', 'اسکین', 'scanner', ScanLine], ['Review', 'جائزہ', 'reviews', ClipboardCheck], ['Incoming QC', 'آمد کی کوالٹی جانچ', 'incoming-qc', ClipboardList], ['Stock', 'اسٹاک', 'inventory', Boxes]],
-  quality_inspector: [['Scan', 'اسکین', 'scanner', ScanLine], ['Inspections', 'معائنے', 'lots', ClipboardCheck], ['Incoming QC', 'آمد کی کوالٹی جانچ', 'incoming-qc', ClipboardList], ['Stock', 'اسٹاک', 'inventory', Boxes]],
-  purchase_manager: [['Scan', 'اسکین', 'scanner', ScanLine], ['Procurement', 'خریداری', 'procurement', ShoppingCart], ['Incoming QC', 'آمد کی کوالٹی جانچ', 'incoming-qc', ClipboardList]],
-  sales_manager: [['Scan', 'اسکین', 'scanner', ScanLine], ['Sales portal', 'سیلز پورٹل', 'buyers', Package], ['Buyer requests', 'خریدار کی درخواستیں', 'buyer-rfqs', FileText], ['Invoices', 'انوائسز', 'invoices', FileText]],
-  dispatch: [['Scan', 'اسکین', 'scanner', ScanLine], ['Incoming QC', 'آمد کی کوالٹی جانچ', 'incoming-qc', ClipboardList], ['Dispatches', 'ڈسپیچز', 'dispatches', Truck], ['New dispatch', 'نئی ڈسپیچ', 'new-dispatch', Truck]],
+  admin: [['Approvals', 'منظوریاں', 'approvals', ClipboardCheck], ['Stock', 'اسٹاک', 'inventory', Boxes], ['Reports', 'رپورٹس', 'reports', FileText]],
+  supervisor: [['Review', 'جائزہ', 'reviews', ClipboardCheck], ['Incoming QC', 'آمد کی کوالٹی جانچ', 'incoming-qc', ClipboardList], ['Stock', 'اسٹاک', 'inventory', Boxes]],
+  quality_inspector: [['Inspections', 'معائنے', 'lots', ClipboardCheck], ['Incoming QC', 'آمد کی کوالٹی جانچ', 'incoming-qc', ClipboardList], ['Stock', 'اسٹاک', 'inventory', Boxes]],
+  purchase_manager: [['Procurement', 'خریداری', 'procurement', ShoppingCart], ['Incoming QC', 'آمد کی کوالٹی جانچ', 'incoming-qc', ClipboardList]],
+  sales_manager: [['Sales portal', 'سیلز پورٹل', 'buyers', Package], ['Buyer requests', 'خریدار کی درخواستیں', 'buyer-rfqs', FileText], ['Invoices', 'انوائسز', 'invoices', FileText]],
+  dispatch: [['Incoming QC', 'آمد کی کوالٹی جانچ', 'incoming-qc', ClipboardList], ['Dispatches', 'ڈسپیچز', 'dispatches', Truck], ['New dispatch', 'نئی ڈسپیچ', 'new-dispatch', Truck]],
 } as const;
 
 /** Admins only: how many approval requests are pending, from the same list the Approvals screen reads. */

@@ -2,8 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { FileText } from 'lucide-react';
 import { factoryDay, salesRequest, type SalesOverview } from './sales-client';
 import { RangeSelect, buckets, bucketIndex, useRange, type Bucket, type Range } from './RangeSelect';
-import { useLanguage } from './i18n';
-import { ErrorState, LoadingLines, RowCard, Section, Stat } from './ui';
+import { useLanguage } from './shared/i18n';
+import { ErrorState, LoadingLines, RowCard, Section, Stat } from './shared/ui';
 import './sales-widget.css';
 
 const VB_W = 700;

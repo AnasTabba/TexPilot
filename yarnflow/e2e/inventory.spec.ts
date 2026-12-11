@@ -61,8 +61,8 @@ test.describe('Shared inventory', () => {
     await signIn(phone, 'Nadia', '1357');
     await phone.goto('/#/inventory');
     await expect(phone.getByRole('button', { name: /Batch LOT-1024/ })).toBeVisible();
-    await phone.goto('/#/scanner');
-    await phone.getByRole('button', { name: 'Stock label', exact: true }).click();
+    await phone.goto('/#/inventory');
+    await phone.getByRole('button', { name: 'Scan batch label', exact: true }).click();
     const { lot } = await seededLot(phone, 'LOT-1024');
     await phone.getByLabel('Or type the code', { exact: true }).fill('YF:' + lot.id);
     await phone.getByRole('button', { name: 'Find batch', exact: true }).click();
@@ -75,8 +75,8 @@ test.describe('Shared inventory', () => {
   test('a real generated QR photo is decoded and looks up its stock record', async ({ page }) => {
     await signIn(page);
     const { lot } = await seededLot(page, 'LOT-1022');
-    await page.goto('/#/scanner');
-    await page.getByRole('button', { name: 'Stock label', exact: true }).click();
+    await page.goto('/#/inventory');
+    await page.getByRole('button', { name: 'Scan batch label', exact: true }).click();
     const image = await QRCode.toBuffer('YF:' + lot.id, { width: 480, margin: 4 });
     await page.getByLabel('Read barcode photo', { exact: true }).setInputFiles({ name: 'batch.png', mimeType: 'image/png', buffer: image });
     await expect(page.locator('.live-topbar-title')).toContainText('Batch details');
@@ -161,7 +161,7 @@ test.describe('Shared inventory', () => {
   test('phone screens have no critical accessibility issues or horizontal overflow', async ({ page }, testInfo) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await signIn(page);
-    for (const route of ['dashboard', 'inventory', 'scanner', 'activity', 'notifications', 'profile']) {
+    for (const route of ['dashboard', 'inventory', 'activity', 'notifications', 'profile']) {
       await page.goto('/#/' + route);
       await expect(page.getByRole('main')).toBeVisible();
       const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();

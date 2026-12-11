@@ -110,7 +110,7 @@ test.describe("desktop", () => {
     await page.goto("/#/dashboard");
     await title(page, "Home");
     const nav = page.getByRole("navigation", { name: "Main navigation" });
-    for (const [label, h1] of [["Stock", "Stock"], ["Scan", "Scan"], ["Activity", "Activity"], ["Team", "Team"], ["Help", "Help"], ["Home", "Home"]]) {
+    for (const [label, h1] of [["Stock", "Stock"], ["Activity", "Activity"], ["Team", "Team"], ["Help", "Help"], ["Home", "Home"]]) {
       await nav.getByRole("button", { name: label, exact: true }).click();
       await (h1 === "Stock" ? topTitle : title)(page, h1);
       await expect(nav.getByRole("button", { name: label, exact: true })).toHaveAttribute("aria-current", "page");
@@ -237,9 +237,9 @@ test.describe("desktop", () => {
     }
   });
 
-  test("scan: tabs, connection, upload, analyse, details, download, measure, save to a batch, stock label", async ({ page }) => {
+  test("scan: tabs, connection, upload, analyse, details, download, measure, and stock label lookup", async ({ page }) => {
     await mockScanner(page);
-    await page.goto("/#/scanner");
+    await page.goto("/scan");
     await expect(page.getByText("Scanner connected")).toBeVisible();
     await page.getByRole("button", { name: "Model connection" }).click();
     await expect(page.locator(".scan-connect")).toBeVisible();
@@ -274,19 +274,12 @@ test.describe("desktop", () => {
     await page.locator(".spec-form input[type=file]").first().setInputFiles(photo);
     await expect(page.getByRole("button", { name: "Next", exact: true })).toBeEnabled();
 
-    await page.getByRole("button", { name: "Stock label" }).click();
+    await page.goto("/#/inventory");
+    await page.getByRole("button", { name: "Scan batch label" }).click();
     await page.getByLabel("Or type the code", { exact: true }).fill("LOT-1024");
     await page.getByRole("button", { name: "Find batch" }).click();
     await topTitle(page, "Batch details");
 
-    await page.goto("/#/scanner");
-    await page.getByRole("button", { name: "Fabric", exact: true }).click();
-    await page.getByRole("button", { name: "Save to a batch" }).click();
-    await expect(page.getByRole("heading", { name: "Attach TexPilot evidence" })).toBeVisible();
-    await page.getByLabel("Notes", { exact: true }).fill("Scan matches the order");
-    await reviewAndSave(page, "Save inspection");
-    // Audit U13: movements are now a timeline too (.yf-batch-timeline); the evidence lands in the inspection notes timeline.
-    await expect(page.locator(".yf-timeline:not(.yf-batch-timeline)")).toContainText("TexPilot evidence");
   });
 });
 
@@ -300,8 +293,7 @@ test.describe("phone", () => {
       await bar.getByRole("button", { name: label, exact: true }).click();
       await title(page, h1);
     }
-    await bar.getByRole("button", { name: "Scan", exact: true }).click();
-    await title(page, "Scan");
+    await expect(bar.getByRole("button", { name: "Scan", exact: true })).toHaveCount(0);
     // Chat and Team are not on the bottom bar for an admin; they live in the More sheet.
     await bar.getByRole("button", { name: "More", exact: true }).click();
     const sheet = page.getByRole("dialog", { name: "More", exact: true });

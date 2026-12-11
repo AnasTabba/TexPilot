@@ -1,4 +1,4 @@
-import { Bell, Boxes, ChartNoAxesCombined, MessageCircle, CircleHelp, ClipboardCheck, ClipboardList, CircleUserRound, FileText, House, History, ListChecks, PackagePlus, ScanSearch, Settings, ShieldCheck, Truck, UsersRound, type LucideIcon } from 'lucide-react';
+import { Bell, Boxes, ChartNoAxesCombined, MessageCircle, CircleHelp, ClipboardCheck, ClipboardList, CircleUserRound, FileText, House, History, ListChecks, PackagePlus, Settings, ShieldCheck, Truck, UsersRound, type LucideIcon } from 'lucide-react';
 import type { Role } from './inventory-client';
 import { objectRoute as route } from './routes.ts';
 export { eventTitle, parseHash } from './routes.ts';
@@ -6,7 +6,6 @@ export { eventTitle, parseHash } from './routes.ts';
 export interface Section { id: string; en: string; ur: string; icon: LucideIcon; tabs?: { id: string; en: string; ur: string }[] }
 
 const dashboard: Section = { id: 'dashboard', en: 'Home', ur: 'گھر', icon: House };
-const scan: Section = { id: 'scanner', en: 'Scan', ur: 'اسکین', icon: ScanSearch };
 const stock: Section = { id: 'inventory', en: 'Stock', ur: 'اسٹاک', icon: Boxes };
 const history: Section = { id: 'activity', en: 'History', ur: 'ہسٹری', icon: History };
 const procurement: Section = { id: 'procurement', en: 'Procurement', ur: 'خریداری', icon: PackagePlus };
@@ -31,12 +30,12 @@ const requests: Section = { id: 'requests', en: 'Requests', ur: 'درخواست�
 const report: Section = { id: 'report', en: 'Report', ur: 'رپورٹ', icon: FileText };
 
 export const NAV: Record<Role, Section[]> = {
-  admin: [dashboard, scan, approvals, claims, stock, procurement, incomingQC, buyers, adminActivity, reports, analytics, team],
-  purchase_manager: [dashboard, scan, procurement, incomingQC],
-  sales_manager: [dashboard, scan, incomingQC, buyers, buyerRfqs, invoices, dispatchRequests, analytics],
-  dispatch: [dashboard, scan, incomingQC, dispatches, newDispatch],
-  quality_inspector: [dashboard, scan, lots, incomingQC, stock],
-  supervisor: [dashboard, scan, reviews, incomingQC, stock, requests, report, history],
+  admin: [dashboard, approvals, claims, stock, procurement, incomingQC, buyers, adminActivity, reports, analytics, team],
+  purchase_manager: [dashboard, procurement, incomingQC],
+  sales_manager: [dashboard, incomingQC, buyers, buyerRfqs, invoices, dispatchRequests, analytics],
+  dispatch: [dashboard, incomingQC, dispatches, newDispatch],
+  quality_inspector: [dashboard, lots, incomingQC, stock],
+  supervisor: [dashboard, reviews, incomingQC, stock, requests, report, history],
 };
 export const COMMON: Section[] = [
   { id: 'notifications', en: 'Notifications', ur: 'اطلاعات', icon: Bell },

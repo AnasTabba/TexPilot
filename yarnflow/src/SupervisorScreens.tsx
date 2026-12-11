@@ -3,13 +3,13 @@ import { CheckCheck, RefreshCw, TriangleAlert, CircleCheck, CircleX, Package, Me
 import './erp.css';
 import './supervisor-screens.css';
 import './approvals-ui.css';
-import { Field, errorMessage } from './forms';
+import { Field, errorMessage } from './shared/forms';
 import { InterventionField, StatusTag, portal } from './PortalCommon';
 import { stageName, weight, type Member, type WorkspaceState } from './inventory-client';
 import { quantity } from './erp-client';
-import { useLanguage } from './i18n';
+import { useLanguage } from './shared/i18n';
 import { ReverseControl } from './ToProduction';
-import { ChoiceTiles, EmptyState, ErrorState, LoadingLines, RowCard, Section, Step, Steps, Tabs } from './ui';
+import { ChoiceTiles, EmptyState, ErrorState, LoadingLines, RowCard, Section, Step, Steps, Tabs } from './shared/ui';
 
 export const SUPERVISOR_SECTIONS = ['requests', 'report'] as const;
 export type SupervisorSection = (typeof SUPERVISOR_SECTIONS)[number];

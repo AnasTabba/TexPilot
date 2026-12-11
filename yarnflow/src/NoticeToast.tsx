@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { Bell, X } from 'lucide-react';
-import { useLanguage } from './i18n';
+import { useLanguage } from './shared/i18n';
 import { eventTitle } from './roles';
 import type { Notice } from './Notifications';
 import { when } from './WorkspaceDashboard';

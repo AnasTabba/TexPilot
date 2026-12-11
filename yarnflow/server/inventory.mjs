@@ -244,6 +244,11 @@ async function currentMember(db, request) {
 const pinOf = value => { if (!validPin(value)) fail(422, 'The PIN must be exactly 4 digits.'); return value; };
 /** Sign in, sign out, and the names shown on the sign-in screen. */
 async function authRoute(request, db, path) {
+  if (path === '/api/auth/session' && request.method === 'GET') {
+    const member = await currentMember(db, request);
+    if (!member) fail(401, 'Sign in with your name and PIN.');
+    return json({ name: member.name, role: member.role });
+  }
   if (path === '/api/auth/people' && request.method === 'GET') {
     const [workspace, people] = await Promise.all([first(db, 'SELECT name FROM workspaces ORDER BY created_at LIMIT 1'), rows(db, "SELECT name,portal_role AS role FROM users WHERE status='active' AND deactivated_at IS NULL AND portal_role IS NOT NULL ORDER BY name COLLATE NOCASE")]);
     return json({ workspace: workspace?.name ?? 'Yarnflow', people });

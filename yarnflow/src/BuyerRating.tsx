@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { Star } from 'lucide-react';
 import { inventoryRequest as api, type Member } from './inventory-client';
-import { AsyncForm, Field } from './forms';
+import { AsyncForm, Field } from './shared/forms';
 import { InterventionField, useResource } from './PortalCommon';
-import { useLanguage } from './i18n';
+import { useLanguage } from './shared/i18n';
 import { StarMeter } from './Procurement';
 import { factoryTime } from './erp-client';
 import './erp.css';

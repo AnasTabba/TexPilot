@@ -13,7 +13,7 @@ import {
   topGuess,
   type ScanResult,
   type SpecResult,
-} from "../src/scanner-client.ts";
+} from "../src/scanner/scanner-client.ts";
 const fixture: ScanResult = {
   scan_id: "test-real-api-shape",
   verdict: "PASS",

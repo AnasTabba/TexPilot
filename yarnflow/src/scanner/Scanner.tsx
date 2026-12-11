@@ -1,4 +1,4 @@
-import { copy } from "./ui-copy";
+import { copy } from "../shared/ui-copy";
 import { useEffect, useRef, useState } from "react";
 import {
   Camera,
@@ -37,7 +37,8 @@ import {
 } from "./scanner-client";
 import { faultHeadline } from "./scan-fault-text";
 import ScannerArtwork from "./ScannerArtwork";
-import { ActionBar, Steps, Step, StatusTag, Confidence } from "./ui";
+import { ActionBar, Steps, Step, StatusTag, Confidence } from "../shared/ui";
+import { ScanProgress, useSlowScanner } from "./scan-status";
 import "./scan.css";
 type T = (en: string, ur?: string) => string;
 type Photo = {
@@ -46,13 +47,9 @@ type Photo = {
 };
 export default function Scanner({
   t,
-  onInventory,
-  onResult,
   onMeasure,
 }: {
   t: T;
-  onInventory: () => void;
-  onResult?: (result: ScanResult | null) => void;
   /** Opens the Yarn spec scan (printed card + weight), which measures the exact count. */
   onMeasure?: () => void;
 }) {
@@ -61,10 +58,10 @@ export default function Scanner({
       return (
         localStorage.getItem("yf-scanner-endpoint") ||
         import.meta.env.VITE_SCANNER_API_URL ||
-        ""
+        location.origin
       );
     } catch {
-      return import.meta.env.VITE_SCANNER_API_URL || "";
+      return import.meta.env.VITE_SCANNER_API_URL || location.origin;
     }
   });
   const [draftUrl, setDraftUrl] = useState(endpoint);
@@ -80,10 +77,11 @@ export default function Scanner({
   const [openingCamera, setOpeningCamera] = useState(false);
   const [cameraError, setCameraError] = useState("");
   const [previewPaused, setPreviewPaused] = useState(false);
-  const [elapsed, setElapsed] = useState(0);
   const [error, setError] = useState("");
   const [connectionError, setConnectionError] = useState("");
   const [scanning, setScanning] = useState(false);
+  const slowConnection = useSlowScanner(connecting);
+  const slowScan = useSlowScanner(scanning);
   const [result, setResult] = useState<ScanResult | null>(null);
   const video = useRef<HTMLVideoElement>(null);
   const stream = useRef<MediaStream | null>(null);
@@ -154,23 +152,15 @@ export default function Scanner({
         });
     }
   }, [camera, previewBlocked]);
-  // Ticks while a scan runs, so a slow scan can show how long it has taken.
   useEffect(() => {
-    if (!scanning) return;
-    const started = Date.now();
-    const timer = setInterval(() => setElapsed(Math.floor((Date.now() - started) / 1000)), 1000);
-    return () => clearInterval(timer);
-  }, [scanning]);
-  useEffect(() => {
-    if (endpoint) void checkConnection(endpoint, false);
-    // Nothing saved: quietly try this page's own server (the dev proxy serves the model).
-    else void checkConnection(location.origin, true, "");
+    void checkConnection(endpoint, false);
     return () => connectionRequest.current?.abort();
-  }, [endpoint]);
+    // Connection settings submit their own probe. Only the initial probe belongs here.
+  }, []);
   async function checkConnection(
     value: string,
     save: boolean,
-    fallbackError?: string, // "" = stay quiet on failure
+    fallbackError?: string,
   ) {
     connectionRequest.current?.abort();
     const controller = new AbortController();
@@ -184,7 +174,7 @@ export default function Scanner({
       const data = await connectModel(clean, controller.signal);
       if (!mounted.current || controller.signal.aborted) return;
       if (save) {
-        localStorage.setItem("yf-scanner-endpoint", clean);
+        try { localStorage.setItem("yf-scanner-endpoint", clean); } catch { /* Use the endpoint for this visit. */ }
         setEndpoint(clean);
         setDraftUrl(clean);
       }
@@ -198,7 +188,7 @@ export default function Scanner({
         void checkConnection(location.origin, true, msg(e));
         return;
       }
-      if (fallbackError !== "") setConnectionError(fallbackError ?? msg(e));
+      setConnectionError(fallbackError ?? msg(e));
     } finally {
       if (mounted.current && connectionRequest.current === controller)
         setConnecting(false);
@@ -312,7 +302,6 @@ export default function Scanner({
     setSlot("surface");
     setError("");
     setResult(null);
-    setElapsed(0);
     setScanning(true);
     const controller = new AbortController();
     scanRequest.current = controller;
@@ -326,7 +315,6 @@ export default function Scanner({
       );
       if (mounted.current && !controller.signal.aborted) {
         setResult(response);
-        onResult?.(noFabricFound(response) ? null : response);
         setInfo({
           ready: true,
           model_version: response.model_version,
@@ -364,6 +352,18 @@ export default function Scanner({
       blend: t(copy.blend, copy.urdu422),
       knit: t(copy.knit, copy.urdu423),
       woven: t(copy.woven, copy.urdu424),
+      denim: t("denim", "ڈینم"),
+      twill: t("twill", "ٹوئل"),
+      poplin: t("poplin", "پاپلن"),
+      jersey: t("jersey", "جرسی"),
+      velvet: t("velvet", "مخمل"),
+      corduroy: t("corduroy", "کارڈورائے"),
+      fleece: t("fleece", "فلیس"),
+      pants: t("pants", "پتلون"),
+      dress: t("dress", "لباس"),
+      kurta: t("kurta", "کرتا"),
+      brushed: t("brushed", "برش شدہ"),
+      elastane: t("elastane", "الاسٹین"),
       cotton: t(copy.cotton, copy.urdu425),
       polyester: t(copy.polyester, copy.urdu426),
       plain: t(copy.plain, copy.urdu427),
@@ -410,13 +410,11 @@ export default function Scanner({
   // The one thing still missing before Analyze can run (photo first, then model, then internet).
   const analyzeHint = !surface
     ? t("Take or upload a photo first.", "پہلے تصویر لیں یا اپ لوڈ کریں۔")
-    : connecting
-      ? t("Wait for the model to connect.", "ماڈل منسلک ہونے کا انتظار کریں۔")
-      : !info
-        ? t("Connect the model first.", "پہلے ماڈل منسلک کریں۔")
-        : !online
-          ? t("Connect to the internet to analyze.", "تجزیے کے لیے انٹرنیٹ سے جڑیں۔")
-          : null;
+    : !online
+      ? t("Connect to the internet to analyze.", "تجزیے کے لیے انٹرنیٹ سے جڑیں۔")
+      : connecting || !info
+        ? t("Analysis is available when the scanner connects.", "اسکینر منسلک ہونے پر تجزیہ دستیاب ہوگا۔")
+        : null;
   const noFabric = result && noFabricFound(result);
   // Known flag codes get a translated sentence; unknown codes keep the server's text.
   const flagText = (code: string, message: string) => {
@@ -431,12 +429,12 @@ export default function Scanner({
     <div className={`scanner-page scanner-stage-${scanning ? "analysing" : result ? "result" : "photo"}`}>
       <div className="scan-topline">
         <span className={`scan-model-badge ${info ? "is-on" : ""}`}>
-          {!info && <WifiOff size={20} aria-hidden="true" />}
+          {!info && !connecting && <WifiOff size={20} aria-hidden="true" />}
           {connecting
-            ? t(copy.checkingModel, copy.urdu434)
+            ? <ScanProgress slow={slowConnection} opening />
             : info
               ? <StatusTag tone="ok" label={t("Scanner connected", "اسکینر منسلک ہے")} />
-              : t("Scanner not connected", "اسکینر منسلک نہیں")}
+              : t("Scanner offline", "اسکینر آف لائن ہے")}
         </span>
         <button
           className="live-icon-button"
@@ -515,12 +513,12 @@ export default function Scanner({
           {msg(new ScanError("offline"))}
         </div>
       )}
-      {!configOpen && connectionError && (
+      {online && !configOpen && connectionError && (
         <div className="error-banner" role="alert">
           <AlertTriangle size={18} />
           {connectionError}
-          <button className="text-button" onClick={() => setConfigOpen(true)}>
-            {t(copy.checkConnection, copy.urdu443)}
+          <button className="text-button" onClick={() => void checkConnection(endpoint, false)}>
+            {t("Retry connection", "رابطے کی دوبارہ کوشش کریں")}
           </button>
         </div>
       )}
@@ -639,14 +637,7 @@ export default function Scanner({
                     copy.urdu462,
                   )}
                 </span>
-                {elapsed >= 10 && (
-                  <span aria-hidden="true">
-                    {t(
-                      `Still working after ${elapsed} s. This can take up to two minutes.`,
-                      `ابھی کام جاری ہے (${elapsed} سیکنڈ)۔ اس میں دو منٹ تک لگ سکتے ہیں۔`,
-                    )}
-                  </span>
-                )}
+                {slowScan && <span>{t("Analysis is still running. Keep this page open.", "تجزیہ ابھی جاری ہے۔ یہ صفحہ کھلا رکھیں۔")}</span>}
               </div>
             )}
           </div>
@@ -867,12 +858,6 @@ export default function Scanner({
               </>;
               return (
               <>
-                <div className="scan-result-photo">
-                  {surface && <img src={surface.url} alt={t("Scanned fabric photo", "اسکین کیے گئے کپڑے کی تصویر")} />}
-                  <button className="text-button" type="button" onClick={() => { setResult(null); setSlot("surface"); setError(""); }}>
-                    <RefreshCw size={17} aria-hidden="true" />{t("New scan", "نیا اسکین")}
-                  </button>
-                </div>
                 <ul className="scan-rows">
                   <li className="scan-garment-hero">
                     <ScannerArtwork kind="garment" label={garment?.[0]} />
@@ -943,6 +928,9 @@ export default function Scanner({
                   </div>
                 </div>
                 <div className="scan-actions">
+                  <button className="button primary" type="button" onClick={() => { setResult(null); setSlot("surface"); setError(""); }}>
+                    <RefreshCw size={18} aria-hidden="true" />{t("New scan", "نیا اسکین")}
+                  </button>
                   {onMeasure && (
                     <button className="button" onClick={onMeasure}>
                       <Ruler size={20} aria-hidden="true" />

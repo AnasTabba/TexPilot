@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Camera, ClipboardCheck, Pencil, Plus, RefreshCw, RotateCcw, Send, Trash2 } from 'lucide-react';
-import { AsyncForm, Field, errorMessage } from './forms';
+import { AsyncForm, Field, errorMessage } from './shared/forms';
 import { inventoryRequest as api } from './inventory-client';
-import { useLanguage } from './i18n';
+import { useLanguage } from './shared/i18n';
 import { factoryTime, fixedInput, quantity } from './erp-client';
 
 type Severity = 'minor' | 'major' | 'critical';

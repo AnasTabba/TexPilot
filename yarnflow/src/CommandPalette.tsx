@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { Search } from 'lucide-react';
-import { useLanguage } from './i18n';
+import { useLanguage } from './shared/i18n';
 
 /** `text` is what typing matches; the job group is shown beside a page but is not searched, so "stock" finds the Stock page, not every page in it. */
 export interface PaletteItem { id: string; label: string; detail: string; text: string; icon: LucideIcon; run: () => void }

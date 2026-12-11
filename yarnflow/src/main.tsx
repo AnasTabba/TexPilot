@@ -7,7 +7,7 @@ import LiveApp from "./LiveApp";
 import SupplierPortal from './SupplierPortal';
 import BuyerPortal from './BuyerPortal';
 import { useEffect, useState } from 'react';
-import { LanguageProvider } from "./i18n";
+import { LanguageProvider } from "./shared/i18n";
 import "./yarnflow.css";
 import { applyStoredTheme } from "./AppSettings";
 applyStoredTheme();

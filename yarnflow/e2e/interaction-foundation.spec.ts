@@ -98,8 +98,10 @@ async function expectPagesFit(page: Page, language: Language) {
   await page.locator('.yf-stock-row button').first().click();
   await expect(page.locator('[data-page="batch"]')).toBeVisible();
   await expectNoHorizontalOverflow(page, `${prefix} batch detail`);
-  await openPage(page, '#/scanner', language === 'ur' ? 'اسکین' : 'Scan');
+  await page.goto('/scan');
+  await expect(page.locator('.scanner-page')).toBeVisible();
   await expectNoHorizontalOverflow(page, `${prefix} Scan`);
+  await page.goto('/');
   await openPage(page, '#/admin-activity', language === 'ur' ? 'سرگرمیاں' : 'Activity');
   await expectNoHorizontalOverflow(page, `${prefix} History`);
   await openPage(page, '#/team', language === 'ur' ? 'ٹیم' : 'Team');
@@ -177,7 +179,8 @@ test('measured controls reach 44 × 44 at 390 px, including the save notice', as
   await openPage(page, '#/notifications', 'Notifications');
   await expectScreenTargets(page, 'Notifications');
 
-  await openPage(page, '#/scanner', 'Scan');
+  await page.goto('/scan');
+  await expect(page.locator('.scanner-page')).toBeVisible();
   await expectScreenTargets(page, 'Scan');
 });
 

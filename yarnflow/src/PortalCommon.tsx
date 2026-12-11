@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { CheckCircle2, Clock, TriangleAlert } from 'lucide-react';
-import { Field, errorMessage } from './forms';
-import { useLanguage } from './i18n';
+import { Field, errorMessage } from './shared/forms';
+import { useLanguage } from './shared/i18n';
 import { inventoryRequest, type Member, type Role } from './inventory-client';
-import { Section, StatusTag as KitStatusTag, Tabs } from './ui';
+import { Section, StatusTag as KitStatusTag, Tabs } from './shared/ui';
 
 /** One call to an /api/erp route: GET without data, POST with it. */
 export const portal = <T,>(path: string, data?: unknown) => inventoryRequest<T>('/erp' + path, data);

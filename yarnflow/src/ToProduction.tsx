@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { CheckCheck, CheckCircle2, Factory, LoaderCircle, TriangleAlert } from 'lucide-react';
-import { Field, FormProblems, ProblemList, errorMessage } from './forms';
-import { ActionBar, KeyFacts, NumberWithUnit } from './ui';
-import { useLanguage } from './i18n';
+import { Field, FormProblems, ProblemList, errorMessage } from './shared/forms';
+import { ActionBar, KeyFacts, NumberWithUnit } from './shared/ui';
+import { useLanguage } from './shared/i18n';
 import { ReasonField, portal } from './PortalCommon';
 import { gramsFromKg } from './inventory-client';
 import { productionProblems, textProblem } from './stock-validation';

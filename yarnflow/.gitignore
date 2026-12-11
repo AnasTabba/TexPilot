@@ -9,5 +9,6 @@ playwright-report/
 .local/
 server/assets.generated.mjs
 .wrangler/
+.orca/screenshots/
 
 ios/.build/

@@ -1,11 +1,11 @@
 /**
- * Phone and tablet bottom bar (audit U7): Home, one slot, Scan in the centre, one slot, More.
+ * Phone and tablet bottom bar (audit U7): Home, two role-specific tabs, More.
  * The two slots follow the person's daily job, and only ever name sections the person can already
  * open (their sidebar sections). Permissions are unchanged; anything not on the bar is in More.
  */
 import type { Role } from './inventory-client';
 
-/** Preferred [before Scan, after Scan] section ids per role; Stock and the role queue are the fallbacks. */
+/** Preferred [second tab, third tab] section ids per role; Stock and the role queue are the fallbacks. */
 const PREFERRED: Record<Role, [string, string]> = {
   admin: ['inventory', 'approvals'],
   // The inspector starts at the arrivals waiting for QC, then their own inspection queue.
@@ -17,7 +17,7 @@ const PREFERRED: Record<Role, [string, string]> = {
   dispatch: ['inventory', 'dispatches'],
 };
 
-/** The ids on the bar, in order, without Scan and More. Every id is one of `available`. */
+/** The ids on the bar, in order, without More. Every id is one of `available`. */
 export function phoneBarIds(role: Role, available: readonly string[]): string[] {
   const has = (id: string) => available.includes(id);
   const picked = ['dashboard'].filter(has);
