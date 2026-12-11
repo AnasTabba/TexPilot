@@ -168,7 +168,9 @@ def test_owlv2_fabric_fallback(garment, fabric, monkeypatch):
     ocr = Mock()
 
     label_image = None if garment or fabric else _jpeg()
-    result = run_scan(scanner, _jpeg(), label_image=label_image, ocr=ocr)
+    # A typed label that parses cleanly: it must never reach a no-fabric answer.
+    label_text = None if garment or fabric else "60% COTTON 40% POLYESTER"
+    result = run_scan(scanner, _jpeg(), label_text=label_text, label_image=label_image, ocr=ocr)
 
     assert margin.call_count == (0 if garment else 1)
     assert (result.garment is not None) == garment
@@ -190,4 +192,6 @@ def test_owlv2_fabric_fallback(garment, fabric, monkeypatch):
         assert result.stated_composition.fibers == result.yarn_advice == []
         heads.predict.assert_not_called()
         fault.detect.assert_not_called()
-        assert ocr.mock_calls == []
+        # The label reader runs beside the vision models, so it may have run; nothing from it may leak.
+        assert result.stated_composition.source is None
+        assert "label_reader" not in result.timings_ms
