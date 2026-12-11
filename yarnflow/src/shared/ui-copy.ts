@@ -1257,7 +1257,6 @@ export const copy = {
   urdu431: "شواہد ناکافی ہیں",
   urdu432: "%",
   urdu433: "—",
-  checkingModel: "Checking model…",
   urdu434: "ماڈل چیک ہو رہا ہے…",
   texpilotModelConnected: "TexPilot model connected",
   urdu435: "TexPilot ماڈل منسلک",

@@ -86,7 +86,7 @@ test('a cold scanner shows a waiting state, then becomes ready', async ({ page }
   });
   try {
     await page.goto('/scan');
-    await expect(page.getByRole('status').filter({ hasText: 'Starting the scanner, this can take up to a minute.' })).toBeVisible({ timeout: 8000 });
+    await expect(page.getByRole('status').filter({ hasText: 'Waking the scanner, this can take up to a minute' })).toBeVisible();
     await expect(page.getByRole('alert')).toHaveCount(0);
   } finally {
     ready();
