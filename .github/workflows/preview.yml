@@ -1,0 +1,50 @@
+name: Preview (fyp branch)
+# Every push to claude/fyp-upgrades uploads a new version of the yarnflow Worker under the
+# preview alias "fyp", at https://fyp-yarnflow.yarnflow-workspace.workers.dev
+# The live site keeps serving its current version: `versions upload` never moves production
+# traffic. The preview shares the live D1 database, so the same names and PINs sign in.
+# Needs two repository secrets: CLOUDFLARE_API_TOKEN (template "Edit Cloudflare Workers")
+# and CLOUDFLARE_ACCOUNT_ID. Without them the job stops at the check below and nothing else runs.
+on:
+  push:
+    branches: [claude/fyp-upgrades]
+    paths: [yarnflow/**, .github/workflows/preview.yml]
+  workflow_dispatch:
+
+concurrency:
+  group: preview-fyp
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: yarnflow
+    steps:
+      - name: Check the Cloudflare secrets are set
+        env:
+          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        working-directory: .
+        run: |
+          if [ -z "$TOKEN" ] || [ -z "$ACCOUNT" ]; then
+            echo "::error::Add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: yarnflow/package-lock.json
+      - run: npm ci
+      - run: npx tsc -b && npx vite build && node scripts/prepare-offline.mjs
+      - name: Upload preview version
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          npx wrangler versions upload --preview-alias fyp \
+            --message "fyp ${GITHUB_SHA::7}" | tee upload.log
+          echo "Preview: https://fyp-yarnflow.yarnflow-workspace.workers.dev" >> "$GITHUB_STEP_SUMMARY"
