@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { CheckCheck, CheckCircle2, ClipboardList, Info, Truck, ClipboardCheck, Boxes, FileText, ShoppingCart, Package, Bell, UserPlus, ListChecks, ArrowRight } from 'lucide-react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { CheckCheck, CheckCircle2, ClipboardList, Info, Truck, ClipboardCheck, Boxes, FileText, ShoppingCart, Package, Bell, UserPlus, ListChecks, ArrowRight, ChevronRight } from 'lucide-react';
 import { RowCard, StatusTag, ActionBar, EmptyState, Section, JobTile } from './shared/ui';
 import { portal } from './PortalCommon';
 import { when } from './WorkspaceDashboard';
@@ -8,8 +8,8 @@ import { eventTitle, INSTALLED_MODULES, objectRoute } from './roles';
 import { NO_ROUTE, needsAction } from './routes.ts';
 import { inventoryRequest, type Member, type StockMovement, type WorkspaceState } from './inventory-client';
 import { AttentionWidget, useAttentionQueue } from './AttentionWidget';
-import { HomeFigures } from './home-figures';
-import { HomeGauge } from './home-gauge';
+import { MoneyFigures, StockMix, WeekChart } from './home-figures';
+import { HomeGauge, HomeStats } from './home-gauge';
 import { HomeBatches } from './home-batches';
 import './people-ui.css';
 import './WorkspaceDashboard.css';
@@ -174,21 +174,33 @@ export function Dashboard({ member, inbox, reload, state, onChanged }: { member:
     ? t('Nothing is waiting for you', 'آپ کے لیے کچھ منتظر نہیں')
     : t(`${waitingCount} ${waitingCount === 1 ? 'thing needs you' : 'things need you'}`, `${waitingCount} چیزیں آپ کی منتظر ہیں`);
   const nothing = !checking && waitingCount === 0;
-  return <div className="wd-home">
-    <HomeGauge state={state} greeting={greeting} waiting={waitingText} />
+  const moneyRole = member.role === 'admin' || member.role === 'sales_manager';
+  // Work waiting on this person, in the same card language as the batch cards: an icon tile, a title, a quiet line, a status.
+  const actCard = (key: string, icon: ReactNode, title: string, detail: string, go: string) => <li key={key}><a className="wh-act" href={go}>
+    <span className="wh-act-tile" aria-hidden="true">{icon}</span>
+    <span className="wh-act-copy"><strong>{title}</strong><small>{detail}</small></span>
+    <span className="wh-act-status"><span className="wh-act-dot" aria-hidden="true" />{t('Needs you', 'آپ کا منتظر')}</span>
+    <span className="wh-act-go" aria-hidden="true"><ChevronRight size={16} strokeWidth={2.4} className="home-flip" /></span>
+  </a></li>;
+  return <div className="wd-home wh" data-sales={moneyRole || undefined}>
+    <span className="wh-hero-bg" aria-hidden="true" />
+    <HomeGauge state={state} greeting={greeting} />
+    <HomeStats state={state} waiting={waitingText} waitingCount={nothing ? 0 : waitingCount} />
     <HomeBatches state={state} />
     <section className="home-action" data-empty={nothing || undefined} aria-labelledby="home-action-title">
       <div className="home-head"><h2 id="home-action-title">{t('Action needed', 'کارروائی درکار')}</h2>{waitingCount > 0 && <span className="home-count"><span aria-hidden="true">{waitingCount}</span><span className="ui-sr-only">{t(`${waitingCount} items`, `${waitingCount} اشیا`)}</span></span>}</div>
       {targetGone && <p className="nt-blocked" role="status">{t('That QC report is no longer waiting for a decision.', 'وہ QC رپورٹ اب فیصلے کی منتظر نہیں۔')}</p>}
-      {(approvals || joinRequests > 0 || actionable.length > 0) ? <ul className="wd-do-list">
-        {!!approvals && <li className="wd-notice-item"><RowCard className="is-action" title={t(`${approvals} ${approvals === 1 ? 'approval is' : 'approvals are'} waiting`, `${approvals} منظوریاں منتظر ہیں`)} detail={t('Purchase awards, stock changes, claims and dispatch issues', 'خریداری ایوارڈ، اسٹاک کی تبدیلی، دعوے اور ڈسپیچ مسائل')} leading={<ListChecks size={20} aria-hidden="true" />} status={<StatusTag tone="warn" label={t('Needs you', 'آپ کا منتظر')} />} onClick={() => { location.hash = '#/approvals'; }} /></li>}
-        {joinRequests > 0 && <li className="wd-notice-item"><RowCard className="is-action" title={t(`${joinRequests} ${joinRequests === 1 ? 'person asks' : 'people ask'} to join`, `${joinRequests} افراد شامل ہونا چاہتے ہیں`)} detail={t('Choose a role and approve them in Team', 'ٹیم میں کردار چن کر منظوری دیں')} leading={<UserPlus size={20} aria-hidden="true" />} status={<StatusTag tone="warn" label={t('Needs you', 'آپ کا منتظر')} />} onClick={() => { location.hash = '#/team'; }} /></li>}
+      {(approvals || joinRequests > 0 || actionable.length > 0) ? <ul className="wd-do-list wh-act-list">
+        {!!approvals && actCard('approvals', <ListChecks size={20} />, t(`${approvals} ${approvals === 1 ? 'approval is' : 'approvals are'} waiting`, `${approvals} منظوریاں منتظر ہیں`), t('Purchase awards, stock changes, claims and dispatch issues', 'خریداری ایوارڈ، اسٹاک کی تبدیلی، دعوے اور ڈسپیچ مسائل'), '#/approvals')}
+        {joinRequests > 0 && actCard('join', <UserPlus size={20} />, t(`${joinRequests} ${joinRequests === 1 ? 'person asks' : 'people ask'} to join`, `${joinRequests} افراد شامل ہونا چاہتے ہیں`), t('Choose a role and approve them in Team', 'ٹیم میں کردار چن کر منظوری دیں'), '#/team')}
         {actionable.map(notice => <NoticeRow key={notice.id} notice={notice} blocked={blocked === notice.id} failed={failed === notice.id} onOpen={notice => void open(notice)} onMarkRead={notice => void markRead(notice)} />)}
       </ul> : null}
       <AttentionWidget member={member} onChanged={onChanged} queue={queue} />
       {nothing && <div className="home-clear"><CheckCircle2 size={24} aria-hidden="true" /><p>{t('Nothing needs you right now.', 'اس وقت آپ کے لیے کوئی کام منتظر نہیں۔')}</p></div>}
     </section>
-    <HomeFigures member={member} state={state} />
+    <StockMix state={state} />
+    <WeekChart state={state} />
+    {moneyRole && <MoneyFigures member={member} />}
     <Section title={t('Start', 'شروع کریں')} className="wd-start">
       <nav aria-label={t('Main jobs', 'اہم کام')} className="wd-jobs"><ul>{JOBS[member.role].map(([enLabel, urLabel, to, Icon]) => <li key={to}><JobTile className="wd-job" icon={<Icon />} label={t(enLabel, urLabel)} onClick={() => { location.hash = `#/${to}`; }} /></li>)}</ul></nav>
     </Section>
