@@ -2,7 +2,8 @@
 
     python -m training.fault.dataset.build --raw RAW --out OUT [--sources default|all|a,b]
         [--download] [--synthetic-per-category N] [--phone-copies K] [--seed 2026] [--max-side 1024]
-        [--limit-per-source N] [--workers 4] [--root id=PATH ...]
+        [--limit-per-source N] [--hard-negative-cap N] [--no-source-caps] [--workers 4]
+        [--root id=PATH ...]
 
 Stages: index sources -> load, crop, resize, fingerprint (parallel) -> dedupe across all sources
 -> split per category -> write real images -> synthetic defects -> phone-capture copies ->
@@ -17,6 +18,12 @@ Split rules (per category = "<source>__<fabric>"):
 - every real defect goes to test;
 - synthetic defects are drawn on 'synth_base' good images held out of train (never written as
   images, never in test), so no synthetic image is a near-copy of a train or test image;
+- hard-negative sources (clean fabric only, kind 'hard_negative') give good-only categories:
+  train/good + test/good + synthetic defects on held-out bases; each such source is capped at
+  --hard-negative-cap images at index time (round-robin over its fabrics, seeded sha1 order) so
+  they do not swamp the defect sources;
+- per-source caps (Source.good_cap / defect_cap) are applied after dedupe, so a duplicate is
+  first resolved by priority and only then capped (--no-source-caps keeps everything);
 - phone copies: K per train good image (train/good/<id>_ph<k>.png) plus a parallel category
   "<category>__phone" holding one phone-style copy of every train and test image (masks warped),
   so evaluation can report clean vs phone-capture conditions.
@@ -47,6 +54,7 @@ from training.fault.dataset.sources import (
     Source,
     download_source,
     resolve,
+    round_robin_pick,
     slug,
 )
 
@@ -85,6 +93,8 @@ class Config:
     seed: int = 2026
     max_side: int = 1024
     limit_per_source: int | None = None
+    hard_negative_cap: int = 1500  # images per hard-negative source; 0 = no cap
+    source_caps: bool = True  # apply Source.good_cap / defect_cap after dedupe
     workers: int = 4
     test_fraction: float = 0.3
     min_good: int = 8
@@ -375,6 +385,8 @@ def index_sources(cfg: Config, chosen: list[Source], stats: dict) -> list[tuple[
             continue
         items = src.index(Path(root))
         info.update(status="indexed", root=str(root), raw_items=len(items))
+        if src.kind == "hard_negative":
+            items = cap_hard_negative(cfg, src, items, info)
         if cfg.limit_per_source is not None:
             items = limit_items(items, cfg.limit_per_source)
             info["limited_to"] = len(items)
@@ -384,6 +396,61 @@ def index_sources(cfg: Config, chosen: list[Source], stats: dict) -> list[tuple[
         )
         pairs += [(src, it) for it in items]
     return pairs
+
+
+def cap_hard_negative(cfg: Config, src: Source, items: list[RawItem], info: dict) -> list[RawItem]:
+    """Hard negatives are clean fabric: drop anything labelled defect, then keep at most
+    cfg.hard_negative_cap images, round-robin over fabrics in a seeded sha1 order of the path."""
+    good = [i for i in items if i.label == GOOD]
+    if len(good) < len(items):
+        info["dropped_not_good"] = len(items) - len(good)
+        log(cfg, f"[index] {src.id}: dropped {len(items) - len(good)} non-good hard-negative items")
+    if cfg.hard_negative_cap and len(good) > cfg.hard_negative_cap:
+        good = round_robin_pick(
+            good,
+            cfg.hard_negative_cap,
+            group=lambda i: i.fabric,
+            key=lambda i: _order_key(cfg.seed, "hard_negative", i.orig),
+        )
+        info["hard_negative_capped_to"] = len(good)
+        log(cfg, f"[index] {src.id}: hard negatives capped to {len(good)}")
+    return good
+
+
+def apply_source_caps(cfg: Config, recs: list[Rec], stats: dict) -> list[Rec]:
+    """Source.good_cap / defect_cap after dedupe: round-robin over categories (defects: over
+    category and unified class) in a seeded sha1 order. Dropped images are counted in stats."""
+    if not cfg.source_caps:
+        return recs
+    drop: set[str] = set()
+    for sid in sorted({r.source for r in recs}):
+        src = REGISTRY.get(sid)
+        if src is None:
+            continue
+        for label, cap in ((0, src.good_cap), (1, src.defect_cap)):
+            rows = [r for r in recs if r.source == sid and r.label == label]
+            if cap is None or len(rows) <= cap:
+                continue
+            keep = round_robin_pick(
+                rows,
+                cap,
+                group=lambda r: (r.category, r.unified),
+                key=lambda r: _order_key(cfg.seed, "cap", r.sha1),
+            )
+            kept = {r.id for r in keep}
+            gone = [r.id for r in rows if r.id not in kept]
+            drop |= set(gone)
+            key = "capped_good" if label == 0 else "capped_defect"
+            stats["sources"][sid][key] = len(gone)
+            log(cfg, f"[caps] {sid}: {'good' if label == 0 else 'defect'} {len(rows)} -> {cap}")
+    if not drop:
+        return recs
+    for r in recs:
+        if r.id in drop:
+            Path(r.stage_img).unlink(missing_ok=True)
+            if r.stage_mask:
+                Path(r.stage_mask).unlink(missing_ok=True)
+    return [r for r in recs if r.id not in drop]
 
 
 # ----------------------------------------------------------------------------- stage: split
@@ -647,6 +714,8 @@ def _new_stats(cfg: Config) -> dict:
             "seed": cfg.seed,
             "max_side": cfg.max_side,
             "limit_per_source": cfg.limit_per_source,
+            "hard_negative_cap": cfg.hard_negative_cap,
+            "source_caps": cfg.source_caps,
             "test_fraction": cfg.test_fraction,
             "min_good": cfg.min_good,
             "synth_base_max": cfg.synth_base_max,
@@ -750,9 +819,13 @@ def build(cfg: Config) -> dict:
     }
     for r in recs:
         info = stats["sources"][r.source]
-        info["kept"] = info.get("kept", 0) + 1
+        info["after_dedupe"] = info.get("after_dedupe", 0) + 1
     log(cfg, f"[dedupe] kept {len(recs)}, removed {len(report)}")
     _write_duplicates(cfg.out / "duplicates.csv", report)
+    recs = apply_source_caps(cfg, recs, stats)
+    for r in recs:
+        info = stats["sources"][r.source]
+        info["kept"] = info.get("kept", 0) + 1
 
     cats = assign_splits(cfg, recs, stats)
     log(cfg, f"[split] {len(cats)} categories, eval_only: {stats['eval_only'] or 'none'}")
@@ -900,6 +973,17 @@ def parse_args(argv: list[str] | None = None) -> Config:
     p.add_argument("--seed", type=int, default=2026)
     p.add_argument("--max-side", type=int, default=1024, help="0 keeps the original size")
     p.add_argument("--limit-per-source", type=int, default=None)
+    p.add_argument(
+        "--hard-negative-cap",
+        type=int,
+        default=1500,
+        help="at most N images per hard-negative (clean fabric) source; 0 = no cap",
+    )
+    p.add_argument(
+        "--no-source-caps",
+        action="store_true",
+        help="ignore the per-source good/defect caps of the registry",
+    )
     p.add_argument("--workers", type=int, default=min(4, os.cpu_count() or 1))
     p.add_argument("--test-fraction", type=float, default=0.3)
     p.add_argument("--min-good", type=int, default=8)
@@ -931,6 +1015,8 @@ def parse_args(argv: list[str] | None = None) -> Config:
         seed=a.seed,
         max_side=a.max_side,
         limit_per_source=a.limit_per_source,
+        hard_negative_cap=max(0, a.hard_negative_cap),
+        source_caps=not a.no_source_caps,
         workers=max(1, a.workers),
         test_fraction=a.test_fraction,
         min_good=a.min_good,

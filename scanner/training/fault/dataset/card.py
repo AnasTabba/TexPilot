@@ -47,6 +47,55 @@ def category_rows(stats: dict) -> list[list]:
     return rows
 
 
+def hard_negative_lines(stats: dict) -> list[str]:
+    """What the clean-fabric (hard-negative) sources are for, how they were capped, and which
+    of them forbid commercial use."""
+    srcs = stats.get("sources", {})
+    hn = {k: v for k, v in srcs.items() if v.get("kind") == "hard_negative"}
+    if not hn:
+        return []
+    cap = stats.get("config", {}).get("hard_negative_cap")
+    L = [
+        "Hard negatives (kind `hard_negative`): clean fabric photos only, no defects. They give "
+        "good-only categories (train/good + test/good, plus synthetic defects on held-out "
+        "bases) so the model learns that unfamiliar or patterned fabric is not a defect. Each "
+        "such source is capped at "
+        + (f"{cap} images" if cap else "no limit")
+        + " at index time, round-robin over its fabrics in a seeded sha1 order.",
+        "",
+    ]
+    for sid, v in sorted(hn.items()):
+        note = []
+        if v.get("hard_negative_capped_to"):
+            note.append(f"capped from {v.get('raw_items', 0)} to {v['hard_negative_capped_to']}")
+        if not v.get("commercial_ok"):
+            note.append(f"NON-COMMERCIAL ({v.get('licence', '')})")
+        if v.get("status") != "indexed":
+            note.append(f"status {v.get('status', 'not used')}")
+        L.append(f"- **{sid}**: " + ("; ".join(note) if note else "used as is") + ".")
+    return L + [""]
+
+
+def caps_lines(stats: dict) -> list[str]:
+    rows = []
+    for sid, v in sorted(stats.get("sources", {}).items()):
+        for key, what in (("capped_good", "good"), ("capped_defect", "defect")):
+            if v.get(key):
+                cap = v.get("good_cap" if what == "good" else "defect_cap")
+                rows.append([sid, what, cap, v[key]])
+    if not rows:
+        return []
+    return (
+        [
+            "Per-source caps applied after dedupe (round-robin over categories and classes, seeded "
+            "sha1 order), so no single large source dominates the mix:",
+            "",
+        ]
+        + _table(["source", "images", "cap", "dropped"], rows)
+        + [""]
+    )
+
+
 def render(stats: dict) -> str:
     t = stats.get("totals", {})
     cfg = stats.get("config", {})
@@ -128,8 +177,10 @@ def render(stats: dict) -> str:
                 _yn(v.get("academic_ok")),
                 _yn(v.get("commercial_ok")),
                 v.get("status", ""),
+                v.get("kind", "defect"),
                 v.get("raw_items", 0),
                 v.get("loaded", 0),
+                v.get("after_dedupe", v.get("kept", 0)),
                 v.get("kept", 0),
                 v.get("priority", ""),
             ]
@@ -142,13 +193,16 @@ def render(stats: dict) -> str:
             "academic",
             "commercial",
             "status",
+            "kind",
             "raw items",
             "loaded",
-            "kept after dedupe",
+            "after dedupe",
+            "kept after caps",
             "priority",
         ],
         rows,
     )
+    L += [""] + hard_negative_lines(stats) + caps_lines(stats)
     L += ["", "Citations:", ""]
     for sid, v in sorted(srcs.items()):
         if v.get("citation"):
@@ -158,7 +212,10 @@ def render(stats: dict) -> str:
             )
     L += ["", "Raw layout and what was verified about it:", ""]
     for sid, v in sorted(srcs.items()):
-        L.append(f"- **{sid}**: {v.get('layout', '')}. Verified: {v.get('verified', '') or 'no'}.")
+        size = f" Download: {v['size_note']}." if v.get("size_note") else ""
+        L.append(
+            f"- **{sid}**: {v.get('layout', '')}. Verified: {v.get('verified', '') or 'no'}." + size
+        )
     L += ["", "## Counts per category", ""]
     L += _table(
         [

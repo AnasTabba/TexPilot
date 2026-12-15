@@ -14,9 +14,10 @@ Ops (a random subset is applied, in this pipeline order):
   (or None) and ``warp_mask`` / ``apply_to_mask`` warp masks identically (reflection included,
   so a defect mirrored into the border stays labelled).
 * optics: ``defocus`` (disk blur), ``motion_blur`` (line kernel).
-* light: ``uneven_light`` (vignette + gradient), ``glare`` (specular blob),
+* light: ``uneven_light`` (vignette + gradient), ``glare`` (broad sheen, matte-cloth strength),
   ``low_light`` (under-exposure, heavy noise, auto-gain).
-* sensor / ISP: ``white_balance`` (R/B gains), ``noise`` (Poisson-Gaussian),
+* sensor / ISP: ``white_balance`` (R/B gains), ``noise`` (Poisson-Gaussian; like a phone ISP,
+  colour noise is then smoothed so only luma grain stays),
   ``sharpen`` (phone unsharp mask), ``resample`` (downscale-upscale), ``jpeg`` (quality 40-90).
 
 ``params["blur_px"]`` is a rough total blur in pixels; heavy blur can erase fine defects, so a
@@ -165,6 +166,18 @@ def _pg_noise(x: np.ndarray, rng: np.random.Generator, a: float, b: float) -> np
     return x + sigma * n
 
 
+def _chroma_denoise(x: np.ndarray, sigma: float) -> np.ndarray:
+    """Phone ISPs smooth colour noise hard and luma noise lightly; without this step, noisy and
+    low-light copies come out full of purple/green speckle that no phone photo shows."""
+    if x.ndim != 3 or sigma <= 0:
+        return x
+    cv2 = _cv2()
+    ycc = cv2.cvtColor(np.clip(x, 0, 1).astype(np.float32), cv2.COLOR_RGB2YCrCb)
+    for c in (1, 2):
+        ycc[..., c] = cv2.GaussianBlur(ycc[..., c], (0, 0), sigma)
+    return cv2.cvtColor(ycc, cv2.COLOR_YCrCb2RGB)
+
+
 def phone_capture(
     image: np.ndarray,
     rng: np.random.Generator | int,
@@ -248,8 +261,8 @@ def phone_capture(
             u = (xx - cx) * math.cos(t) + (yy - cy) * math.sin(t)
             v = -(xx - cx) * math.sin(t) + (yy - cy) * math.cos(t)
             d2 = (u / rx) ** 2 + (v / ry) ** 2
-            amp = float(rng.uniform(0.3, 0.85) * min(1.0, strength))
-            gl = amp * (np.exp(-0.5 * d2) + 0.5 * np.exp(-4.0 * d2))
+            amp = float(rng.uniform(0.2, 0.6) * min(1.0, strength))
+            gl = amp * (np.exp(-0.5 * d2) + 0.25 * np.exp(-4.0 * d2))
             gl = np.clip(gl, 0, 1).astype(np.float32)
             if x.ndim == 3:  # glare washes colour out
                 mean = x.mean(axis=2, keepdims=True)
@@ -265,7 +278,14 @@ def phone_capture(
             gain = float(rng.uniform(0.6, 1.0)) / expo  # auto exposure lifts it back, noise too
             gamma = float(rng.uniform(1.0, 1.25))
             x = np.clip(x * gain, 0, 1) ** gamma
-            op_params[op] = {"exposure": _r(expo), "gain": _r(gain), "gamma": _r(gamma)}
+            cs = float(rng.uniform(1.0, 2.0) * res)
+            x = _chroma_denoise(x, cs)
+            op_params[op] = {
+                "exposure": _r(expo),
+                "gain": _r(gain),
+                "gamma": _r(gamma),
+                "chroma_denoise": _r(cs if x.ndim == 3 else 0.0),
+            }
         elif op == "white_balance":
             if x.ndim == 3:
                 sd = 0.08 * strength
@@ -279,7 +299,13 @@ def phone_capture(
             a = float(rng.uniform(0.0005, 0.006) * strength)
             b = float(rng.uniform(2e-5, 4e-4) * strength**2)
             x = _pg_noise(np.clip(x, 0, 1), rng, a, b)
-            op_params[op] = {"shot": _r(a), "read": _r(b)}
+            cs = float(rng.uniform(0.8, 1.6) * res)
+            x = _chroma_denoise(x, cs)
+            op_params[op] = {
+                "shot": _r(a),
+                "read": _r(b),
+                "chroma_denoise": _r(cs if x.ndim == 3 else 0.0),
+            }
         elif op == "sharpen":
             amt = float(rng.uniform(0.3, 1.0) * strength)
             sig = float(rng.uniform(0.8, 1.6) * res)

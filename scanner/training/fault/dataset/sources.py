@@ -27,6 +27,8 @@ from training.fault.dataset.labels import GOOD, OTHER, lookup
 IMAGE_SUFFIXES = frozenset({".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff", ".webp"})
 MAX_FIND_DEPTH = 6
 COMPLETE_MARKER = ".download_complete"
+PARTIAL_MARKER = ".download_partial"
+SOURCE_KINDS = ("defect", "hard_negative")
 
 
 @dataclass(frozen=True)
@@ -75,6 +77,19 @@ class Source:
     layout: str = ""  # expected raw layout, shown in errors and the card
     verified: str = ""  # what was checked about the layout, and where
     notes: str = ""
+    # "defect": defect and good images; "hard_negative": clean fabric only (good-only categories
+    # that teach the model unfamiliar and patterned fabric is not a defect).
+    kind: str = "defect"
+    # Caps applied by the builder after dedupe (None = keep all): goods / defects of this source,
+    # picked round-robin over categories in a seeded sha1 order.
+    good_cap: int | None = None
+    defect_cap: int | None = None
+    mendeley_skip: str | None = None  # regex on Mendeley folder paths to leave out
+    size_note: str = ""  # download size, shown in the card
+
+    def __post_init__(self) -> None:
+        if self.kind not in SOURCE_KINDS:
+            raise ValueError(f"{self.id}: kind must be one of {SOURCE_KINDS}, got {self.kind!r}")
 
     def meta(self) -> dict:
         return {
@@ -94,6 +109,10 @@ class Source:
             "layout": self.layout,
             "verified": self.verified,
             "notes": self.notes,
+            "kind": self.kind,
+            "good_cap": self.good_cap,
+            "defect_cap": self.defect_cap,
+            "size_note": self.size_note,
         }
 
 
@@ -510,7 +529,11 @@ def _excluded(rel: str, exclude: re.Pattern | None) -> bool:
 
 
 def index_tree(
-    root: Path, source: str, fabric_mode: str = "single", exclude: str | None = None
+    root: Path,
+    source: str,
+    fabric_mode: str = "single",
+    exclude: str | None = None,
+    names: list[str] | None = None,
 ) -> list[RawItem]:
     """Index a folder tree whose exact layout is not fixed. Handled, in this order:
     - MVTec-like sub-folders (<x>/train/good + <x>/test/<cls> + ground_truth) -> fabric <x>;
@@ -521,7 +544,7 @@ def index_tree(
     Long strips (aspect >= 4) are cut into square crops. Hidden folders and paths matching the
     `exclude` regex (relative posix path, case-insensitive) are skipped. fabric_mode: 'single'
     -> fabric 'all'; 'size' -> sub-dataset guessed from file name pattern and image size;
-    'top' -> first folder under root."""
+    'top' -> first folder under root. names: YOLO class names (overrides any *.yaml)."""
     rx = re.compile(exclude, re.IGNORECASE) if exclude else None
     handled: set[Path] = set()
     raw_items: list[RawItem] = []
@@ -542,8 +565,8 @@ def index_tree(
             )
         handled |= {p for p in d.rglob("*") if p.is_file()}
 
-    yaml_names: list[str] = []
-    for pattern in ("data.yaml", "*.yaml", "*.yml"):
+    yaml_names: list[str] = list(names or [])
+    for pattern in () if yaml_names else ("data.yaml", "*.yaml", "*.yml"):
         for y in sorted(root.rglob(pattern)):
             yaml_names = _parse_yaml_names(y) if visible(y) else []
             if yaml_names:
@@ -762,6 +785,293 @@ def index_itd(root: Path) -> list[RawItem]:
     return index_mvtec_like(root, [d.name for d in sorted(root.iterdir()) if rx.match(d.name)])
 
 
+# ----------------------------------------------------------------------------- caps
+
+
+def sha_key(*parts) -> str:
+    return hashlib.sha1(":".join(str(p) for p in parts).encode("utf-8")).hexdigest()
+
+
+def round_robin_pick(items: list, n: int, group: Callable, key: Callable) -> list:
+    """Up to n items, taken round-robin over groups (sorted by name), each group in key order.
+    Deterministic; keeps the input order of the chosen items."""
+    if n is None or n < 0 or len(items) <= n:
+        return list(items)
+    groups: dict = {}
+    for i, it in enumerate(items):
+        groups.setdefault(group(it), []).append((key(it), i))
+    for g in groups.values():
+        g.sort()
+    names = sorted(groups)
+    chosen: list[int] = []
+    depth = 0
+    while len(chosen) < n:
+        added = False
+        for g in names:
+            if depth < len(groups[g]) and len(chosen) < n:
+                chosen.append(groups[g][depth][1])
+                added = True
+        if not added:
+            break
+        depth += 1
+    return [items[i] for i in sorted(chosen)]
+
+
+def cap_per_group(items: list[RawItem], cap: int, salt: str = "") -> list[RawItem]:
+    """At most cap items per fabric, picked by sha1 of the original path (deterministic)."""
+    by: dict[str, list[RawItem]] = {}
+    for it in items:
+        by.setdefault(it.fabric, []).append(it)
+    keep: set[str] = set()
+    for group in by.values():
+        group = sorted(group, key=lambda it: sha_key(salt, it.orig))
+        keep |= {it.orig for it in group[:cap]}
+    return [it for it in items if it.orig in keep]
+
+
+# ----------------------------------------------------------------------------- good-only trees
+
+FIBRES = (
+    r"abaca|hessian|jute|burlap|silk|linen|cotton|wool|hemp|bamboo|ramie|sisal|denim|"
+    r"polyester|viscose|rayon|nylon|polyamide|acrylic|satin|chiffon|velvet|fleece"
+)
+_FOCAL = {"near", "mid", "middle", "medium", "far", "close", "closeup", "focal"}
+
+
+def _classes_csv(folder: Path, cache: dict) -> dict[str, str]:
+    """Roboflow classification export: <split>/_classes.csv with filename + one-hot columns."""
+    if folder in cache:
+        return cache[folder]
+    out: dict[str, str] = {}
+    f = folder / "_classes.csv"
+    if f.is_file():
+        import csv
+
+        with f.open(newline="", errors="replace") as fh:
+            rows = list(csv.reader(fh))
+        if rows:
+            head = [h.strip() for h in rows[0]]
+            for r in rows[1:]:
+                if not r:
+                    continue
+                for name, v in zip(head[1:], r[1:], strict=False):
+                    if v.strip() in ("1", "1.0"):
+                        out[r[0].strip()] = name
+                        break
+    cache[folder] = out
+    return out
+
+
+def _good_fabric(p: Path, root: Path, mode: str, kw: re.Pattern | None, cache: dict) -> str:
+    rel = p.relative_to(root)
+    ancestors = [a.name for a in rel.parents][:-1]  # nearest first, root excluded
+    if mode == "first":
+        return slug(rel.parts[0]) if len(rel.parts) > 1 else "all"
+    if mode == "single":
+        return "all"
+    cls = _classes_csv(p.parent, cache).get(p.name)
+    if cls:
+        return slug(cls)
+    if kw is not None:
+        for name in [*ancestors, p.stem]:
+            m = kw.search(name)
+            if m:
+                return slug(m.group(0))
+    for name in ancestors:
+        low = name.lower()
+        if low in _SKIP_DIRS or low in _FOCAL or low.isdigit():
+            continue
+        return slug(name)
+    return "all"
+
+
+def index_good_tree(
+    root: Path,
+    fabric_mode: str = "nearest",
+    exclude: str | None = None,
+    keywords: str | None = None,
+    cap_per_fabric: int | None = None,
+) -> list[RawItem]:
+    """Every image under root is a clean (good) fabric photo; mask-like files are skipped.
+    fabric_mode: 'first' (first folder under root, e.g. a sample id), 'nearest' (Roboflow
+    _classes.csv class, else the nearest folder - or file stem - matching `keywords`, else the
+    nearest folder that is not a split/focal/number folder) or 'single'."""
+    rx = re.compile(exclude, re.IGNORECASE) if exclude else None
+    kw = re.compile(keywords, re.IGNORECASE) if keywords else None
+    cache: dict = {}
+    items: list[RawItem] = []
+    for p in sorted(root.rglob("*")):
+        if not is_image(p):
+            continue
+        rel = p.relative_to(root)
+        if any(s.startswith(".") for s in rel.parts) or _excluded(rel.as_posix(), rx):
+            continue
+        if _mask_base(p) is not None or any(a.name.lower() in _MASK_DIRS for a in rel.parents):
+            continue
+        items.append(RawItem(str(p), GOOD, _good_fabric(p, root, fabric_mode, kw, cache), GOOD))
+    if cap_per_fabric:
+        items = cap_per_group(items, cap_per_fabric, "per_fabric")
+    return items
+
+
+ANNOTATED_PER_SAMPLE = 40
+
+
+def _is_annotated_root(d: Path) -> bool:
+    try:
+        kids = [c for c in d.iterdir() if c.is_dir()]
+    except OSError:
+        return False
+    return sum(1 for c in kids if (c / f"{c.name}.txt").is_file()) >= 2
+
+
+def find_annotated_textile(raw: Path) -> Path | None:
+    """FabricsCompositionDataset/FabricsCompositionDataset/<sample>/<sample>.txt + photos."""
+    found = find_dir(raw, "annotated_textile_fabric", _is_annotated_root)
+    if found is not None:
+        return found
+
+    def by_name(d: Path) -> bool:
+        return d.name.lower() == "fabricscompositiondataset" and not any(
+            c.name.lower() == "fabricscompositiondataset" for c in d.iterdir() if c.is_dir()
+        )
+
+    return find_dir(raw, "annotated_textile_fabric", by_name)
+
+
+def index_annotated_textile(root: Path) -> list[RawItem]:
+    """One category per fabric sample (<sample>/{1,2,...}/<timestamp>.jpg), at most
+    ANNOTATED_PER_SAMPLE photos each, chosen by sha1 of the path."""
+    return index_good_tree(root, "first", cap_per_fabric=ANNOTATED_PER_SAMPLE)
+
+
+def index_cottonfabricimagebd(root: Path) -> list[RawItem]:
+    """Original/<NNcotton>/*.jpg; the Augmented/ copies are skipped."""
+    return index_good_tree(root, "nearest", exclude=r"(^|/)augment")
+
+
+def index_textileclass7(root: Path) -> list[RawItem]:
+    """Roboflow classification export: {train,valid,test}/<material>/*.jpg or _classes.csv."""
+    return index_good_tree(root, "nearest", exclude=r"(^|/)augment")
+
+
+def index_biodegradable(root: Path) -> list[RawItem]:
+    """Layout unverified: the fabric is the nearest folder (or file stem) naming a fibre, else
+    the nearest folder that is not a split or focal-distance folder."""
+    return index_good_tree(root, "nearest", keywords=FIBRES)
+
+
+# ----------------------------------------------------------------------------- extra defect sets
+
+
+def find_msminhas(raw: Path) -> Path | None:
+    def ok(d: Path) -> bool:
+        imgs, masks = _child(d, "Images"), _child(d, "Masks")
+        return (
+            imgs is not None
+            and masks is not None
+            and any(p.stem.lower().startswith("fabric") for p in _images(imgs))
+        )
+
+    return find_dir(raw, "msminhas_fabricdefect", ok)
+
+
+def index_msminhas(root: Path) -> list[RawItem]:
+    """FabricDataset/Images/Fabric<N>.jpg (512x512) + Masks/Fabric<N>.png (RGBA, white box
+    over the defect). Every image is a defect; masks are coarse boxes."""
+    imgs = _child(root, "Images")
+    masks = _child(root, "Masks")
+    items: list[RawItem] = []
+    for p in _images(imgs) if imgs is not None else []:
+        m = (masks / f"{p.stem}.png") if masks is not None else None
+        mp = (str(m),) if m is not None and m.is_file() else ()
+        items.append(RawItem(str(p), "defect", "all", "defect", mp))
+    return items
+
+
+def find_mvtec_ad2_fabric(raw: Path) -> Path | None:
+    def ok(d: Path) -> bool:
+        return (
+            d.name.lower() == "fabric"
+            and (d / "train").is_dir()
+            and (_child(d, "test_public") is not None or (d / "test").is_dir())
+        )
+
+    for d in walk_dirs(raw / "mvtec_ad2_fabric"):
+        if ok(d):
+            return d
+    for d in walk_dirs(raw, 4):
+        if ok(d) and re.search(r"mvtec.*2", d.parent.name, re.IGNORECASE):
+            return d
+    return None
+
+
+def index_mvtec_ad2_fabric(root: Path) -> list[RawItem]:
+    """MVTec AD 2: fabric/{train/good, validation/good, test_public/{good, bad,
+    ground_truth/bad/<stem>_mask.png}}; test_private* hold no labels and are skipped. Falls back
+    to the generic walk when that layout is not found."""
+    items: list[RawItem] = []
+    for sub in ("train", "validation", "test_public"):
+        d = _child(root, sub)
+        good = _child(d, "good") if d is not None else None
+        items += [RawItem(str(p), GOOD, "fabric", GOOD) for p in _images(good)] if good else []
+    pub = _child(root, "test_public")
+    if pub is not None:
+        gt = _child(pub, "ground_truth") or pub / "ground_truth"
+        for d in sorted(x for x in pub.iterdir() if x.is_dir()):
+            if d.name.lower() in ("good", "ground_truth"):
+                continue
+            g = _child(gt, d.name) or gt / d.name
+            for p in _images(d):
+                items.append(RawItem(str(p), "defect", "fabric", d.name, _mask_beside(g, p.stem)))
+    if items:
+        return items
+    return index_tree(root, "mvtec_ad2_fabric", exclude=r"(^|/)test_private")
+
+
+def index_vina(root: Path) -> list[RawItem]:
+    """Vina-Embroidery (layout from the dataset page, not seen): YOLO polygons under
+    yolo_annotations/, English class names in classes_en.txt; splits/ only lists files."""
+    names: list[str] = []
+    for f in sorted(root.rglob("classes_en.txt")):
+        for line in f.read_text(errors="replace").splitlines():
+            name = re.sub(r"^\s*\d+\s*[:,.\-)]?\s*", "", line).strip()
+            if name:
+                names.append(name)
+        if names:
+            break
+    return index_tree(root, "vina_embroidery", exclude=r"(^|/)splits/", names=names or None)
+
+
+UBU_PER_FABRIC = 600
+
+
+def index_ubu(root: Path) -> list[RawItem]:
+    """<Fabric>/patches/{cases,controls}/*.png (365x365 grey); originals/ carry no labels and
+    are skipped. At most UBU_PER_FABRIC cases and controls per fabric (sha1 of the path)."""
+    items: list[RawItem] = []
+    for d in walk_dirs(root, 4):
+        patches = _child(d, "patches")
+        if patches is None or not patches.is_dir():
+            continue
+        fab = slug(d.name)
+        for sub in sorted(x for x in patches.iterdir() if x.is_dir()):
+            low = sub.name.lower()
+            if low.startswith("case"):
+                label, cls = "defect", "case"
+            elif low.startswith("control"):
+                label, cls = GOOD, GOOD
+            else:
+                continue
+            group = [
+                RawItem(str(p), label, fab, cls) for p in sorted(sub.rglob("*")) if is_image(p)
+            ]
+            items += cap_per_group(group, UBU_PER_FABRIC, f"ubu_{low}")
+    if items:
+        return items
+    return index_tree(root, "ubu_batavia_sarga", "top", exclude=r"(^|/)originals?/")
+
+
 # ----------------------------------------------------------------------------- factory folder
 
 
@@ -803,9 +1113,37 @@ def sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
-def fetch(url: str, dest: Path, sha256: str | None = None, timeout: float = 120.0) -> Path:
+class TooLarge(DownloadError):
+    """The file is bigger than the download size limit (smoke runs)."""
+
+
+def _copy_limited(r, f, url: str, max_bytes: int | None) -> None:
+    length = r.headers.get("Content-Length") if getattr(r, "headers", None) else None
+    if max_bytes is not None and length and str(length).isdigit() and int(length) > max_bytes:
+        raise TooLarge(
+            f"{url}: {int(length) / 1e6:.0f} MB is over the {max_bytes / 1e6:.0f} MB limit"
+        )
+    done = 0
+    while True:
+        chunk = r.read(1 << 20)
+        if not chunk:
+            return
+        done += len(chunk)
+        if max_bytes is not None and done > max_bytes:
+            raise TooLarge(f"{url}: more than the {max_bytes / 1e6:.0f} MB limit")
+        f.write(chunk)
+
+
+def fetch(
+    url: str,
+    dest: Path,
+    sha256: str | None = None,
+    timeout: float = 120.0,
+    max_bytes: int | None = None,
+) -> Path:
     """Download url (http(s) or file://) to dest atomically; verify sha256 when given.
-    An existing dest with the right hash (or any existing dest when no hash) is kept."""
+    An existing dest with the right hash (or any existing dest when no hash) is kept.
+    max_bytes: refuse (TooLarge) a file bigger than this, from Content-Length or while reading."""
     dest.parent.mkdir(parents=True, exist_ok=True)
     if dest.is_file() and (sha256 is None or sha256_file(dest) == sha256):
         return dest
@@ -815,9 +1153,12 @@ def fetch(url: str, dest: Path, sha256: str | None = None, timeout: float = 120.
     for _attempt in range(3):
         try:
             with urllib.request.urlopen(req, timeout=timeout) as r, tmp.open("wb") as f:
-                shutil.copyfileobj(r, f, 1 << 20)
+                _copy_limited(r, f, url, max_bytes)
             last = None
             break
+        except TooLarge:
+            tmp.unlink(missing_ok=True)
+            raise
         except OSError as e:  # URLError and timeouts are OSErrors
             last = e
             tmp.unlink(missing_ok=True)
@@ -936,11 +1277,31 @@ def _get_json(url: str, timeout: float = 60.0):
 
 
 def mendeley_listing(
-    dataset: str, version: int, folders: tuple[str, ...] = (), get_json=_get_json
+    dataset: str,
+    version: int,
+    folders: tuple[str, ...] = (),
+    get_json=_get_json,
+    skip: str | None = None,
 ) -> list[tuple[str, str, str | None]]:
     """(relative path, download url, sha256) of every file of a Mendeley Data version, walking
     /folders/<version> and /files?folder_id=<id>&version=<version> (root files too).
-    folders: keep only files whose path starts with one of these folder paths."""
+    folders: keep only files whose path starts with one of these folder paths; skip: regex on
+    folder paths (case-insensitive) whose files are left out."""
+    return [
+        (e["path"], e["url"], e["sha256"])
+        for e in mendeley_entries(dataset, version, folders, get_json, skip)
+    ]
+
+
+def mendeley_entries(
+    dataset: str,
+    version: int,
+    folders: tuple[str, ...] = (),
+    get_json=_get_json,
+    skip: str | None = None,
+) -> list[dict]:
+    """mendeley_listing as dicts {path, url, sha256, size} (size None when not listed)."""
+    rx = re.compile(skip, re.IGNORECASE) if skip else None
     base = f"{MENDELEY_API}/{dataset}"
     tree = get_json(f"{base}/folders/{version}") or []
     by_id = {f["id"]: f for f in tree}
@@ -954,12 +1315,14 @@ def mendeley_listing(
             fid = by_id[fid].get("parent_id") or ""
         return "/".join(reversed(parts))
 
-    out: list[tuple[str, str, str | None]] = []
+    out: list[dict] = []
     for fid in ["root", *sorted(by_id)]:
         prefix = "" if fid == "root" else path_of(fid)
         if folders and not any(
             prefix == f or prefix.startswith(f + "/") or f.startswith(prefix + "/") for f in folders
         ):
+            continue
+        if rx is not None and prefix and rx.search(prefix):
             continue
         for e in get_json(f"{base}/files?folder_id={fid}&version={version}") or []:
             rel = f"{prefix}/{e['filename']}" if prefix else e["filename"]
@@ -967,9 +1330,37 @@ def mendeley_listing(
                 continue
             cd = e.get("content_details") or {}
             url = cd.get("download_url")
+            size = e.get("size", cd.get("size"))
             if url:
-                out.append((rel, url, cd.get("sha256_hash")))
-    return sorted(out)
+                out.append(
+                    {
+                        "path": rel,
+                        "url": url,
+                        "sha256": cd.get("sha256_hash"),
+                        "size": int(size) if str(size).isdigit() else None,
+                    }
+                )
+    return sorted(out, key=lambda e: e["path"])
+
+
+def limit_files(entries: list[dict], max_images: int) -> list[dict]:
+    """Smoke subset of a file listing: max_images images, round-robin over folders (path
+    order inside each), plus the label .txt files of the kept images and every other
+    non-image file (yaml, json, csv, archives are kept; the size limit decides on archives)."""
+    imgs = [e for e in entries if Path(e["path"]).suffix.lower() in IMAGE_SUFFIXES]
+    picked = round_robin_pick(
+        imgs, max_images, group=lambda e: str(Path(e["path"]).parent), key=lambda e: e["path"]
+    )
+    stems = {Path(e["path"]).stem for e in picked}
+    keep = {e["path"] for e in picked}
+    for e in entries:
+        suf = Path(e["path"]).suffix.lower()
+        if suf in IMAGE_SUFFIXES:
+            continue
+        if suf == ".txt" and Path(e["path"]).stem not in stems and "/labels" in e["path"].lower():
+            continue
+        keep.add(e["path"])
+    return [e for e in entries if e["path"] in keep]
 
 
 def download_mendeley(
@@ -980,50 +1371,104 @@ def download_mendeley(
     workers: int = 8,
     log: Callable[[str], None] = print,
     get_json=_get_json,
+    skip: str | None = None,
+    max_bytes: int | None = None,
+    max_images: int | None = None,
 ) -> int:
+    """Fetch every listed file into dest. max_bytes skips (with a log line) files bigger than
+    that; max_images keeps a smoke subset (limit_files). Returns how many files were fetched;
+    raises when nothing could be fetched."""
     from concurrent.futures import ThreadPoolExecutor
 
-    files = mendeley_listing(dataset, version, folders, get_json)
+    files = mendeley_entries(dataset, version, folders, get_json, skip)
     log(f"[download] mendeley {dataset} v{version}: {len(files)} files")
     if not files:
         raise DownloadError(f"Mendeley {dataset} v{version}: no files listed")
+    if max_images is not None and max_images > 0:
+        files = limit_files(files, max_images)
+        log(f"[download] mendeley {dataset}: limited to {len(files)} files")
+    if max_bytes is not None:
+        big = [e for e in files if e["size"] is not None and e["size"] > max_bytes]
+        for e in big:
+            log(f"[download] skip {e['path']}: {e['size'] / 1e6:.0f} MB over the size limit")
+        files = [e for e in files if not (e["size"] is not None and e["size"] > max_bytes)]
+        if not files:
+            raise TooLarge(f"Mendeley {dataset} v{version}: every file is over the size limit")
 
-    def one(entry: tuple[str, str, str | None]) -> None:
-        rel, url, sha = entry
-        fetch(url, _safe_target(dest, rel), sha)
+    def one(e: dict) -> bool:
+        try:
+            fetch(e["url"], _safe_target(dest, e["path"]), e["sha256"], max_bytes=max_bytes)
+        except TooLarge as exc:
+            log(f"[download] skip: {exc}")
+            return False
+        return True
 
+    done = 0
     with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
-        for i, _ in enumerate(pool.map(one, files), 1):
+        for i, ok in enumerate(pool.map(one, files), 1):
+            done += int(ok)
             if i % 500 == 0:
                 log(f"  {i}/{len(files)}")
-    return len(files)
+    if not done:
+        raise TooLarge(f"Mendeley {dataset} v{version}: every file is over the size limit")
+    return done
 
 
-def download_source(src: Source, raw: Path, log: Callable[[str], None] = print) -> Path:
+def download_source(
+    src: Source,
+    raw: Path,
+    log: Callable[[str], None] = print,
+    max_bytes: int | None = None,
+    max_images: int | None = None,
+) -> Path:
     """Fill RAW/<id>/ for one source: Mendeley API walk, direct http(s) archives, or the Kaggle
     CLI. On a Kaggle notebook it is simpler to attach the Kaggle datasets (Add data) and pass
-    --raw /kaggle/input; downloads then fill only what is not attached."""
+    --raw /kaggle/input; downloads then fill only what is not attached.
+    Smoke runs pass max_bytes (skip any file or archive bigger than that: TooLarge when nothing
+    is left) and max_images (Mendeley subset); such a partial download is marked
+    .download_partial, not complete, so a later full run fetches the rest."""
     dest = raw / src.id
     if (dest / COMPLETE_MARKER).is_file():
         log(f"[download] {src.id}: already present in {dest}")
         return dest
+    limited = max_bytes is not None or (max_images is not None and max_images > 0)
     dest.mkdir(parents=True, exist_ok=True)
     errors: list[str] = []
+    too_large: list[str] = []
     ok = False
     if src.mendeley is not None:
         try:
-            download_mendeley(src.mendeley[0], src.mendeley[1], dest, src.mendeley_folders, log=log)
+            download_mendeley(
+                src.mendeley[0],
+                src.mendeley[1],
+                dest,
+                src.mendeley_folders,
+                log=log,
+                skip=src.mendeley_skip,
+                max_bytes=max_bytes,
+                max_images=max_images,
+            )
             ok = True
+        except TooLarge as e:
+            too_large.append(str(e))
         except DownloadError as e:
             errors.append(str(e))
     if not ok and src.downloads:
+        got = 0
         try:
             for d in src.downloads:
                 log(f"[download] {src.id}: {d.url}")
-                fetch(d.url, dest / d.filename, d.sha256)
-            ok = True
+                try:
+                    fetch(d.url, dest / d.filename, d.sha256, max_bytes=max_bytes)
+                    got += 1
+                except TooLarge as e:
+                    log(f"[download] {src.id}: skipped, {e}")
+                    too_large.append(str(e))
+            ok = got > 0
         except DownloadError as e:
             errors.append(str(e))
+    if not ok and too_large and not errors:
+        raise TooLarge(f"{src.id}: " + "; ".join(too_large))
     if not ok and src.kaggle_slug:
         cli = shutil.which("kaggle")
         if cli is None:
@@ -1047,13 +1492,18 @@ def download_source(src: Source, raw: Path, log: Callable[[str], None] = print) 
     n = extract_all(dest)
     if n:
         log(f"[download] {src.id}: extracted {n} archive(s)")
-    (dest / COMPLETE_MARKER).write_text("ok\n")
+    if limited or too_large:
+        (dest / PARTIAL_MARKER).write_text("smoke subset or size-limited download\n")
+    else:
+        (dest / COMPLETE_MARKER).write_text("ok\n")
+        (dest / PARTIAL_MARKER).unlink(missing_ok=True)
     return dest
 
 
 # ----------------------------------------------------------------------------- registry
 
 _CC_BY = "https://creativecommons.org/licenses/by/4.0/"
+MSMINHAS_COMMIT = "4407a2986c3669e7b68bff1c84daab0a637e1931"
 _MENDELEY_FILE = "https://data.mendeley.com/public-files/datasets/{}/files/{}/file_downloaded"
 _VERIFIED_MENDELEY = (
     "Mendeley public API (folders/<version> + files?folder_id=) listed by the research worker; "
@@ -1152,6 +1602,7 @@ register(
         kaggle_slug="nexuswho/aitex-fabric-image-database",
         layout="NODefect_images/<sub>/nnnn_000_ff.png, Defect_images/nnnn_ddd_ff.png, "
         "Mask_images/nnnn_ddd_ff_mask.png (+_mask1/_mask2); 4096x256 strips cut into 256x256",
+        good_cap=400,
         verified="defect codes from Table 1 of the AUTEX paper; Defect_images/ and Mask_images/ "
         "on the Kaggle file list; folders as already read by training/fault/data.py",
     )
@@ -1200,7 +1651,9 @@ register(
         ),
         layout="<typeXcamY>/{train/good,test/good,test/anomaly} for 10 fabrics; no masks",
         verified="HF API + README (categories and counts); top folder inside the zip not seen",
-        notes="Defects are unlabelled anomalies (-> other) without masks.",
+        notes="Defects are unlabelled anomalies (-> other) without masks. 5,028 goods are "
+        "capped to 600 (60 per fabric) so ITD does not dominate the mix.",
+        good_cap=600,
     )
 )
 register(
@@ -1227,6 +1680,8 @@ register(
         "patch folder is ignored (patches of the same images)",
         verified=_VERIFIED_MENDELEY,
         in_default=True,
+        good_cap=300,
+        size_note="4.13 GB zip",
     )
 )
 register(
@@ -1249,7 +1704,9 @@ register(
         "Defect, Missing Yarn Defect, Needle Mark Defect, Stain Defect}/*.jpg and a Roboflow "
         "YOLO-seg export {train,valid,test}/{images,labels} + data.yaml",
         verified=_VERIFIED_MENDELEY + "; classes, counts and licence from the dataset page",
-        notes="The same photos appear in both folders; dedupe keeps the annotated copy (mask).",
+        notes="The same photos appear in both folders; dedupe keeps the annotated copy (mask). "
+        "Defects capped to 1,200 (of about 2,364), spread over classes.",
+        defect_cap=1200,
     )
 )
 register(
@@ -1275,6 +1732,7 @@ register(
         layout="{train,valid,test}/{images,labels,labels_seg} YOLO (polygons preferred) + yaml",
         verified=_VERIFIED_MENDELEY + "; inner layout from the dataset description",
         notes="Phone photos on factory lines; defect images only (categories are eval-only).",
+        size_note="771 MB zip",
     )
 )
 register(
@@ -1296,7 +1754,9 @@ register(
         layout="FabricSpotDefect/Orginal/{train,valid,test}/ Roboflow COCO (416x416); the "
         "Augmented/ folder is skipped (augmented copies would leak)",
         verified=_VERIFIED_MENDELEY,
-        notes="Spot/stain boxes only, no defect-free images (eval-only categories).",
+        notes="Spot/stain boxes only, no defect-free images (eval-only categories). Capped to "
+        "500 defects: one class, 416 px Roboflow resizes.",
+        defect_cap=500,
     )
 )
 register(
@@ -1341,6 +1801,8 @@ register(
         verified="HF API (licence, file name, size); inner layout not seen",
         notes="Large; not in the default set. Some defects were made by hand on purpose.",
         in_default=False,
+        good_cap=1500,
+        size_note="4.6 GB zip",
     )
 )
 register(
@@ -1371,6 +1833,7 @@ register(
         verified=_VERIFIED_MENDELEY + "; inner layout not stated anywhere",
         notes="RAR: needs unrar/unar/7z. Not in the default set until its layout is checked.",
         in_default=False,
+        size_note="2.9 GB rar + test zip",
     )
 )
 register(
@@ -1394,7 +1857,246 @@ register(
         "from its name pattern and size",
         verified="Mendeley API folder list and the Kaggle mirror's file list (research worker)",
         notes="Re-packages AITEX and the Moratuwa sets (and byte-identical '(1)' copies); dedupe "
-        "keeps the higher-priority original.",
+        "keeps the higher-priority original. Goods capped to 300 after dedupe.",
+        good_cap=300,
+    )
+)
+
+# ---- extra defect sources (opt-in unless small and clean)
+register(
+    Source(
+        id="msminhas_fabricdefect",
+        name="FabricDefect (AnoNet weakly annotated set)",
+        licence="MIT",
+        licence_url="https://github.com/msminhas93/FabricDefect/blob/master/LICENSE",
+        academic_ok=True,
+        commercial_ok=True,
+        citation="Minhas M.S., Zelek J. AnoNet: Weakly Supervised Anomaly Detection in Textured "
+        "Surfaces. arXiv:1911.10608, 2019 (github.com/msminhas93/FabricDefect).",
+        homepage="https://github.com/msminhas93/FabricDefect",
+        priority=50,
+        find_root=find_msminhas,
+        index=index_msminhas,
+        downloads=(
+            Download(
+                f"https://codeload.github.com/msminhas93/FabricDefect/zip/{MSMINHAS_COMMIT}",
+                "FabricDefect.zip",
+            ),
+        ),
+        layout="FabricDataset/Images/Fabric<N>.jpg (24, 512x512 RGB) + "
+        "FabricDataset/Masks/Fabric<N>.png (RGBA, white rectangle over the defect)",
+        verified=f"git clone of commit {MSMINHAS_COMMIT[:12]} read in the build container "
+        "(24 images, 24 masks, MIT LICENSE); the codeload zip URL was not fetchable there",
+        notes="Defects only (eval-only category); masks are coarse boxes, so pixel metrics on it "
+        "are pessimistic.",
+        size_note="about 10 MB",
+    )
+)
+register(
+    Source(
+        id="mvtec_ad2_fabric",
+        name="MVTec AD 2, fabric category",
+        licence="CC BY-NC-SA 4.0 (the Kaggle mirror labels it MIT; MVTec's licence applies)",
+        licence_url="https://creativecommons.org/licenses/by-nc-sa/4.0/",
+        academic_ok=True,
+        commercial_ok=False,
+        citation="Heckler-Kram L., Neudeck J.-H., Scheler U., Koenig R., Steger C. The MVTec AD 2 "
+        "Dataset: Advanced Scenarios for Unsupervised Anomaly Detection. arXiv:2503.21622, 2025.",
+        homepage="https://www.mvtec.com/company/research/datasets/mvtec-ad-2",
+        priority=79,
+        find_root=find_mvtec_ad2_fabric,
+        index=index_mvtec_ad2_fabric,
+        kaggle_slug="zaidenthiha/mvtec-ad-2-dataset",
+        layout="mvtec_ad_2/fabric/{train/good, validation/good, test_public/{good, bad, "
+        "ground_truth/bad/<stem>_mask.png}}; test_private* skipped (generic walk otherwise)",
+        verified="Kaggle file list shows mvtec_ad_2/<category>/ (can); the fabric folder was "
+        "not seen",
+        notes="Opt-in: attach the 32.7 GB Kaggle mirror (mounted, not copied). Non-commercial.",
+        in_default=False,
+        size_note="32.7 GB Kaggle mount (fabric only is read)",
+    )
+)
+register(
+    Source(
+        id="ahmet_fabric",
+        name="Fabric Defect Detection (Sivrikaya, Kaggle)",
+        licence="CC BY-NC-SA 4.0",
+        licence_url="https://creativecommons.org/licenses/by-nc-sa/4.0/",
+        academic_ok=True,
+        commercial_ok=False,
+        citation="Sivrikaya A.T. Fabric Defect Detection. Kaggle, 2026 "
+        "(ahmettalhasivrikaya/fabric-defect-detection).",
+        homepage="https://www.kaggle.com/datasets/ahmettalhasivrikaya/fabric-defect-detection",
+        priority=38,
+        find_root=find_named("ahmet_fabric", r"^512x512_veri$"),
+        index=tree_indexer(
+            "ahmet_fabric", "single", exclude=r"(^|/)aug_[1-9]\d*_|hatali/[^/]*hatasiz"
+        ),
+        kaggle_slug="ahmettalhasivrikaya/fabric-defect-detection",
+        layout="512x512_Veri/{Hatali,Hatasiz}/aug_<k>_*.jpg; only aug_0 copies are kept and "
+        "'hatasiz' files under Hatali (label noise) are dropped",
+        verified="Kaggle file list (first page: Hatali/); Hatasiz folder assumed",
+        notes="Opt-in: augmented crops with label noise; defects -> other. Non-commercial.",
+        in_default=False,
+        size_note="420 MB",
+    )
+)
+register(
+    Source(
+        id="vina_embroidery",
+        name="Vina-Embroidery (embroidered fabric defects)",
+        licence="CC BY 4.0",
+        licence_url=_CC_BY,
+        academic_ok=True,
+        commercial_ok=True,
+        citation="Vina-Embroidery, v2. Mendeley Data sp99tbxchp, 2026. doi:10.17632/sp99tbxchp.2",
+        homepage="https://data.mendeley.com/datasets/sp99tbxchp",
+        priority=48,
+        find_root=find_named("vina_embroidery", r"vina[_\- ]?embroidery|vai_theu"),
+        index=index_vina,
+        downloads=(
+            Download(
+                _MENDELEY_FILE.format("sp99tbxchp", "2c90b5d0-d20f-4da4-9266-baa686adebc1"),
+                "Vina-Embroidery.rar",
+            ),
+        ),
+        layout="Vina-Embroidery.rar: raw/vai_theu/, splits/ (lists only, skipped), "
+        "yolo_annotations/merged_yolo/{images,labels} YOLO polygons + classes_en.txt",
+        verified=_VERIFIED_MENDELEY + "; inner layout from the dataset page, not seen",
+        notes="Opt-in: 5 GB rar (needs unrar/unar/7z). Embroidered, patterned fabric at three "
+        "viewing angles.",
+        in_default=False,
+        size_note="5.05 GB rar",
+    )
+)
+register(
+    Source(
+        id="ubu_batavia_sarga",
+        name="Batavia and Sarga woven fabric images (Univ. Burgos)",
+        licence="CC BY 4.0 (repository record; the Data in Brief article is CC BY-NC 4.0)",
+        licence_url=_CC_BY,
+        academic_ok=True,
+        commercial_ok=True,
+        citation="Gil Arroyo B. et al. Dataset for defect detection in textile manufacturing. "
+        "Data in Brief 59 (2025) 111451. doi:10.1016/j.dib.2025.111451; data "
+        "doi:10.36443/10259/9965",
+        homepage="https://riubu.ubu.es/handle/10259/9965",
+        priority=45,
+        find_root=find_named("ubu_batavia_sarga", r"batavia|sarga"),
+        index=index_ubu,
+        downloads=(
+            Download(
+                "https://riubu.ubu.es/bitstream/handle/10259/9965/"
+                "BATAVIA%20AND%20SARGA%20DATASET.zip?sequence=2&isAllowed=y",
+                "BATAVIA_AND_SARGA_DATASET.zip",
+            ),
+        ),
+        layout="<Fabric>/patches/{cases,controls}/*.png 365x365 grey (+ info_patches.csv); "
+        "originals/ unlabelled and skipped; at most 600 cases and 600 controls per fabric",
+        verified="repository page (zip name, 9.03 GB, licence); inner layout from the article",
+        notes="Opt-in: 9 GB download. Patches overlap and come from shared originals, so "
+        "train/test patches of one original can be near copies (dedupe catches only close "
+        "ones): treat its scores as optimistic.",
+        in_default=False,
+        size_note="9.03 GB zip",
+    )
+)
+
+# ---- hard negatives: clean fabric only (good-only categories, capped by --hard-negative-cap)
+register(
+    Source(
+        id="annotated_textile_fabric",
+        name="Annotated Textile Fabric Image Dataset (clean fabric samples)",
+        licence="CC BY 4.0",
+        licence_url=_CC_BY,
+        academic_ok=True,
+        commercial_ok=True,
+        citation="Zalutska O. Annotated Textile Fabric Image Dataset. Kaggle, 2026 "
+        "(olyarnncnn/annotated-textile-fabric-image-dataset).",
+        homepage="https://www.kaggle.com/datasets/olyarnncnn/annotated-textile-fabric-image-dataset",
+        priority=36,
+        find_root=find_annotated_textile,
+        index=index_annotated_textile,
+        kaggle_slug="olyarnncnn/annotated-textile-fabric-image-dataset",
+        kind="hard_negative",
+        layout="FabricsCompositionDataset/FabricsCompositionDataset/<sample>/<sample>.txt + "
+        "<sample>/{1,2,...}/<timestamp>.jpg; one category per sample, at most 40 photos each",
+        verified="Kaggle API view (CC BY 4.0, 12,724 images, 44 samples) + first file-list page",
+        notes="12 GB Kaggle mount; plain and patterned synthetic/cotton-blend fabrics.",
+        size_note="12 GB Kaggle mount",
+    )
+)
+register(
+    Source(
+        id="cottonfabricimagebd",
+        name="CottonFabricImageBD (cotton-blend shop fabric photos)",
+        licence="CC BY-NC 3.0",
+        licence_url="https://creativecommons.org/licenses/by-nc/3.0/",
+        academic_ok=True,
+        commercial_ok=False,
+        citation="Niloy N.T. et al. CottonFabricImageBD, v2. Mendeley Data 3vc56ddjhw, 2024. "
+        "doi:10.17632/3vc56ddjhw.2 (Data in Brief, 2024)",
+        homepage="https://data.mendeley.com/datasets/3vc56ddjhw/2",
+        priority=34,
+        find_root=find_named("cottonfabricimagebd", r"cottonfabricimagebd|3vc56ddjhw"),
+        index=index_cottonfabricimagebd,
+        mendeley=("3vc56ddjhw", 2),
+        mendeley_skip=r"(^|/)augment",
+        kind="hard_negative",
+        layout="Original/<NNcotton>/*.jpg (13 blends x 100, 900x1200 Samsung phone photos); "
+        "Augmented/ is neither downloaded nor indexed",
+        verified=_VERIFIED_MENDELEY,
+        notes="Non-commercial (CC BY-NC 3.0).",
+    )
+)
+register(
+    Source(
+        id="textileclass7",
+        name="TextileClass-7 (fabric material photos)",
+        licence="CC BY 4.0",
+        licence_url=_CC_BY,
+        academic_ok=True,
+        commercial_ok=True,
+        citation="TextileClass-7: Dataset for Fabric Material Classification, v2. Mendeley Data "
+        "m2h53zr39s, 2026. doi:10.17632/m2h53zr39s.2",
+        homepage="https://data.mendeley.com/datasets/m2h53zr39s/2",
+        priority=32,
+        find_root=find_named("textileclass7", r"fabric[_\- ]?classification|textileclass"),
+        index=index_textileclass7,
+        downloads=(
+            Download(
+                _MENDELEY_FILE.format("m2h53zr39s", "54b04aca-afe9-4a9c-a41a-b8cf331b95fe"),
+                "Fabric Classification.v2.zip",
+            ),
+        ),
+        kind="hard_negative",
+        layout="'Fabric Classification.v2.zip': Roboflow classification export, "
+        "{train,valid,test}/<material>/ or _classes.csv; 7 materials",
+        verified=_VERIFIED_MENDELEY + "; inner layout not seen",
+        notes="Real-world photos with wrinkles and backgrounds; not checked for defects.",
+        size_note="61 MB zip",
+    )
+)
+register(
+    Source(
+        id="biodegradable_fabrics",
+        name="Biodegradable Fabrics Dataset (abaca, hessian, silk, linen, cotton, wool)",
+        licence="CC BY-NC-SA 4.0",
+        licence_url="https://creativecommons.org/licenses/by-nc-sa/4.0/",
+        academic_ok=True,
+        commercial_ok=False,
+        citation="Gutierrez J. Biodegradable Fabrics Dataset. Kaggle "
+        "(jhamilgutierrez/biodegradable-fabrics-dataset).",
+        homepage="https://www.kaggle.com/datasets/jhamilgutierrez/biodegradable-fabrics-dataset",
+        priority=30,
+        find_root=find_named("biodegradable_fabrics", r"biodegradable"),
+        index=index_biodegradable,
+        kaggle_slug="jhamilgutierrez/biodegradable-fabrics-dataset",
+        kind="hard_negative",
+        layout="layout not listed: fabric = nearest folder or file name naming a fibre; "
+        "2560x1440 USB-camera photos at near/mid/far focus",
+        verified="Kaggle API view only (licence, description)",
+        notes="Non-commercial, share-alike (CC BY-NC-SA 4.0).",
     )
 )
 
@@ -1421,6 +2123,7 @@ __all__ = [
     "RawItem",
     "REGISTRY",
     "Source",
+    "TooLarge",
     "download_source",
     "extract",
     "extract_all",
@@ -1428,6 +2131,7 @@ __all__ = [
     "index_tree",
     "mendeley_listing",
     "register",
+    "round_robin_pick",
     "resolve",
     "slug",
 ]

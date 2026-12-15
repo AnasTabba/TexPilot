@@ -11,8 +11,10 @@ that the notebook is valid and calls stages that exist.
 
 from __future__ import annotations
 
+import dataclasses
 import importlib.util
 import json
+import shutil
 import stat
 import sys
 from pathlib import Path
@@ -95,6 +97,61 @@ def test_config_env_beats_baked_beats_defaults(monkeypatch):
     assert (cfg.iters, cfg.holdout_sources) == (7, ["factory"])
     with pytest.raises(ValueError):
         run.load_config(env={"MODE": "huge"}, baked={})
+
+
+def test_source_defaults_downloads_and_kaggle_inputs(tmp_path, monkeypatch):
+    """Full and smoke both download; smoke passes the size limit and the per-source image limit;
+    Mendeley-only sources are fetched too; every Kaggle slug of a default source is attached and
+    maps back to its source id."""
+    monkeypatch.setenv("TEXPILOT_RAW", str(tmp_path / "raw"))
+    monkeypatch.setenv("KAGGLE_WORKING", str(tmp_path / "working"))
+    run = load("retrain_v2_sources", HERE / "run.py")
+    from training.fault.dataset import sources as registry
+
+    smoke = run.load_config(env={}, baked={})
+    full = run.load_config(env={}, baked={"mode": "full"})
+    assert smoke.sources == full.sources == "default"
+    assert smoke.download and full.download
+    assert (smoke.download_max_mb, full.download_max_mb) == (500, 0)
+    assert (smoke.hard_negative_cap, full.hard_negative_cap) == (200, 750)
+
+    meta = json.loads((HERE / "kernel-metadata.json").read_text())
+    slugs = run.registry_slugs(registry)
+    assert len(slugs) == sum(1 for s in registry.REGISTRY.values() if s.kaggle_slug)  # no clash
+    for src in registry.resolve("default"):
+        if src.kaggle_slug and not (src.downloads or src.mendeley):
+            assert src.kaggle_slug in meta["dataset_sources"], src.id
+    for slug in meta["dataset_sources"]:
+        assert slugs.get(slug.split("/")[1]) in registry.REGISTRY, slug
+    assert slugs["annotated-textile-fabric-image-dataset"] == "annotated_textile_fabric"
+    assert slugs["biodegradable-fabrics-dataset"] == "biodegradable_fabrics"
+
+    calls = []
+
+    def fake_download(src, raw, log=print, max_bytes=None, max_images=None):
+        calls.append((src.id, max_bytes, max_images))
+        if src.id == "raw_fabrid":
+            raise registry.TooLarge("RAW_FABRID.zip: 4130 MB is over the 500 MB limit")
+        dest = raw / src.id / "x" / "Hole"
+        dest.mkdir(parents=True)
+        (dest / "a.jpg").write_bytes(b"x")
+        return raw / src.id
+
+    monkeypatch.setattr(registry, "download_source", fake_download)
+    cfg = dataclasses.replace(smoke, sources="wfdd,fabrid,raw_fabrid")
+    pipe = run.Pipeline(cfg)
+    assert pipe.plan_sources() == ["fabrid"]
+    assert calls == [
+        ("raw_fabrid", 500 * 1024**2, 200),
+        ("fabrid", 500 * 1024**2, 200),
+    ]
+    why = {s["what"]: s["why"] for s in pipe.metrics["skipped"]}
+    assert "not downloaded in smoke mode" in why["source raw_fabrid"]
+    assert "hodinhtrieu/the-woven-fabric-defect-detection-wfdd" in why["source wfdd"]
+    calls.clear()
+    shutil.rmtree(tmp_path / "raw" / "fabrid")
+    pipe = run.Pipeline(dataclasses.replace(full, sources="fabrid"))
+    assert pipe.plan_sources() == ["fabrid"] and calls == [("fabrid", None, None)]
 
 
 def test_views_splits_and_summaries():

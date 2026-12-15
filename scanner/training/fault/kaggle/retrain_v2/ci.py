@@ -43,6 +43,8 @@ SETTINGS = (
     "phone_copies",
     "max_side",
     "limit_per_source",
+    "hard_negative_cap",
+    "download_max_mb",
     "holdout_sources",
     "memory_shots",
     "baseline",

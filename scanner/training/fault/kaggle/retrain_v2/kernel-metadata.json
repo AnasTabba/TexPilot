@@ -11,7 +11,11 @@
   "dataset_sources": [
     "hodinhtrieu/the-woven-fabric-defect-detection-wfdd",
     "ipythonx/mvtec-ad",
-    "nexuswho/aitex-fabric-image-database"
+    "nexuswho/aitex-fabric-image-database",
+    "priemshpathirana/fabric-stain-dataset",
+    "nexuswho/fabric-defects-dataset",
+    "olyarnncnn/annotated-textile-fabric-image-dataset",
+    "jhamilgutierrez/biodegradable-fabrics-dataset"
   ],
   "competition_sources": [],
   "kernel_sources": []

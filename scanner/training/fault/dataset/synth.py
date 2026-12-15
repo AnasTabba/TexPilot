@@ -560,9 +560,9 @@ def _stain(img, rng, scale, weave):
         ring_amp = rng.uniform(0, 0.4) * d_l
     elif variant == "colour":
         hue = rng.uniform(0, 2 * math.pi)
-        mag = rng.uniform(14, 38)
+        mag = rng.uniform(10, 26)
         d_a, d_b = mag * math.cos(hue), mag * math.sin(hue)
-        d_l = rng.uniform(-4, 14) if lmean >= 30 else rng.uniform(-14, 0)
+        d_l = rng.uniform(2, 16) if lmean >= 30 else rng.uniform(-14, 0)
         ring_amp = rng.uniform(0, 0.5) * abs(d_l)
     else:  # bleach / dust on dark fabric: lighter, greyer
         d_l, chroma, d_b = -rng.uniform(8, 24), rng.uniform(0.3, 0.7), rng.uniform(-3, 5)
@@ -628,6 +628,8 @@ def _broken_yarn(img, rng, scale, weave):
     st = _local_stats(img, cx, cy, max(4 * p, 24))
     if st["lum"] < 60:
         appearance = str(rng.choice(["light", "shift"], p=[0.6, 0.4]))
+    elif st["lum"] > 120:  # lightening an already light fabric leaves no visible gap
+        appearance = str(rng.choice(["dark", "shift"], p=[0.6, 0.4]))
     else:
         appearance = str(rng.choice(["dark", "light", "shift"], p=[0.4, 0.2, 0.4]))
     alpha = np.zeros((h, w), np.float32)
@@ -678,6 +680,16 @@ def _broken_yarn(img, rng, scale, weave):
             strokes.append((path, thick, col))
     fa, fc = _draw_strokes((h, w), strokes)
     out = _composite(out, fc, fa)
+    # a gap can vanish where the shifted texture matches the original: the mask keeps only the
+    # stretches of the line that visibly changed (smoothed along a pitch), not the whole line
+    diff = np.abs(out - img).max(axis=2)
+    k = max(3, int(round(p)) | 1)
+    seen = (cv2.blur(diff, (k, k)) >= 8.0).astype(np.uint8)
+    close = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * k + 1, 2 * k + 1))
+    seen = cv2.morphologyEx(seen, cv2.MORPH_CLOSE, close) > 0  # bridge short gaps in a line
+    trimmed = _drop_specks(core & seen, 0.05)
+    if trimmed.any():
+        core = trimmed
     mask = _dilate(_binary(core | (fa > 0.3)), 1)
     params = {
         "variant": appearance,
@@ -853,7 +865,17 @@ def _misweave(img, rng, scale, weave):
         smear = cv2.filter2D(img, -1, ker, borderType=cv2.BORDER_REFLECT_101)
         st = _local_stats(img, cx, cy, span / 2)
         lift = float(rng.uniform(0.15, 0.45))
+        # fibres along the floating yarn: noise stretched along theta, a few % of brightness
+        streak = cv2.filter2D(
+            rng.standard_normal((h, w)).astype(np.float32),
+            -1,
+            _line_kernel(p * 6.0, theta),
+            borderType=cv2.BORDER_REFLECT_101,
+        )
+        streak = streak / max(float(streak.std()), 1e-6)
+        sheen = 1.0 + float(rng.uniform(0.05, 0.1)) * np.clip(streak, -2.5, 2.5)
         target = (smear + (np.asarray(st["light"]) * 1.05 - smear) * lift) * cyl[..., None]
+        target = target * sheen[..., None]
         out = _composite(img, target.astype(np.float32), alpha)
         params.update({"floats": n})
         vis = alpha > 0.45

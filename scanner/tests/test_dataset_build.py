@@ -783,3 +783,378 @@ def test_integration_with_real_synth_and_phone_modules(tmp_path) -> None:
         assert m.shape == (img.height, img.width) and set(np.unique(m)) <= {0, 255}
     assert stats["phone"]["train_copies"] > 0
     assert len(index_mvtec_layout(tmp_path / "out", "built")) == sum(1 for r in rows if r["path"])
+
+
+# ----------------------------------------------------------------------------- hard negatives
+
+
+def _small(seed: int) -> np.ndarray:
+    return texture(seed, 40, 40)
+
+
+def make_hard_negatives(raw: Path) -> None:
+    """The four clean-fabric layouts, as attached or downloaded."""
+    # Kaggle mount of olyarnncnn/annotated-textile-fabric-image-dataset, linked as RAW/<id>
+    ann = (
+        raw / "annotated_textile_fabric" / "FabricsCompositionDataset" / "FabricsCompositionDataset"
+    )
+    for k, sample in enumerate(("S01", "S02", "S03")):
+        (ann / sample).mkdir(parents=True)
+        (ann / sample / f"{sample}.txt").write_text("composition: 100% cotton\n")
+        n = 50 if sample == "S01" else 12
+        for i in range(n):
+            sub = ann / sample / str(1 + i % 2)
+            save(_small(3000 + 100 * k + i), sub / f"2026010{i:03d}.jpg", quality=95)
+    # Mendeley CottonFabricImageBD: Original/<NNcotton>/ (+ Augmented copies to skip)
+    cot = raw / "cottonfabricimagebd" / "CottonFabricImageBD"
+    for i in range(14):
+        save(_small(4000 + i), cot / "Original" / "30cotton" / f"c{i}.jpg", quality=95)
+        save(_small(4100 + i), cot / "Original" / "60cotton" / f"c{i}.jpg", quality=95)
+        save(_small(4200 + i), cot / "Augmented" / "30cotton" / f"aug{i}.jpg", quality=95)
+    # TextileClass-7 Roboflow export: class folders in train/, _classes.csv in valid/
+    tc = raw / "textileclass7" / "Fabric Classification.v2"
+    for i in range(9):
+        save(_small(5000 + i), tc / "train" / "Denim" / f"d{i}.jpg", quality=95)
+    save(_small(5100), tc / "valid" / "v0.jpg", quality=95)
+    (tc / "valid" / "_classes.csv").write_text("filename, Cotton, Silk\nv0.jpg,0,1\n")
+    # Biodegradable fabrics: unverified layout, fibre folders with focal sub-folders
+    bio = raw / "biodegradable_fabrics" / "Biodegradable Fabrics"
+    for i in range(9):
+        save(_small(6000 + i), bio / "Abaca" / "Near" / f"a{i}.jpg", quality=95)
+    save(_small(6100), bio / "far" / "hessian_far_001.jpg", quality=95)
+
+
+def test_hard_negative_indexers_and_roots(tmp_path) -> None:
+    raw = tmp_path / "raw"
+    make_hard_negatives(raw)
+    ids = ("annotated_textile_fabric", "cottonfabricimagebd", "textileclass7")
+    roots = {i: S.REGISTRY[i].find_root(raw) for i in (*ids, "biodegradable_fabrics")}
+    assert roots["annotated_textile_fabric"].name == "FabricsCompositionDataset"
+    assert roots["annotated_textile_fabric"].parent.name == "FabricsCompositionDataset"
+    for sid, root in roots.items():
+        assert S.REGISTRY[sid].kind == "hard_negative"
+        items = S.REGISTRY[sid].index(root)
+        assert items and all(i.label == "good" and i.source_class == "good" for i in items)
+    ann = S.REGISTRY["annotated_textile_fabric"].index(roots["annotated_textile_fabric"])
+    per = {f: sum(1 for i in ann if i.fabric == f) for f in {i.fabric for i in ann}}
+    assert per == {"s01": S.ANNOTATED_PER_SAMPLE, "s02": 12, "s03": 12}
+    assert ann == S.REGISTRY["annotated_textile_fabric"].index(roots["annotated_textile_fabric"])
+    cot = S.REGISTRY["cottonfabricimagebd"].index(roots["cottonfabricimagebd"])
+    assert {i.fabric for i in cot} == {"30cotton", "60cotton"} and len(cot) == 28
+    assert not any("Augmented" in i.path for i in cot)
+    tc = S.REGISTRY["textileclass7"].index(roots["textileclass7"])
+    assert sorted({i.fabric for i in tc}) == ["denim", "silk"]
+    bio = S.REGISTRY["biodegradable_fabrics"].index(roots["biodegradable_fabrics"])
+    assert sorted({i.fabric for i in bio}) == ["abaca", "hessian"]
+    # the annotated root is also found under the Kaggle mount name, without the link
+    other = tmp_path / "raw2" / "annotated-textile-fabric-image-dataset"
+    shutil.copytree(raw / "annotated_textile_fabric", other)
+    assert S.find_annotated_textile(tmp_path / "raw2").parent.name == "FabricsCompositionDataset"
+
+
+def test_round_robin_pick_is_balanced_and_deterministic() -> None:
+    items = [("a", i) for i in range(10)] + [("b", i) for i in range(3)]
+    got = S.round_robin_pick(items, 6, group=lambda t: t[0], key=lambda t: S.sha_key(t[1]))
+    assert len(got) == 6 and sum(1 for g in got if g[0] == "b") == 3
+    assert got == S.round_robin_pick(items, 6, group=lambda t: t[0], key=lambda t: S.sha_key(t[1]))
+    assert S.round_robin_pick(items, 99, group=lambda t: t[0], key=lambda t: t) == items
+
+
+def test_build_with_hard_negatives_caps_splits_and_card(tmp_path, monkeypatch) -> None:
+    raw = tmp_path / "raw"
+    make_raw(raw)
+    make_hard_negatives(raw)
+    install_stubs(monkeypatch)
+    out = tmp_path / "out"
+    stats = B.build(
+        cfg_for(
+            raw,
+            out,
+            sources="wfdd,annotated_textile_fabric,cottonfabricimagebd",
+            hard_negative_cap=40,
+            synthetic_per_category=4,
+            phone_copies=0,
+            phone_category=False,
+            workers=1,
+        )
+    )
+    ann = stats["sources"]["annotated_textile_fabric"]
+    assert ann["kind"] == "hard_negative" and ann["hard_negative_capped_to"] == 40
+    assert ann["loaded"] == 40  # 40 + 12 + 12 indexed, round-robin capped: 16 + 12 + 12
+    assert stats["sources"]["cottonfabricimagebd"]["loaded"] == 28  # under the cap
+    rows = read_manifest(out)
+    hn = [r for r in rows if r["source"] in ("annotated_textile_fabric", "cottonfabricimagebd")]
+    assert all(r["label"] == "0" for r in hn if r["synthetic"] == "0")
+    cats = stats["categories"]
+    for cat in ("annotated_textile_fabric__s01", "cottonfabricimagebd__30cotton"):
+        c = cats[cat]
+        assert not c["eval_only"] and c["classes"]["train/good"] > 0
+        assert c["classes"]["test/good"] > 0
+        assert sum(n for k, n in c["classes"].items() if k.startswith("test/synth_")) == 4
+        assert not any(
+            k.startswith("test/") and k[5:] not in ("good",) and not k[5:].startswith("synth_")
+            for k in c["classes"]
+        )
+    # good-only categories are readable by the trainer's indexer: train/good + test only
+    samples = [s for s in index_mvtec_layout(out, "x") if s.category.startswith("cottonfabric")]
+    assert {s.split for s in samples} >= {"train", "test"}
+    assert all(s.label == 0 for s in samples if s.split != "test")
+    card = (out / "DATASET_CARD.md").read_text()
+    assert "Hard negatives" in card and "NON-COMMERCIAL (CC BY-NC 3.0)" in card
+    assert "Non-commercial only" in card and "capped from 64 to 40" in card
+    # 0 = no cap; a tiny cap leaves eval-only categories without synthetic bases
+    stats = B.build(
+        cfg_for(
+            raw,
+            tmp_path / "out0",
+            sources="cottonfabricimagebd",
+            hard_negative_cap=6,
+            synthetic_per_category=2,
+            phone_copies=0,
+            workers=1,
+        )
+    )
+    assert stats["sources"]["cottonfabricimagebd"]["loaded"] == 6
+    assert set(stats["eval_only"]) == {
+        "cottonfabricimagebd__30cotton",
+        "cottonfabricimagebd__60cotton",
+    }
+    assert stats["totals"]["synthetic"] == 0
+
+
+def test_hard_negative_drops_defects_and_cli_flags(tmp_path, monkeypatch) -> None:
+    cfg = B.parse_args(["--raw", "r", "--out", "o", "--hard-negative-cap", "0", "--no-source-caps"])
+    assert cfg.hard_negative_cap == 0 and cfg.source_caps is False
+    assert B.parse_args(["--raw", "r", "--out", "o"]).hard_negative_cap == 1500
+    src = S.REGISTRY["textileclass7"]
+    items = [S.RawItem(f"/x/{i}.png", "good", "f", "good") for i in range(5)]
+    items.append(S.RawItem("/x/d.png", "defect", "f", "hole"))
+    info: dict = {}
+    kept = B.cap_hard_negative(cfg_for(Path("r"), Path("o"), hard_negative_cap=0), src, items, info)
+    assert len(kept) == 5 and info == {"dropped_not_good": 1}
+    with pytest.raises(ValueError, match="kind"):
+        S.Source(**{**src.__dict__, "id": "zz", "kind": "nope"})
+
+
+def test_source_caps_apply_after_dedupe(tmp_path, monkeypatch) -> None:
+    raw = tmp_path / "raw"
+    make_raw(raw)
+    install_stubs(monkeypatch)
+    import dataclasses
+
+    capped = dataclasses.replace(S.REGISTRY["wfdd"], good_cap=5, defect_cap=2)
+    monkeypatch.setitem(S.REGISTRY, "wfdd", capped)
+    kw = dict(sources="wfdd", synthetic_per_category=0, phone_copies=0, workers=1)
+    stats = B.build(cfg_for(raw, tmp_path / "out", **kw))
+    info = stats["sources"]["wfdd"]
+    assert info["after_dedupe"] - info["kept"] == info["capped_good"] + info["capped_defect"]
+    rows = read_manifest(tmp_path / "out")
+    assert sum(1 for r in rows if r["label"] == "0") == 5
+    assert sum(1 for r in rows if r["label"] == "1") == 2
+    # both fabrics keep goods (round-robin over categories)
+    assert {r["category"] for r in rows if r["label"] == "0"} == {
+        "wfdd__grey_cloth",
+        "wfdd__yellow_cloth",
+    }
+    assert "Per-source caps" in (tmp_path / "out" / "DATASET_CARD.md").read_text()
+    assert not list((tmp_path / "out").rglob(".staging"))
+    again = B.build(cfg_for(raw, tmp_path / "out2", **kw))
+    assert read_manifest(tmp_path / "out2") == rows and again["totals"] == stats["totals"]
+    off = B.build(cfg_for(raw, tmp_path / "out3", source_caps=False, **kw))
+    assert off["sources"]["wfdd"]["kept"] == info["after_dedupe"]
+
+
+# ----------------------------------------------------------------------------- extra defect sets
+
+
+def test_msminhas_layout_and_build(tmp_path, monkeypatch) -> None:
+    root = tmp_path / "raw" / "msminhas_fabricdefect" / "FabricDefect-4407a29" / "FabricDataset"
+    for i in (1, 2, 10):
+        save(texture(7000 + i, 64, 64), root / "Images" / f"Fabric{i}.jpg", quality=95)
+        m = np.zeros((64, 64, 4), np.uint8)
+        m[..., 3] = 255
+        m[10:30, 20:40, :3] = 255  # white box on black, RGBA like the real masks
+        save(m, root / "Masks" / f"Fabric{i}.png")
+    assert S.REGISTRY["msminhas_fabricdefect"].find_root(tmp_path / "raw") == root
+    items = S.index_msminhas(root)
+    assert len(items) == 3 and all(i.label == "defect" and len(i.mask_paths) == 1 for i in items)
+    install_stubs(monkeypatch)
+    stats = B.build(
+        cfg_for(
+            tmp_path / "raw",
+            tmp_path / "out",
+            sources="msminhas_fabricdefect",
+            synthetic_per_category=0,
+            phone_copies=0,
+            workers=1,
+        )
+    )
+    assert stats["eval_only"] == ["msminhas_fabricdefect__all"]
+    rows = read_manifest(tmp_path / "out")
+    assert len(rows) == 3 and all(r["mask"] and r["unified_class"] == "other" for r in rows)
+    m = np.asarray(Image.open(tmp_path / "out" / rows[0]["mask"]))
+    assert set(np.unique(m)) == {0, 255} and 0.05 < (m > 0).mean() < 0.2
+
+
+FABRICDEFECT_CLONE = Path(
+    __import__("os").environ.get("TEXPILOT_FABRICDEFECT_CLONE", "/home/claude/work/clones")
+)
+
+
+def test_msminhas_real_clone() -> None:
+    """Runs only where github.com/msminhas93/FabricDefect is cloned (TEXPILOT_FABRICDEFECT_CLONE,
+    the folder holding the clone)."""
+    root = S.find_msminhas(FABRICDEFECT_CLONE) if FABRICDEFECT_CLONE.is_dir() else None
+    if root is None:
+        pytest.skip("FabricDefect clone not present")
+    items = S.index_msminhas(root)
+    assert len(items) == 24
+    for it in items:
+        assert it.label == "defect" and len(it.mask_paths) == 1
+        img = Image.open(it.path)
+        m = np.asarray(Image.open(it.mask_paths[0]).convert("L")) > 127
+        assert img.size == (512, 512) and m.shape == (512, 512) and 0 < m.mean() < 0.5
+
+
+def test_mvtec_ad2_ahmet_vina_and_ubu_layouts(tmp_path) -> None:
+    raw = tmp_path / "raw"
+    fab = raw / "mvtec_ad2_fabric" / "mvtec_ad_2" / "fabric"
+    save(texture(1), fab / "train" / "good" / "000_regular.png")
+    save(texture(2), fab / "validation" / "good" / "000_regular.png")
+    save(texture(3), fab / "test_public" / "good" / "001_regular.png")
+    save(texture(4), fab / "test_public" / "bad" / "002_regular.png")
+    save_mask(
+        fab / "test_public" / "ground_truth" / "bad" / "002_regular_mask.png", 96, 96, (1, 1, 9, 9)
+    )
+    save(texture(5), fab / "test_private" / "003_regular.png")
+    save(texture(6), raw / "mvtec_ad2_fabric" / "mvtec_ad_2" / "can" / "train" / "good" / "x.png")
+    assert S.REGISTRY["mvtec_ad2_fabric"].find_root(raw) == fab
+    items = S.index_mvtec_ad2_fabric(fab)
+    assert sorted((Path(i.path).parent.parent.name, i.label, len(i.mask_paths)) for i in items) == [
+        ("test_public", "defect", 1),
+        ("test_public", "good", 0),
+        ("train", "good", 0),
+        ("validation", "good", 0),
+    ]
+    # Sivrikaya: only aug_0 copies; 'hatasiz' files under Hatali are dropped as label noise
+    ah = raw / "fabric-defect-detection" / "512x512_Veri"
+    save(texture(7), ah / "Hatali" / "aug_0_smart_crop_IMG_1.JPG", quality=95)
+    save(texture(8), ah / "Hatali" / "aug_1_smart_crop_IMG_1.JPG", quality=95)
+    save(texture(9), ah / "Hatali" / "aug_0_hatasiz_IMG_2.JPG_0_0.jpg", quality=95)
+    save(texture(10), ah / "Hatasiz" / "aug_0_hatasiz_IMG_3.jpg", quality=95)
+    root = S.REGISTRY["ahmet_fabric"].find_root(raw)
+    assert root == ah
+    got = sorted((Path(i.path).name, i.label) for i in S.REGISTRY["ahmet_fabric"].index(root))
+    assert got == [("aug_0_hatasiz_IMG_3.jpg", "good"), ("aug_0_smart_crop_IMG_1.JPG", "defect")]
+    from training.fault.dataset.labels import lookup
+
+    assert (
+        lookup("ahmet_fabric", "Hatali") == "other" and lookup("ahmet_fabric", "Hatasiz") == "good"
+    )
+    # Vina-Embroidery: YOLO polygons, English names from classes_en.txt (yaml may be Vietnamese)
+    vy = raw / "vina_embroidery" / "Vina-Embroidery" / "yolo_annotations" / "merged_yolo"
+    save(texture(11), vy / "images" / "e0.jpg", quality=95)
+    save(texture(12), vy / "images" / "e1.jpg", quality=95)
+    (vy / "labels").mkdir(parents=True)
+    (vy / "labels" / "e0.txt").write_text("3 0.1 0.1 0.5 0.1 0.5 0.5\n")
+    (vy / "labels" / "e1.txt").write_text("")
+    (vy / "lab_mendeley.yaml").write_text("names: ['soi dut', 'du chi', 'loi theu', 'chi thua']\n")
+    (vy / "classes_en.txt").write_text(
+        "0 surface gloss defect\n1 excess thread\n2 embroidery defect\n3 broken thread\n"
+    )
+    (vy.parent.parent / "splits" / "vai_theu").mkdir(parents=True)
+    root = S.REGISTRY["vina_embroidery"].find_root(raw)
+    v = {Path(i.path).name: i for i in S.REGISTRY["vina_embroidery"].index(root)}
+    assert v["e0.jpg"].source_class == "broken thread" and v["e0.jpg"].polygons
+    assert lookup("vina_embroidery", "broken thread") == "broken_yarn"
+    assert v["e1.jpg"].label == "good"
+    # Univ. Burgos patches: cases / controls per fabric, originals ignored, per-fabric cap
+    ub = raw / "ubu_batavia_sarga" / "BATAVIA AND SARGA DATASET"
+    for i in range(3):
+        save(texture(20 + i), ub / "Batavia" / "patches" / "cases" / f"b{i}.png")
+        save(texture(30 + i), ub / "Batavia" / "patches" / "controls" / f"b{i}.png")
+    save(texture(40), ub / "Sarga" / "patches" / "controls" / "s0.png")
+    save(texture(41), ub / "Sarga" / "originals" / "s.png")
+    root = S.REGISTRY["ubu_batavia_sarga"].find_root(raw)
+    u = S.REGISTRY["ubu_batavia_sarga"].index(root)
+    assert sorted((i.fabric, i.label) for i in u) == [("batavia", "defect")] * 3 + [
+        ("batavia", "good")
+    ] * 3 + [("sarga", "good")]
+    assert lookup("ubu_batavia_sarga", "cases") == "other"
+
+
+# ----------------------------------------------------------------------------- download limits
+
+
+def test_download_size_limit_and_smoke_subset(tmp_path) -> None:
+    big = tmp_path / "big.zip"
+    _zip_with(big, {f"x/{i}.bin": np.random.default_rng(i).bytes(40_000) for i in range(30)})
+    with pytest.raises(S.TooLarge):
+        S.fetch(big.as_uri(), tmp_path / "dl" / "big.zip", max_bytes=100_000)
+    assert not list((tmp_path / "dl").glob("*"))
+    assert S.fetch(big.as_uri(), tmp_path / "dl" / "big.zip", max_bytes=10**7).is_file()
+    src = S.Source(
+        id="bigdemo",
+        name="demo",
+        licence="x",
+        licence_url="",
+        academic_ok=True,
+        commercial_ok=True,
+        citation="",
+        homepage="",
+        priority=1,
+        find_root=lambda raw: None,
+        index=lambda root: [],
+        downloads=(S.Download(big.as_uri(), "big.zip"),),
+    )
+    with pytest.raises(S.TooLarge, match="bigdemo"):
+        S.download_source(src, tmp_path / "raw", log=lambda m: None, max_bytes=100_000)
+    # Mendeley: files over the limit are skipped, max_images keeps a round-robin subset plus
+    # the label files of the kept images and the yaml; the result is marked partial
+    remote = tmp_path / "remote"
+    remote.mkdir()
+    names = [f"img{i}.jpg" for i in range(6)]
+    for n in names:
+        (remote / n).write_bytes(_png_bytes(len(n)))
+    (remote / "huge.zip").write_bytes(b"0" * 200_000)
+    for n in names:
+        (remote / (Path(n).stem + ".txt")).write_text("0 0.5 0.5 0.1 0.1\n")
+    (remote / "data.yaml").write_text("names: ['hole']\n")
+
+    def entry(name: str, size: int | None = None) -> dict:
+        p = remote / name
+        return {
+            "filename": name,
+            "size": size if size is not None else p.stat().st_size,
+            "content_details": {"download_url": p.as_uri(), "sha256_hash": S.sha256_file(p)},
+        }
+
+    api = {
+        "folders/1": [
+            {"id": "a", "name": "train", "parent_id": None},
+            {"id": "ai", "name": "images", "parent_id": "a"},
+            {"id": "al", "name": "labels", "parent_id": "a"},
+            {"id": "b", "name": "other", "parent_id": None},
+        ],
+        "files?folder_id=root&version=1": [entry("data.yaml"), entry("huge.zip")],
+        "files?folder_id=ai&version=1": [entry(n) for n in names[:4]],
+        "files?folder_id=al&version=1": [entry(Path(n).stem + ".txt") for n in names],
+        "files?folder_id=a&version=1": [],
+        "files?folder_id=b&version=1": [entry(n) for n in names[4:]],
+    }
+
+    def fake(url: str):
+        return api[url.split("/ds9/", 1)[1]]
+
+    dest = tmp_path / "m"
+    n = S.download_mendeley(
+        "ds9", 1, dest, log=lambda m: None, get_json=fake, max_bytes=100_000, max_images=3
+    )
+    got = sorted(p.relative_to(dest).as_posix() for p in dest.rglob("*") if p.is_file())
+    imgs = [g for g in got if g.endswith(".jpg")]
+    assert len(imgs) == 3 and any(g.startswith("other/") for g in imgs)  # round-robin
+    labels = {Path(g).stem for g in got if g.startswith("train/labels/")}
+    assert labels == {Path(g).stem for g in imgs}  # labels of kept images only
+    assert "data.yaml" in got and "huge.zip" not in got and n == len(got)
+    listing = S.mendeley_listing("ds9", 1, get_json=fake, skip=r"(^|/)other$")
+    assert not any(r.startswith("other/") for r, _, _ in listing)

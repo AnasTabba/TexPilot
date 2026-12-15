@@ -18,8 +18,13 @@ environment), then from the mode defaults: MODE (smoke or full), BRANCH, COMMIT,
 SYNTH_PER_CATEGORY, PHONE_COPIES, MAX_SIDE, LIMIT_PER_SOURCE, HOLDOUT_SOURCES, MEMORY_SHOTS,
 BASELINE (auto, on or off: the current recipe retrained on WFDD only), MAX_TRAIN_TILES,
 BUDGET_HOURS, GPUS (1, or 2 for Dinomaly's DDP path on Kaggle's T4 x2: about half the training
-time, but not yet measured on Kaggle), DOWNLOAD. Local runs: KAGGLE_INPUT, KAGGLE_WORKING and
-TEXPILOT_LOCAL_CODE (a scanner/ folder to use instead of a clone), as in memory_fewshot.
+time, but not yet measured on Kaggle), DOWNLOAD (default on in both modes: Mendeley, Hugging
+Face and GitHub sources are fetched over HTTP; smoke fetches at most LIMIT_PER_SOURCE images per
+Mendeley source and skips any file or archive over DOWNLOAD_MAX_MB), DOWNLOAD_MAX_MB (smoke 500,
+full 0 = no limit), HARD_NEGATIVE_CAP (images per clean-fabric source; smoke 200, full 750).
+SOURCES defaults to "default": every registry source except the opt-in ones. Local runs:
+KAGGLE_INPUT, KAGGLE_WORKING and TEXPILOT_LOCAL_CODE (a scanner/ folder to use instead of a
+clone), as in memory_fewshot.
 """
 
 from __future__ import annotations
@@ -76,6 +81,8 @@ MODE_DEFAULTS = {
         "phone_copies": 1,
         "max_side": 1024,
         "limit_per_source": 200,
+        "hard_negative_cap": 200,
+        "download_max_mb": 500,
         "memory_shots": "1",
         "baseline": "off",
         "max_train_tiles": 4000,
@@ -87,6 +94,8 @@ MODE_DEFAULTS = {
         "phone_copies": 2,
         "max_side": 1024,
         "limit_per_source": 0,
+        "hard_negative_cap": 750,
+        "download_max_mb": 0,
         "memory_shots": "1,4,16",
         "baseline": "auto",
         "max_train_tiles": 24000,
@@ -109,6 +118,8 @@ class Config:
     phone_copies: int
     max_side: int
     limit_per_source: int
+    hard_negative_cap: int
+    download_max_mb: int
     holdout_sources: list[str]
     memory_shots: list[int]
     baseline: str
@@ -149,12 +160,14 @@ def load_config(env=None, baked=None) -> Config:
         mode=mode,
         branch=str(get("branch", "claude/dataset-retrain")),
         commit=str(get("commit", "")),
-        sources=str(get("sources", "all")),
+        sources=str(get("sources", "default")),
         iters=int(get("iters", d["iters"])),
         synth_per_category=int(get("synth_per_category", d["synth_per_category"])),
         phone_copies=int(get("phone_copies", d["phone_copies"])),
         max_side=int(get("max_side", d["max_side"])),
         limit_per_source=int(get("limit_per_source", d["limit_per_source"])),
+        hard_negative_cap=int(get("hard_negative_cap", d["hard_negative_cap"])),
+        download_max_mb=int(get("download_max_mb", d["download_max_mb"])),
         holdout_sources=words(get("holdout_sources", "factory,fabrid")),
         memory_shots=ints(get("memory_shots", d["memory_shots"])),
         baseline=baseline,
@@ -533,13 +546,25 @@ class Pipeline:
         stopping the run (the builder itself stops on a missing source)."""
         from training.fault.dataset import sources as registry
 
+        cfg = self.cfg
+        max_bytes = cfg.download_max_mb * 1024**2 if cfg.download_max_mb > 0 else None
+        max_images = cfg.limit_per_source if cfg.limit_per_source > 0 else None
         keep = []
-        for src in registry.resolve(self.cfg.sources):
+        for src in registry.resolve(cfg.sources):
             root = src.find_root(RAW)
-            if root is None and self.cfg.download and src.downloads:
+            if root is None and cfg.download and (src.downloads or src.mendeley):
                 try:
-                    registry.download_source(src, RAW, log=lambda m: print(m, flush=True))
+                    registry.download_source(
+                        src,
+                        RAW,
+                        log=lambda m: print(m, flush=True),
+                        max_bytes=max_bytes,
+                        max_images=max_images,
+                    )
                     root = src.find_root(RAW)
+                except registry.TooLarge as exc:  # smoke: archive over DOWNLOAD_MAX_MB
+                    self.skip(f"source {src.id}", f"not downloaded in {cfg.mode} mode: {exc}")
+                    continue
                 except Exception as exc:  # network, moved file, bad archive: skip this source
                     self.skip(f"source {src.id}", f"download failed: {exc}")
                     continue
@@ -571,6 +596,7 @@ class Pipeline:
             ]  # fmt: skip
             if cfg.limit_per_source:
                 args += ["--limit-per-source", cfg.limit_per_source]
+            args += ["--hard-negative-cap", cfg.hard_negative_cap]
             t0 = time.time()
             self.run(*args, cwd=self.code)
             stats_file = self.out / "stats.json"

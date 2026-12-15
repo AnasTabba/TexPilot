@@ -274,6 +274,22 @@ SOURCE_TABLES: dict[str, dict[str, str]] = {
         "vertical": "misweave",
         "captured": OTHER,
     },
+    # GitHub msminhas93/FabricDefect: every image is an (unlabelled) defect.
+    "msminhas_fabricdefect": {"defect": OTHER},
+    # MVTec AD 2 fabric: test_public/{good,bad}.
+    "mvtec_ad2_fabric": {"bad": OTHER, "good": GOOD},
+    # Sivrikaya (Kaggle): Turkish Hatali = defective, Hatasiz = defect-free.
+    "ahmet_fabric": {"Hatali": OTHER, "Hatasiz": GOOD},
+    # Vina-Embroidery classes_en.txt.
+    "vina_embroidery": {
+        "broken thread": "broken_yarn",
+        "excess thread": "contamination",
+        "embroidery defect": "misweave",
+        "surface gloss defect": OTHER,
+        "surface gloss": OTHER,
+    },
+    # Univ. Burgos Batavia/Sarga patches: cases (defect) / controls (no defect).
+    "ubu_batavia_sarga": {"case": OTHER, "cases": OTHER, "control": GOOD, "controls": GOOD},
 }
 
 _GOOD_SET = {norm(n) for n in _GOOD_NAMES}
