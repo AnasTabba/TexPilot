@@ -576,12 +576,18 @@ export default function LiveApp() {
     const today = day.format(Date.now()); const yesterday = day.format(Date.now() - 86400000);
     const days: [string, StockMovement[]][] = [];
     for (const m of movements) { const label = day.format(m.created_at); const last = days[days.length - 1]; if (last?.[0] === label) last[1].push(m); else days.push([label, [m]]); }
-    return movements.length ? <ol className="yf-timeline live-history">{days.map(([label, items]) => [<li className="yf-day" key={label}><h3>{label === today ? 'Today' : label === yesterday ? 'Yesterday' : label}</h3></li>, ...items.map(m => { const Icon = moveIcon[m.action] || ArrowRight; return <li key={m.id}>
-      <span className="yf-tnode"><Icon size={18} aria-hidden="true" /></span>
-      <div><strong>{t(movedName[m.action] || m.action)} · <button className="live-text-button" onClick={() => { navigate('inventory', m.lot_id); }}>{yarnName(productName(m.lot_id))} · {batchName(m.lot_id)}</button></strong>
-        <span><Cone hue={hueOf(m.lot_id)} size={14} />{m.from_stage ? t(stageName[m.from_stage]) : t('External')} → {m.to_stage ? t(stageName[m.to_stage]) : m.action === 'waste' ? t('Waste') : t('Dispatched')} · {m.cartons} {t("cartons ·")} {m.cones} {t("cones")}{m.note ? ` · ${m.note}` : ''}</span>
-        <span>{t("Recorded by")} {m.actor_name}</span></div>
-      <div className="yf-side"><span className="yf-kg">{weight(m.grams)} <small>kg</small></span><time dateTime={new Date(m.created_at).toISOString()}>{clock.format(m.created_at)}</time></div></li>; })])}</ol> : <div className="live-empty"><EmptyIso kind="orders" /><ClipboardList size={32} aria-hidden="true" /><h3>{t("No movements yet")}</h3><p>{t("Receive stock into a batch to start its audit history.")}</p></div>;
+    return movements.length ? <div className="hx">{days.map(([label, items]) => <section className="hx-day" key={label} aria-label={label === today ? t('Today', 'آج') : label === yesterday ? t('Yesterday', 'کل') : label}>
+      <h3 className="hx-day-title">{label === today ? t('Today', 'آج') : label === yesterday ? t('Yesterday', 'کل') : label}<span>{items.length}</span></h3>
+      <ol className="hx-list live-history">{items.map(m => { const Icon = moveIcon[m.action] || ArrowRight; return <li key={m.id}>
+        <span className="hx-cone" aria-hidden="true"><Cone hue={hueOf(m.lot_id)} size={26} /><span className="hx-act"><Icon size={13} /></span></span>
+        <div className="hx-body">
+          <strong>{t(movedName[m.action] || m.action)}</strong>
+          <button className="live-text-button hx-batch" onClick={() => { navigate('inventory', m.lot_id); }}>{yarnName(productName(m.lot_id))} · <bdi>{batchName(m.lot_id)}</bdi></button>
+          <span className="hx-meta">{m.from_stage ? t(stageName[m.from_stage]) : t('External')} → {m.to_stage ? t(stageName[m.to_stage]) : m.action === 'waste' ? t('Waste') : t('Dispatched')} · {m.actor_name}{m.note && <> · <q>{m.note}</q></>}</span>
+        </div>
+        <div className="hx-side"><span className="hx-kg" dir="ltr">{weight(m.grams)} <small>kg</small></span><time dateTime={new Date(m.created_at).toISOString()}>{clock.format(m.created_at)}</time></div>
+      </li>; })}</ol>
+    </section>)}</div> : <div className="live-empty"><EmptyIso kind="orders" /><ClipboardList size={32} aria-hidden="true" /><h3>{t("No movements yet")}</h3><p>{t("Receive stock into a batch to start its audit history.")}</p></div>;
   }
   // Audit F6: a printed batch label (QR "YF:<batch id>") opens that batch; its page shows only the actions this person already has.
   function openLabelScan() { setMatches([]); setLabelScanOpen(true); }

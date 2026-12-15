@@ -135,3 +135,34 @@ html[dir="rtl"] .mm-me > svg { transform: rotate(180deg); }
 .bp-sheet .yf-sheet-action small { color: var(--ink-3); font-size: 13px; }
 .bp-sheet .yf-sheet-label { border: 0; border-radius: 26px; background: var(--panel); box-shadow: var(--shadow-card); }
 .bp-sheet .yf-sheet-label .button { min-height: 48px; border: 0; border-radius: var(--r-pill); background: var(--ink); color: var(--on-ink); }
+
+/* ───────────── History: day-grouped timeline in white cards ───────────── */
+.live-content[data-page="activity"] > .live-panel { padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.live-content[data-page="activity"] > .live-panel > .live-panel-heading { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.live-content[data-page="activity"] > .live-panel > .button { justify-self: center; min-height: 48px; margin-block-start: 14px; padding: 0 22px; border: 0; border-radius: var(--r-pill); background: var(--sunken); }
+.hx { display: grid; gap: 22px; max-width: 860px; }
+.hx-day-title { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; padding-inline: 4px; font-size: 20px; font-weight: 600; letter-spacing: -0.015em; }
+.hx-day-title > span { display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 7px; border-radius: var(--r-pill); background: var(--sunken); color: var(--ink-2); font-size: 13px; letter-spacing: 0; }
+.hx-list { display: grid; margin: 0; padding: 6px 16px; list-style: none; border-radius: 26px; background: var(--panel); box-shadow: var(--shadow-card); }
+.hx-list > li { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 14px; padding: 14px 0; }
+.hx-list > li + li { border-block-start: 1px solid color-mix(in srgb, var(--line) 70%, transparent); }
+.hx-cone { position: relative; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 17px; background: var(--ground); }
+.hx-act { position: absolute; inset-block-end: -4px; inset-inline-end: -4px; display: grid; place-items: center; width: 22px; height: 22px; border: 2px solid var(--panel); border-radius: 50%; background: var(--ink); color: var(--on-ink); }
+.hx-body { display: grid; gap: 1px; min-width: 0; }
+.hx-body > strong { font-size: 15px; font-weight: 600; }
+.hx-list .hx-batch.live-text-button { position: static; display: block; justify-self: stretch; overflow: hidden; min-height: 0; padding: 0; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-2); font-size: 14px; font-weight: 500; text-align: start; text-decoration: none; }
+.hx-meta { color: var(--ink-3); font-size: 13px; }
+.hx-side { display: grid; justify-items: end; gap: 2px; padding-block-start: 1px; }
+.hx-kg { font-size: 17px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.hx-kg small { color: var(--ink-3); font-size: 12px; font-weight: 500; }
+.hx-side time { color: var(--ink-3); font-size: 13px; white-space: nowrap; }
+/* The whole row opens the batch: the batch link's hit area covers the row (well past 44 px). */
+.hx-list.live-history .hx-batch.live-text-button { min-height: 0; }
+.hx-list .hx-batch::after { content: ""; position: absolute; inset: 0; border-radius: 16px; }
+.hx-list .hx-batch:focus-visible { outline: none; }
+.hx-list .hx-batch:focus-visible::after { outline: 3px solid var(--focus); outline-offset: 2px; }
+.hx-meta q { font-style: italic; quotes: "“" "”"; }
+@media (hover: hover) and (pointer: fine) { .hx-list > li:hover .hx-batch { color: var(--ink); text-decoration: underline; } }
+
+/* Page headings: the big title stays, the helper sentence under it goes (Home keeps its own line). */
+.live-content:not([data-page="dashboard"]) > .live-page-heading p { display: none; }
