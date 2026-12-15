@@ -1,0 +1,29 @@
+.hb { display: grid; gap: 12px; }
+.hb-head { display: flex; align-items: baseline; justify-content: space-between; }
+.hb-head h2 { margin: 0; font-size: 1.25rem; font-weight: 600; letter-spacing: -.01em; }
+.hb-head a { color: var(--ink-3); font-size: .9rem; text-decoration: none; }
+.hb ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.hb-card {
+  display: grid; grid-template-columns: 52px 1fr auto; grid-template-areas: "thumb name weight" "split split go";
+  gap: 14px 14px; align-items: center; padding: 16px 16px 14px; border-radius: 26px;
+  background: var(--panel); box-shadow: var(--shadow-card); color: var(--ink); text-decoration: none;
+  transition: transform .18s ease, box-shadow .18s ease;
+}
+.hb-card:active { transform: scale(.985); }
+@media (hover: hover) { .hb-card:hover { box-shadow: var(--shadow-float); } }
+.hb-thumb { grid-area: thumb; width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle at 35% 30%, #fff, var(--raised) 70%); box-shadow: inset 0 0 0 1px rgba(30,29,28,.05); }
+.hb-name { grid-area: name; display: grid; gap: 3px; min-width: 0; }
+.hb-name strong { font-weight: 600; font-size: 1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hb-name small { color: var(--ink-3); font-size: .82rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hb-weight { grid-area: weight; display: grid; justify-items: end; gap: 2px; }
+.hb-weight b { font-size: 1.45rem; font-weight: 600; letter-spacing: -.02em; line-height: 1; }
+.hb-weight b small { font-size: .85rem; font-weight: 500; color: var(--ink-2); }
+.hb-weight em { font-style: normal; font-size: .78rem; font-weight: 500; }
+.hb-weight em[data-tone="ok"] { color: var(--ink-3); }
+.hb-weight em[data-tone="warn"] { color: var(--peach-ink); }
+.hb-weight em[data-tone="bad"] { color: var(--bad, #b3261e); }
+.hb-split { grid-area: split; display: flex; gap: 22px; margin: 0; padding-top: 12px; border-top: 1px solid var(--line); }
+.hb-split div { display: grid; gap: 2px; }
+.hb-split dt { font-size: .74rem; color: var(--ink-3); }
+.hb-split dd { margin: 0; font-weight: 600; font-size: .92rem; }
+.hb-go { grid-area: go; width: 34px; height: 34px; border-radius: 12px; background: var(--sunken); display: grid; place-items: center; align-self: end; }

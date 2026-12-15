@@ -10,6 +10,7 @@ import { inventoryRequest, type Member, type StockMovement, type WorkspaceState 
 import { AttentionWidget, useAttentionQueue } from './AttentionWidget';
 import { HomeFigures } from './home-figures';
 import { HomeGauge } from './home-gauge';
+import { HomeBatches } from './home-batches';
 import './people-ui.css';
 import './WorkspaceDashboard.css';
 import './home-dashboard.css';
@@ -175,8 +176,8 @@ export function Dashboard({ member, inbox, reload, state, onChanged }: { member:
   const nothing = !checking && waitingCount === 0;
   return <div className="wd-home">
     <HomeGauge state={state} greeting={greeting} waiting={waitingText} />
-    <HomeFigures member={member} state={state} />
-    <section className="home-action" aria-labelledby="home-action-title">
+    <HomeBatches state={state} />
+    <section className="home-action" data-empty={nothing || undefined} aria-labelledby="home-action-title">
       <div className="home-head"><h2 id="home-action-title">{t('Action needed', 'کارروائی درکار')}</h2>{waitingCount > 0 && <span className="home-count"><span aria-hidden="true">{waitingCount}</span><span className="ui-sr-only">{t(`${waitingCount} items`, `${waitingCount} اشیا`)}</span></span>}</div>
       {targetGone && <p className="nt-blocked" role="status">{t('That QC report is no longer waiting for a decision.', 'وہ QC رپورٹ اب فیصلے کی منتظر نہیں۔')}</p>}
       {(approvals || joinRequests > 0 || actionable.length > 0) ? <ul className="wd-do-list">
@@ -187,6 +188,7 @@ export function Dashboard({ member, inbox, reload, state, onChanged }: { member:
       <AttentionWidget member={member} onChanged={onChanged} queue={queue} />
       {nothing && <div className="home-clear"><CheckCircle2 size={24} aria-hidden="true" /><p>{t('Nothing needs you right now.', 'اس وقت آپ کے لیے کوئی کام منتظر نہیں۔')}</p></div>}
     </section>
+    <HomeFigures member={member} state={state} />
     <Section title={t('Start', 'شروع کریں')} className="wd-start">
       <nav aria-label={t('Main jobs', 'اہم کام')} className="wd-jobs"><ul>{JOBS[member.role].map(([enLabel, urLabel, to, Icon]) => <li key={to}><JobTile className="wd-job" icon={<Icon />} label={t(enLabel, urLabel)} onClick={() => { location.hash = `#/${to}`; }} /></li>)}</ul></nav>
     </Section>

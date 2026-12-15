@@ -605,3 +605,33 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
 .live-sidebar .yf-nav-count, .live-bottom-nav .yf-nav-count { background: var(--peach); color: var(--ink); }
 .live-sidebar nav button.active .yf-nav-count { background: var(--ink); color: var(--on-ink); }
 @media (max-width: 900px) { .live-content[data-page="dashboard"] .live-page-heading { display: none; } }
+
+/* ===== TexPilot Warm, structural pass (16 Dec) =====
+   Phone top bar is three parts: your avatar on the left, the page name centred, search and alerts on the right.
+   The page's own big heading goes (the top bar already names the page), and so do the footer and the
+   "All notifications" and "Start" blocks on Home, which the bell and the dock already cover. */
+@media (max-width: 900px) {
+  .live-topbar { display: grid; grid-template-columns: 46px 1fr auto auto; align-items: center; column-gap: 8px; min-height: 76px; }
+  .live-topbar .live-head-actions { display: contents; }
+  .live-topbar .yf-profile-shortcut { grid-column: 1; grid-row: 1; padding: 0; overflow: hidden; }
+  .live-topbar .yf-profile-shortcut > * { width: 100%; height: 100%; border-radius: 16px; font-size: 17px; }
+  .live-topbar-title { grid-column: 2; grid-row: 1; text-align: center; font-size: 17px; font-weight: 600; }
+  .live-topbar .yf-search { grid-column: 3; grid-row: 1; width: 46px; min-width: 46px; height: 46px; border-radius: 16px; }
+  .live-topbar .live-head-actions > .live-icon-button:not(.yf-profile-shortcut) { grid-column: 4; grid-row: 1; }
+  .live-content > .live-page-heading { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .live-sync { display: none; }
+  .live-content[data-page="dashboard"] .wd-start,
+  .live-content[data-page="dashboard"] .home-updates,
+  .live-content[data-page="dashboard"] .home-action[data-empty],
+  .live-content[data-page="dashboard"] .home-figures:has(#home-stock-title) { display: none; }
+  .wd-home { gap: 26px; }
+}
+
+/* Sales on Home: one white card, the four money figures in a 2×2 grid with big numbers. */
+.wd-home .home-figures { padding: 20px; border-radius: 26px; background: var(--panel); box-shadow: var(--shadow-card); }
+.wd-home .home-figures-head h2 { font-size: 1.25rem; font-weight: 600; }
+.wd-home .home-figure-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 18px; }
+.wd-home .home-figure { padding: 0; border: 0; background: none; box-shadow: none; }
+.wd-home .home-figure-label { color: var(--ink-3); font-size: .8rem; }
+.wd-home .home-figure strong { font-size: 1.3rem; font-weight: 600; letter-spacing: -.02em; }
+@media (min-width: 901px) { .wd-home .home-figure-row { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
