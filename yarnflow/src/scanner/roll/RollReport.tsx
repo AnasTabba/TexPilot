@@ -54,6 +54,13 @@ export default function RollReport({ t, roll, go, onDelete }: { t: T; roll: Roll
             </h2>
             <GradeDisc grade={s.grade} t={t} />
           </div>
+          <dl className="rl-facts">
+            <div><dt>{t('Length', 'لمبائی')}</dt><dd><bdi dir="ltr">{fmtM(roll.lengthM)} m</bdi></dd></div>
+            <div><dt>{t('Width', 'چوڑائی')}</dt><dd><bdi dir="ltr">{fmtM(roll.width)} {roll.widthUnit}</bdi></dd></div>
+            <div><dt>{t('Inspected', 'جانچا گیا')}</dt><dd><bdi dir="ltr">{fmtM(s.inspectedM)} m</bdi></dd></div>
+            <div><dt>{t('Photos', 'تصاویر')}</dt><dd>{roll.stops.length}</dd></div>
+            <div><dt>{t('Inspector', 'انسپکٹر')}</dt><dd><bdi>{roll.inspector || '—'}</bdi></dd></div>
+          </dl>
           {roll.sample && <p className="rl-warn">{t('This is the sample roll. Its photos and marks were made in advance; it is not a real inspection.', 'یہ نمونے کا رول ہے۔ اس کی تصاویر اور نشان پہلے سے بنے ہیں؛ یہ اصل جانچ نہیں۔')}</p>}
         </header>
 

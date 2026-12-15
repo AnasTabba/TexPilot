@@ -245,6 +245,7 @@ html[dir="rtl"] .rl-roll { padding: 12px 12px 12px 16px; }
 html[dir="rtl"] .rl-stop[data-done] .rl-defect.is-folded { padding: 10px 16px 10px 10px; }
 
 /* ---------- Report ---------- */
+.rl-report-grid { display: grid; gap: 18px; }
 .rl-report-head { display: grid; gap: 10px; }
 .rl-report-hero { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .rl-report-hero h2 { font-size: 31px; font-weight: 600; line-height: 1.12; letter-spacing: -0.025em; }
@@ -252,6 +253,13 @@ html[dir="rtl"] .rl-stop[data-done] .rl-defect.is-folded { padding: 10px 16px 10
 .rl-report-body { display: grid; gap: 12px; min-width: 0; }
 .rl-report-body .sc-actions { margin-top: 6px; }
 .rl-report-body .sc-options { margin-top: 4px; }
+
+.rl-facts { display: none; }
+@media (min-width: 980px) {
+  .rl-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 24px; margin: 18px 0 0; padding: 20px; border-radius: 24px; background: var(--panel); box-shadow: var(--shadow-card); }
+  .rl-facts dt { color: var(--ink-3); font-size: 13px; }
+  .rl-facts dd { margin: 2px 0 0; font-size: 18px; font-weight: 600; letter-spacing: -0.01em; }
+}
 
 /* ---------- Scanner idle: the roll entry ---------- */
 .sc-row.is-roll .sc-row-icon { background: var(--peach); color: var(--ink); }
