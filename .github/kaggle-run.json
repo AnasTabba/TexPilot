@@ -1,5 +1,5 @@
 {
   "mode": "check",
-  "note": "check the Kaggle sign-in with the saved token",
+  "note": "check the Kaggle sign-in again (kaggle 2.2.5 needs six)",
   "datasets": []
 }

@@ -78,7 +78,7 @@ jobs:
 
       - name: Install the Kaggle CLI
         if: steps.creds.outputs.configured == 'true'
-        run: pip install --quiet "kaggle==2.2.5"
+        run: pip install --quiet "kaggle==2.2.5" six  # 2.2.5 imports six without declaring it
 
       - name: Check the Kaggle sign-in (mode check)
         if: steps.creds.outputs.configured == 'true' && steps.mode.outputs.mode == 'check'
