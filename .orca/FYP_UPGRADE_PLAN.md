@@ -1,0 +1,46 @@
+# FYP upgrade plan (15 to 31 Dec 2026)
+
+Branch: `claude/fyp-upgrades`. Nothing here is on `main` until Anas merges it.
+Full write-up with sources: the shared Claude Doc "TexPilot: making the FYP a wow".
+
+## Direction (Anas, 15 Dec)
+
+Product first: an app a factory would actually use. Better scanning, a far better UI (scanner
+screen, scan animation, smooth scrolling), a sharper use case, and a change of direction if the
+current one does not hold up. No demo or jury work until Anas asks.
+
+## The product story
+
+TexPilot learns any fabric in about a minute from a few good photos, finds faults on that cloth,
+plans cuts around them, and keeps QC records that show it when anyone edits them.
+
+Why this story: the served fault model learned "normal" from four WFDD laboratory fabrics only. On
+121 of 125 real uploads it fell back to "check by eye" (`scanner/docs/results.md`). Learning the
+factory's own fabric fixes that, and makes a live demo work on any cloth a juror hands over.
+
+Jury: `FYP27_jury_allocations.xlsx` (Drive, 11 Nov 2026) lists TexPilot under Jury 1,
+Cybersecurity and adversarial systems, 11:55 AM to 12:20 PM. Not confirmed as the final panel.
+Expect questions on faked evidence and who can approve what.
+
+## Work items
+
+| # | Item | Status |
+|---|---|---|
+| A1 | Few-shot fabric memory (`training/fault/methods/memory.py`), AnomalyDINO-style patch kNN on DINOv2 | Done, unit tested |
+| A2 | Enrolment CLI (`python -m training.fault.enroll`) writing a `method: memory` fault folder | Done, unit tested |
+| A3 | `FaultDetector` loads `method: memory` folders | Done, unit tested |
+| A4 | Measure on WFDD with 1, 4 and 16 good photos per fabric; report macro F1 first | Next |
+| A5 | API: `POST /api/v1/fabrics` to enrol, `fabric_id` on `POST /api/v1/scan` (contract change, both sides) | Planned |
+| A6 | "Learn this fabric" screen in the scanner app | Planned |
+| A7 | Small real set: 3 fabrics, ~30 good photos each, 10 to 20 with marked faults | Needs cloth |
+| B1 | Live camera overlay of fault boxes and cut lines, rupee counter | Planned |
+| B2 | Projector overlay (stretch) | Planned |
+| C1 | Signed, hash-chained QC records and a verification page | Planned |
+| C2 | Maker-checker: nobody accepts their own report (PROPOSALS P3) | Planned, needs Anas's OK (business rule) |
+| U | Daily UI improvements, one area at a time, with before/after screenshots | Ongoing |
+| D | Demo script and jury slides | Paused: Anas will ask near the end |
+
+## Rules kept from AGENTS.md
+
+Macro F1 first, then accuracy. Name the test set. Lab photos are not phone photos. No invented
+outputs. Never write to the live database. Run `make test` and `npm test` before every push.

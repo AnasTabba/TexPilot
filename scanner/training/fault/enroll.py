@@ -1,0 +1,137 @@
+"""Enrol one factory fabric: good photos in, a fault-model folder for ``FaultDetector`` out.
+
+    python -m training.fault.enroll --name denim-3x1 --encoder models/encoders/dinov2.pt \
+        --out models/fabrics/denim-3x1 photos/denim/*.jpg
+
+Every photo must show good cloth only, flat, filling the frame. Photos are tiled exactly as the
+scanner tiles a flat-fabric scan. Every ``--holdout``-th photo is kept out of the memory and used to
+set the threshold, so the threshold is measured on good cloth the memory never saw. A photo of a
+different fabric raises the whole map; ``max_map_median`` catches that and the scanner falls back
+to its per-photo rule ("check by eye") instead of trusting this fabric's threshold.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import time
+from pathlib import Path
+
+import numpy as np
+
+from services.vision.fault import TILE, _fit_scale, tile_boxes
+from training.fault.methods.memory import MEMORY_FILE, FabricMemory
+from training.fault.metrics import threshold_at_far
+
+MIN_PHOTOS = 3
+FAR = 0.005
+#: A scan whose map median exceeds this multiple of the largest held-out median is another fabric.
+MEDIAN_GATE = 2.0
+#: Headroom over the held-out threshold; few held-out tiles make the top quantile optimistic.
+MARGIN = 1.10
+
+
+def photo_tiles(image: np.ndarray) -> list[np.ndarray]:
+    """TILE x TILE tiles of a whole flat-fabric photo, as ``FaultDetector.detect`` cuts them."""
+    import cv2
+
+    h, w = image.shape[:2]
+    s = _fit_scale(h, w)
+    if s < 1:
+        image = cv2.resize(
+            image, (max(1, round(w * s)), max(1, round(h * s))), interpolation=cv2.INTER_AREA
+        )
+    hh, ww = image.shape[:2]
+    out = []
+    for x0, y0, x1, y1 in tile_boxes(hh, ww):
+        t = image[y0:y1, x0:x1]
+        if t.shape[:2] != (TILE, TILE):
+            t = cv2.resize(t, (TILE, TILE), interpolation=cv2.INTER_LINEAR)
+        out.append(np.ascontiguousarray(t))
+    return out
+
+
+def split_photos(n: int, holdout: int) -> tuple[list[int], list[int]]:
+    """Indices (memory, calibration): every ``holdout``-th photo calibrates, at least one each."""
+    if n < MIN_PHOTOS:
+        raise ValueError(f"enrolment needs at least {MIN_PHOTOS} good photos, got {n}")
+    calib = [i for i in range(n) if i % holdout == holdout - 1] or [n - 1]
+    memory = [i for i in range(n) if i not in calib]
+    return memory, calib
+
+
+def enroll(
+    images: list[np.ndarray],
+    out_dir: Path,
+    name: str,
+    encoder_file: str,
+    method: FabricMemory | None = None,
+    holdout: int = 4,
+    params: dict | None = None,
+) -> dict:
+    """Build the memory, calibrate on held-out photos, write ``config.json`` + memory. Returns the
+    config. ``method`` may be passed in (tests use a stub encoder)."""
+    params = dict(params or {})
+    t0 = time.perf_counter()
+    mem_idx, cal_idx = split_photos(len(images), holdout)
+    net = method or FabricMemory(encoder_file=encoder_file, **params)
+    net.fit([t for i in mem_idx for t in photo_tiles(images[i])])
+
+    tile_max, medians = [], []
+    for i in cal_idx:
+        maps = net.score_tiles(photo_tiles(images[i]))
+        tile_max += [float(np.max(m)) for m in maps]
+        medians.append(float(np.median(np.stack(maps))))
+    thr = threshold_at_far(np.array(tile_max), FAR) * MARGIN
+
+    out_dir = Path(out_dir)
+    net.save(out_dir)
+    cfg = {
+        "method": "memory",
+        "version": f"fabric-{name}",
+        "fabric": name,
+        "encoder_file": str(encoder_file),
+        "memory_file": MEMORY_FILE,
+        "params": {"layers": list(net.layers), "k": net.k},
+        "image_size": TILE,
+        "thresholds": {"default": round(thr, 6)},
+        "max_map_median": round(MEDIAN_GATE * max(medians), 6),
+        "enrolment": {
+            "photos": len(images),
+            "memory_photos": len(mem_idx),
+            "calibration_photos": len(cal_idx),
+            "calibration_tiles": len(tile_max),
+            "far": FAR,
+            "margin": MARGIN,
+            "seconds": round(time.perf_counter() - t0, 1),
+        },
+    }
+    (out_dir / "config.json").write_text(json.dumps(cfg, indent=2) + "\n")
+    return cfg
+
+
+def main(argv: list[str] | None = None) -> None:
+    from training.fault.tiles import load_rgb
+
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
+    ap.add_argument("photos", nargs="+", help="good photos of one fabric, flat, filling the frame")
+    ap.add_argument("--name", required=True, help="short fabric name, e.g. denim-3x1")
+    ap.add_argument("--encoder", required=True, help="DINOv2 ViT-B/14 reg4 weights file")
+    ap.add_argument("--out", required=True, type=Path, help="output folder for the fault model")
+    ap.add_argument("--holdout", type=int, default=4, help="every Nth photo calibrates (default 4)")
+    ap.add_argument("--rotations", action="store_true", help="add rotated copies to the memory")
+    args = ap.parse_args(argv)
+    images = [load_rgb(p) for p in sorted(args.photos)]
+    cfg = enroll(
+        images,
+        args.out,
+        args.name,
+        args.encoder,
+        holdout=args.holdout,
+        params={"rotations": args.rotations},
+    )
+    print(json.dumps(cfg, indent=2))
+
+
+if __name__ == "__main__":
+    main()

@@ -3,6 +3,53 @@
 Read this first. The original author is not available; you are continuing the project on a
 teammate's machine. Work on `main` only. Do not create branches.
 
+## Upgrade branch `claude/fyp-upgrades` (15 to 31 Dec 2026)
+
+From 15 Dec the product upgrade happens on the branch `claude/fyp-upgrades`, by Anas's choice,
+until he merges it into `main`. On this branch, commit to `claude/fyp-upgrades`, not `main`.
+The aim: a scanner that works on a factory's own cloth, a much better UI, and a use case a
+factory would pay for. Plan and status: [.orca/FYP_UPGRADE_PLAN.md](.orca/FYP_UPGRADE_PLAN.md).
+
+Get it (teammates and their coding agents):
+
+```bash
+git fetch origin
+git checkout claude/fyp-upgrades
+git pull
+```
+
+Then follow "First run" below. Three things that trip up a fresh machine:
+
+- `make setup` makes `scanner/.venv`. The Worker-to-scanner integration test looks for
+  `../.venv/bin/python`. Point it at the scanner one:
+  `QC_PYTHON="$PWD/../scanner/.venv/bin/python" npm test` (run inside `yarnflow/`).
+- Use Node 24. On Node 22 the test "a slow provider is reported as an ambiguous timeout" is
+  cancelled by the runner; nothing is wrong with the code.
+- The new fault-model tests need torch (`make setup-ml`, or `pip install torch timm` in
+  `scanner/.venv`). Without torch they are skipped, not failed.
+
+New on this branch:
+
+| What | Where |
+|---|---|
+| Learn one factory fabric from good photos (few-shot memory on DINOv2) | `scanner/training/fault/methods/memory.py` |
+| Enrol a fabric from the command line | `python -m training.fault.enroll --help` (from `scanner/`) |
+| The scanner loads an enrolled fabric (`"method": "memory"`) | `scanner/services/vision/fault.py` |
+| Tests | `scanner/tests/test_fault_memory.py` |
+
+Enrol a fabric (needs the DINOv2 ViT-B/14 reg4 encoder file that a `selfref` fault folder uses):
+
+```bash
+cd scanner
+python -m training.fault.enroll --name denim-3x1 --encoder <path to dinov2 encoder> \
+    --out models/fabrics/denim-3x1 photos/denim/*.jpg
+TEXPILOT_VISION=scanner TEXPILOT_FAULT_MODEL=models/fabrics/denim-3x1 \
+    python -m uvicorn services.api.main:app --host 127.0.0.1 --port 8000
+```
+
+Take at least 8 photos of good, flat cloth filling the frame. Every fourth photo is held out to
+set the threshold. Accuracy on real factory cloth is not measured yet; do not claim it.
+
 ## First run (do these in order)
 
 ```bash

@@ -1,8 +1,9 @@
 """Fabric fault check on the garment crop: tile, score, stitch, regions, heatmap.
 
 ``_load_model`` wraps the fault network named by config ``method``: ``dinomaly`` (trained, needs
-``weights.pt``) or ``selfref`` (zero-shot, needs only ``encoder_file``). Everything else is tested
-with a stub model.
+``weights.pt``), ``selfref`` (zero-shot, needs only ``encoder_file``) or ``memory`` (one factory
+fabric learned from good photos by ``training.fault.enroll``; needs ``encoder_file`` and
+``memory_file``). Everything else is tested with a stub model.
 """
 
 from __future__ import annotations
@@ -113,7 +114,7 @@ class FaultDetector:
             raise FileNotFoundError(f"fault model file missing: {model_dir / 'config.json'}")
         cfg = json.loads((model_dir / "config.json").read_text())
         self.method = str(cfg.get("method", "dinomaly"))
-        if self.method not in ("dinomaly", "selfref"):
+        if self.method not in ("dinomaly", "selfref", "memory"):
             raise ValueError(f"unknown fault method: {self.method!r}")
         if self.method == "dinomaly" and not (model_dir / "weights.pt").is_file():
             raise FileNotFoundError(f"fault model file missing: {model_dir / 'weights.pt'}")
@@ -142,6 +143,27 @@ class FaultDetector:
         ``selfref``: no trained weights; ``encoder_file`` is the frozen encoder, ``params`` go to
         ``SelfReference``.
         """
+        if self.method == "memory":
+            from training.fault.methods.memory import FabricMemory
+
+            for key in ("encoder_file", "memory_file"):
+                if key not in self._cfg:
+                    raise ValueError(f"memory config needs {key!r}: {self.model_dir}")
+                if not (self.model_dir / self._cfg[key]).is_file():
+                    raise FileNotFoundError(
+                        f"fault model file missing: {self.model_dir / self._cfg[key]}"
+                    )
+            params = dict(self._cfg.get("params", {}))
+            if "layers" in params:
+                params["layers"] = tuple(params["layers"])
+            net = FabricMemory(
+                encoder_file=str(self.model_dir / self._cfg["encoder_file"]),
+                device=str(self.device),
+                **params,
+            )
+            net.load(self.model_dir / self._cfg["memory_file"])
+            return _per_tile(net.score_tiles)
+
         if self.method == "selfref":
             from training.fault.methods.selfref import SelfReference
 
