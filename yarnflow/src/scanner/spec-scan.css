@@ -37,9 +37,8 @@
 .spec-scan .sc-note[data-severity="info"] > svg { color: var(--ink-3); }
 @media (min-width: 980px) {
   .spec-scan { width: min(100%, 980px); margin-inline: auto; }
-  .spec-capture { grid-template-columns: minmax(0, 1fr) minmax(0, 420px); grid-template-areas: "hero copy" "hero form"; grid-template-rows: auto 1fr; }
-  .spec-capture > .spec-form { grid-area: form; }
-  .spec-capture > .sc-hero { align-self: start; margin-top: 24px; }
+  .spec-capture { grid-template-rows: auto 1fr; }
+  .spec-capture > .sc-hero { margin-top: 24px; }
   .spec-capture > .sc-copy { margin-top: 24px; }
   .spec-capture[hidden] { display: none; }
   .spec-result { grid-template-columns: 1fr; grid-template-areas: "head" "body"; width: min(100%, 640px); margin-inline: auto; }

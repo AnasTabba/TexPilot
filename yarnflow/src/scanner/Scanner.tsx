@@ -758,6 +758,9 @@ export default function Scanner({
           </details>
         </div>
       )}
+      {info && !scanning && (
+        <p className="sc-ready"><i aria-hidden="true" />{t("Scanner connected", "اسکینر منسلک ہے")}</p>
+      )}
     </div>
   );
 
@@ -1153,9 +1156,6 @@ export default function Scanner({
         </section>
       )}
       {stage === "result" ? resultView : captureView}
-      {info && stage !== "result" && !scanning && (
-        <p className="sc-ready"><i aria-hidden="true" />{t("Scanner connected", "اسکینر منسلک ہے")}</p>
-      )}
     </div>
     </>
   );

@@ -311,19 +311,21 @@ button.sc-card[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--peach), var(--
 /* ---------- Desktop and tablet ---------- */
 @media (min-width: 980px) {
   .sc-scanner { width: 100%; }
+  /* The photo on the left spans every row; the words, pills and options run down the right. The last row takes
+     the spare height so the right column stays packed at the top. */
   .sc-capture {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 420px); grid-template-areas: "slots slots" "hero copy" "hero actions" "hero more" "hero rest";
-    grid-template-rows: auto auto auto auto 1fr; column-gap: 56px; align-items: start;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 420px); grid-template-rows: repeat(7, auto) 1fr;
+    column-gap: 56px; align-items: start;
   }
-  .sc-capture > .sc-slots { grid-area: slots; justify-self: start; }
-  .sc-capture > .sc-hero { grid-area: hero; max-width: 560px; justify-self: end; }
-  .sc-capture > .sc-copy { grid-area: copy; margin-top: 64px; text-align: start; }
+  .sc-capture > * { grid-column: 2; }
+  .sc-capture > .sc-hero { grid-column: 1; grid-row: 1 / -1; width: 100%; max-width: 540px; justify-self: end; }
+  .sc-capture > .sc-slots { justify-self: start; margin: 40px 0 0; }
+  .sc-capture > .sc-copy { margin-top: 48px; text-align: start; }
+  .sc-capture > .sc-slots + .sc-hero + .sc-copy { margin-top: 20px; }
   .sc-capture > .sc-copy p { margin-inline: 0; }
   .sc-capture > .sc-copy h2 { font-size: 40px; }
-  .sc-capture > .sc-actions { grid-area: actions; }
-  .sc-capture > .sc-hint, .sc-capture > .sc-note { grid-column: 2; text-align: start; }
-  .sc-capture > .sc-options { grid-column: 2; }
-  .sc-stage-idle .sc-ready, .sc-stage-photo .sc-ready { justify-content: flex-start; width: min(100%, 420px); margin-inline-start: auto; }
+  .sc-capture > .sc-hint, .sc-capture > .sc-note { text-align: start; }
+  .sc-capture > .sc-ready { justify-content: flex-start; }
   .sc-result {
     grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); grid-template-areas: "media head" "media body";
     grid-template-rows: auto 1fr; column-gap: 40px; row-gap: 20px; align-items: start;
@@ -331,6 +333,7 @@ button.sc-card[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--peach), var(--
   .sc-result-head { grid-area: head; }
   .sc-result-head h2 { font-size: 38px; }
   .sc-result-media { grid-area: media; position: sticky; top: 88px; }
+  .sc-result-media .fault-view-stage { width: min(100%, calc((100dvh - 190px) * var(--ratio, 1.333))); }
   .sc-result-body { grid-area: body; }
   .sc-result.is-empty { grid-template-areas: "media head" "media body"; }
   .sc-result.is-empty > .sc-result-actions { grid-area: body; align-self: start; }
