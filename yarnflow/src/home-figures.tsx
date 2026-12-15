@@ -14,7 +14,7 @@ function Money({ minor, currency }: { minor: number; currency: string }) {
 
 /** One figure: a quiet label over a big number. */
 function Figure({ label, children, tone }: { label: string; children: ReactNode; tone?: 'bad' }) {
-  return <div className="home-figure"><span className="home-figure-label">{label}</span><strong data-tone={tone}>{children}</strong></div>;
+  return <div className="home-figure"><span className="home-figure-label">{label}</span><strong data-tone={tone} dir="ltr">{children}</strong></div>;
 }
 
 /** The period in a few words ("All time", or "Since 1 Dec"); the full wording stays for screen readers and on hover. */

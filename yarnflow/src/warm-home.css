@@ -26,6 +26,7 @@
 .wh .home-figure-label { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-3); font-size: 12.5px; font-weight: 500; }
 .wh .home-figure strong { display: block; font-size: 24px; font-weight: 600; letter-spacing: -.025em; line-height: 1.15; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .wh .home-figure strong[data-tone="bad"] { color: var(--bad); }
+html[dir="rtl"] .wh .home-figure strong { text-align: right; }
 .hf-unit { font-size: 12.5px; font-weight: 500; letter-spacing: 0; color: var(--ink-3); vertical-align: 0.35em; }
 .wh .home-figure-skeleton { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .wh .home-figure-skeleton span { min-height: 56px; border-radius: 16px; }
