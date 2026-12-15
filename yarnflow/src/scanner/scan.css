@@ -664,3 +664,34 @@ html[dir="rtl"] :is(.yf-keypad, .yf-pin-dots, .live-row-weight, .yf-kg, .live-qr
 
 .scanner-page .scan-rows { margin-block-start: 0; }
 .scanner-page .scan-actions .primary { flex-basis: 100%; }
+
+/* Analysing: the photo stays in view, dimmed, and a line sweeps it top to bottom. The fault model reads
+   the cloth tile by tile, so the grid lights row by row behind the line. Solid colours only, no gradients.
+   Status sits in a card at the bottom instead of covering the photo. Off under reduced motion. */
+.scanner-page.scanner-stage-analysing .scan-viewfinder > img,
+.scanner-page.scanner-stage-analysing .scan-viewfinder > video { opacity: .55; }
+.scan-sweep { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(6, 1fr); grid-template-rows: repeat(4, 1fr); pointer-events: none; }
+.scan-sweep i { border: 1px solid rgb(255 255 255 / 35%); background: rgb(30 58 138 / 0%); animation: tile-lit 2.4s linear infinite; animation-delay: calc(var(--row) * 0.6s - 0.3s); }
+.scan-sweep b { position: absolute; inset-inline: 0; top: 0; height: 3px; background: var(--brand); animation: sweep-down 2.4s linear infinite; }
+.scan-sweep b::after { content: ""; position: absolute; inset-inline: 0; bottom: 3px; height: 48px; background: rgb(30 58 138 / 14%); }
+@keyframes sweep-down { from { transform: translateY(0); } to { transform: translateY(var(--sweep-h, 100cqh)); } }
+@keyframes tile-lit { 0%, 30%, 100% { background: rgb(30 58 138 / 0%); } 10% { background: rgb(30 58 138 / 22%); } }
+.scanner-page .scan-viewfinder { container-type: size; }
+.scanner-page.scanner-stage-analysing .scan-viewfinder.has-photo .scan-progress-overlay {
+  inset: auto 12px 12px; place-content: start; justify-items: start; grid-template-columns: auto 1fr; align-items: center;
+  gap: 2px 12px; padding: 12px 16px; border: 1px solid var(--line); border-radius: var(--r-row); background: var(--panel); text-align: start;
+}
+.scanner-page.scanner-stage-analysing .scan-viewfinder.has-photo .scan-progress-overlay .weave-loader { grid-row: span 3; width: 56px; height: 36px; padding-inline: 2px; transform: none; }
+.scanner-page.scanner-stage-analysing .scan-viewfinder.has-photo .scan-progress-overlay strong { font-size: 16px; }
+.scanner-page.scanner-stage-analysing .scan-viewfinder.has-photo .scan-progress-overlay > span:not(.weave-loader) { font-size: 14px; }
+.scanner-page.scanner-stage-analysing .scan-viewfinder:not(.has-photo) .scan-sweep { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .scan-sweep i, .scan-sweep b { animation: none; }
+  .scan-sweep b { display: none; }
+}
+.scanner-page .scan-progress-overlay .weave-loader i:nth-child(even) { background: var(--brand); }
+@media (max-width: 640px) {
+  .scanner-page.scanner-stage-analysing .scan-viewfinder.has-photo .scan-progress-overlay { inset: auto 8px 8px; padding: 8px 12px; }
+  .scanner-page.scanner-stage-analysing .scan-viewfinder.has-photo .scan-progress-overlay > strong + span { display: none; }
+  .scanner-page.scanner-stage-analysing .scan-viewfinder.has-photo .scan-progress-overlay .weave-loader { grid-row: auto; width: 40px; height: 26px; }
+}

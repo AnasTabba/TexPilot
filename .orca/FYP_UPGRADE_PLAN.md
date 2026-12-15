@@ -44,3 +44,8 @@ Expect questions on faked evidence and who can approve what.
 
 Macro F1 first, then accuracy. Name the test set. Lab photos are not phone photos. No invented
 outputs. Never write to the live database. Run `make test` and `npm test` before every push.
+
+
+## UI log
+
+- 15 Dec: Analysing no longer hides the photo. The photo stays dimmed under a tile grid, a line sweeps it top to bottom and each row of tiles lights as the line passes (the fault model reads the cloth in tiles). Status moved to a small card at the bottom; on phones only the headline shows. Off under reduced motion. Screens in `.orca/ui/2026-12-15/`.

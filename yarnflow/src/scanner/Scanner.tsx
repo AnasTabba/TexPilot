@@ -1,5 +1,5 @@
 import { copy } from "../shared/ui-copy";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import {
   Camera,
   ScanLine,
@@ -637,6 +637,13 @@ export default function Scanner({
                   ? t(copy.cameraLive, copy.urdu459)
                   : t(copy.readyToAnalyze, copy.urdu460)}
               </span>
+            )}
+            {scanning && (
+              /* The cloth is checked in tiles: a line sweeps the photo and each tile lights as it passes. */
+              <div className="scan-sweep" aria-hidden="true">
+                {Array.from({ length: 24 }, (_, i) => <i key={i} style={{ "--row": Math.floor(i / 6) } as CSSProperties} />)}
+                <b />
+              </div>
             )}
             {scanning && (
               <div className="scan-progress-overlay" role="status">
