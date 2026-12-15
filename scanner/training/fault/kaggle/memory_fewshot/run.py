@@ -5,7 +5,7 @@ set the threshold on the category's held-out good photos at FAR 0.5 %, then scor
 with the same protocol as training/fault/bench.py. Reports macro F1 first, then image AUROC.
 
 Datasets: WFDD (4 fabrics), MVTec AD textures (carpet, grid, leather, tile, wood), AITEX, and the
-team's own photos if a Kaggle dataset in MVTec layout is attached (see DATA_CAPTURE.md).
+team's own photos if a Kaggle dataset in MVTec layout is attached (see docs/PHOTO_CAPTURE_GUIDE.md).
 The code comes from the public repo branch, so no code dataset upload is needed.
 Runs on a Kaggle T4 in well under an hour; SMOKE=1 runs K=1 on one category per dataset.
 """
