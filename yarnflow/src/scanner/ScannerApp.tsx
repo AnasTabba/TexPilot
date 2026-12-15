@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowUpRight, Camera, LoaderCircle, LogOut, RefreshCw, Ruler, TriangleAlert } from 'lucide-react';
+import { Camera, ChevronLeft, Globe2, LoaderCircle, LogOut, MoreHorizontal, PlugZap, RefreshCw, Ruler, TriangleAlert } from 'lucide-react';
 import { LanguageSelect, useLanguage } from '../shared/i18n';
 import SignIn from '../shared/SignIn';
 import { clearPendingSignOut, InventoryError, inventoryRequest, markPendingSignOut, pendingSignOut, postLogout, PENDING_SIGN_OUT_KEY, roleLabel, type Role } from '../shared/session';
@@ -14,6 +14,8 @@ export default function ScannerApp() {
   const [screen, setScreen] = useState<Screen>({ view: 'loading' });
   const [sessionEnded, setSessionEnded] = useState(false);
   const [mode, setMode] = useState<'fabric' | 'yarn'>('fabric');
+  // The menu's "Scanner server" item asks the fabric scanner to open its connection card.
+  const [serverRequest, setServerRequest] = useState(0);
   const sessionRead = useRef(0);
   const logoutInProgress = useRef(false);
 
@@ -90,38 +92,76 @@ export default function ScannerApp() {
 
   if (screen.view !== 'scanner') {
     const unavailable = screen.view === 'unavailable';
-    return <main className="texpilot-state live-panel">
-      {unavailable ? <TriangleAlert aria-hidden="true" /> : <LoaderCircle className="spin" aria-hidden="true" />}
+    return <main className="sc-app sc-state">
+      <span className="sc-state-icon" aria-hidden="true">{unavailable ? <TriangleAlert /> : <LoaderCircle className="spin" />}</span>
       <h1>{unavailable
         ? t('TexPilot is unavailable', 'ٹیکس پائلٹ دستیاب نہیں')
         : screen.view === 'signing-out' ? t('Signing out…', 'سائن آؤٹ ہو رہا ہے…') : t('Opening TexPilot…', 'ٹیکس پائلٹ کھولا جا رہا ہے…')}</h1>
       {unavailable && <>
         <p role="alert">{t('Check your connection and try again.', 'اپنا انٹرنیٹ کنکشن چیک کریں اور دوبارہ کوشش کریں۔')}</p>
-        <button className="button primary" onClick={() => { setScreen({ view: 'loading' }); void readSession(); }}><RefreshCw size={18} aria-hidden="true" />{t('Try again', 'دوبارہ کوشش کریں')}</button>
+        <button className="sc-pill is-ink" onClick={() => { setScreen({ view: 'loading' }); void readSession(); }}><RefreshCw size={18} aria-hidden="true" />{t('Try again', 'دوبارہ کوشش کریں')}</button>
       </>}
     </main>;
   }
 
-  return <div className="texpilot">
-    <header className="texpilot-header">
-      <div className="texpilot-header-inner">
-        <span className="texpilot-brand" dir="ltr">TexPilot</span>
-        <div className="texpilot-account">
-          <LanguageSelect />
-          <button type="button" className="live-text-button" onClick={() => void signOut()}><LogOut size={18} aria-hidden="true" />{t('Sign out', 'سائن آؤٹ')}</button>
-        </div>
+  const hasWorkspace = Object.hasOwn(roleLabel, screen.session.role);
+  return <div className="sc-app">
+    <header className="sc-top">
+      {hasWorkspace
+        ? <a className="sc-icon" href="/" aria-label={t('Back to factory workspace', 'فیکٹری ورک اسپیس پر واپس')} title={t('Factory workspace', 'فیکٹری ورک اسپیس')}>
+            <ChevronLeft size={22} className="sc-flip" aria-hidden="true" />
+          </a>
+        : <span className="sc-icon-spacer" aria-hidden="true" />}
+      <div className="sc-modes" role="group" aria-label={t('Scan mode', 'اسکین کا طریقہ')} data-mode={mode}>
+        <span className="sc-modes-thumb" aria-hidden="true" />
+        <button type="button" aria-pressed={mode === 'fabric'} onClick={() => open('fabric')}><Camera size={16} aria-hidden="true" />{t('Fabric', 'کپڑا')}</button>
+        <button type="button" aria-pressed={mode === 'yarn'} onClick={() => open('yarn')}><Ruler size={16} aria-hidden="true" />{t('Yarn count', 'یارن کاؤنٹ')}</button>
       </div>
+      <MoreMenu
+        name={screen.session.name}
+        onServer={mode === 'fabric' ? () => setServerRequest(n => n + 1) : undefined}
+        onSignOut={() => void signOut()}
+      />
     </header>
-    <main className="texpilot-main" key={screen.session.name}>
-      <div className="texpilot-heading">
-        <h1>{mode === 'fabric' ? t('Scan fabric', 'کپڑا اسکین کریں') : t('Measure yarn count', 'یارن کاؤنٹ ناپیں')}</h1>
-        {Object.hasOwn(roleLabel, screen.session.role) && <a className="live-text-button" href="/">{t('Factory workspace', 'فیکٹری ورک اسپیس')}<ArrowUpRight size={16} aria-hidden="true" /></a>}
-      </div>
-      <div className="live-segments texpilot-modes" role="group" aria-label={t('Scan mode', 'اسکین کا طریقہ')}>
-        <button aria-pressed={mode === 'fabric'} onClick={() => open('fabric')}><Camera size={20} aria-hidden="true" />{t('Fabric', 'کپڑا')}</button>
-        <button aria-pressed={mode === 'yarn'} onClick={() => open('yarn')}><Ruler size={20} aria-hidden="true" />{t('Yarn count', 'یارن کاؤنٹ')}</button>
-      </div>
-      {mode === 'fabric' ? <Scanner t={t} onMeasure={() => open('yarn')} /> : <SpecScan />}
+    <main className="sc-main" key={screen.session.name}>
+      <h1 className="control-label">{mode === 'fabric' ? t('Scan fabric', 'کپڑا اسکین کریں') : t('Measure yarn count', 'یارن کاؤنٹ ناپیں')}</h1>
+      {mode === 'fabric' ? <Scanner t={t} onMeasure={() => open('yarn')} serverRequest={serverRequest} /> : <SpecScan />}
     </main>
+  </div>;
+}
+
+/** The quiet corner: language, the scanner's server address and sign out, behind one rounded button. */
+function MoreMenu({ name, onServer, onSignOut }: { name: string; onServer?: () => void; onSignOut: () => void }) {
+  const { t } = useLanguage();
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const outside = (event: PointerEvent) => { if (!root.current?.contains(event.target as Node)) setOpen(false); };
+    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') { setOpen(false); toggle.current?.focus(); } };
+    document.addEventListener('pointerdown', outside);
+    document.addEventListener('keydown', escape);
+    return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('keydown', escape); };
+  }, [open]);
+  const close = () => { setOpen(false); toggle.current?.focus(); };
+  return <div className="sc-more" ref={root}>
+    <button ref={toggle} type="button" className="sc-icon" aria-expanded={open} aria-controls="sc-menu"
+      aria-label={t('More: language and sign out', 'مزید: زبان اور سائن آؤٹ')} onClick={() => setOpen(!open)}>
+      <MoreHorizontal size={22} aria-hidden="true" />
+    </button>
+    <div className="sc-menu" id="sc-menu" hidden={!open}>
+      <p className="sc-menu-name"><bdi>{name}</bdi></p>
+      <div className="sc-menu-row">
+        <span><Globe2 size={18} aria-hidden="true" />{t('Language', 'زبان')}</span>
+        <LanguageSelect />
+      </div>
+      {onServer && <button type="button" className="sc-menu-item" onClick={() => { onServer(); close(); }}>
+        <PlugZap size={18} aria-hidden="true" />{t('Scanner server', 'اسکینر سرور')}
+      </button>}
+      <button type="button" className="sc-menu-item" onClick={onSignOut}>
+        <LogOut size={18} className="sc-flip" aria-hidden="true" />{t('Sign out', 'سائن آؤٹ')}
+      </button>
+    </div>
   </div>;
 }
