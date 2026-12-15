@@ -1,12 +1,12 @@
 /* Home hero: a segmented arc dial in the TexPilot Warm style. */
-.hg { display: grid; justify-items: center; gap: 4px; margin: 0 0 28px; padding: 22px 20px 22px; border-radius: 32px; background: var(--panel); box-shadow: var(--shadow-card); text-align: center; }
+.hg { display: grid; justify-items: center; gap: 4px; margin: -6px 0 28px; padding: 0; text-align: center; }
 .hg-hello { color: var(--ink-2); font-size: 15px; font-weight: 500; }
-.hg-dial { position: relative; width: min(100%, 320px); aspect-ratio: 320 / 236; }
+.hg-dial { position: relative; width: min(100%, 320px); aspect-ratio: 320 / 216; }
 .hg-dial svg { width: 100%; height: auto; overflow: visible; }
 .hg-seg { fill: var(--seg); transform-box: fill-box; transform-origin: center; animation: hg-pop 520ms var(--ease-out) backwards; }
 .hg-seg.on { fill: var(--peach); }
 @keyframes hg-pop { from { opacity: 0; transform: scale(0.6); } }
-.hg-read { position: absolute; inset: 40% 0 auto; display: grid; justify-items: center; gap: 2px; }
+.hg-read { position: absolute; inset: 44% 0 auto; display: grid; justify-items: center; gap: 2px; }
 .hg-date { color: var(--ink-2); font-size: 14px; }
 .hg-big { font-size: clamp(34px, 9vw, 42px); line-height: 1.05; font-weight: 600; letter-spacing: -0.03em; }
 .hg-big small { font-size: 0.55em; font-weight: 500; letter-spacing: 0; }
@@ -22,7 +22,7 @@
 .hg-stats dd.is-warn { color: var(--bad); }
 .hg-waiting { margin-top: 10px; color: var(--ink-2); font-size: 14px; }
 @media (min-width: 901px) {
-  .hg { grid-template-columns: minmax(0, 300px) minmax(0, 1fr); grid-template-areas: "dial hello" "dial stats" "dial scan" "dial waiting"; align-items: center; justify-items: start; column-gap: 40px; padding: 28px 36px; text-align: start; }
+  .hg { border-radius: 32px; background: var(--panel); box-shadow: var(--shadow-card); grid-template-columns: minmax(0, 300px) minmax(0, 1fr); grid-template-areas: "dial hello" "dial stats" "dial scan" "dial waiting"; align-items: center; justify-items: start; column-gap: 40px; padding: 28px 36px; text-align: start; }
   .hg-dial { grid-area: dial; }
   .hg-hello { grid-area: hello; font-size: 22px; color: var(--ink); font-weight: 600; letter-spacing: -0.01em; }
   .hg-stats { grid-area: stats; max-width: 420px; }
@@ -30,3 +30,6 @@
   .hg-waiting { grid-area: waiting; margin-top: 0; }
 }
 @media (min-width: 901px) and (hover: hover) { .hg-scan:hover { background: #000; } }
+@media (max-width: 900px) {
+  .hg-stats { padding: 14px 6px; border-radius: 24px; background: var(--panel); box-shadow: var(--shadow-card); }
+}

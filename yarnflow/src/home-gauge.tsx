@@ -39,9 +39,9 @@ export function HomeGauge({ state, greeting, waiting }: { state: WorkspaceState;
   return <section className="hg" aria-labelledby="hg-title">
     <p className="hg-hello">{greeting}</p>
     <div className="hg-dial">
-      <svg viewBox="0 0 320 250" role="img" aria-label={total > 0 ? t(`${percent}% of stock has passed QC`, `${percent}٪ اسٹاک QC سے منظور ہے`) : t('No stock yet', 'ابھی کوئی اسٹاک نہیں')}>
+      <svg viewBox="0 0 320 216" role="img" aria-label={total > 0 ? t(`${percent}% of stock has passed QC`, `${percent}٪ اسٹاک QC سے منظور ہے`) : t('No stock yet', 'ابھی کوئی اسٹاک نہیں')}>
         {arcSegments(filled).map(s => <g key={s.i} transform={`rotate(${s.rot} ${s.x} ${s.y})`}><rect className={s.on ? 'hg-seg on' : 'hg-seg'} style={{ animationDelay: `${s.i * 45}ms` }}
-          x={s.x - 21} y={s.y - 26} width={42} height={52} rx={14} /></g>)}
+          x={s.x - 20} y={s.y - 24} width={40} height={48} rx={14} /></g>)}
       </svg>
       <div className="hg-read">
         <span className="hg-date">{date}</span>
