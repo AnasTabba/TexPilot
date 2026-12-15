@@ -3,11 +3,13 @@
 Final Year Project, CSE 493/494, IBA (School of Mathematics and Computer Science).
 
 **Can a cutter recover more usable pieces from flawed cloth without increasing rejects?**
-In the web scanner at `/scan`, select **Flat fabric for cutting**. Photograph one flat rectangular
+Sign in to [TexPilot](https://yarnflow.yarnflow-workspace.workers.dev/scan) and select
+**Flat fabric for cutting**. Photograph one flat rectangular
 remnant edge to edge with the grain vertical. Select **Plan cuts around faults**, enter measured
 dimensions and blank size including allowances, and verify each mark on the cloth. Add missed
 faults and set a clearance. Compare a fixed grid with shifted strips, then print the selected
-positions. Neither layout authorizes cutting or changes stock.
+positions. Neither layout authorizes cutting or changes stock. The hosted scanner stores photos
+in a private Modal Volume. For a demo without photo storage, use the [local setup](#quick-start).
 
 **Save review** downloads a JSON record of the suggestions, corrections, selected layout, scan
 ID and photo hash. Keep the original image separately and reuse the same roll ID across photos.

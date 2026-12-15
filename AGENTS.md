@@ -82,7 +82,8 @@ tar -xzf fabric.tar.gz -C scanner/data && tar -xzf fibre.tar.gz -C scanner/data
 
 - The current FYP focus is defect-aware cutting for flat rectangular remnants. See the
   [handover](.orca/HANDOFF.md) for the demo, evidence and next factory trial.
-  The full-frame scan and planner passed local integration. They still need a production release.
+  The full-frame scan and planner shipped in `65ae294` on Modal and Cloudflare.
+  See the [release checks](scanner/deployment/README.md#cut-planning-release).
 - WFDD laboratory replay, 444 images, fault macro F1 0.871 and accuracy 87.16%.
   Shifting identical blanks around model marks produced 195 more clear pieces and 60 more
   affected pieces than a filtered fixed grid. Factory savings remain unmeasured.
@@ -97,11 +98,11 @@ tar -xzf fabric.tar.gz -C scanner/data && tar -xzf fibre.tar.gz -C scanner/data
   fabrics; it needs 50-100 good photos per real fabric to retrain.
 - Real uploads (21 Nov run, `scanner/runs/real_uploads/2026-11-22/`, gitignored): 125 evaluated photos, coverage only,
   no labels, so no accuracy yet. The fault check judged 121 of them `self_relative`. See `scanner/docs/results.md`.
-- The earlier scanner is deployed on Modal at `https://anastabba--texpilot-scanner-scanner.us-east.modal.run`
+- The scanner is deployed on Modal at `https://anastabba--texpilot-scanner-scanner.us-east.modal.run`
   with scanner-v8, OWLv2, six custom heads, Dinomaly, and PaddleOCR. The live Yarnflow Worker
   has the Modal URL and proxy token in its secrets. The Worker returned its PIN-session gate
   during verification. A signed-in scan through the live Worker remains unverified.
-- Direct scans passed with a catalogue garment photo and a real care-label photo. Warm took
+- In the initial 11 Dec deployment, direct scans used a catalogue garment and real care label. Warm took
   21.03 s (~$0.00111) and cold took 65.75 s (~$0.00347) in estimated CPU and RAM per request.
   See [the deployment guide](scanner/deployment/README.md) for the persistent `modal deploy`
   command, pricing assumptions, and verification steps.

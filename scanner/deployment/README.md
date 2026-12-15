@@ -14,6 +14,28 @@ Scan records and photos are stored in the private `texpilot-scanner-scans` Modal
 The image build uses the scanner's serving code and model bundles. Scan history,
 training datasets, and credentials stay out of the image.
 
+## Cut planning release
+
+On 15 Dec 2026 we deployed `65ae294` to Modal v11, then to the
+[Yarnflow Worker](https://yarnflow.yarnflow-workspace.workers.dev/scan) at 100% traffic
+(version `18480312-729f-4ed6-bef1-2ca952571895`). The prior versions were Modal v10 and
+Worker `deb04ebe-ad8e-479d-b62a-be96697d78bd`. No database migration or secret change.
+
+Direct Modal checks returned HTTP 200 using a temporary proxy credential, removed after
+verification. These are individual request times from one release, not performance targets.
+
+| Request | Client time | Observed result |
+|---|---:|---|
+| Model after release | 45.66 s | Ready with scanner-v8, OWLv2, PaddleOCR, six custom heads and fault-wfdd-v1 |
+| Flat WFDD swatch | 8.65 s | Full frame, no garment detector, four regions matching the offline replay |
+| Catalogue jeans and separate care label during snapshot creation | 63.23 s | Pants, denim, 100% cotton from OCR and a completed fault check |
+| Same garment and label after scale to zero | 21.92 s | Same outputs after snapshot restore, earlier photos persisted in the Volume |
+
+Both model endpoints returned HTTP 401 without authentication. The live scanner HTML, JS,
+CSS and service worker matched the local build. The signed-in production path through
+Yarnflow still needs verification with a valid browser session. Use approved images, check
+both scan modes and leave the inventory inspection unsaved.
+
 ## Deploy or redeploy
 
 Use the owner's `anastabba` Modal profile in the `main` environment. The same workspace
@@ -149,6 +171,8 @@ storage, and network charges. The workspace billing cap was not verified.
 - Check the same route with the proxy token for `ready: true`, `mode: scanner`, and a
   version string containing `scanner-v8`, `det=owlv2`, `ocr=paddle`, the six taught
   heads and `+fault=`.
+- Send a full-frame swatch with `flat_fabric=true`. Confirm the response echoes the mode,
+  reports no garment, omits garment detection timing and includes a completed fault check.
 - Send a real garment photo and an independently photographed care label to
   `POST /api/v1/scan` using multipart fields `surface_image` and `label_image`. Confirm
   garment, fabric, fault and OCR output. Keep test inspections out of `yarnflow-db`.

@@ -6,9 +6,11 @@ expanding the dataset or retraining. Work on `main` and follow [AGENTS.md](../AG
 
 ## Demonstrate the workflow
 
-1. Follow the [local demo instructions](../README.md#quick-start). Open `/scan` and choose
-   **Flat fabric for cutting**. Fill the frame with a single flat rectangle, grain vertical.
-2. Enter the roll ID, measured fabric and blank dimensions, allowances and fault clearance.
+1. Sign in to [TexPilot](https://yarnflow.yarnflow-workspace.workers.dev/scan) or run the
+   [local demo](../README.md#quick-start). Choose **Flat fabric for cutting**. Fill the frame
+   with a single flat rectangle, grain vertical. Use the local demo for private test images.
+2. Select **Plan cuts around faults**. Enter the roll ID, measured fabric dimensions, blank
+   dimensions including allowances and fault clearance.
    Check each suggestion on the actual cloth, correct or dismiss it and mark missed faults.
    The web app requires a full physical review even when the detector marks nothing.
 3. Compare the filtered **Fixed grid** and **Shifted strips** layouts. Print the selected
@@ -42,10 +44,15 @@ do not establish factory savings or phone accuracy.
    every photo from a roll in one split. Use operator corrections for error analysis, since
    the operator already saw the suggestions. Select clearance on validation rolls and evaluate
    once on unseen rolls. Prioritize missed defects and incomplete boundaries separately.
-4. **Release separately.** A signed-in local scan passed through the Worker code with the real
-   scanner. The new flow has not been deployed. When publishing, update the
-   [Modal API](../scanner/deployment/README.md) before the web Worker, then verify a signed-in
-   full-frame scan and a standard garment scan. Never add test stock to the live database.
+
+## Release status
+
+Commit `65ae294` is live on Modal v11 and the Cloudflare Worker. Both scan modes passed
+[direct API checks](../scanner/deployment/README.md#cut-planning-release), and the live web
+assets match the build. Signed-in scans passed locally. The remaining release check needs an
+existing signed-in production session. Run both modes at `/scan` and check the printed layout
+without saving an inspection or changing stock. The hosted scanner keeps photos in its private
+Modal Volume. Use approved samples.
 
 ## Where to work
 
