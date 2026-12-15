@@ -142,3 +142,82 @@ html[dir="rtl"] .hf-week-totals strong { text-align: right; }
   .wh > .hf-sales, .wh > .home-figures:not(.hf-mix, .hf-week) { margin-top: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .hf-bar span, .hf-col-bars > span { animation: none; } .wh-act { transition: none; } }
+
+/* ===================== Stock ===================== */
+.yf-stock-panel.ws { gap: 14px; }
+/* Search: a white pill with the icon inside; beside it a 46px rounded-square button that opens the label scanner. */
+.ws-find { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.ws-search { display: flex; flex: 1 1 auto; align-items: center; gap: 10px; min-width: 0; height: 52px; padding: 0 18px; border-radius: 18px; background: var(--panel); box-shadow: var(--shadow-card); color: var(--ink); cursor: text; }
+.ws-search svg { flex: none; }
+.ws-search input { flex: 1 1 auto; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: var(--ink); font: 400 15.5px/1.2 var(--font); font-variant-numeric: tabular-nums; }
+.ws-search input::placeholder { color: var(--ink-3); }
+.ws-search input::-webkit-search-cancel-button { cursor: pointer; }
+.ws-search:focus-within { box-shadow: var(--shadow-card), 0 0 0 3px var(--peach-soft); }
+.ws-scan { flex: none; display: grid; place-items: center; width: 52px; height: 52px; min-height: 0; padding: 0; border: 0; border-radius: 16px; background: var(--panel); box-shadow: var(--shadow-card); color: var(--ink); cursor: pointer; transition: transform 160ms var(--ease-out); }
+.ws-scan:active { transform: scale(.94); }
+.ws-scan:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) { .ws-scan:hover { background: var(--raised); } }
+
+/* Filter pills in one scrollable row: white with a count; the selected one is ink. */
+.ws .yf-views { gap: 8px; margin-inline: -18px; padding: 2px 18px 6px; scrollbar-width: none; }
+.ws .yf-views::-webkit-scrollbar { display: none; }
+.ws .yf-filter-chip { min-height: 44px; padding: 0 8px 0 16px; border: 0; border-radius: var(--r-pill); background: var(--panel); box-shadow: 0 1px 2px rgba(80,56,36,.05); color: var(--ink); font: 500 14.5px/1.2 var(--font); transition: background-color 150ms ease, color 150ms ease; }
+html[dir="rtl"] .ws .yf-filter-chip { padding: 0 16px 0 8px; }
+.ws .yf-filter-chip b { min-width: 26px; padding: 3px 7px; border-radius: var(--r-pill); background: var(--ground); color: var(--ink-2); font-size: 12.5px; font-weight: 600; }
+.ws .yf-filter-chip[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); }
+.ws .yf-filter-chip[aria-pressed="true"] b { background: var(--peach); color: var(--ink); }
+.ws .yf-filter-chip:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+/* One white card per material: cone tile, name and batch count, the total big; batches as rows divided by hairlines. */
+.live-main-shell .ws-content { padding-block-end: 24px; }
+.ws-groups { display: grid; gap: 14px; align-items: start; }
+.ws-card { display: grid; padding: 6px 0 4px; border-radius: 26px; background: var(--panel); box-shadow: var(--shadow-card); min-width: 0; overflow: hidden; }
+.ws .ws-card > .ws-card-head { display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 0; margin: 0; padding: 12px 16px 12px; }
+.ws-cone { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, var(--raised) 72%); box-shadow: inset 0 0 0 1px rgba(30,29,28,.06); }
+.ws-card-name { display: grid; gap: 2px; min-width: 0; }
+.ws .ws-card-name strong { font-size: 16.5px; font-weight: 600; letter-spacing: -.01em; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ws-card-name small { color: var(--ink-3); font-size: 13px; }
+.ws .ws-card-head .ws-card-total { font-size: 24px; font-weight: 600; letter-spacing: -.025em; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ws-card-total small { margin-inline-start: 2px; font-size: 13.5px; font-weight: 500; letter-spacing: 0; color: var(--ink-2); }
+.ws-rows { display: grid; margin: 0 16px; border-top: 1px solid var(--line); }
+.ws .ws-row.ui-row-wrap { margin: 0; border: 0; border-radius: 0; background: none; }
+.ws .ws-row + .ws-row { border-top: 1px solid var(--line); }
+.ws .ws-row .ui-row { display: grid; grid-template-columns: minmax(0, 1fr) auto 18px; grid-template-areas: "copy value go" "copy status go"; gap: 3px 10px; min-height: 64px; padding: 12px 0; border-radius: 0; }
+.ws .ws-row .ui-row-leading { display: none; }
+.ws .ws-row .ui-row-copy { grid-area: copy; align-self: center; }
+.ws .ws-row .ui-row-copy strong { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ws .ws-row .ui-row-copy > span { font-size: 13px; color: var(--ink-2); }
+.ws .ws-row .ui-row-value { grid-area: value; justify-self: end; align-self: end; font-size: 16px; font-weight: 600; letter-spacing: -.01em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ws .ws-row .ui-row-value small { font-size: 12px; font-weight: 500; color: var(--ink-3); }
+.ws .ws-row .ui-row-status { grid-area: status; justify-self: end; align-self: start; max-width: none; }
+.ws .ws-row .ui-row-chevron { grid-area: go; align-self: center; width: 18px; color: var(--ink-3); }
+.ws .ws-row .ui-row-chevron svg { width: 16px; height: 16px; }
+html[dir="rtl"] .ws .ws-row .ui-row-chevron svg { transform: scaleX(-1); }
+.ws .ws-row:not(:has(button.ui-row)) .ui-row { grid-template-columns: minmax(0, 1fr) auto 0; }
+.ws .ws-row button.ui-row:active { background: none; opacity: .7; }
+.ws .ws-row button.ui-row:focus-visible { outline-offset: -2px; border-radius: 12px; }
+@media (hover: hover) and (pointer: fine) { .ws .ws-row:has(button.ui-row):hover { background: none; } .ws .ws-row button.ui-row:hover .ui-row-copy strong { text-decoration: underline; text-underline-offset: 3px; } }
+.ws-status { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2); font-size: 12.5px; font-weight: 500; white-space: nowrap; }
+.ws-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ink-3); flex: none; }
+.ws-status[data-tone="ok"] .ws-dot { background: #4C9A5A; }
+.ws-status[data-tone="warn"] { color: var(--peach-ink); }
+.ws-status[data-tone="warn"] .ws-dot { background: var(--peach); }
+.ws-status[data-tone="bad"] { color: var(--bad); }
+.ws-status[data-tone="bad"] .ws-dot { background: var(--bad); }
+.ws-status[data-tone="done"] .ws-dot { background: var(--ink); }
+.ws-empty { margin: 0 16px; padding: 12px 0 14px; border-top: 1px solid var(--line); color: var(--ink-3); font-size: 14px; }
+/* "Add a material": a quiet pill at the end of the list, never a bar over the content. */
+.ws-add { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 52px; margin-top: 14px; border: 0; border-radius: var(--r-pill); background: #EAE5DE; color: var(--ink); font: 500 15.5px/1.2 var(--font); cursor: pointer; transition: transform 160ms var(--ease-out), background-color 150ms ease; }
+.ws-add:active { transform: scale(.98); }
+.ws-add:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+@media (hover: hover) and (pointer: fine) { .ws-add:hover { background: #E2DCD3; } }
+@media (max-width: 900px) { .live-content[data-page="inventory"] .yf-stock-panel { margin-top: -8px; } }
+@media (min-width: 901px) {
+  .live-content[data-page="inventory"] { max-width: 1240px; }
+  .ws-find { max-width: 640px; }
+  .ws .yf-views { margin-inline: 0; padding-inline: 0; }
+  .ws-groups { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+  .ws-add { width: auto; justify-self: start; padding: 0 24px; }
+  .ws-content { display: grid; }
+}
+@media (prefers-reduced-motion: reduce) { .ws-scan, .ws-add, .ws .yf-filter-chip { transition: none; } }
