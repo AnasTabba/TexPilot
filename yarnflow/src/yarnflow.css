@@ -557,3 +557,51 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
   .yf-batch-actions { grid-template-columns: minmax(0, 1fr); }
   .yf-batch-heading { flex-wrap: wrap; }
 }
+
+/* ===== TexPilot Warm shell (Dec 2026 redesign) =====
+   Desktop: charcoal rail with a peach pill on the current page, cream workspace sheet.
+   Phone: cream screen, white rounded-square icon buttons in the top bar, and a floating charcoal dock
+   with a raised peach Scan button in the middle. */
+.live-sidebar nav::before { background: var(--peach); }
+.live-sidebar nav button.active { background: var(--peach); color: var(--ink); }
+.live-sidebar nav button { font-weight: 500; }
+.live-factory { border-bottom-color: var(--rail-line); }
+.live-main-shell { border-radius: var(--r-sheet) 0 0 var(--r-sheet); }
+.live-topbar { border-bottom: 0; background: color-mix(in srgb, var(--ground) 88%, transparent); backdrop-filter: saturate(1.2) blur(14px); -webkit-backdrop-filter: saturate(1.2) blur(14px); }
+.yf-search { border: 0; background: var(--panel); box-shadow: var(--shadow-card); }
+.yf-search kbd, .yf-palette kbd { border: 0; background: var(--sunken); }
+.live-page-heading h1 { font-weight: 600; letter-spacing: -0.02em; }
+.live-form, .live-qr-panel, .yf-records { box-shadow: var(--shadow-card); }
+.yf-dock-scan { display: none; }
+.live-head-actions .live-icon-button { border-radius: 16px; }
+
+@media (max-width: 900px) {
+  .live-topbar { min-height: 72px; gap: 10px; padding: var(--safe-top) calc(16px + var(--safe-right)) 0 calc(20px + var(--safe-left)); border-bottom: 0; background: color-mix(in srgb, var(--ground) 90%, transparent); }
+  .live-topbar-title { font-size: 17px; font-weight: 600; color: var(--ink); }
+  .live-topbar .live-head-actions { gap: 8px; }
+  .live-topbar .live-head-actions .live-icon-button { width: 46px; height: 46px; border-radius: 16px; background: var(--panel); box-shadow: 0 1px 2px rgba(80,56,36,.05), 0 4px 14px -6px rgba(80,56,36,.16); }
+  .live-content { padding-bottom: calc(132px + var(--safe-bottom)); }
+  .live-sync { background: transparent; padding-bottom: calc(128px + var(--safe-bottom)); }
+  .live-bottom-nav {
+    inset-inline: 12px; bottom: calc(10px + var(--safe-bottom));
+    grid-template-columns: 1fr 1fr auto 1fr 1fr; gap: 2px;
+    height: 76px; padding: 0 12px;
+    border: 0; border-radius: 30px;
+    background: var(--rail);
+    box-shadow: var(--shadow-float);
+  }
+  .live-bottom-nav::before { display: none; }
+  .live-bottom-nav button { position: relative; min-height: 56px; border-radius: 18px; color: rgba(255,255,255,.92); }
+  .live-bottom-nav button.active { background: transparent; color: var(--peach); }
+  .live-bottom-nav button svg { width: 25px; height: 25px; }
+  .live-bottom-nav button.active svg { stroke-width: 2.4; }
+  .yf-dock-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .live-bottom-nav .yf-nav-count { position: absolute; top: 8px; inset-inline-end: calc(50% - 22px); }
+  .yf-dock-scan { display: grid; place-items: center; width: 62px; height: 62px; margin: 0 6px; border-radius: 20px; background: var(--peach); color: var(--ink); text-decoration: none; box-shadow: 0 10px 22px -10px rgba(242,162,115,.9); transition: transform 160ms var(--ease-out); }
+  .yf-dock-scan:active { transform: scale(0.94); }
+  .yf-dock-scan:focus-visible { outline: 3px solid var(--peach-soft); outline-offset: 3px; }
+  .live-form .live-actions { inset-block-end: calc(96px + var(--safe-bottom)); border-top: 0; border-radius: 24px; box-shadow: var(--shadow-card); }
+}
+.live-sidebar .yf-nav-count, .live-bottom-nav .yf-nav-count { background: var(--peach); color: var(--ink); }
+.live-sidebar nav button.active .yf-nav-count { background: var(--ink); color: var(--on-ink); }
+@media (max-width: 900px) { .live-content[data-page="dashboard"] .live-page-heading { display: none; } }

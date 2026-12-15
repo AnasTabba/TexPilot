@@ -1,6 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import '@fontsource-variable/figtree';
+import '@fontsource-variable/dm-sans';
 import '../shared/denim.css';
 import { LanguageProvider } from '../shared/i18n';
 import ScannerApp from './ScannerApp';

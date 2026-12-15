@@ -2,7 +2,7 @@ import { useLanguage } from './shared/i18n';
 import { clearReportingCache } from './AnalyticsKit';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AsyncForm, Field, errorMessage, type FormProblem } from './shared/forms';
-import { ArrowRight, Boxes, CheckCheck, ClipboardList, Factory, Plus, Printer, RefreshCw, ShieldCheck, WifiOff, X, CheckCircle2, TriangleAlert, Bell, Settings, Menu, Package, Truck, Search, ChevronRight, ArrowRightLeft, ClipboardCheck, ScanBarcode, LogOut } from 'lucide-react';
+import { ArrowRight, ScanLine, Boxes, CheckCheck, ClipboardList, Factory, Plus, Printer, RefreshCw, ShieldCheck, WifiOff, X, CheckCircle2, TriangleAlert, Bell, Settings, Menu, Package, Truck, Search, ChevronRight, ArrowRightLeft, ClipboardCheck, ScanBarcode, LogOut } from 'lucide-react';
 import QRCode from 'qrcode';
 import { QualityBadge, movedName, when, yarnName } from './WorkspaceDashboard';
 import { moveIcon } from './icons';
@@ -602,7 +602,7 @@ export default function LiveApp() {
     ...pages.map(section => ({ id: `page:${section.id}`, label: t(section.en, section.ur), detail: section.id === PROFILE.id || section.id === APP_SETTINGS.id ? t('Account') : t(JOB_GROUPS.find(group => group.ids.includes(section.id))?.en ?? 'Work'), text: t(section.en, section.ur), icon: section.icon, run: () => navigate(section.id) })),
     ...(shown.some(section => section.id === 'inventory') ? [...workspace.lots].sort((a, b) => b.created_at - a.created_at).slice(0, 8).map(lot => ({ id: `lot:${lot.id}`, label: `${t("Batch")} ${lot.batch}`, detail: `${productName(lot.id)} · ${t("Stock")}`, text: `${t("Batch")} ${lot.batch} ${productName(lot.id)} ${lot.supplier}`, icon: Boxes, run: () => navigate('inventory', lot.id) })) : []),
   ];
-  const barTab = ({ id, en, ur, icon: Icon }: Section) => <button key={id} aria-current={page===id?'page':undefined} className={page===id?'active':''} onClick={()=>navigate(id)}><Icon size={23} aria-hidden="true" /><span>{t(en, ur)}</span>{badge(id)}</button>;
+  const barTab = ({ id, en, ur, icon: Icon }: Section) => <button key={id} aria-current={page===id?'page':undefined} className={page===id?'active':''} onClick={()=>navigate(id)}><Icon size={24} aria-hidden="true" /><span className="yf-dock-label">{t(en, ur)}</span>{badge(id)}</button>;
   // Audit U7: the bar follows the role's daily job (stock-nav.ts), using only sections this person already has.
   const phonePrimaryIds = phoneBarIds(me.role, shown.map(section => section.id));
   const barSection = (id: string | undefined) => shown.find(section => section.id === id) || stockSection;
@@ -661,8 +661,9 @@ export default function LiveApp() {
     <nav className="live-bottom-nav" aria-label={t("Phone navigation")}>
       {barTab(barSection(phonePrimaryIds[0]))}
       {barTab(barSection(phonePrimaryIds[1]))}
+      <a className="yf-dock-scan" href="/scan" aria-label={t('Scan fabric', 'کپڑا اسکین کریں')} title={t('Scan fabric', 'کپڑا اسکین کریں')}><ScanLine size={26} strokeWidth={2.2} aria-hidden="true" /></a>
       {barTab(barSection(phonePrimaryIds[2]))}
-      <button className={moreIsActive ? 'active' : ''} aria-current={moreIsActive ? 'page' : undefined} onClick={() => setMoreOpen(true)}><Menu size={23} aria-hidden="true" /><span>{t('More', 'مزید')}</span>{workspace.pending > 0 && me.role === 'admin' && <b className="yf-nav-count" aria-hidden="true">{workspace.pending}</b>}</button>
+      <button className={moreIsActive ? 'active' : ''} aria-current={moreIsActive ? 'page' : undefined} onClick={() => setMoreOpen(true)}><Menu size={24} aria-hidden="true" /><span className="yf-dock-label">{t('More', 'مزید')}</span>{workspace.pending > 0 && me.role === 'admin' && <b className="yf-nav-count" aria-hidden="true">{workspace.pending}</b>}</button>
     </nav>
   <CommandPalette items={paletteItems} open={paletteOpen} onOpenChange={setPaletteOpen} />
   <NoticeToast notice={toast} onDismiss={dismissToast} />

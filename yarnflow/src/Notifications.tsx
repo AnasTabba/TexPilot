@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { CheckCheck, CheckCircle2, ClipboardList, Info, Truck, ClipboardCheck, Boxes, FileText, ShoppingCart, Package, Bell, UserPlus, ListChecks, ArrowRight } from 'lucide-react';
-import { RowCard, StatusTag, ActionBar, EmptyState, Section, Banner, JobTile } from './shared/ui';
+import { RowCard, StatusTag, ActionBar, EmptyState, Section, JobTile } from './shared/ui';
 import { portal } from './PortalCommon';
 import { when } from './WorkspaceDashboard';
 import { useLanguage } from './shared/i18n';
@@ -9,6 +9,7 @@ import { NO_ROUTE, needsAction } from './routes.ts';
 import { inventoryRequest, type Member, type StockMovement, type WorkspaceState } from './inventory-client';
 import { AttentionWidget, useAttentionQueue } from './AttentionWidget';
 import { HomeFigures } from './home-figures';
+import { HomeGauge } from './home-gauge';
 import './people-ui.css';
 import './WorkspaceDashboard.css';
 import './home-dashboard.css';
@@ -133,7 +134,7 @@ const COVERED_BY_ATTENTION = new Set(['qc.report_waiting', 'stock.ready_for_prod
 /** Home: figures first, then the work waiting for this person, then their main jobs. Routine updates live in the
  * notification centre, one tap away. */
 export function Dashboard({ member, inbox, reload, state, onChanged }: { member: Member; inbox: Inbox; reload: () => Promise<void>; state: WorkspaceState; onChanged?: () => Promise<void> }) {
-  const { t, language } = useLanguage();
+  const { t } = useLanguage();
   const queue = useAttentionQueue(member);
   const isAdmin = member.role === 'admin';
   const { count: approvals, settled: approvalsSettled } = usePendingApprovals(isAdmin);
@@ -164,7 +165,6 @@ export function Dashboard({ member, inbox, reload, state, onChanged }: { member:
   const now = new Date();
   const hour = Number(new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hourCycle: 'h23', timeZone: 'Asia/Karachi' }).format(now));
   const [en, ur] = hour < 12 ? ['Good morning', 'صبح بخیر'] : hour < 17 ? ['Good afternoon', 'دوپہر بخیر'] : ['Good evening', 'شام بخیر'];
-  const date = new Intl.DateTimeFormat(language === 'ur' ? 'ur-PK-u-nu-latn' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'Asia/Karachi' }).format(now);
   const personName = member.name.trim().split(/\s+/)[0] ?? '';
   const greeting = `${t(en, ur)}${personName ? `, ${personName}` : ''}`;
   const waitingText = checking && waitingCount === 0
@@ -174,7 +174,7 @@ export function Dashboard({ member, inbox, reload, state, onChanged }: { member:
     : t(`${waitingCount} ${waitingCount === 1 ? 'thing needs you' : 'things need you'}`, `${waitingCount} چیزیں آپ کی منتظر ہیں`);
   const nothing = !checking && waitingCount === 0;
   return <div className="wd-home">
-    <Banner tone="brand" title={greeting} text={`${date} · ${waitingText}`} className="wd-home-banner" />
+    <HomeGauge state={state} greeting={greeting} waiting={waitingText} />
     <HomeFigures member={member} state={state} />
     <section className="home-action" aria-labelledby="home-action-title">
       <div className="home-head"><h2 id="home-action-title">{t('Action needed', 'کارروائی درکار')}</h2>{waitingCount > 0 && <span className="home-count"><span aria-hidden="true">{waitingCount}</span><span className="ui-sr-only">{t(`${waitingCount} items`, `${waitingCount} اشیا`)}</span></span>}</div>
