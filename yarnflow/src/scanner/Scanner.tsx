@@ -20,6 +20,9 @@ import {
   ChevronRight,
   ChevronDown,
   ScanLine,
+  Layers,
+  History,
+  Sparkles,
 } from "lucide-react";
 import {
   analyzeMaterial,
@@ -121,12 +124,19 @@ export default function Scanner({
   t,
   onMeasure,
   serverRequest = 0,
+  onRoll,
+  onRolls,
+  onSample,
 }: {
   t: T;
   /** Opens the Yarn spec scan (printed card + weight), which measures the exact count. */
   onMeasure?: () => void;
   /** Increments when the top bar's menu asks for the scanner server card. */
   serverRequest?: number;
+  /** Roll inspection: start a roll, open the rolls kept on this phone, or open the bundled sample roll. */
+  onRoll?: () => void;
+  onRolls?: () => void;
+  onSample?: () => void;
 }) {
   const { language } = useLanguage();
   const [endpoint, setEndpoint] = useState(() => {
@@ -715,6 +725,26 @@ export default function Scanner({
 
       {!scanning && (
         <div className="sc-options">
+          {slot === "surface" && !activePhoto && !camera && onRoll && (
+            <button type="button" className="sc-row is-roll" onClick={onRoll}>
+              <span className="sc-row-icon" aria-hidden="true"><Layers size={19} /></span>
+              <span className="sc-row-text">
+                <strong>{t("Inspect a roll", "رول جانچیں")}</strong>
+                <small>{t("Photo by photo along the roll: 4-point score and an A/B/C grade", "رول کے ساتھ تصویر بہ تصویر: 4 پوائنٹ اسکور اور A/B/C گریڈ")}</small>
+              </span>
+              <ChevronRight size={20} className="sc-row-chevron sc-flip" aria-hidden="true" />
+            </button>
+          )}
+          {slot === "surface" && !activePhoto && !camera && onRolls && (
+            <button type="button" className="sc-row" onClick={onRolls}>
+              <span className="sc-row-icon" aria-hidden="true"><History size={19} /></span>
+              <span className="sc-row-text">
+                <strong>{t("Rolls on this phone", "اس فون پر رول")}</strong>
+                <small>{t("Grades and reports, kept offline", "گریڈ اور رپورٹس، آف لائن محفوظ")}</small>
+              </span>
+              <ChevronRight size={20} className="sc-row-chevron sc-flip" aria-hidden="true" />
+            </button>
+          )}
           {slot === "surface" && (
             <label className="sc-row sc-switch-row">
               <span className="sc-row-icon" aria-hidden="true"><Scissors size={19} /></span>
@@ -1115,9 +1145,16 @@ export default function Scanner({
         <div className="sc-status is-off" role="alert">
           <WifiOff size={17} aria-hidden="true" />
           <span><strong>{t("Scanner offline", "اسکینر آف لائن ہے")}</strong><small>{connectionError}</small></span>
-          <button type="button" className="sc-pill is-ink is-small" onClick={() => void checkConnection(endpoint, false)}>
-            <RefreshCw size={15} aria-hidden="true" />{t("Retry", "دوبارہ")}
-          </button>
+          <span className="sc-status-actions">
+            <button type="button" className="sc-pill is-ink is-small" onClick={() => void checkConnection(endpoint, false)}>
+              <RefreshCw size={15} aria-hidden="true" />{t("Retry", "دوبارہ")}
+            </button>
+            {onSample && (
+              <button type="button" className="sc-pill is-pale is-small" onClick={onSample}>
+                <Sparkles size={15} aria-hidden="true" />{t("Try a sample roll", "نمونے کا رول آزمائیں")}
+              </button>
+            )}
+          </span>
         </div>
       )}
       {configOpen && (

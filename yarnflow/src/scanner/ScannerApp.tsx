@@ -5,6 +5,7 @@ import SignIn from '../shared/SignIn';
 import { clearPendingSignOut, InventoryError, inventoryRequest, markPendingSignOut, pendingSignOut, postLogout, PENDING_SIGN_OUT_KEY, roleLabel, type Role } from '../shared/session';
 import Scanner from './Scanner';
 import SpecScan from './SpecScan';
+import RollApp from './roll/RollApp';
 
 type Session = { name: string; role: Role };
 type Screen = { view: 'loading' | 'sign-in' | 'unavailable' | 'signing-out' } | { view: 'scanner'; session: Session };
@@ -16,6 +17,15 @@ export default function ScannerApp() {
   const [mode, setMode] = useState<'fabric' | 'yarn'>('fabric');
   // The menu's "Scanner server" item asks the fabric scanner to open its connection card.
   const [serverRequest, setServerRequest] = useState(0);
+  // Roll inspection lives under #rolls in the address, so the back button and a reload keep the place.
+  const [hash, setHash] = useState(() => location.hash);
+  useEffect(() => {
+    const read = () => setHash(location.hash);
+    window.addEventListener('hashchange', read);
+    return () => window.removeEventListener('hashchange', read);
+  }, []);
+  const rollRoute = hash.startsWith('#rolls') ? hash.slice(6) : null;
+  const openRolls = (to: string) => { location.hash = to; window.scrollTo({ top: 0, behavior: 'instant' }); };
   const sessionRead = useRef(0);
   const logoutInProgress = useRef(false);
 
@@ -124,8 +134,11 @@ export default function ScannerApp() {
       />
     </header>
     <main className="sc-main" key={screen.session.name}>
-      <h1 className="control-label">{mode === 'fabric' ? t('Scan fabric', 'کپڑا اسکین کریں') : t('Measure yarn count', 'یارن کاؤنٹ ناپیں')}</h1>
-      {mode === 'fabric' ? <Scanner t={t} onMeasure={() => open('yarn')} serverRequest={serverRequest} /> : <SpecScan />}
+      <h1 className="control-label">{mode === 'fabric' ? (rollRoute !== null ? t('Inspect a roll', 'رول جانچیں') : t('Scan fabric', 'کپڑا اسکین کریں')) : t('Measure yarn count', 'یارن کاؤنٹ ناپیں')}</h1>
+      {mode === 'yarn' ? <SpecScan />
+        : rollRoute !== null ? <RollApp route={rollRoute} inspector={screen.session.name} />
+        : <Scanner t={t} onMeasure={() => open('yarn')} serverRequest={serverRequest}
+            onRoll={() => openRolls('#rolls/new')} onRolls={() => openRolls('#rolls')} onSample={() => openRolls('#rolls/sample')} />}
     </main>
   </div>;
 }

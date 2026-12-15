@@ -1,0 +1,150 @@
+// Roll sessions kept on this phone: IndexedDB first (room for the photo thumbnails), localStorage as a fallback.
+// Nothing here goes to the server, so a roll works offline and survives a reload.
+import { DEFAULT_LIMITS, type DefectType, type GradeLimits, type Points } from './roll-score';
+
+export type Box = [number, number, number, number];
+export type Stop = {
+  id: string;
+  metre: number;
+  /** A small JPEG data URL of the photo, so the roll and its report work offline. */
+  photo: string;
+  /** Photo width / height. */
+  ratio: number;
+  regions: { box: Box; score: number }[];
+  scanId: string;
+  at: number;
+  modelVersion?: string;
+};
+export type Defect = {
+  id: string;
+  stopId?: string;
+  /** Index into the stop's regions, strongest first. */
+  region?: number;
+  metre: number;
+  type: DefectType | null;
+  points: Points | null;
+  /** The suggested points from the box size (an estimate) and the type. */
+  suggested: Points;
+  sizeCm?: number;
+  source: 'ai' | 'hand';
+  status: 'open' | 'confirmed' | 'dismissed';
+};
+export type Roll = {
+  id: string;
+  /** A sample roll from the bundled photos. Never a real inspection. */
+  sample: boolean;
+  rollNo: string;
+  fabric: string;
+  lengthM: number;
+  width: number;
+  widthUnit: 'in' | 'cm';
+  /** How much cloth one photo covers across, in cm: turns a box into an estimated size. */
+  fieldCm: number;
+  limits: GradeLimits;
+  /** Metres actually inspected, set when the roll is finished; the roll length until then. */
+  inspectedM: number | null;
+  status: 'open' | 'done';
+  inspector: string;
+  createdAt: number;
+  updatedAt: number;
+  finishedAt: number | null;
+  stops: Stop[];
+  defects: Defect[];
+};
+
+const DB = 'texpilot-rolls';
+const STORE = 'rolls';
+const LOCAL = 'tp-rolls';
+const LIMITS_KEY = 'tp-roll-limits';
+
+export const newId = () =>
+  (globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`);
+
+let opening: Promise<IDBDatabase | null> | null = null;
+function db(): Promise<IDBDatabase | null> {
+  if (!opening) {
+    opening = new Promise(resolve => {
+      try {
+        if (!('indexedDB' in globalThis)) return resolve(null);
+        const req = indexedDB.open(DB, 1);
+        req.onupgradeneeded = () => { req.result.createObjectStore(STORE, { keyPath: 'id' }); };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => resolve(null);
+        req.onblocked = () => resolve(null);
+      } catch { resolve(null); }
+    });
+  }
+  return opening;
+}
+
+function tx<T>(base: IDBDatabase, mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const request = run(base.transaction(STORE, mode).objectStore(STORE));
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+function localAll(): Roll[] {
+  try { return JSON.parse(localStorage.getItem(LOCAL) || '[]') as Roll[]; } catch { return []; }
+}
+function localPut(rolls: Roll[]) {
+  try { localStorage.setItem(LOCAL, JSON.stringify(rolls)); } catch { /* Full: the roll stays open on screen for this visit. */ }
+}
+
+export async function listRolls(): Promise<Roll[]> {
+  const base = await db();
+  let rolls: Roll[] = [];
+  if (base) { try { rolls = await tx<Roll[]>(base, 'readonly', s => s.getAll() as IDBRequest<Roll[]>); } catch { rolls = localAll(); } }
+  else rolls = localAll();
+  return rolls.sort((a, b) => b.updatedAt - a.updatedAt);
+}
+
+export async function getRoll(id: string): Promise<Roll | null> {
+  const base = await db();
+  if (base) { try { return (await tx<Roll | undefined>(base, 'readonly', s => s.get(id) as IDBRequest<Roll | undefined>)) ?? null; } catch { /* fall through */ } }
+  return localAll().find(r => r.id === id) ?? null;
+}
+
+export async function saveRoll(roll: Roll): Promise<void> {
+  const base = await db();
+  if (base) { try { await tx(base, 'readwrite', s => s.put(roll)); return; } catch { /* fall through */ } }
+  localPut([roll, ...localAll().filter(r => r.id !== roll.id)]);
+}
+
+export async function deleteRoll(id: string): Promise<void> {
+  const base = await db();
+  if (base) { try { await tx(base, 'readwrite', s => s.delete(id)); return; } catch { /* fall through */ } }
+  localPut(localAll().filter(r => r.id !== id));
+}
+
+/** The buyer's limit last used on this phone, so the next roll starts with it. */
+export function savedLimits(): GradeLimits {
+  try {
+    const v = JSON.parse(localStorage.getItem(LIMITS_KEY) || 'null') as GradeLimits | null;
+    if (v && [v.a, v.b, v.c].every(n => typeof n === 'number' && n > 0)) return v;
+  } catch { /* defaults */ }
+  return DEFAULT_LIMITS;
+}
+export function rememberLimits(limits: GradeLimits) {
+  try { localStorage.setItem(LIMITS_KEY, JSON.stringify(limits)); } catch { /* this visit only */ }
+}
+
+/** A small JPEG of a photo for storage and the report (longest side 720 px). */
+export async function thumbnail(source: Blob | string, max = 720): Promise<{ url: string; ratio: number }> {
+  const src = typeof source === 'string' ? source : URL.createObjectURL(source);
+  try {
+    const img = new Image();
+    img.decoding = 'async';
+    img.src = src;
+    await img.decode();
+    const scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+    canvas.getContext('2d')?.drawImage(img, 0, 0, canvas.width, canvas.height);
+    return { url: canvas.toDataURL('image/jpeg', 0.74), ratio: img.naturalWidth / Math.max(1, img.naturalHeight) };
+  } finally {
+    if (typeof source !== 'string') URL.revokeObjectURL(src);
+  }
+}
