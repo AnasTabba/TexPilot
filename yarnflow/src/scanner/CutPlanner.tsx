@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type MouseEvent } from "react";
 import { AlertTriangle, ArrowLeft, Check, Download, Plus, Printer, Scissors, X } from "lucide-react";
 import { useLanguage } from "../shared/i18n";
 import { Step, Steps } from "../shared/ui";
@@ -34,6 +34,8 @@ export default function CutPlanner({ open, onClose, fault, scanId, photo }: Prop
   const [checked, setChecked] = useState(false);
   const [plan, setPlan] = useState<ReturnType<typeof planCuts> | null>(null);
   const [choice, setChoice] = useState<"fixed" | "optimized">("fixed");
+  // The layout shows on the photo by default: the photo is the flat rectangle, so mm map straight onto it.
+  const [view, setView] = useState<"photo" | "plan">("photo");
   const [error, setError] = useState("");
   const regions = fault.regions ?? [];
   const active = editing === null ? null : marks[editing];
@@ -167,7 +169,26 @@ export default function CutPlanner({ open, onClose, fault, scanId, photo }: Prop
     <div className="cut-work">
       <div className="cut-visual">
         {step === 2 && setup && plan
-          ? <CutLayout width={setup.width} height={setup.height} pieces={pieces} blocked={plan.blocked} />
+          ? <>
+            <div className="cut-view-switch" role="group" aria-label={t("Show the layout", "نقشہ دکھائیں")}>
+              <button type="button" aria-pressed={view === "photo"} onClick={() => setView("photo")}>{t("On the photo", "تصویر پر")}</button>
+              <button type="button" aria-pressed={view === "plan"} onClick={() => setView("plan")}>{t("Plan with sizes", "پیمائش کے ساتھ نقشہ")}</button>
+            </div>
+            {/* Cut lines drawn on the cloth itself. The plan with sizes stays for printing. */}
+            <div className="cut-photo cut-on-photo" dir="ltr" data-view={view} key={choice}>
+              <img src={photo.url} alt={t("Your fabric with the cut lines drawn on it", "کٹائی کی لکیروں کے ساتھ آپ کا کپڑا")} draggable={false} />
+              {plan.blocked.map((b, i) =>
+                <span key={"b" + i} className="cut-avoid" style={{ left: b.x/setup.width*100+"%", top: b.y/setup.height*100+"%", width: b.width/setup.width*100+"%", height: b.height/setup.height*100+"%" }} />)}
+              {pieces.map((p, i) =>
+                <span key={i} className="cut-line" style={{ left: p.x/setup.width*100+"%", top: p.y/setup.height*100+"%", width: p.width/setup.width*100+"%", height: p.height/setup.height*100+"%", "--i": Math.min(i, 40) } as CSSProperties}>
+                  {pieces.length <= 60 && <b>{i+1}</b>}
+                </span>)}
+            </div>
+            <div className="cut-plan-view" data-view={view}>
+              <CutLayout width={setup.width} height={setup.height} pieces={pieces} blocked={plan.blocked} />
+            </div>
+            <p className="cut-legend"><span><span className="cut-key-line" />{t(`${pieces.length} pieces to cut`, `${pieces.length} ٹکڑے کاٹنے ہیں`)}</span><span><span className="cut-key-avoid" />{t("Keep clear: fault and gap", "چھوڑیں: خرابی اور فاصلہ")}</span></p>
+          </>
           : <>
             <div className="cut-photo" dir="ltr" data-editing={!!active && step === 1} onClick={step === 1 ? markCorner : undefined}>
               <img src={photo.url} alt={t("Scanned fabric, viewed from above", "اوپر سے اسکین کیا گیا کپڑا")} draggable={false} />

@@ -102,3 +102,35 @@
   .cut-table th, .cut-table td { padding-block: 3px; }
   .cut-controls { gap: 8px; }
 }
+
+/* Layout on the photo: dashed white cut lines over the cloth, amber hatch-free tint where it must stay clear.
+   Pieces appear one after another (opacity and scale, 160 ms each); off under reduced motion. The plan with
+   sizes is one tap away and is what prints. */
+.cut-view-switch { display: inline-flex; padding: 3px; border: 1px solid var(--line); border-radius: 999px; background: var(--sheet); }
+.cut-view-switch button { min-height: 40px; padding: 0 16px; border: 0; border-radius: 999px; background: none; color: var(--ink-2); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out); }
+.cut-view-switch button[aria-pressed="true"] { background: var(--brand); color: var(--on-ink); }
+.cut-on-photo { overflow: hidden; border-radius: var(--r-row); }
+.cut-on-photo[data-view="plan"], .cut-plan-view[data-view="photo"] { display: none; }
+.cut-plan-view { width: 95%; }
+.cut-plan-view .cut-layout { width: 100%; }
+.cut-line, .cut-avoid { position: absolute; pointer-events: none; }
+.cut-avoid { background: rgb(245 158 11 / 38%); outline: 2px solid #F59E0B; outline-offset: -2px; }
+.cut-line {
+  border: 2px dashed #fff; outline: 1px solid rgb(17 24 39 / 55%); outline-offset: -3px; background: rgb(255 255 255 / 8%);
+  animation: cut-in 160ms var(--ease-out) both; animation-delay: calc(var(--i) * 25ms);
+}
+.cut-line b { position: absolute; inset-block-start: 4px; inset-inline-start: 4px; display: grid; place-items: center; min-width: 22px; height: 22px; padding: 0 4px; border-radius: 6px; background: var(--ink); color: #fff; font-size: 12px; font-variant-numeric: tabular-nums; }
+@keyframes cut-in { from { opacity: 0; transform: scale(0.92); } }
+.cut-legend > span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.cut-legend { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 10px; }
+.cut-key-line, .cut-key-avoid { display: inline-block; width: 18px; height: 12px; border-radius: 3px; }
+.cut-key-line { border: 2px dashed var(--ink); }
+.cut-key-avoid { background: rgb(245 158 11 / 50%); outline: 2px solid #F59E0B; outline-offset: -2px; }
+@media (prefers-reduced-motion: reduce) {
+  .cut-line { animation: none; }
+  .cut-view-switch button { transition: none; }
+}
+@media print {
+  .cut-view-switch, .cut-on-photo, .cut-legend { display: none !important; }
+  .cut-plan-view { display: block !important; }
+}
