@@ -175,3 +175,31 @@ def test_speed_512():
     for s in range(3):
         phone_capture(img, np.random.default_rng(s), strength=1.5, ops=list(ALL_OPS))
     assert (time.perf_counter() - t) / 3 < 1.0
+
+
+def _hf_chroma(rgb):
+    ycc = cv2.cvtColor(rgb, cv2.COLOR_RGB2YCrCb).astype(np.float32)
+    return float(
+        np.mean([np.std(ycc[..., c] - cv2.GaussianBlur(ycc[..., c], (0, 0), 3)) for c in (1, 2)])
+    )
+
+
+@pytest.mark.parametrize("ops", [["noise"], ["low_light"], ["noise", "sharpen"]])
+def test_noise_is_luma_grain_not_colour_speckle(ops):
+    # phone ISPs smooth colour noise; on real photos the old output tripled colour speckle
+    img = fabric()
+    base = _hf_chroma(img)
+    for seed in range(4):
+        out, params = phone_capture(img, seed, strength=1.0, ops=ops)
+        assert _hf_chroma(out) < base + 2.0
+        assert all(
+            params["op_params"][o].get("chroma_denoise", 1) > 0 for o in ops if o != "sharpen"
+        )
+
+
+def test_glare_is_a_sheen_not_a_burnt_spot():
+    img = fabric(colour=(90, 80, 70))
+    for seed in range(10):
+        out, params = phone_capture(img, seed, strength=2.0, ops=["glare"])
+        assert params["op_params"]["glare"]["amp"] <= 0.6
+        assert (out.min(axis=2) >= 250).mean() < 0.02  # (almost) no clipped white area

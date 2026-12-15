@@ -234,3 +234,32 @@ def test_contact_sheet(textures):
     assert sheet.shape[1] == 2 * 64 + 3 * 4
     ov = synth.overlay_mask(textures["gray2d"], np.zeros((256, 256), np.uint8))
     assert ov.shape == (256, 256, 3)
+
+
+def test_broken_yarn_on_light_fabric_does_not_lighten():
+    # lightening an already light cloth left an invisible "gap" (seen on real photos)
+    img = plain_weave(256, 256, 6.0, 0.0, (235, 232, 225))
+    for seed in range(12):
+        d = synthesize(img, "broken_yarn", np.random.default_rng(seed))
+        assert d.params["variant"] in ("dark", "shift")
+
+
+def test_broken_yarn_mask_covers_visible_change(textures):
+    # the mask keeps the stretches of the line that changed, not the whole drawn line
+    fracs = []
+    for i, tex in enumerate(["plain", "twill", "denim", "printed"]):
+        img = textures[tex]
+        for seed in range(3):
+            d = synthesize(img, "broken_yarn", np.random.default_rng(100 * i + seed))
+            diff = np.abs(d.image.astype(np.float32) - img.astype(np.float32)).max(2)
+            fracs.append(float((cv2.blur(diff, (5, 5))[d.mask > 0] >= 8).mean()))
+    assert np.mean(fracs) > 0.8 and min(fracs) > 0.4
+
+
+def test_colour_stain_is_not_paint():
+    img = plain_weave(256, 256, 6.0, 0.0, (200, 205, 215))
+    for seed in range(30):
+        d = synthesize(img, "stain", np.random.default_rng(seed))
+        if d.params["variant"] == "colour":
+            assert math.hypot(d.params["da"], d.params["db"]) <= 26.0
+            assert d.params["dL"] >= 2.0  # dye darkens a light cloth a little
