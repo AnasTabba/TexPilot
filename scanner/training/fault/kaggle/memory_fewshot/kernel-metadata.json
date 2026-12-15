@@ -1,0 +1,18 @@
+{
+  "id": "anastabba/texpilot-memory-fewshot",
+  "title": "texpilot-memory-fewshot",
+  "code_file": "run.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": true,
+  "enable_gpu": true,
+  "machine_shape": "NvidiaTeslaT4",
+  "enable_internet": true,
+  "dataset_sources": [
+    "hodinhtrieu/the-woven-fabric-defect-detection-wfdd",
+    "ipythonx/mvtec-ad",
+    "nexuswho/aitex-fabric-image-database/1"
+  ],
+  "competition_sources": [],
+  "kernel_sources": []
+}
