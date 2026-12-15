@@ -153,7 +153,7 @@ export default function RollSession({ t, roll, save, go, onSample }: {
         title={<>{t(`Roll ${roll.rollNo}`, `رول ${roll.rollNo}`)}</>}
         end={roll.sample ? <SamplePill t={t} /> : null} />
       <p className="rl-meta">
-        {[roll.fabric, `${fmtM(roll.lengthM)} m × ${fmtM(roll.width)} ${roll.widthUnit}`].filter(Boolean).join(' · ')}
+        {roll.fabric && <><bdi>{roll.fabric}</bdi> · </>}<bdi dir="ltr">{fmtM(roll.lengthM)} m × {fmtM(roll.width)} {roll.widthUnit}</bdi>
         {!open && <> · {t('Finished', 'مکمل')}</>}
       </p>
 
@@ -173,7 +173,7 @@ export default function RollSession({ t, roll, save, go, onSample }: {
                   : <span className="sc-thumb is-hand" aria-hidden="true"><Pencil size={18} /></span>}
                 <span className="sc-card-text">
                   <strong>{activeDefect.type ? t(TYPE_EN[activeDefect.type], TYPE_UR[activeDefect.type]) : ''}</strong>
-                  <small>{t(`At ${fmtM(activeDefect.metre)} m`, `${fmtM(activeDefect.metre)} میٹر پر`)}{activeDefect.sizeCm ? ` · ~${fmtM(activeDefect.sizeCm)} cm` : ''}</small>
+                  <small>{t(`At ${fmtM(activeDefect.metre)} m`, `${fmtM(activeDefect.metre)} میٹر پر`)}{activeDefect.sizeCm ? <> · <bdi dir="ltr">~{fmtM(activeDefect.sizeCm)} cm</bdi></> : ''}</small>
                 </span>
                 <span className="sc-card-side"><strong dir="ltr">{activeDefect.points}</strong><small>{t('points', 'پوائنٹس')}</small></span>
               </button>
@@ -289,7 +289,7 @@ export default function RollSession({ t, roll, save, go, onSample }: {
           )}
 
           {hand.length > 0 && (
-            <section className="rl-stop" aria-label={t('Defects added by hand', 'ہاتھ سے شامل خرابیاں')}>
+            <section className="rl-stop is-hand" aria-label={t('Defects added by hand', 'ہاتھ سے شامل خرابیاں')}>
               <div className="rl-card-head"><h3>{t('By hand', 'ہاتھ سے')}</h3><small>{t('No photo', 'بغیر تصویر')}</small></div>
               {hand.map((d, i) => (
                 <DefectCard key={`${d.id}-${d.status}`} t={t} defect={d} number={i + 1} lengthM={roll.lengthM}

@@ -65,7 +65,7 @@ export default function DefectCard({ t, defect, number, stop, lengthM, onChange,
           <strong>{dismissed ? t('Not a fault', 'خرابی نہیں') : typeName(defect.type, t)}</strong>
           <small>
             {t(`At ${fmtM(defect.metre)} m`, `${fmtM(defect.metre)} میٹر پر`)}
-            {!dismissed && defect.sizeCm ? ` · ~${fmtM(defect.sizeCm)} cm` : ''}
+            {!dismissed && defect.sizeCm ? <> · <bdi dir="ltr">~{fmtM(defect.sizeCm)} cm</bdi></> : ''}
             {!dismissed && <> · {defect.source === 'ai' ? t('AI mark', 'اے آئی نشان') : t('By hand', 'ہاتھ سے')}</>}
           </small>
         </span>
