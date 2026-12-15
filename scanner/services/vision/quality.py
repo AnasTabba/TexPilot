@@ -29,12 +29,13 @@ def capture_quality(image: np.ndarray, box: tuple | None) -> dict:
     if box is not None:
         H, W = gray.shape
         x0, y0, x1, y1 = (round(v * s) for v, s in zip(box, (W, H, W, H), strict=True))
+        x0, y0 = max(0, x0), max(0, y0)  # detector boxes overshoot; a negative index wraps around
         if x1 - x0 >= 8 and y1 - y0 >= 8:
             gray = gray[y0:y1, x0:x1]
     h, w = gray.shape
     small = gray
     if w > BLUR_WIDTH:
-        small = cv2.resize(gray, (BLUR_WIDTH, round(h * BLUR_WIDTH / w)), cv2.INTER_AREA)
+        small = cv2.resize(gray, (BLUR_WIDTH, max(1, round(h * BLUR_WIDTH / w))), cv2.INTER_AREA)
     blur = float(cv2.Laplacian(small, cv2.CV_64F).var())
     mean = float(gray.mean())
     if (gray >= 250).mean() > CLIPPED or mean > BRIGHT:

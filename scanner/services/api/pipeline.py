@@ -28,7 +28,9 @@ from services.vision.predictor import (
     NO_FABRIC_FOUND,
     FaultOutput,
     HeadOutput,
+    Note,
     Predictor,
+    VisionOutput,
     structure_answer,
 )
 
@@ -162,11 +164,18 @@ def run_scan(
     # The executor context waits for the reader on every exit, so no thread outlives the call.
     with ThreadPoolExecutor(max_workers=1) as pool:
         label_job = pool.submit(read_label)
-        vision = (
-            predictor.predict(surface_image, flat_fabric=True)
-            if flat_fabric
-            else predictor.predict(surface_image)
-        )
+        try:
+            vision = (
+                predictor.predict(surface_image, flat_fabric=True)
+                if flat_fabric
+                else predictor.predict(surface_image)
+            )
+        except UnsupportedImage:
+            raise
+        except Exception as e:  # noqa: BLE001 -- a crashed model abstains; a 500 is retried forever
+            log.exception("vision predictor failed")
+            note = Note("COMPONENT_FAILED", f"vision predictor failed: {type(e).__name__}")
+            vision = VisionOutput(None, None, None, notes=(note,))
         notes = [_info(n.code, n.message) for n in vision.notes]
         timings = dict(vision.timings_ms)
         no_fabric = next((flag for flag in notes if flag.code == NO_FABRIC_FOUND), None)

@@ -59,7 +59,7 @@ def _stitch(maps, boxes, h: int, w: int) -> np.ndarray:
     """Per-pixel max over the tile maps; a map of the wrong size is resized to its box."""
     import cv2
 
-    out = np.zeros((h, w), np.float32)
+    out = np.full((h, w), -np.inf, np.float32)  # every pixel is under a tile; zeros hid negatives
     for m, (x0, y0, x1, y1) in zip(maps, boxes, strict=True):
         m = np.asarray(m, np.float32)
         if m.shape != (y1 - y0, x1 - x0):
@@ -221,6 +221,10 @@ class FaultDetector:
         boxes = tile_boxes(wh, ww)
         maps = self._score_tiles([crop[y0:y1, x0:x1] for x0, y0, x1, y1 in boxes])
         amap = _stitch(maps, boxes, wh, ww)
+        if not np.isfinite(amap).all():
+            # NaN/inf reached the API as "score": null (the contract says a number) or a fault
+            # "score inf". A broken map is the model failing: the scanner abstains on this stage.
+            raise ValueError("fault map has NaN or infinite values")
         score = float(amap.max())
         med = float(np.median(amap))
         reference = "trained"
@@ -236,11 +240,12 @@ class FaultDetector:
         fx, fy = cw / ww, ch / wh
 
         def to_photo(x0, y0, x1, y1):
+            # min(1, .): float rounding put a box edge at 1.0000000000000002 on some photo sizes
             return (
                 (cx0 + x0 * fx) / w,
                 (cy0 + y0 * fy) / h,
-                (cx0 + x1 * fx) / w,
-                (cy0 + y1 * fy) / h,
+                min(1.0, (cx0 + x1 * fx) / w),
+                min(1.0, (cy0 + y1 * fy) / h),
             )
 
         from scipy import ndimage
