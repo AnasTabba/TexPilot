@@ -36,7 +36,9 @@ def setup():
         return
     code = WORK / "code"
     if not code.exists():
-        subprocess.run(["git", "clone", "-q", "--depth", "1", "-b", BRANCH, REPO, str(code)], check=True)
+        subprocess.run(
+            ["git", "clone", "-q", "--depth", "1", "-b", BRANCH, REPO, str(code)], check=True
+        )
     subprocess.run([sys.executable, "-m", "pip", "install", "-q", "timm==1.0.30"], check=True)
     sys.path.insert(0, str(code / "scanner"))
 
@@ -45,9 +47,11 @@ def datasets():
     from training.fault.data import index_aitex, index_mvtec_layout
 
     found = {}
+
     def one(marker):
         hits = [p for p in INPUT.rglob(marker) if p.is_dir()]
         return hits[0] if hits else None
+
     if (root := one("WFDD")) is not None:
         inner = root / "WFDD" if (root / "WFDD").is_dir() else root
         found["wfdd"] = index_mvtec_layout(inner, "wfdd")
@@ -86,6 +90,7 @@ def macro(rows, key):
 def main():
     setup()
     import torch
+
     from training.fault.bench import run_benchmark
     from training.fault.methods.memory import FabricMemory
 
@@ -103,17 +108,25 @@ def main():
             result = run_benchmark(method, few_shot(samples, k), WORK / f"{name}_k{k}.json")
             rows = result["rows"]
             line = {
-                "dataset": name, "shots": k, "categories": len(rows),
-                "macro_f1": macro(rows, "f1"), "macro_auroc": macro(rows, "auroc"),
+                "dataset": name,
+                "shots": k,
+                "categories": len(rows),
+                "macro_f1": macro(rows, "f1"),
+                "macro_auroc": macro(rows, "auroc"),
                 "false_alarms_per_1000": macro(rows, "false_alarms_per_1000"),
                 "minutes": round((time.time() - started) / 60, 1),
             }
             summary.append(line)
             print("RESULT", json.dumps(line), flush=True)
-    (WORK / "summary.json").write_text(json.dumps({"results": summary, "reference": REFERENCE}, indent=2))
+    (WORK / "summary.json").write_text(
+        json.dumps({"results": summary, "reference": REFERENCE}, indent=2)
+    )
     print("\nmacro F1 / image AUROC by good photos per fabric")
     for line in summary:
-        print(f"{line['dataset']:8} K={line['shots']:<3} F1 {line['macro_f1']}  AUROC {line['macro_auroc']}")
+        print(
+            f"{line['dataset']:8} K={line['shots']:<3} "
+            f"F1 {line['macro_f1']}  AUROC {line['macro_auroc']}"
+        )
     print("reference:", REFERENCE)
 
 
