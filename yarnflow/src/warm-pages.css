@@ -202,3 +202,208 @@ html[dir="rtl"] .pf-row > svg { transform: rotate(180deg); }
 .pf-result { margin: 0 0 8px; padding: 10px 14px; border-radius: 16px; background: var(--ground); color: var(--ink-2); font-size: 14px; }
 @media (min-width: 901px) { .pf { margin-inline: auto; } }
 @media (max-width: 420px) { .pf .ui-choice-tiles:has(> :nth-child(3)) .ui-choice-icon { display: none; } .pf .ui-choice-copy strong { white-space: nowrap; } }
+
+/* ===== Shared page primitives (every page this file owns; Home and Stock keep their own) ===== */
+/* Tabs: one grey pill with a white pill for the chosen tab. */
+.live-content:not([data-page="dashboard"], [data-page="inventory"]) .ui-tabs {
+  inline-size: auto; max-inline-size: 100%; min-height: 52px; padding: 4px; gap: 2px;
+  border-radius: var(--r-pill); background: var(--seg);
+}
+.live-content:not([data-page="dashboard"], [data-page="inventory"]) .ui-tabs [role="tab"] {
+  min-height: 44px; padding: 8px 16px; border: 0; border-radius: var(--r-pill);
+  color: var(--ink-2); font: 600 15px/1.2 var(--font);
+}
+.live-content:not([data-page="dashboard"], [data-page="inventory"]) .ui-tabs [role="tab"][aria-selected="true"] {
+  background: var(--panel); color: var(--ink); box-shadow: 0 1px 2px rgba(30, 29, 28, .08), 0 4px 12px rgba(30, 29, 28, .06);
+}
+.live-content:not([data-page="dashboard"], [data-page="inventory"]) .ui-tab-count { min-width: 22px; min-height: 22px; background: transparent; color: var(--ink-3); font-size: 13px; }
+.live-content:not([data-page="dashboard"], [data-page="inventory"]) .ui-tabs [aria-selected="true"] .ui-tab-count { background: var(--peach-soft); color: var(--peach-ink); }
+
+/* Glide segments (Procurement views, Sales, Dispatch): grey pill, white chosen pill, ink text. */
+.live-content:not([data-page="dashboard"], [data-page="inventory"]) .live-segments { background: var(--seg); }
+.live-content:not([data-page="dashboard"], [data-page="inventory"]) .live-segments::before { background: var(--panel); box-shadow: 0 1px 2px rgba(30, 29, 28, .08), 0 4px 12px rgba(30, 29, 28, .06); }
+.live-content:not([data-page="dashboard"], [data-page="inventory"]) .live-segments button[aria-pressed="true"] { color: var(--ink); }
+.live-content:not([data-page="dashboard"], [data-page="inventory"]) .live-segments:not([data-glide]) button[aria-pressed="true"] { background: var(--panel); }
+
+/* Section headings: big and calm, with small pill actions beside them. */
+.live-content:not([data-page="dashboard"], [data-page="inventory"]) .ui-section-heading { align-items: center; flex-wrap: wrap; row-gap: 8px; }
+.live-content:not([data-page="dashboard"], [data-page="inventory"]) .ui-section-heading h2 { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 24px/1.2 var(--font); letter-spacing: -0.01em; }
+
+/* Rows: white rounded cards with a soft shadow and no border. */
+.live-content:not([data-page="dashboard"], [data-page="inventory"]) .ui-row-wrap {
+  border: 0; border-radius: 22px; background: var(--panel); box-shadow: var(--shadow-card);
+}
+.live-content:not([data-page="dashboard"], [data-page="inventory"]) .ui-row { min-height: 68px; padding: 12px 16px; }
+.live-content:not([data-page="dashboard"], [data-page="inventory"]) .ui-row-leading { border-radius: 16px; background: var(--ground); color: var(--ink); }
+@media (hover: hover) and (pointer: fine) {
+  .live-content:not([data-page="dashboard"], [data-page="inventory"]) .ui-row-wrap:has(button.ui-row):hover { box-shadow: var(--shadow-float); }
+}
+
+/* Banners: soft rounded notes, no border. */
+.live-content:not([data-page="dashboard"], [data-page="inventory"]) :is(.live-error, .live-warning, .live-success) { border: 0; border-radius: 18px; }
+
+/* Empty states: smaller picture, quieter words. */
+.live-content:not([data-page="dashboard"], [data-page="inventory"]) .ui-empty { gap: 10px; padding: 28px 16px; }
+.live-content:not([data-page="dashboard"], [data-page="inventory"]) .ui-empty .empty-iso { width: min(100%, 120px); }
+.live-content:not([data-page="dashboard"], [data-page="inventory"]) .ui-empty p { color: var(--ink-2); font-size: 15px; }
+
+/* Numbered steps: grey dots, ink when current, peach tick when done. */
+.live-content:not([data-page="dashboard"], [data-page="inventory"]) .ui-step-marker { border: 0; background: var(--sunken); color: var(--ink-2); }
+.live-content:not([data-page="dashboard"], [data-page="inventory"]) .ui-step-current .ui-step-marker { background: var(--ink); color: var(--panel); }
+.live-content:not([data-page="dashboard"], [data-page="inventory"]) .ui-step-done .ui-step-marker { background: var(--peach); color: var(--ink); }
+.live-content:not([data-page="dashboard"], [data-page="inventory"]) .ui-step-body h3 { font-size: 18px; font-weight: 700; }
+
+/* Forms: one white card; fields sit on the cream ground with no hard border until focused. */
+.live-content:not([data-page="dashboard"], [data-page="inventory"]) .live-form {
+  padding: clamp(20px, 5vw, 32px); border-radius: 30px; background: var(--panel); box-shadow: var(--shadow-card);
+}
+.live-content:not([data-page="dashboard"], [data-page="inventory"]) .live-form .live-panel-heading h2 { font: 700 26px/1.15 var(--font); letter-spacing: -0.01em; }
+.live-content:not([data-page="dashboard"], [data-page="inventory"]) :is(.live-form, .yf-sheet-section, .ad-fold) :is(input:not([type="checkbox"], [type="radio"], [type="file"]), select, textarea) {
+  border: 1.5px solid transparent; border-radius: 16px; background: var(--ground);
+}
+.live-content:not([data-page="dashboard"], [data-page="inventory"]) :is(.live-form, .yf-sheet-section, .ad-fold) :is(input, select, textarea):focus-visible {
+  border-color: var(--ink); background: var(--panel); outline: 3px solid var(--focus); outline-offset: 1px;
+}
+.live-content:not([data-page="dashboard"], [data-page="inventory"]) .live-form .live-form-note { color: var(--ink-3); }
+@media (max-width: 640px) {
+  .live-content:not([data-page="dashboard"], [data-page="inventory"]) .live-form .live-actions { border-top: 0; background: var(--panel); border-radius: 0 0 30px 30px; }
+}
+
+/* ===== Team ===== */
+.live-content[data-page="team"] .yf-team-actions { align-items: center; margin-bottom: 18px; }
+.live-content[data-page="team"] .yf-team-actions > .button { min-height: 48px; padding-inline: 18px; background: var(--ink); color: var(--panel); }
+.live-content[data-page="team"] .yf-team {
+  gap: 0; margin: 0; padding: 6px; border-radius: 28px; background: var(--panel); box-shadow: var(--shadow-card); list-style: none;
+}
+.live-content[data-page="team"] .yf-team .yf-member + .yf-member { border-top: 1px solid var(--line); }
+.live-content[data-page="team"] .yf-team .ui-row-wrap { margin: 0; border-radius: 22px; box-shadow: none; }
+.live-content[data-page="team"] .yf-team .ui-row-leading { background: transparent; }
+.live-content[data-page="team"] .yf-member-row { display: flex; align-items: center; gap: 12px; padding: 12px 10px; }
+.live-content[data-page="team"] .yf-member-row > span { display: grid; }
+.live-content[data-page="team"] .yf-member-row > span > span { color: var(--ink-2); font-size: 14px; }
+.live-content[data-page="team"] .yf-member-body { padding: 0 10px 12px; }
+.live-content[data-page="team"] .yf-requests { display: grid; gap: 12px; }
+.live-content[data-page="team"] .yf-request { padding: 20px; border-radius: 26px; background: var(--panel); box-shadow: var(--shadow-card); }
+.live-content[data-page="team"] > .live-panel:has(.yf-requests) { padding: 0; background: transparent; box-shadow: none; }
+
+/* Factory default limits: folded under the team list. */
+.ad-fold { margin-top: 28px; border-radius: 28px; background: var(--panel); box-shadow: var(--shadow-card); }
+.ad-fold > summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 64px; padding: 14px 20px;
+  border-radius: 28px; cursor: pointer; list-style: none;
+}
+.ad-fold > summary::-webkit-details-marker { display: none; }
+.ad-fold > summary::after {
+  content: ""; flex: none; width: 10px; height: 10px; margin-inline-end: 6px;
+  border-right: 2px solid var(--ink-2); border-bottom: 2px solid var(--ink-2); transform: rotate(45deg) translate(-2px, -2px);
+  transition: transform 180ms var(--ease-out);
+}
+.ad-fold[open] > summary::after { transform: rotate(225deg) translate(-2px, -2px); }
+.ad-fold > summary > span { display: grid; gap: 2px; min-width: 0; }
+.ad-fold > summary strong { color: var(--ink); font: 700 18px/1.3 var(--font); }
+.ad-fold > summary small { color: var(--ink-3); font: 500 13px/1.4 var(--font); }
+.ad-fold > summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.ad-fold[open] { padding-bottom: 8px; }
+.ad-fold .ad-limit { margin: 0; padding: 14px 20px; border-top: 1px solid var(--line); }
+.ad-fold .ad-limit-row { display: flex; align-items: flex-end; gap: 10px; }
+.ad-fold .ad-limit-row > :first-child { flex: 1 1 auto; min-width: 0; }
+.ad-fold .ad-limit-row input { width: 100%; }
+.ad-fold .ad-save { flex: none; min-height: 48px; padding-inline: 20px; }
+.ad-fold .ad-limit > p { margin: 6px 2px 0; color: var(--ink-3); font-size: 13px; }
+.ad-fold .ad-history { margin-top: 6px; }
+.ad-fold .ad-history > summary { min-height: 44px; display: flex; align-items: center; color: var(--ink-2); font: 600 14px var(--font); cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .ad-fold > summary::after { transition: none; } }
+
+/* Action bars: pill buttons; the second choice is a quiet grey pill. */
+.live-content:not([data-page="dashboard"], [data-page="inventory"]) .ui-action { border-radius: var(--r-pill); min-height: 52px; padding-inline: 22px; }
+.live-content:not([data-page="dashboard"], [data-page="inventory"]) .ui-action-secondary { border-color: transparent; background: var(--sunken); color: var(--ink); }
+.live-content:not([data-page="dashboard"], [data-page="inventory"]) .ui-action:disabled { border-color: transparent; }
+/* Form step strip: small grey dots joined by a hairline; current ink, done peach. */
+.live-content:not([data-page="dashboard"], [data-page="inventory"]) .yf-steps li > span { border: 0; background: var(--sunken); }
+.live-content:not([data-page="dashboard"], [data-page="inventory"]) .yf-steps li.current > span { background: var(--ink); color: var(--panel); outline: 0; }
+.live-content:not([data-page="dashboard"], [data-page="inventory"]) .yf-steps li.done > span { background: var(--peach); color: var(--ink); }
+.live-content:not([data-page="dashboard"], [data-page="inventory"]) .yf-steps li:not(:last-child)::after { height: 1.5px; background: var(--line); }
+.live-content:not([data-page="dashboard"], [data-page="inventory"]) .yf-steps li.done::after { background: var(--peach); }
+.live-content[data-page="team"] .yf-team .ui-row-wrap:has(button.ui-row):hover { box-shadow: none; }
+
+/* Records (inspections, sales, dispatch, admin lists): white cards, soft shadow, no border. */
+.live-content:not([data-page="dashboard"], [data-page="inventory"]) .erp-record {
+  padding: 18px 20px; border: 0; border-radius: 24px; background: var(--panel); box-shadow: var(--shadow-card);
+}
+.live-content:not([data-page="dashboard"], [data-page="inventory"]) .erp-record h3 { margin: 0 0 4px; font: 700 18px/1.3 var(--font); }
+.live-content:not([data-page="dashboard"], [data-page="inventory"]) .erp-record p { margin: 2px 0; color: var(--ink-2); }
+.live-content:not([data-page="dashboard"], [data-page="inventory"]) .erp-record .button { margin-top: 10px; }
+
+/* Small pill for Refresh and Filter next to a heading. */
+.live-content:not([data-page="dashboard"], [data-page="inventory"]) :is(.pb-refresh, .pb-list-actions .button) {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 13px; border: 0; border-radius: var(--r-pill);
+  background: var(--panel); box-shadow: var(--shadow-card); color: var(--ink); font: 600 14px var(--font); cursor: pointer;
+}
+.live-content .pb-list-actions { display: flex; flex-wrap: nowrap; gap: 6px; }
+
+/* ===== Procurement ===== */
+.live-content[data-page="procurement"] .pb-bar { margin-block: 4px 18px; }
+.live-content[data-page="procurement"] .pb-bar > .live-segments { width: 100%; max-width: 460px; }
+.live-content[data-page="procurement"] .ui-tabs { margin-bottom: 6px; }
+.live-content[data-page="procurement"] .pb-main .ui-section { margin-block: 18px; }
+.live-content[data-page="procurement"] .pb-main .ui-section > .pb-next:first-of-type { display: none; }
+.live-content[data-page="procurement"] .pb-next { margin: 0 0 10px; color: var(--ink-3); font-size: 14px; }
+.live-content[data-page="procurement"] .pb-sheet { border: 0; border-radius: 28px; box-shadow: var(--shadow-float); }
+.live-content[data-page="procurement"] .pb-sheet-head { border-bottom: 0; }
+.live-content[data-page="procurement"] .pb-kicker { color: var(--peach-ink); letter-spacing: .04em; }
+.live-content[data-page="procurement"] .pb-bid-link { border: 0; border-radius: 20px; background: var(--ground); }
+@media (max-width: 759px) { .live-content[data-page="procurement"] .pb-sheet { border-radius: 0; } }
+
+/* Shipment tracking: connection settings as one white fold card; quiet inner tiles. */
+.live-content[data-page="procurement"] .trk-set { border-radius: 26px; background: var(--panel); box-shadow: var(--shadow-card); }
+.live-content[data-page="procurement"] .trk-set-head { min-height: 60px; padding: 14px 20px; border-radius: 26px; }
+.live-content[data-page="procurement"] .trk-set-head:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.live-content[data-page="procurement"] .trk-set-body { padding: 0 20px 20px; }
+.live-content[data-page="procurement"] .trk-set-chips { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.live-content[data-page="procurement"] .trk-set-chip { border: 0; border-radius: 18px; background: var(--ground); }
+.live-content[data-page="procurement"] .trk-set-note { border-radius: 16px; background: var(--ground); color: var(--ink-2); }
+.live-content[data-page="procurement"] .trk-empty { border: 0; border-radius: 26px; background: var(--panel); box-shadow: var(--shadow-card); }
+@media (min-width: 760px) { .live-content[data-page="procurement"] .trk-set-chips { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* ===== Incoming fabric QC ===== */
+.live-content[data-page="incoming-qc"] .qc-wizard-panel { border: 0; border-radius: 26px; background: var(--panel); box-shadow: var(--shadow-card); }
+.live-content[data-page="incoming-qc"] .qc-wizard-panel :is(input:not([type="checkbox"], [type="radio"], [type="file"]), select, textarea) { border-color: transparent; background: var(--ground); }
+.live-content[data-page="incoming-qc"] .qc-wizard-panel :is(input, select, textarea):focus-visible { border-color: var(--ink); background: var(--panel); }
+.live-content[data-page="incoming-qc"] .qc-connection { padding: 12px 16px; border-radius: 18px; background: var(--sunken); color: var(--ink-2); }
+.live-content[data-page="incoming-qc"] .qc-scope { margin-bottom: 8px; color: var(--ink-3); }
+.live-content[data-page="incoming-qc"] .qc-orders-empty p strong { color: var(--ink); font-size: 17px; }
+.qc-how { margin-block: 4px 14px; }
+.qc-how > summary { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink); font: 600 15px var(--font); text-decoration: underline; text-decoration-color: var(--peach); text-underline-offset: 4px; cursor: pointer; }
+.qc-how > summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 8px; }
+.qc-how ol { margin-top: 6px; }
+
+/* ===== Inspections ===== */
+.live-content[data-page="lots"] .yf-inspections { padding: 0; background: transparent; box-shadow: none; }
+.live-content[data-page="lots"] .yf-inspections > .yf-head { align-items: flex-start; gap: 14px; margin-bottom: 8px; }
+.live-content[data-page="lots"] .yf-inspections > .yf-head h2 { font: 700 30px/1.1 var(--font); letter-spacing: -0.02em; }
+.live-content[data-page="lots"] .yf-inspections > .yf-head p { margin-top: 6px; color: var(--ink-3); font-size: 14px; }
+.live-content[data-page="lots"] .yf-inspections > .yf-head > .button {
+  flex: none; min-height: 44px; padding: 0 16px; background: var(--panel); box-shadow: var(--shadow-card); font-size: 14px;
+}
+.live-content[data-page="lots"] .yf-inspections .live-subheading { margin: 26px 0 12px; font: 700 22px/1.2 var(--font); }
+.live-content[data-page="lots"] .yf-inspections > .live-muted { padding: 22px 20px; border-radius: 24px; background: var(--panel); box-shadow: var(--shadow-card); color: var(--ink-2); }
+.live-content[data-page="incoming-qc"] .qc-inline-details { border-top: 0; }
+.live-content[data-page="incoming-qc"] :is(.qc-inline-details, details) > summary { min-height: 44px; display: flex; align-items: center; gap: 8px; color: var(--ink); font-weight: 600; cursor: pointer; }
+
+/* ===== Notifications: each group is one white card of rows; unread rows carry a peach dot. ===== */
+.live-content[data-page="notifications"] .wd-inbox { gap: 8px; max-width: 760px; }
+.live-content[data-page="notifications"] .nt-group { margin-block: 10px 18px; }
+.live-content[data-page="notifications"] .wd-inbox-list {
+  gap: 0; padding: 6px; border-radius: 28px; background: var(--panel); box-shadow: var(--shadow-card);
+}
+.live-content[data-page="notifications"] .wd-inbox-list > .wd-notice-item + .wd-notice-item { border-top: 1px solid var(--line); }
+.live-content[data-page="notifications"] .wd-inbox-list .ui-row-wrap { margin: 0; box-shadow: none; }
+.live-content[data-page="notifications"] .wd-inbox-list .ui-row-wrap:has(button.ui-row):hover { box-shadow: none; background: var(--ground); }
+.live-content[data-page="notifications"] .wd-notice-item .ui-row-leading { border-radius: 16px; background: var(--ground); color: var(--ink); }
+.live-content[data-page="notifications"] .wd-notice-item .is-action .ui-row-leading { background: var(--peach-soft); color: var(--peach-ink); }
+.live-content[data-page="notifications"] .wd-notice-item .is-unread .ui-row-copy strong { font-weight: 700; }
+.live-content[data-page="notifications"] .nt-dot { background: var(--peach); }
+.live-content[data-page="notifications"] .nt-blocked { margin: 0 10px 10px; border: 0; border-radius: 16px; }
+.live-content[data-page="notifications"] .ui-empty { margin-top: 24px; padding: 40px 20px; border-radius: 28px; background: var(--panel); box-shadow: var(--shadow-card); }
+.live-content:not([data-page="dashboard"], [data-page="inventory"]) .ui-section-heading > :not(h2) { margin-inline-start: auto; }
+@media (max-width: 420px) { .live-content:not([data-page="dashboard"], [data-page="inventory"]) .ui-section-heading h2 { font-size: 22px; } }

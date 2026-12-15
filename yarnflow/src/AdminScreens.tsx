@@ -74,7 +74,7 @@ export default function AdminScreens({ member, section, tab, id, navigate }: Pro
   return <div className="yf-admin">
     {['approvals', 'claims', 'thresholds'].includes(section) && settings.error && <RetryError error={settings.error} reload={settings.reload} />}
     {section === 'approvals' && <Approvals member={member} currency={currency} id={id} />}
-    {section === 'thresholds' && <section className="yf-factory-limits"><h2>{t('Factory default limits', 'فیکٹری کی بنیادی حدیں')}</h2><p className="live-muted">{t('Used for anyone who has no approval limit of their own. Set a supervisor’s own limits by opening them above.', 'ان سب کے لیے جن کی اپنی منظوری کی حد نہیں۔ کسی سپروائزر کی اپنی حدیں اوپر ان کو کھول کر مقرر کریں۔')}</p><Thresholds currency={currency} /></section>}
+    {section === 'thresholds' && <details className="yf-factory-limits ad-fold"><summary><span><strong>{t('Factory default limits', 'فیکٹری کی بنیادی حدیں')}</strong><small>{t('Used for anyone who has no approval limit of their own. Set a supervisor’s own limits by opening them above.', 'ان سب کے لیے جن کی اپنی منظوری کی حد نہیں۔ کسی سپروائزر کی اپنی حدیں اوپر ان کو کھول کر مقرر کریں۔')}</small></span></summary><Thresholds currency={currency} /></details>}
     {section === 'claims' && <Claims member={member} id={id} currency={currency} navigate={navigate} />}
     {section === 'admin-activity' && <>
       <SectionTabs tabs={[{ id: 'monitor', en: 'Monitor', ur: 'نگرانی' }, { id: 'audit', en: 'Audit log', ur: 'آڈٹ لاگ' }]} value={activeTab} onChange={v => navigate('admin-activity', v)} />
@@ -186,16 +186,14 @@ export function Thresholds({ currency }: { currency: string }) {
       const row = (loaded.thresholds || []).find(x => x.type === type);
       const history = (loaded.history || []).filter(h => h.type === type);
       const show = (value: number, cur: string | null) => (isAmount(type) ? money(value, cur || currency) : kg(value));
-      return <section className="yf-section" key={type}>
-        <h2>{t(...thresholdName[type])}</h2>
-        <div className="live-actions">
-          <Field>{isAmount(type) ? t('Amount', 'رقم') : t('Weight (kg)', 'وزن (کلوگرام)')}<input aria-label={t(...thresholdName[type])} inputMode="decimal" value={values[type] ?? ''} onChange={e => setValues(v => ({ ...v, [type]: e.target.value }))} placeholder={t('Not configured', 'ترتیب نہیں دی گئی')} /></Field>
-          <button className="button primary" onClick={() => void save(type)}><Save size={18} aria-hidden="true" />{t('Save', 'محفوظ کریں')}</button>
+      return <section className="yf-section ad-limit" key={type}>
+        <h2 className="ui-sr-only">{t(...thresholdName[type])}</h2>
+        <div className="ad-limit-row">
+          <Field>{t(...thresholdName[type])}{isAmount(type) ? '' : ' (kg)'}<input aria-label={t(...thresholdName[type])} inputMode="decimal" value={values[type] ?? ''} onChange={e => setValues(v => ({ ...v, [type]: e.target.value }))} placeholder={t('Not configured', 'ترتیب نہیں دی گئی')} /></Field>
+          <button className="button primary ad-save" onClick={() => void save(type)}><Save size={18} aria-hidden="true" />{t('Save', 'محفوظ کریں')}</button>
         </div>
         {row ? <p className="live-muted">{t('Last changed by', 'آخری تبدیلی')}: {row.updated_by_name} · {when.format(row.updated_at, language)}</p> : <p className="live-muted">{t('Not set', 'مقرر نہیں')}</p>}
-        <h3>{t('Change history', 'تبدیلی کی تاریخ')}</h3>
-        {history.length ? <ul className="yf-facts">{history.map((h, i) => <li key={`${h.changed_at}-${i}`}><span>{h.changed_by_name} · {when.format(h.changed_at, language)}</span><strong>{h.old_value === null ? '—' : show(h.old_value, h.old_currency)} → {show(h.new_value, h.new_currency)}</strong></li>)}</ul>
-          : <p className="live-empty">{t('No changes recorded yet.', 'ابھی کوئی تبدیلی درج نہیں ہوئی۔')}</p>}
+        {history.length > 0 && <details className="ad-history"><summary>{t('Change history', 'تبدیلی کی تاریخ')} · {history.length}</summary><ul className="yf-facts">{history.map((h, i) => <li key={`${h.changed_at}-${i}`}><span>{h.changed_by_name} · {when.format(h.changed_at, language)}</span><strong>{h.old_value === null ? '—' : show(h.old_value, h.old_currency)} → {show(h.new_value, h.new_currency)}</strong></li>)}</ul></details>}
       </section>;
     })}</>}</Loaded>
     {error && <p role="alert" className="live-error">{t(error)}</p>}
