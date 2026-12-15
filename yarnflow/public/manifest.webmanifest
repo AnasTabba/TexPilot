@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "Yarnflow Factory Workspace",
-  "short_name": "Yarnflow",
+  "name": "TexPilot Factory Workspace",
+  "short_name": "TexPilot",
   "description": "Shared inventory, batch tracking and material inspection.",
   "start_url": "/#/overview",
   "scope": "/",
