@@ -1,5 +1,5 @@
 {
-  "mode": "check",
-  "note": "check the Kaggle sign-in again (kaggle 2.2.5 needs six)",
+  "mode": "smoke",
+  "note": "first smoke run of the v2 retrain pipeline",
   "datasets": []
 }
