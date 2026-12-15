@@ -27,6 +27,8 @@ svg.lucide[width="14"], svg.lucide[width="15"], svg.lucide[width="16"] { stroke-
   .live-bottom-nav button:active:not(:disabled) { opacity: 1; }
   .live-bottom-nav button:active:not(:disabled) svg { transform: scale(.88); }
   .yf-dock-scan:active { transform: scale(.92); background: #E88F5C; }
+  /* The floating dock keeps clear of a notch or rounded corner on either side in landscape (safe insets are physical, so left and right, not inline). */
+  .live-bottom-nav { left: calc(12px + var(--safe-left)); right: calc(12px + var(--safe-right)); }
 }
 
 /* ----- Press states: every tappable card and pill gives a little under the finger, then springs back ----- */
@@ -301,3 +303,6 @@ html[dir="rtl"] .yf-help details p { padding-inline-end: 0; }
   .ui-skeleton-cards { animation: none; }
   .ui-skeleton-card i, .ui-skeleton-card b, .yf-audit-skeleton span, .home-figure-skeleton span, .ak-skeleton-kpis > span, .ak-skeleton-rows > span, .ui-loading-line { animation: none; }
 }
+
+/* Batch history: the Reverse pill under an entry is a real control, so it keeps the 44 px target. */
+.bp-move > .button { min-height: 44px; }

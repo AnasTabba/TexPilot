@@ -604,7 +604,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
 }
 .live-sidebar .yf-nav-count, .live-bottom-nav .yf-nav-count { background: var(--peach); color: var(--ink); }
 .live-sidebar nav button.active .yf-nav-count { background: var(--ink); color: var(--on-ink); }
-@media (max-width: 900px) { .live-content[data-page="dashboard"] .live-page-heading { display: none; } }
+/* Home keeps its h1 on phone: the structural pass below hides it visually, so screen readers still get a page heading. */
 
 /* ===== TexPilot Warm, structural pass (16 Dec) =====
    Phone top bar is three parts: your avatar on the left, the page name centred, search and alerts on the right.

@@ -72,7 +72,7 @@ export function HomeStats({ state, waiting, waitingCount }: { state: WorkspaceSt
   return <div className="hs">
     <ul className="hs-stats" aria-label={t('Today on the floor', 'آج فلور پر')}>
       {stats.map(stat => <li key={stat.label}><a href={stat.href} aria-label={`${stat.label}: ${stat.value}. ${stat.hint}`}>
-        <span className="hs-label">{stat.label}</span>
+        <span className="hs-label">{stat.label}</span>{' '}
         <b className="hs-value" data-tone={stat.tone || undefined}><CountUp id={`home-stat-${stat.href}-${stat.label}`} value={stat.value} /></b>
       </a></li>)}
     </ul>

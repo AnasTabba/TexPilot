@@ -12,8 +12,8 @@ export function Section({ title, action, children, className = '' }: { title: st
 }
 
 /** Use for a tappable list item. Example: `<RowCard title="Cotton" detail="12 kg" onClick={open} />`. */
-export function RowCard({ title, detail, leading, status, value, onClick, action, className = '' }: { title: string; detail: string; leading?: ReactNode; status?: ReactNode; value?: ReactNode; onClick?: () => void; action?: ReactNode; className?: string }) {
-  const content = <><span className="ui-row-leading">{leading}</span><span className="ui-row-copy"><strong>{title}</strong><span>{detail}</span></span>{status && <span className="ui-row-status">{status}</span>}{value != null && <span className="ui-row-value">{value}</span>}{onClick && <span className="ui-row-chevron" aria-hidden="true"><ChevronRight /></span>}</>;
+export function RowCard({ title, titleContext, detail, leading, status, value, onClick, action, className = '' }: { title: string; /** Said before the title to screen readers only, when the visible title leans on the card around it ("Batch" before LOT-1024). */ titleContext?: string; detail: string; leading?: ReactNode; status?: ReactNode; value?: ReactNode; onClick?: () => void; action?: ReactNode; className?: string }) {
+  const content = <><span className="ui-row-leading">{leading}</span><span className="ui-row-copy"><strong>{titleContext && <span className="ui-sr-only">{titleContext} </span>}{title}</strong><span>{detail}</span></span>{status && <span className="ui-row-status">{status}</span>}{value != null && <span className="ui-row-value">{value}</span>}{onClick && <span className="ui-row-chevron" aria-hidden="true"><ChevronRight /></span>}</>;
   return <div className={`ui-row-wrap ${className}`}>{onClick ? <button type="button" className="ui-row" onClick={onClick}>{content}</button> : <div className="ui-row">{content}</div>}{action && <span className="ui-row-action">{action}</span>}</div>;
 }
 
