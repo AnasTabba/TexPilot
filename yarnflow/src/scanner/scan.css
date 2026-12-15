@@ -695,3 +695,12 @@ html[dir="rtl"] :is(.yf-keypad, .yf-pin-dots, .live-row-weight, .yf-kg, .live-qr
   .scanner-page.scanner-stage-analysing .scan-viewfinder.has-photo .scan-progress-overlay > strong + span { display: none; }
   .scanner-page.scanner-stage-analysing .scan-viewfinder.has-photo .scan-progress-overlay .weave-loader { grid-row: auto; width: 40px; height: 26px; }
 }
+/* Results with no answer: "No answer" spans the card instead of breaking letter by letter in the icon column,
+   and a garment hero with no picture gives its text the full width. */
+.scanner-page .scan-rows li > .scan-confidence-word { grid-column: 1 / -1; }
+.scanner-page .scan-rows > .scan-garment-hero:not(:has(.scanner-artwork)) { grid-template-columns: minmax(0, 1fr) auto; }
+/* The fault view draws boxes on the photo, so its pictures must fill the frame exactly (older .scan-fault img
+   rules letterboxed them and the boxes drifted off the fault). */
+.scanner-page .scan-fault .fault-view-stage > img { height: 100%; max-height: none; margin: 0; border-radius: 0; background: none; object-fit: fill; }
+.scanner-page .scan-fault .fault-view-stage { max-height: none; }
+.scanner-page .scan-fault + .scan-rows { margin-top: 12px; }

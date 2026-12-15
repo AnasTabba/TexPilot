@@ -39,6 +39,7 @@ import {
 import { faultHeadline } from "./scan-fault-text";
 import ScannerArtwork from "./ScannerArtwork";
 import CutPlanner from "./CutPlanner";
+import FaultView from "./FaultView";
 import { ActionBar, Steps, Step, StatusTag, Confidence } from "../shared/ui";
 import { ScanProgress, useSlowScanner } from "./scan-status";
 import "./scan.css";
@@ -889,6 +890,28 @@ export default function Scanner({
               <>
                 {flatFabric && !fullCheck &&
                   <p className="error-banner" role="alert">{t("Full fabric check unavailable. Check the cloth by hand.", "پورے کپڑے کی جانچ دستیاب نہیں۔ خود کپڑا جانچیں۔")}</p>}
+                {/* Fault first: on the factory floor it is the news. Shown only when the fault check ran: a skipped check (garment too small) shows nothing. */}
+                {(() => {
+                  const h = faultHeadline(result.fault);
+                  if (!h || !result.fault || (flatFabric && !fullCheck)) return null;
+                  return (
+                  <div className={`scan-fault ${fullCheck || h.tone === "check" ? "flag check" : h.tone}`}>
+                    <strong>{fullCheck && h.tone === "pass"
+                      ? t("No areas marked. Check the whole piece for missed faults.", "کوئی نشان نہیں ملا۔ رہ جانے والی خرابیوں کے لیے پورا کپڑا جانچیں۔")
+                      : t(h.en, h.ur)}</strong>
+                    <FaultView
+                      t={t}
+                      photoUrl={surface?.url}
+                      heatmapB64={result.fault.heatmap_png_b64}
+                      regions={result.fault.regions}
+                      tone={fullCheck || h.tone === "check" ? "check" : h.tone}
+                    />
+                    {surface && fullCheck && <button type="button" className="button primary scan-cut-button" ref={planButton} onClick={() => setPlanning(true)}>
+                      <Scissors size={18} aria-hidden="true" />{t("Plan cuts around faults", "خرابیوں سے بچ کر کٹائی کریں")}
+                    </button>}
+                  </div>
+                  );
+                })()}
                 {!flatFabric && <ul className="scan-rows">
                   <li className="scan-garment-hero">
                     <ScannerArtwork kind="garment" label={garment?.[0]} />
@@ -913,38 +936,6 @@ export default function Scanner({
                       </li>
                   )}
                 </ul>}
-                {/* Shown only when the fault check ran: a skipped check (garment too small) shows nothing. */}
-                {(() => {
-                  const h = faultHeadline(result.fault);
-                  if (!h || !result.fault || (flatFabric && !fullCheck)) return null;
-                  return (
-                  <div className={`scan-fault ${fullCheck || h.tone === "check" ? "flag check" : h.tone}`}>
-                    <strong>{fullCheck && h.tone === "pass"
-                      ? t("No areas marked. Check the whole piece for missed faults.", "کوئی نشان نہیں ملا۔ رہ جانے والی خرابیوں کے لیے پورا کپڑا جانچیں۔")
-                      : t(h.en, h.ur)}</strong>
-                    {result.fault.heatmap_png_b64 && (
-                      <>
-                        <div className="scan-fault-images">
-                          {surface && (
-                            <figure>
-                              <img src={surface.url} alt={t("Fabric photo", "کپڑے کی تصویر")} />
-                              <figcaption>{t("Your photo", "آپ کی تصویر")}</figcaption>
-                            </figure>
-                          )}
-                          <figure>
-                            <img src={`data:image/png;base64,${result.fault.heatmap_png_b64}`} alt={t("Fault heat map", "خرابی کا نقشہ")} />
-                            <figcaption>{t("Marked areas", "نشان زد حصے")}</figcaption>
-                          </figure>
-                        </div>
-                        <p className="scan-fault-legend">{t("Colour key: blue shows lower scores; yellow and red show higher scores.", "رنگوں کی وضاحت: نیلا کم اسکور اور پیلا اور سرخ زیادہ اسکور دکھاتے ہیں۔")}</p>
-                      </>
-                    )}
-                    {surface && fullCheck && <button type="button" className="button primary scan-cut-button" ref={planButton} onClick={() => setPlanning(true)}>
-                      <Scissors size={18} aria-hidden="true" />{t("Plan cuts around faults", "خرابیوں سے بچ کر کٹائی کریں")}
-                    </button>}
-                  </div>
-                  );
-                })()}
                 <div className={`scan-verdict ${result.verdict.toLowerCase()}`}>
                   <span className="scan-verdict-icon">
                     <ScannerArtwork kind="verdict" label={result.verdict} />
