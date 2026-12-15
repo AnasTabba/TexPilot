@@ -1,0 +1,47 @@
+"""Roll inspection endpoints (services/inspection). Additive to the v1 contract.
+
+POST /api/v1/roll/grade      JSON RollRequest -> RollReport. Pure arithmetic on the fault
+                             regions the app already has from POST /api/v1/scan; no model runs,
+                             so it answers in well under a second and works with the stub too.
+POST /api/v1/roll/calibrate  one rig photo with the printed card -> mm per pixel for the rig.
+"""
+
+from __future__ import annotations
+
+from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+
+from services.api.uploads import check_upload
+from services.inspection.roll import grade_roll
+from services.inspection.scale import calibrate
+from services.inspection.schemas import CalibrationResult, RollReport, RollRequest
+from services.vision.errors import UnsupportedImage
+from services.vision.imageio import decode_image
+from services.vision.marker import MARKER_MM
+
+router = APIRouter(prefix="/api/v1/roll", tags=["roll"])
+
+
+@router.post("/grade", response_model=RollReport)
+def grade(request: RollRequest) -> RollReport:
+    """Grade a roll from its photos' fault regions: four-point points per linear yard and per
+    100 sq yd (an interval, from measurement error), coverage and gaps to re-shoot, and the
+    machine or process the defect pattern points to."""
+    return grade_roll(request)
+
+
+@router.post("/calibrate", response_model=CalibrationResult)
+def calibrate_rig(
+    image: UploadFile = File(...), marker_mm: float = Form(default=MARKER_MM)
+) -> CalibrationResult:
+    """The rig's scale from one photo with the printed card lying flat in view. Keep the
+    camera and its zoom fixed afterwards; a moved camera needs a new calibration."""
+    if not 5.0 <= marker_mm <= 500.0:
+        raise HTTPException(status_code=422, detail="marker_mm must be between 5 and 500")
+    data = image.file.read()
+    try:
+        check_upload(data, "image")
+        # Full resolution up to 4000 px: the marker's corners set the scale.
+        pixels = decode_image(data, max_side=4000)
+        return CalibrationResult(**calibrate(pixels, marker_mm))
+    except UnsupportedImage as e:
+        raise HTTPException(status_code=422, detail=str(e)) from e
