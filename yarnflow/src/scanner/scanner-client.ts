@@ -7,6 +7,7 @@ export interface HeadPrediction {
 export type HeadName = "structure" | "treatment" | "fibre_family";
 export interface ScanResult {
   scan_id: string;
+  flat_fabric?: boolean;
   verdict: "PASS" | "FLAG" | "INSUFFICIENT_EVIDENCE";
   structure: HeadPrediction | null;
   treatment: HeadPrediction | null;
@@ -36,6 +37,8 @@ export interface ScanResult {
     score: number;
     is_fault: boolean;
     threshold: number;
+    /** Full-photo coordinates, after EXIF rotation. Absent on older scanners. */
+    regions?: { box: [number, number, number, number]; score: number }[];
     heatmap_png_b64: string | null;
     model_version: string;
     /** Set when the check did not run (e.g. the garment is too small in the photo). */
@@ -151,6 +154,8 @@ export function parseScanResult(value: unknown): ScanResult {
   if (
     !record(value) ||
     typeof value.scan_id !== "string" ||
+    (value.flat_fabric !== undefined && typeof value.flat_fabric !== "boolean") ||
+    (value.flat_fabric === true && value.garment !== null) ||
     !["PASS", "FLAG", "INSUFFICIENT_EVIDENCE"].includes(
       String(value.verdict),
     ) ||
@@ -186,6 +191,15 @@ export function parseScanResult(value: unknown): ScanResult {
       Number.isFinite(fault.threshold) &&
       typeof fault.is_fault === "boolean" &&
       typeof fault.model_version === "string" &&
+      (value.flat_fabric !== true || fault.skipped_reason != null ||
+        (Array.isArray(fault.regions) && fault.is_fault === (fault.regions.length > 0) && fault.reference != null)) &&
+      (fault.regions === undefined ||
+        (Array.isArray(fault.regions) && fault.regions.length <= 5 &&
+          fault.regions.every(r =>
+            record(r) && Number.isFinite(r.score) &&
+            Array.isArray(r.box) && r.box.length === 4 && r.box.every(score) &&
+            r.box[0] < r.box[2] && r.box[1] < r.box[3]
+          ))) &&
       (fault.heatmap_png_b64 == null || (typeof fault.heatmap_png_b64 === "string" && /^[A-Za-z0-9+/=]+$/.test(fault.heatmap_png_b64))) &&
       (fault.skipped_reason == null || typeof fault.skipped_reason === "string") &&
       (fault.reference == null || fault.reference === "trained" || fault.reference === "self_relative")
@@ -363,11 +377,13 @@ export async function analyzeMaterial(
   label: File | null,
   labelText: string,
   signal?: AbortSignal,
+  flatFabric = false,
 ): Promise<ScanResult> {
   validateImage(surface);
   if (label) validateImage(label);
   const form = new FormData();
   form.append("surface_image", surface, surface.name);
+  if (flatFabric) form.append("flat_fabric", "true");
   if (label) form.append("label_image", label, label.name);
   if (labelText.trim()) form.append("label_text", labelText.trim());
   return request<ScanResult>(

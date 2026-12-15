@@ -42,16 +42,75 @@ WFDD test split, 444 photos (241 defect, 203 good), with the served rule (fixed 
 | Measure | Value |
 |---|---:|
 | Macro F1 (good and defect) | **0.871** |
+| Accuracy | **87.16%** |
 | Defect F1 | 0.876 |
 | Defect recall | 83.8% |
 | False alarms per 1,000 good | 88.7 (all from pink_flower) |
-| Image AUROC (peak score) | 0.972 |
+| Historical image AUROC (peak score, not recomputed) | 0.972 |
 
-Per category macro F1: grid_cloth 0.927, yellow_cloth 0.921, grey_cloth 0.871, pink_flower 0.598.
-The WFDD table has no evidence path: the WFDD images were not on the machine used for this update, so it was not re-run (the figures are from the earlier measurement).
-The rule that judged each photo is returned as `reference` (`trained` or `self_relative`). On real uploads, see the next section.
-No labelled real-garment defect set exists, so accuracy on real garments is not measured.
-(The earlier "195 real garment scans" figure was not deduplicated and had no evidence path; it is replaced below.)
+The 15 Dec 2026 replay used the installed detector on the full WFDD test images. Macro F1 was
+0.927 for grid_cloth, 0.921 for yellow_cloth, 0.870 for grey_cloth and 0.597 for pink_flower.
+Of 241 defective images it flagged 202 and missed 39. Of 203 good images it flagged 18.
+All 444 used the trained reference. The unlabelled upload study below mainly used the
+`self_relative` fallback. Real-garment fault accuracy remains unknown.
+
+## Cutting around faults
+
+Each WFDD laboratory image represents a simulated sheet. Each rectangular blank spans 22%
+of image width and 29% of height, rounded down to whole pixels, with zero clearance. We fixed
+these values before scoring. No physical scale is known. The planner saw only the frozen
+detector's boxes. A piece counts as affected if it contains any pixel of the WFDD defect mask
+above 127. A clear piece has zero such pixels.
+
+| Layout | Pieces proposed | Clear | Affected | Images with affected pieces |
+|---|---:|---:|---:|---:|
+| Plain grid ignoring all marks | 5,328 | 4,598 | 730 | 225 |
+| Fixed grid dropping pieces that cross marks | 4,576 | 4,424 | 152 | 87 |
+| Shifted parallel strips avoiding the same marks | 4,831 | 4,619 | 212 | 105 |
+
+**Shifting strips yielded 195 more clear pieces than the filtered grid, with 60 more affected
+pieces.** Clear yield rose on 104 images, fell on 3 and stayed level on 337. Of the 212 affected
+pieces, 66 came from missed detections and 146 from images where the predicted regions left
+defective pixels exposed. Flagging the right photo can still give the cutter an incomplete boundary.
+
+Relative to the plain grid, shifting yielded 21 more clear pieces (95% interval −26 to +66)
+and 518 fewer affected pieces (−597 to −443). Relative to the filtered grid the corresponding
+intervals are +157 to +236 and +40 to +81. These paired percentile intervals resample images
+10,000 times within fabric, seed 24301. Related swatches could make the intervals too narrow.
+The evidence for increased clear yield versus the plain grid is inconclusive.
+
+The optimizer packs as many blanks as fit in each free gap of a vertical strip. At each
+horizontal position it takes the better of placing that strip or advancing one unit.
+This maximizes placements for equal, fixed-grain blanks in disjoint parallel strips.
+Tests compare the result with exhaustive search across 65,536 small defect patterns.
+The simulation assumes no human corrections or blade loss. It cannot establish factory
+savings or generalize to arbitrary garment patterns.
+
+### Reproduce the replay
+
+Use the installed model and original WFDD archive at `scanner/data/no_fabric_gate/wfdd.zip`.
+Run from the repository root with the scanner ML environment active and Node 24 or newer.
+Omit `--previews` for a fresh run without display copies of the photos. Keep the outputs local.
+
+```sh
+python scanner/scripts/export_cut_benchmark.py --previews
+node --experimental-strip-types yarnflow/scripts/evaluate-cuts.ts scanner/runs/cut_benchmark/predictions.jsonl > scanner/runs/cut_benchmark/report.json
+node --experimental-strip-types yarnflow/scripts/replay-cuts.ts
+```
+
+The gitignored directory `scanner/runs/cut_benchmark/` holds `provenance.json`, predictions,
+the report and the offline replay. The measured predictions have SHA-256
+`ce239e51bc9a665f45208f1dffef99e6e83bfc9419bb7bbb003bb2e22a93a44b`.
+
+### Factory validation
+
+Start with one fabric and one repeated blank the cutter actually sells. On each new roll,
+have a cutter mark their usual layout before seeing suggestions. Independently record
+physical defects and measurements without access to either layout. Compare the manual and
+assisted layouts on the same remnant using transparent overlays before any cut. Record clear
+blanks, defective blanks and elapsed time per remnant. Keep rolls together when splitting
+data, freeze clearance on validation rolls and evaluate once on unseen rolls. Use observed
+reject costs and handling time before claiming a saving.
 
 ## Calibration of the structure head (catalogue photos)
 

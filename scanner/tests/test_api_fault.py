@@ -46,7 +46,8 @@ def test_no_fault_model_gives_the_old_response_plus_a_null_fault(state):
     body = _scan(label_text="60% COTTON 40% POLYESTER").json()
     assert body["fault"] is None
     assert "FAULT_DETECTED" not in {f["code"] for f in body["flags"]}
-    assert set(body) == PRE_CHANGE_KEYS | {"fault"}
+    assert body["flat_fabric"] is False
+    assert set(body) == PRE_CHANGE_KEYS | {"fault", "flat_fabric"}
 
 
 def test_a_stub_predictor_fault_is_reported_with_a_medium_flag(state):

@@ -74,7 +74,7 @@ class VisionOutput:
 
 @runtime_checkable
 class Predictor(Protocol):
-    def predict(self, image_bytes: bytes) -> VisionOutput: ...
+    def predict(self, image_bytes: bytes, *, flat_fabric: bool = False) -> VisionOutput: ...
 
 
 class StubPredictor:
@@ -85,7 +85,7 @@ class StubPredictor:
     broken. Replace with the trained model -- do not make this one guess.
     """
 
-    def predict(self, image_bytes: bytes) -> VisionOutput:  # noqa: ARG002
+    def predict(self, image_bytes: bytes, *, flat_fabric: bool = False) -> VisionOutput:
         return VisionOutput(structure=None, treatment=None, fibre_family=None)
 
 

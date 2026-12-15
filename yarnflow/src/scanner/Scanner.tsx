@@ -21,6 +21,7 @@ import {
   Ruler,
   Shirt,
   Layers,
+  Scissors,
 } from "lucide-react";
 import {
   analyzeMaterial,
@@ -37,6 +38,7 @@ import {
 } from "./scanner-client";
 import { faultHeadline } from "./scan-fault-text";
 import ScannerArtwork from "./ScannerArtwork";
+import CutPlanner from "./CutPlanner";
 import { ActionBar, Steps, Step, StatusTag, Confidence } from "../shared/ui";
 import { ScanProgress, useSlowScanner } from "./scan-status";
 import "./scan.css";
@@ -83,6 +85,9 @@ export default function Scanner({
   const slowConnection = useSlowScanner(connecting);
   const slowScan = useSlowScanner(scanning);
   const [result, setResult] = useState<ScanResult | null>(null);
+  const [planning, setPlanning] = useState(false);
+  const [flatFabric, setFlatFabric] = useState(false);
+  const planButton = useRef<HTMLButtonElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const stream = useRef<MediaStream | null>(null);
   const mounted = useRef(true);
@@ -312,6 +317,7 @@ export default function Scanner({
         label?.file || null,
         labelText,
         controller.signal,
+        flatFabric,
       );
       if (mounted.current && !controller.signal.aborted) {
         setResult(response);
@@ -416,6 +422,8 @@ export default function Scanner({
         ? t("Analysis is available when the scanner connects.", "اسکینر منسلک ہونے پر تجزیہ دستیاب ہوگا۔")
         : null;
   const noFabric = result && noFabricFound(result);
+  const fullCheck = flatFabric && result?.flat_fabric && result.fault && !result.fault.skipped_reason && !noFabric
+    ? result.fault : null;
   // Known flag codes get a translated sentence; unknown codes keep the server's text.
   const flagText = (code: string, message: string) => {
     const known: Record<string, string> = {
@@ -426,7 +434,14 @@ export default function Scanner({
     return Object.hasOwn(known, code) ? known[code] : message;
   };
   return (
-    <div className={`scanner-page scanner-stage-${scanning ? "analysing" : result ? "result" : "photo"}`}>
+    <>
+    {surface && result && fullCheck &&
+      <CutPlanner key={result.scan_id} open={planning} photo={surface} scanId={result.scan_id}
+        fault={fullCheck} onClose={() => {
+          setPlanning(false);
+          requestAnimationFrame(() => planButton.current?.focus());
+        }} />}
+    <div hidden={planning} className={`scanner-page scanner-stage-${scanning ? "analysing" : result ? "result" : "photo"}`}>
       <div className="scan-topline">
         <span className={`scan-model-badge ${info ? "is-on" : ""}`}>
           {!info && !connecting && <WifiOff size={20} aria-hidden="true" />}
@@ -582,6 +597,7 @@ export default function Scanner({
           </div>
           <div
             className={`scan-viewfinder ${activePhoto && !camera ? "has-photo" : ""} ${scanning ? "analyzing" : ""}`}
+            data-full-frame={flatFabric && slot === "surface"}
             aria-busy={scanning}
           >
             {camera ? (
@@ -747,6 +763,12 @@ export default function Scanner({
               </button>
             )}
           </div>
+          {slot === "surface" && !scanning && <label className="scan-cut-tip">
+            <input type="checkbox" checked={flatFabric} onChange={e => setFlatFabric(e.target.checked)} />
+            <span>{t("Flat fabric for cutting", "کٹائی کے لیے ہموار کپڑا")}
+              {flatFabric && <small>{t("Fill the frame with one flat rectangle, grain running top to bottom. The fault check will cover the full photo.", "پورے فریم میں کپڑے کا ایک ہموار مستطیل حصہ رکھیں، تانے کا رخ اوپر سے نیچے ہو۔ پوری تصویر جانچی جائے گی۔")}</small>}
+            </span>
+          </label>}
           <details className="scan-manual-label">
             <summary>
               <Tag size={16} />
@@ -858,7 +880,9 @@ export default function Scanner({
               </>;
               return (
               <>
-                <ul className="scan-rows">
+                {flatFabric && !fullCheck &&
+                  <p className="error-banner" role="alert">{t("Full fabric check unavailable. Check the cloth by hand.", "پورے کپڑے کی جانچ دستیاب نہیں۔ خود کپڑا جانچیں۔")}</p>}
+                {!flatFabric && <ul className="scan-rows">
                   <li className="scan-garment-hero">
                     <ScannerArtwork kind="garment" label={garment?.[0]} />
                     <div>
@@ -881,14 +905,16 @@ export default function Scanner({
                         {r.guess ? confidence(r.guess[1]) : <span className="scan-confidence-word">{t("No answer", "جواب نہیں")}</span>}
                       </li>
                   )}
-                </ul>
+                </ul>}
                 {/* Shown only when the fault check ran: a skipped check (garment too small) shows nothing. */}
                 {(() => {
                   const h = faultHeadline(result.fault);
-                  if (!h || !result.fault) return null;
+                  if (!h || !result.fault || (flatFabric && !fullCheck)) return null;
                   return (
-                  <div className={`scan-fault ${h.tone === "check" ? "flag check" : h.tone}`}>
-                    <strong>{t(h.en, h.ur)}</strong>
+                  <div className={`scan-fault ${fullCheck || h.tone === "check" ? "flag check" : h.tone}`}>
+                    <strong>{fullCheck && h.tone === "pass"
+                      ? t("No areas marked. Check the whole piece for missed faults.", "کوئی نشان نہیں ملا۔ رہ جانے والی خرابیوں کے لیے پورا کپڑا جانچیں۔")
+                      : t(h.en, h.ur)}</strong>
                     {result.fault.heatmap_png_b64 && (
                       <>
                         <div className="scan-fault-images">
@@ -906,6 +932,9 @@ export default function Scanner({
                         <p className="scan-fault-legend">{t("Colour key: blue shows lower scores; yellow and red show higher scores.", "رنگوں کی وضاحت: نیلا کم اسکور اور پیلا اور سرخ زیادہ اسکور دکھاتے ہیں۔")}</p>
                       </>
                     )}
+                    {surface && fullCheck && <button type="button" className="button primary scan-cut-button" ref={planButton} onClick={() => setPlanning(true)}>
+                      <Scissors size={18} aria-hidden="true" />{t("Plan cuts around faults", "خرابیوں سے بچ کر کٹائی کریں")}
+                    </button>}
                   </div>
                   );
                 })()}
@@ -928,7 +957,7 @@ export default function Scanner({
                   </div>
                 </div>
                 <div className="scan-actions">
-                  <button className="button primary" type="button" onClick={() => { setResult(null); setSlot("surface"); setError(""); }}>
+                  <button className={fullCheck ? "button" : "button primary"} type="button" onClick={() => { setResult(null); setSlot("surface"); setError(""); }}>
                     <RefreshCw size={18} aria-hidden="true" />{t("New scan", "نیا اسکین")}
                   </button>
                   {onMeasure && (
@@ -1046,5 +1075,6 @@ export default function Scanner({
         </aside>
       </div>
     </div>
+    </>
   );
 }

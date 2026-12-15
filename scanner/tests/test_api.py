@@ -57,6 +57,22 @@ def test_scan_still_parses_the_label_without_a_model():
     assert {f["name"] for f in comp["fibers"]} == {"cotton", "polyester"}
 
 
+def test_flat_fabric_request_reaches_predictor_and_preserves_label(state):
+    from unittest.mock import Mock
+
+    predictor = state["predictor"] = Mock(wraps=StubPredictor())
+    files = {"surface_image": ("a.jpg", JPEG, "image/jpeg")}
+    r = client.post(
+        "/api/v1/scan", files=files, data={"flat_fabric": "true", "label_text": "100% COTTON"}
+    )
+    assert r.status_code == 200
+    predictor.predict.assert_called_once_with(JPEG, flat_fabric=True)
+    assert r.json()["flat_fabric"] is True
+    assert r.json()["stated_composition"]["source"] == "care_label"
+    assert r.json()["verdict"] == "INSUFFICIENT_EVIDENCE"
+    assert client.post("/api/v1/scan", files=files, data={"flat_fabric": "x"}).status_code == 422
+
+
 @pytest.fixture
 def state():
     saved = dict(main._state)

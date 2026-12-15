@@ -87,9 +87,11 @@ def scan(
     surface_image: UploadFile = File(...),
     label_image: UploadFile | None = File(default=None),
     label_text: str | None = Form(default=None),
+    flat_fabric: bool = Form(default=False),
 ) -> ScanResult:
     """Scan a garment (or a fabric close-up), cross-checked against its care label.
 
+    Set flat_fabric for a measured rectangle of cloth. It uses the entire photo for faults.
     ``label_image`` is read by server-side OCR; ``label_text``, if given, overrides it.
     Undecodable images (e.g. HEIC) are a 422.
     """
@@ -108,6 +110,7 @@ def scan(
             get_predictor(),
             data,
             label_text,
+            flat_fabric=flat_fabric,
             label_image=label,
             ocr=_state["ocr"],
             model_version=_state["model_version"],

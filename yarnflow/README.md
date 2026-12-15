@@ -30,6 +30,11 @@ only with an icon and a word). Product scope is in [`PRODUCT.md`](PRODUCT.md).
 
 ## TexPilot scanner
 
+For cutting, choose **Flat fabric for cutting** before analysis. The planner uses verified
+measurements to compare two layouts for a single rectangular remnant. It exports the selected
+positions and review decisions locally. See the [demo setup](../README.md#quick-start) and
+[factory trial plan](../.orca/HANDOFF.md#what-to-do-next).
+
 Photograph a garment or fabric, optionally with its care label, to see the garment, fabric,
 composition, finish and fault check with its heat map. TexPilot asks for a new photo when it
 finds no fabric. Use Yarn count to measure a close-up fabric scan against a scale.

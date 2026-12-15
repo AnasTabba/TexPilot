@@ -1,0 +1,17 @@
+.cut-layout { margin: 0; display: grid; gap: 8px; min-width: 0; }
+.cut-layout > svg { display: block; width: 100%; height: auto; overflow: visible; font-family: inherit; }
+.cut-sheet { fill: var(--paper); stroke: var(--ink); stroke-width: 1.5; }
+.cut-piece { fill: var(--tint); stroke: var(--brand); stroke-width: 1; }
+.cut-num { fill: var(--brand-ink); font-size: 14px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+.cut-block-fill { fill: var(--bad-bg); }
+.cut-hatch { stroke: var(--bad); stroke-width: 2; }
+.cut-blocked { stroke: var(--bad); stroke-width: 1.5; stroke-dasharray: 4 2; }
+.cut-origin { fill: var(--ink); }
+.cut-dim line { stroke: var(--ink-3); stroke-width: 1; }
+.cut-note { fill: var(--ink-2); font-size: 14px; font-weight: 500; }
+.cut-legend { display: flex; flex-wrap: wrap; gap: 8px 16px; color: var(--ink-2); font-size: 14px; font-weight: 500; line-height: 1.4; }
+.cut-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.cut-legend svg { flex: none; }
+@media print {
+  .cut-layout { break-inside: avoid; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

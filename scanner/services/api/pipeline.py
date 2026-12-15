@@ -142,6 +142,7 @@ def run_scan(
     surface_image: bytes,
     label_text: str | None = None,
     *,
+    flat_fabric: bool = False,
     label_image: bytes | None = None,
     ocr=None,
     model_version: str = "stub-0",
@@ -161,7 +162,11 @@ def run_scan(
     # The executor context waits for the reader on every exit, so no thread outlives the call.
     with ThreadPoolExecutor(max_workers=1) as pool:
         label_job = pool.submit(read_label)
-        vision = predictor.predict(surface_image)
+        vision = (
+            predictor.predict(surface_image, flat_fabric=True)
+            if flat_fabric
+            else predictor.predict(surface_image)
+        )
         notes = [_info(n.code, n.message) for n in vision.notes]
         timings = dict(vision.timings_ms)
         no_fabric = next((flag for flag in notes if flag.code == NO_FABRIC_FOUND), None)
@@ -172,6 +177,7 @@ def run_scan(
             return ScanResult(
                 scan_id=str(uuid.uuid4()),
                 verdict=Outcome.INSUFFICIENT_EVIDENCE,
+                flat_fabric=flat_fabric,
                 flags=[no_fabric],
                 timings_ms=timings,
                 model_version=model_version,
@@ -188,6 +194,7 @@ def run_scan(
     return ScanResult(
         scan_id=str(uuid.uuid4()),
         verdict=Outcome(verdict.outcome),
+        flat_fabric=flat_fabric,
         structure=_head(vision.structure),
         structure_answer=structure_answer(vision),
         treatment=_head(vision.treatment),

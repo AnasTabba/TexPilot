@@ -45,7 +45,7 @@ class ScannerPredictor:
         self.fabric_presence = fabric_presence
         self.min_det_score = detector.default_min_score if min_det_score is None else min_det_score
 
-    def predict(self, image_bytes: bytes) -> VisionOutput:
+    def predict(self, image_bytes: bytes, *, flat_fabric: bool = False) -> VisionOutput:
         from services.vision.segment import box_mask
 
         image = decode_image(image_bytes)  # UnsupportedImage propagates -> HTTP 422
@@ -78,9 +78,13 @@ class ScannerPredictor:
                 )
             if present is not True:
                 return VisionOutput(None, None, None, notes=tuple(notes), timings_ms=timings)
-        t = time.perf_counter()
-        dets = self._try(notes, "garment detector", lambda: self.detector.detect(image))
-        timings["garment_detector"] = round(1000 * (time.perf_counter() - t), 1)
+        # A cutting layout covers the full rectangle. An inferred garment box would
+        # silently leave part of that rectangle outside the fault model's view.
+        dets = None
+        if not flat_fabric:
+            t = time.perf_counter()
+            dets = self._try(notes, "garment detector", lambda: self.detector.detect(image))
+            timings["garment_detector"] = round(1000 * (time.perf_counter() - t), 1)
         primary = choose_primary(dets or [], w, h, self.min_det_score)
         garment = None
         if primary is None:

@@ -1,4 +1,9 @@
-# WAKEUP — read this first (every agent, every start, resume or context reset)
+# Start here
+
+For current work, read [AGENTS.md](../AGENTS.md) and the [TexPilot handover](HANDOFF.md).
+The instructions below were for the November 2026 factory UI audit, completed in `6a075d8`.
+
+## Archived audit coordination
 
 1. Read this file, then `MASTER_PLAN.md`, `AUDIT_TRACKER.md`, `PROGRESS.md`, `HANDOFF.md`.
 2. Read `AGENT_ASSIGNMENTS.md`: find your task, the files you OWN, and the files you must NOT touch.

@@ -238,7 +238,9 @@ test('two concurrent PO quantity changes land once', async () => {
   assert.deepEqual(results.map(r => r.status).sort(), [200, 409]);
   assert.equal(po(f, rfqId).version, 2); assert.equal(audits(f, 'po.quantity_changed').length, 1);
   assert.equal((await change(70000)).status, 409, 'a stale version is refused');
-  assert.equal((await f.call('/erp/orders/quantity', { id: order.id, version: 2, quantityMilli: 90000 }, 'Pervaiz')).status, 422, 'the same quantity is not a change');
+  const winner = results[0].status === 200 ? 90000 : 95000;
+  assert.equal(po(f, rfqId).quantity_milli, winner);
+  assert.equal((await f.call('/erp/orders/quantity', { id: order.id, version: 2, quantityMilli: winner }, 'Pervaiz')).status, 422, 'the same quantity is not a change');
   f.setThreshold('purchase', 1000000);
   const gate = await Promise.all([1, 2].map(() => f.call('/erp/orders/quantity', { id: order.id, version: 2, quantityMilli: 99000 }, 'Pervaiz')));
   assert.deepEqual(gate.map(r => r.status).sort(), [202, 409]); assert.equal(count(f, 'approval_requests', "type='po_change'"), 1);

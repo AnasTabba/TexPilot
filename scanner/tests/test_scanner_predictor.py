@@ -90,6 +90,20 @@ def test_no_garment_classifies_the_whole_photo_and_says_so():
     assert heads.views[0][0].shape == (100, 200, 3)
 
 
+def test_flat_fabric_scans_entire_sheet_even_if_detector_would_crop_it():
+    from unittest.mock import Mock
+
+    scanner = _scanner()
+    scanner.fault = Mock()
+    scanner.fault.detect.return_value = None
+    out = scanner.predict(_jpeg(), flat_fabric=True)
+    assert out.garment is None and out.notes == ()
+    assert "garment_detector" not in out.timings_ms
+    scanner.fault.detect.assert_called_once()
+    image, box = scanner.fault.detect.call_args.args
+    assert image.shape == (100, 200, 3) and box is None
+
+
 def test_detection_below_threshold_counts_as_no_garment():
     out = _scanner(det=Det([Detection("pants", 0.1, (50, 10, 150, 90))])).predict(_jpeg())
     assert out.garment is None

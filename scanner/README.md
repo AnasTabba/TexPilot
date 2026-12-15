@@ -30,6 +30,12 @@ composition head names the group a photo can suggest. Exact percentages come onl
 
 ## Fault check
 
+For a flat remnant, send `flat_fabric=true` with `surface_image` to `POST /api/v1/scan`.
+The fabric-presence check still runs. The scanner skips garment detection and checks the
+whole frame. Yarnflow requires the response to confirm `flat_fabric` and a completed fault
+check before opening the planner. The default garment scan is unchanged.
+See the [cutting benchmark and reproduction steps](docs/results.md#cutting-around-faults).
+
 The fault model learned "normal" from the four WFDD fabrics. On those fabrics a fixed
 threshold (0.118) decides. On any other fabric the whole anomaly map is raised, so each photo is
 judged against its own level instead: a fault is a spot 7.5 robust deviations above the photo's

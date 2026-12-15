@@ -92,6 +92,7 @@ class FaultModel(BaseModel):
 class ScanResult(BaseModel):
     scan_id: str
     verdict: Outcome
+    flat_fabric: bool = False  # operator requested a full-frame inspection without a garment crop
     structure: HeadPrediction | None = None
     # Additive: {label, confidence, unknown} for the fabric head; unknown=true when it abstained.
     structure_answer: StructureAnswer | None = None

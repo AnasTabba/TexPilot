@@ -35,6 +35,20 @@ const fixture: ScanResult = {
   kb_version: "1",
   timestamp: "2026-10-24T14:00:00Z",
 };
+test("Fault marks need a finite score and ordered, bounded full-photo coordinates", () => {
+  const fault = { model_version: "fault-v1", score: 1.2, is_fault: true, threshold: 0.3, heatmap_png_b64: null, skipped_reason: null };
+  const mark = { box: [0, 0.2, 0.5, 1], score: 1.2 };
+  const read = (regions: unknown) => parseScanResult({ ...fixture, fault: { ...fault, regions } });
+  assert.deepEqual(read([mark]).fault?.regions, [mark]);
+  const flat = { ...fixture, flat_fabric: true, fault: { ...fault, reference: "trained", regions: [mark] } };
+  assert.equal(parseScanResult(flat).flat_fabric, true);
+  assert.throws(() => parseScanResult({ ...flat, fault: { ...flat.fault, regions: [] } }), ScanError);
+  assert.throws(() => parseScanResult({ ...flat, garment: { label: "dress", confidence: 0.8, box: [0, 0, 1, 1] } }), ScanError);
+  assert.equal(read(undefined).fault?.regions, undefined);
+  for (const regions of [null, {}, [null], Array(6).fill(mark), [{ ...mark, score: NaN }],
+    ...[[0, 0, 1], [0, 0, 0, 1], [0, 1, 1, 0], [-1, 0, 1, 1], [0, 0, 2, 1], [0, 0, "1", 1]].map(box => [{ ...mark, box }])])
+    assert.throws(() => read(regions), ScanError);
+});
 test("Scanner endpoint normalization preserves API prefixes and rejects credentials or insecure hosted endpoints", () => {
   assert.equal(
     normalizeEndpoint("https://model.example/api/v1/scan"),
