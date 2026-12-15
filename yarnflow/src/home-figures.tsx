@@ -104,7 +104,7 @@ function WeekChart({ state }: { state: WorkspaceState }) {
   for (const event of state.qualityEvents) { const seen = latest.get(event.lot_id); if (!seen || event.created_at > seen.at) latest.set(event.lot_id, { status: event.status, at: event.created_at }); }
   const passed = keys.map(key => [...latest].filter(([, e]) => e.status === 'approved' && dayKey(e.at) === key).reduce((s, [lotId]) => s + receivedOf(lotId), 0));
   const top = Math.max(1, ...received, ...passed);
-  const weekday = new Intl.DateTimeFormat(language === 'ur' ? 'ur-PK' : 'en-GB', { weekday: 'narrow', timeZone: 'Asia/Karachi' });
+  const weekday = new Intl.DateTimeFormat(language === 'ur' ? 'ur-PK' : 'en-GB', { weekday: language === 'ur' ? 'short' : 'narrow', timeZone: 'Asia/Karachi' });
   const longDay = new Intl.DateTimeFormat(language === 'ur' ? 'ur-PK-u-nu-latn' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'Asia/Karachi' });
   const passedWeek = passed.reduce((s, g) => s + g, 0), receivedWeek = received.reduce((s, g) => s + g, 0);
   return <section className="home-figures hf-week" aria-labelledby="home-week-title">

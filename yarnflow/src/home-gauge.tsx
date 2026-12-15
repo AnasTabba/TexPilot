@@ -46,7 +46,7 @@ export function HomeGauge({ state, greeting }: { state: WorkspaceState; greeting
       <div className="hg-read">
         <Zap className="hg-bolt" size={15} aria-hidden="true" />
         <span className="hg-date">{date}</span>
-        <h2 id="hg-title" className="hg-big"><bdi>{weight(total)}</bdi><small>kg</small></h2>
+        <h2 id="hg-title" className="hg-big" dir="ltr"><bdi>{weight(total)}</bdi><small>kg</small></h2>
         <span className="hg-sub">{total > 0 ? t(`${percent}% passed QC`, `${percent}٪ QC منظور`) : t('Stock on the floor', 'فلور پر اسٹاک')}</span>
       </div>
     </div>

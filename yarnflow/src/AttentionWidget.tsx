@@ -170,7 +170,7 @@ export function AttentionWidget({ member, onChanged, queue }: { member: Member; 
             <strong>{t('Batch', 'بیچ')} {batch.batch}</strong>
             <span>{batch.productName}</span>
           </div>
-          <div className="att-row-val"><b dir="ltr">{weight(batch.rawGrams)}<small>kg</small></b><em data-tone="go">{t('Ready, raw', 'تیار، خام')}</em></div>
+          <div className="att-row-val"><b dir="ltr">{weight(batch.rawGrams)}<small>kg</small></b><em data-tone="go">{t('Raw, ready to start', 'خام، شروع کے لیے تیار')}</em></div>
         </div>
         <div className="att-row-actions">
           <button className="button primary" onClick={() => setProducing(batch)} aria-label={`${t('To production', 'پیداوار کے لیے')}: ${t('Batch', 'بیچ')} ${batch.batch}`}><Factory size={18} aria-hidden="true" />{t('To production', 'پیداوار کے لیے')}</button>

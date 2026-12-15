@@ -125,6 +125,8 @@ html[dir="rtl"] .hf-week-totals strong { text-align: right; }
   .wh > .hf-week .hf-cols li { grid-template-rows: 1fr auto; }
   .wh > .home-action { grid-area: action; }
   .wh > .home-action .wh-act-list, .wh > .home-action .wd-do-list { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+  .wh > .home-action .att-section ul { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
+  .wh > .home-action .att-reason { max-width: 640px; }
   .wh > .hb { grid-area: floor; margin: 0; }
   .wh > .hb ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .wh > .hf-sales, .wh > .home-figures:not(.hf-mix, .hf-week) { grid-area: sales; margin-top: 56px; }
@@ -221,3 +223,5 @@ html[dir="rtl"] .ws .ws-row .ui-row-chevron svg { transform: scaleX(-1); }
   .ws-content { display: grid; }
 }
 @media (prefers-reduced-motion: reduce) { .ws-scan, .ws-add, .ws .yf-filter-chip { transition: none; } }
+/* A Latin supplier name inside an Urdu row keeps its full stop at its own end. */
+html[dir="rtl"] .ws .ws-row .ui-row-copy > span { unicode-bidi: plaintext; text-align: right; }
