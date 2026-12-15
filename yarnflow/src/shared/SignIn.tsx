@@ -42,7 +42,7 @@ export default function SignIn({ onSignedIn, sessionEnded = false, scanner = fal
     <section className="tp-signin-panel yf-signin-sheet">
       {step.at === 'people' && <div className="tp-signin-step yf-signin-step" key="people">
         <h1>{t('Who are you?', 'آپ کون ہیں؟')}</h1>
-        <p className="tp-signin-lead">{scanner ? t('Tap your name, then your Yarnflow PIN.', 'اپنا نام منتخب کریں، پھر یارن فلو پن۔') : t('Tap your name to start.', 'شروع کرنے کے لیے اپنا نام منتخب کریں۔')}</p>
+        <p className="tp-signin-lead">{scanner ? t('Tap your name, then your PIN.', 'اپنا نام منتخب کریں، پھر اپنا پن۔') : t('Tap your name to start.', 'شروع کرنے کے لیے اپنا نام منتخب کریں۔')}</p>
         {sessionEnded && <p className="tp-signin-note" role="status"><LockKeyhole size={18} aria-hidden="true" />{t('Your session ended. Sign in again to continue.', 'آپ کا سیشن ختم ہو گیا۔ جاری رکھنے کے لیے دوبارہ سائن اِن کریں۔')}</p>}
         {loadError && <p className="tp-signin-note is-bad" role="alert"><TriangleAlert size={18} aria-hidden="true" />{t(loadError)}<button type="button" className="tp-pill-link" onClick={() => setRetry(n => n + 1)}><RefreshCw size={16} aria-hidden="true" />{t('Retry', 'دوبارہ کوشش کریں')}</button></p>}
         {!list && !loadError && <ul className="tp-people is-loading" aria-hidden="true">{[0, 1, 2, 3, 4, 5].map(i => <li key={i}><span className="tp-person" /></li>)}</ul>}

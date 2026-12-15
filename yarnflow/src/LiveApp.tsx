@@ -34,7 +34,7 @@ import BarcodeScanner from './BarcodeScanner';
 import { AttachScan, type ScanResult } from './scanner/inspection';
 import { clearPendingSignOut, markPendingSignOut, pendingSignOut, postLogout, PENDING_SIGN_OUT_KEY } from './shared/session';
 import { Cone, materialHue } from './Cone';
-import { ActionBar, EmptyState, RowCard, Sheet, StatusTag } from './shared/ui';
+import { EmptyState, RowCard, Sheet, StatusTag } from './shared/ui';
 import { PARTLY_DISPATCHED_LABEL, STOCK_STATUS_LABEL, inFilter, lotStockStatus, type NextStepKey } from './stock-status';
 import { adjustProblems, finishedProblems, inspectionProblems, productProblems } from './stock-validation';
 import { phoneBarIds } from './stock-nav';
@@ -620,7 +620,7 @@ export default function LiveApp() {
   // Counts that wait on the person: unread notifications, and sign-in requests for admins in Team.
   const badge = (id: string) => id === 'chat' && chatUnread > 0 ? <b className="yf-nav-count" aria-label={`${chatUnread} ${t('unread', 'نہ پڑھی ہوئی')}`}>{chatUnread}</b> : id === 'notifications' && inbox.unread > 0 ? <b className="yf-nav-count" aria-label={`${inbox.unread} ${t('unread', 'نہ پڑھی ہوئی')}`}>{inbox.unread}</b>
     : id === 'team' && workspace.pending > 0 ? <b className="yf-nav-count" aria-label={`${workspace.pending} ${t('waiting', 'منتظر')}`}>{workspace.pending}</b> : null;
-  const brand = <a className="live-brand" href="#/dashboard"><Cone hue="var(--brand)" size={30} /><span className="yf-brand-word">yarnflow</span></a>;
+  const brand = <a className="live-brand" href="#/dashboard"><Cone hue="var(--brand)" size={30} /><span className="yf-brand-word">TexPilot</span></a>;
   // Breadcrumb group: the job group the page sits under (none for profile and settings).
   // Notifications open from the bell, not the sidebar, so they carry no group either.
   const crumbGroup = page === PROFILE.id || page === APP_SETTINGS.id || page === 'notifications' ? undefined : JOB_GROUPS.find(group => group.ids.includes(page)) ?? JOB_GROUPS[0];
@@ -661,7 +661,7 @@ export default function LiveApp() {
         </div></section>)}
         <section className="mm-group" aria-label={t('Account', 'اکاؤنٹ')}><h3 aria-hidden="true">{t('Account', 'اکاؤنٹ')}</h3><div className="mm-grid">
           <button type="button" className="mm-tile" aria-current={page === settingsPage ? 'page' : undefined} onClick={() => navigate(settingsPage)}><span className="mm-icon"><Settings size={24} aria-hidden="true" /></span><span className="mm-label">{t('Settings', 'ترتیبات')}</span></button>
-          <button type="button" className="mm-tile is-signout" onClick={() => { setMoreOpen(false); if (window.confirm(t('Sign out of Yarnflow?', 'کیا آپ یارن فلو سے سائن آؤٹ کرنا چاہتے ہیں؟'))) void signOut(); }}><span className="mm-icon"><LogOut size={24} aria-hidden="true" /></span><span className="mm-label">{t('Sign out', 'سائن آؤٹ')}</span></button>
+          <button type="button" className="mm-tile is-signout" onClick={() => { setMoreOpen(false); if (window.confirm(t('Sign out of TexPilot?', 'کیا آپ ٹیکس پائلٹ سے سائن آؤٹ کرنا چاہتے ہیں؟'))) void signOut(); }}><span className="mm-icon"><LogOut size={24} aria-hidden="true" /></span><span className="mm-label">{t('Sign out', 'سائن آؤٹ')}</span></button>
         </div></section>
       </nav>
     </Sheet>
