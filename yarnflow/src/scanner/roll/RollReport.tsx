@@ -50,7 +50,7 @@ export default function RollReport({ t, roll, go, onDelete }: { t: T; roll: Roll
             <h2>
               {s.grade === 'R'
                 ? t('Rejected. Over the buyer’s limit.', 'مسترد۔ خریدار کی حد سے زیادہ۔')
-                : <>{t('Grade', 'گریڈ')} <em>{gradeWord(s.grade, t)}</em>{t(`, ${fmt(s.per100yd2)} points.`, `، ${fmt(s.per100yd2)} پوائنٹس۔`)}</>}
+                : <>{t('Grade', 'گریڈ')} <em>{gradeWord(s.grade, t)}</em>{t(`. Score ${fmt(s.per100yd2)}.`, `۔ اسکور ${fmt(s.per100yd2)}۔`)}</>}
             </h2>
             <GradeDisc grade={s.grade} t={t} />
           </div>

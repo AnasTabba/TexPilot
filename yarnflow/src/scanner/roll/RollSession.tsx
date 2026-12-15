@@ -17,13 +17,13 @@ function scannerEndpoint() {
   catch { return import.meta.env.VITE_SCANNER_API_URL || location.origin; }
 }
 
-/** Default step between photos: the last gap the inspector used, else 10 m. */
+/** The next photo's metre: the last one plus a step. The inspector changes it to match the machine's counter. */
+const STEP_M = 10;
 function nextMetre(roll: Roll): number {
   const ms = roll.stops.map(s => s.metre).sort((a, b) => a - b);
   if (!ms.length) return Math.min(roll.lengthM, roll.sample ? SAMPLE_SHOTS[0].metre : 0);
   if (roll.sample) return SAMPLE_SHOTS[Math.min(roll.stops.length, SAMPLE_SHOTS.length - 1)].metre;
-  const step = ms.length > 1 ? ms[ms.length - 1] - ms[ms.length - 2] : 10;
-  return Math.min(roll.lengthM, Math.round((ms[ms.length - 1] + (step > 0 ? step : 10)) * 10) / 10);
+  return Math.min(roll.lengthM, Math.round((ms[ms.length - 1] + STEP_M) * 10) / 10);
 }
 
 export default function RollSession({ t, roll, save, go, onSample }: {
@@ -143,7 +143,6 @@ export default function RollSession({ t, roll, save, go, onSample }: {
 
   const activeDefect = s.confirmed.find(d => d.id === active) ?? null;
   const activeStop = activeDefect?.stopId ? roll.stops.find(x => x.id === activeDefect.stopId) : undefined;
-  const numberOf = new Map(roll.defects.map((d, i) => [d.id, i + 1]));
   const stopsNewest = [...roll.stops].reverse();
   const hand = roll.defects.filter(d => d.source === 'hand');
   const openCount = s.open.length;
@@ -241,7 +240,7 @@ export default function RollSession({ t, roll, save, go, onSample }: {
                       ? sampleLeft > 0 ? t(`Sample photo ${roll.stops.length + 1} of ${SAMPLE_SHOTS.length}`, `نمونے کی تصویر ${roll.stops.length + 1} از ${SAMPLE_SHOTS.length}`) : t('All sample photos checked', 'نمونے کی تمام تصاویر جانچی گئیں')
                       : roll.stops.length ? t('Next photo', 'اگلی تصویر') : t('First photo', 'پہلی تصویر')}
                   </h3>
-                  <div className="rl-metre">
+                  {(!roll.sample || sampleLeft > 0) && <div className="rl-metre">
                     <label htmlFor="rl-metre-input">{t('At metre', 'میٹر پر')}</label>
                     <div className="rl-stepper" dir="ltr">
                       <button type="button" onClick={() => step(-1)} aria-label={t('One metre back', 'ایک میٹر پیچھے')}><Minus size={18} aria-hidden="true" /></button>
@@ -250,8 +249,8 @@ export default function RollSession({ t, roll, save, go, onSample }: {
                       <button type="button" onClick={() => step(1)} aria-label={t('One metre on', 'ایک میٹر آگے')}><Plus size={18} aria-hidden="true" /></button>
                     </div>
                     <small id="rl-metre-of">{t(`of ${fmtM(roll.lengthM)} m`, `${fmtM(roll.lengthM)} میٹر میں سے`)}</small>
-                  </div>
-                  <div className="sc-actions">
+                  </div>}
+                  {(!roll.sample || sampleLeft > 0) && <div className="sc-actions">
                     {roll.sample ? (
                       <button type="button" className="sc-pill is-ink" disabled={sampleLeft <= 0 || !metreOk} onClick={() => void scanSample()}>
                         <ScanLine size={19} aria-hidden="true" />{t('Check sample photo', 'نمونے کی تصویر جانچیں')}
@@ -271,7 +270,7 @@ export default function RollSession({ t, roll, save, go, onSample }: {
                           onChange={e => { const f = e.target.files?.[0]; if (f) void scanFile(f); e.target.value = ''; }} />
                       </>
                     )}
-                  </div>
+                  </div>}
                   <button type="button" className="rl-link" onClick={addByHand}>
                     <Pencil size={16} aria-hidden="true" />{t('Add a defect by hand', 'خرابی ہاتھ سے شامل کریں')}
                   </button>
@@ -292,8 +291,8 @@ export default function RollSession({ t, roll, save, go, onSample }: {
           {hand.length > 0 && (
             <section className="rl-stop" aria-label={t('Defects added by hand', 'ہاتھ سے شامل خرابیاں')}>
               <div className="rl-card-head"><h3>{t('By hand', 'ہاتھ سے')}</h3><small>{t('No photo', 'بغیر تصویر')}</small></div>
-              {hand.map(d => (
-                <DefectCard key={`${d.id}-${d.status}`} t={t} defect={d} number={numberOf.get(d.id) ?? 0} lengthM={roll.lengthM}
+              {hand.map((d, i) => (
+                <DefectCard key={`${d.id}-${d.status}`} t={t} defect={d} number={i + 1} lengthM={roll.lengthM}
                   highlight={active === d.id} onChange={updateDefect}
                   onRemove={() => save({ ...roll, defects: roll.defects.filter(x => x.id !== d.id), updatedAt: Date.now() })} />
               ))}
@@ -304,7 +303,7 @@ export default function RollSession({ t, roll, save, go, onSample }: {
             const defects = roll.defects.filter(d => d.stopId === stop.id).sort((a, b) => (a.region ?? 0) - (b.region ?? 0));
             const left = defects.filter(d => d.status === 'open').length;
             return (
-              <section key={stop.id} className="rl-stop" ref={i === 0 ? latest : undefined} aria-labelledby={`rl-stop-${stop.id}`}>
+              <section key={stop.id} className="rl-stop" data-done={(defects.length > 0 && left === 0) || undefined} ref={i === 0 ? latest : undefined} aria-labelledby={`rl-stop-${stop.id}`}>
                 <div className="rl-card-head">
                   <h3 id={`rl-stop-${stop.id}`}>{t(`At ${fmtM(stop.metre)} m`, `${fmtM(stop.metre)} میٹر پر`)}</h3>
                   <small>

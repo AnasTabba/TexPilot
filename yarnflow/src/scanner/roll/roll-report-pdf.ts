@@ -15,7 +15,7 @@ const CREAM: [number, number, number] = [245, 242, 237];
 const LINE: [number, number, number] = [230, 224, 216];
 
 /** Plain Latin text for Helvetica: anything it cannot draw becomes "?" rather than garbage. */
-const latin = (s: string) => s.normalize('NFKD').replace(/[^\x20-\x7E -ÿ]/g, '?');
+const latin = (s: string) => s.normalize('NFC').replace(/[^\x20-\x7E -ÿ]/g, '?');
 
 export function reportFileName(roll: Roll) {
   const safe = roll.rollNo.replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '') || 'roll';
@@ -74,18 +74,18 @@ export async function buildRollPdf(roll: Roll, now = Date.now()): Promise<jsPDF>
     color(INK); pdf.setFont('helvetica', 'bold'); text(v, L + 110, ly); pdf.setFont('helvetica', 'normal');
   });
   // Grade disc.
-  const gx = R - 70, gy = top + 62;
-  fill(roll.sample ? LINE : PEACH); pdf.circle(gx, gy, 40, 'F');
+  const gx = R - 64, gy = top + 54;
+  fill(roll.sample ? LINE : PEACH); pdf.circle(gx, gy, 38, 'F');
   font(s.grade === 'R' ? 15 : 40, 'bold'); color(INK); text(GRADE_EN[s.grade], gx, gy + (s.grade === 'R' ? 5 : 14), 'center');
-  font(9); color(INK2); text('Grade', gx, top + 122, 'center');
+  font(9); color(INK2); text(roll.sample ? 'Grade (sample)' : 'Grade', gx, top + 106, 'center');
   // Score beside it.
-  const sx = L + 300;
+  const sx = L + 262;
   font(28, 'bold'); color(INK); text(fmt(s.per100yd2), sx, top + 50);
-  font(9); color(INK2); text('points / 100 yd2', sx, top + 64);
+  font(9); color(INK2); text('points / 100 yd²', sx, top + 64);
   font(12, 'bold'); color(INK); text(fmt(s.per100m2), sx, top + 90);
-  font(9); color(INK2); text('points / 100 m2', sx, top + 103);
+  font(9); color(INK2); text('points / 100 m²', sx, top + 103);
   font(9); color(INK3);
-  text(`Buyer's limit: A <= ${fmtM(roll.limits.a)}, B <= ${fmtM(roll.limits.b)}, C <= ${fmtM(roll.limits.c)}`, sx, top + 124);
+  text(`Buyer's limit: A up to ${fmtM(roll.limits.a)}, B up to ${fmtM(roll.limits.b)}, C up to ${fmtM(roll.limits.c)}`, sx, top + 124);
   text(`${s.points} points${s.cappedYards ? ` (${s.rawPoints} before the 4-per-yard cap)` : ''}, ${s.confirmed.length} defects`, sx, top + 138);
   y = top + 150;
 
@@ -105,7 +105,7 @@ export async function buildRollPdf(roll: Roll, now = Date.now()): Promise<jsPDF>
   }
   s.confirmed.forEach((d, i) => {
     const r = 3 + (d.points ?? 1) * 1.6;
-    fill(PEACH); draw([255, 255, 255]); pdf.setLineWidth(1.2);
+    fill((d.points ?? 1) >= 4 ? PEACH_INK : (d.points ?? 1) === 1 ? PEACH_SOFT : PEACH); draw([255, 255, 255]); pdf.setLineWidth(1.2);
     pdf.circle(xAt(d.metre), mapY + mapH / 2, r, 'FD');
     font(7, 'bold'); color(INK); text(String(i + 1), xAt(d.metre), mapY - 4 - (i % 2) * 8, 'center');
   });
@@ -146,8 +146,8 @@ export async function buildRollPdf(roll: Roll, now = Date.now()): Promise<jsPDF>
     y += 18;
     font(11, 'bold'); color(INK); text('Photos', L, y);
     y += 10;
-    const gap = 12, boxW = (CW - gap * 3) / 4;
-    const maxH = Math.min(170, 760 - y - 20);
+    const gap = 12, cols = Math.max(3, photos.length), boxW = (CW - gap * (cols - 1)) / cols;
+    const maxH = Math.min(240, 770 - y - 16);
     photos.forEach((stop, i) => {
       let w = boxW, h = w / stop.ratio;
       if (h > maxH) { h = maxH; w = h * stop.ratio; }
@@ -169,8 +169,8 @@ export async function buildRollPdf(roll: Roll, now = Date.now()): Promise<jsPDF>
   draw(LINE); pdf.setLineWidth(0.6); pdf.line(L, 790, R, 790);
   font(9, 'bold'); color(INK); text('Points confirmed by the inspector. AI marks are suggestions.', L, 804);
   font(7.5); color(INK3);
-  text('4-point system (ASTM D5430): points/100 yd2 = points x 3600 / (yards inspected x width in); points/100 m2 = points x 10000 / (metres x width cm).', L, 816);
-  text(`Max 4 points per linear yard. Sizes from photos are estimates. Grade bands are the buyer's limit.${roll.sample ? ' SAMPLE - not a real inspection.' : ''}`, L, 826);
+  text('4-point system (ASTM D5430): points/100 yd² = points x 3600 / (yards inspected x width in); points/100 m² = points x 10000 / (metres x width cm).', L, 816);
+  text(`Max 4 points per linear yard. Sizes from photos are estimates. Grade bands are the buyer's limit; above C the roll is rejected.${roll.sample ? ' SAMPLE - not a real inspection.' : ''}`, L, 826);
   return pdf;
 }
 
@@ -179,7 +179,7 @@ export function ticks(length: number): number[] {
   if (length <= 0) return [0];
   const raw = length / 4;
   const mag = 10 ** Math.floor(Math.log10(raw));
-  const step = [1, 2, 2.5, 5, 10].map(k => k * mag).find(k => k >= raw) ?? raw;
+  const step = [1, 2, 2.5, 5, 10].map(k => k * mag).find(k => k >= raw * 0.75) ?? raw;
   const out: number[] = [];
   for (let m = 0; m < length - step * 0.35; m += step) out.push(Math.round(m * 10) / 10);
   out.push(length);

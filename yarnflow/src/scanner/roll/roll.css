@@ -130,7 +130,7 @@ html[dir="rtl"] .rl-roll { padding: 12px 12px 12px 16px; }
 
 /* ---------- Defect map ---------- */
 .rl-map { padding: 6px 2px 0; }
-.rl-map-track { position: relative; height: 74px; }
+.rl-map-track { position: relative; height: 40px; }
 .rl-map-bar {
   position: absolute; inset-inline: 0; bottom: 14px; height: 14px; border-radius: 7px;
   background: repeating-linear-gradient(90deg, var(--seg) 0 6px, color-mix(in srgb, var(--seg) 70%, var(--line)) 6px 7px);
@@ -229,6 +229,21 @@ html[dir="rtl"] .rl-roll { padding: 12px 12px 12px 16px; }
 .rl-defect-actions .sc-pill { flex: 1 1 auto; min-height: 48px; }
 .rl-defect-actions .sc-pill.is-ink { flex-grow: 1.6; }
 
+/* The photo being checked stays within the screen so its marks and the rows under it read together. */
+.rl-stop:not([data-done]) .fault-view-stage { width: min(100%, calc(52dvh * var(--ratio, 0.75))); margin-inline: auto; }
+
+/* A photo whose marks are all checked folds to a small picture beside its rows. */
+.rl-stop[data-done] { grid-template-columns: 104px minmax(0, 1fr); column-gap: 12px; align-items: start; }
+.rl-stop[data-done] > .rl-card-head { grid-column: 1 / -1; }
+.rl-stop[data-done] > .fault-view { grid-column: 1; grid-row: span 6; }
+.rl-stop[data-done] > .rl-defect { grid-column: 2; }
+.rl-stop[data-done] .fault-view figcaption, .rl-stop[data-done] .fault-view-legend { display: none; }
+.rl-stop[data-done] .fault-view-stage { border-radius: 18px; }
+.rl-stop[data-done] .fault-view-box b { display: none; }
+.rl-stop[data-done] .rl-defect.is-folded { grid-template-columns: minmax(0, 1fr) auto auto; padding: 10px 10px 10px 16px; }
+.rl-stop[data-done] .rl-defect.is-folded > .sc-thumb { display: none; }
+html[dir="rtl"] .rl-stop[data-done] .rl-defect.is-folded { padding: 10px 16px 10px 10px; }
+
 /* ---------- Report ---------- */
 .rl-report-head { display: grid; gap: 10px; }
 .rl-report-hero { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
@@ -240,16 +255,22 @@ html[dir="rtl"] .rl-roll { padding: 12px 12px 12px 16px; }
 
 /* ---------- Scanner idle: the roll entry ---------- */
 .sc-row.is-roll .sc-row-icon { background: var(--peach); color: var(--ink); }
-.sc-status-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.sc-status.is-off:has(.sc-status-actions) { flex-wrap: wrap; padding: 12px 12px 12px 16px; }
+html[dir="rtl"] .sc-status.is-off:has(.sc-status-actions) { padding: 12px 16px 12px 12px; }
+.sc-status.is-off > span:not(.sc-status-actions) { flex: 1 1 200px; }
+.sc-status-actions { display: flex !important; flex: 1 1 100%; flex-wrap: wrap; gap: 8px; }
+.sc-status-actions .sc-pill { flex: 1 1 auto; }
+@media (min-width: 980px) { .sc-status-actions { flex: 0 0 auto; } }
 
 /* ---------- Desktop ---------- */
 @media (min-width: 980px) {
   .rl-list, .rl-setup { width: min(100%, 640px); margin-inline: auto; }
   .rl-session-grid { display: grid; grid-template-columns: minmax(0, 420px) minmax(0, 1fr); gap: 28px; align-items: start; }
   .rl-side { position: sticky; top: 88px; display: grid; gap: 14px; }
-  .rl-flow .rl-stop { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 16px; align-items: start; }
+  .rl-flow .rl-stop:not([data-done]) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 16px; align-items: start; }
+  .rl-flow .rl-stop[data-done] { grid-template-columns: 150px minmax(0, 1fr); }
   .rl-flow .rl-stop > .rl-card-head { grid-column: 1 / -1; }
-  .rl-flow .rl-stop > .fault-view { grid-row: span 4; position: sticky; top: 88px; }
+  .rl-flow .rl-stop:not([data-done]) > .fault-view { grid-row: span 4; position: sticky; top: 88px; }
   .rl-flow .rl-stop > .rl-defect { grid-column: 2; }
   .rl-flow .rl-stop:not(:has(.fault-view)) > .rl-defect { grid-column: auto; }
   .rl-report-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 40px; align-items: start; }

@@ -30,7 +30,7 @@ export default function RollMap({ t, lengthM, defects, active, onActive, photoMe
   const typeName = (d: Defect) => d.type ? t(TYPE_EN[d.type], TYPE_UR[d.type]) : t('Unnamed', 'بے نام');
   return (
     <div className="rl-map" dir="ltr">
-      <div className="rl-map-track" role="group" aria-label={t(`Defect map, 0 to ${fmtM(lengthM)} metres`, `خرابیوں کا نقشہ، 0 سے ${fmtM(lengthM)} میٹر`)}>
+      <div className="rl-map-track" style={{ height: 40 + 22 * Math.max(0, ...lanes) }} role="group" aria-label={t(`Defect map, 0 to ${fmtM(lengthM)} metres`, `خرابیوں کا نقشہ، 0 سے ${fmtM(lengthM)} میٹر`)}>
         <span className="rl-map-bar" aria-hidden="true" />
         {photoMetres.map((m, i) => <span key={i} className="rl-map-photo" style={{ left: at(m) }} aria-hidden="true" />)}
         {sorted.map((d, i) => (
