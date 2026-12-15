@@ -215,10 +215,10 @@ function LotDetail({ lot, state, onAction, onProduce, onFinish, onDispatch, onCh
     hold: [t("On QC hold"), t("The supervisor approves a batch by accepting its inspection report."), null],
     await_qc: [t("Waiting for QC approval"), t("The supervisor approves a batch by accepting its inspection report."), null],
     to_production: [t("Send to production"), t("This batch passed QC. Move it into production next."), null],
-    finish: [t("Finish production"), t("Record the yarn that came off the machines as finished stock."), null],
-    dispatch: [t("Ready to dispatch"), t("Dispatch raises a request for this stock; the sales manager approves it before it leaves."), null],
-    dispatched: [t("Dispatched"), t("This batch has left the factory. Nothing is waiting on it."), null],
-    empty: [t("No stock left"), t("Nothing in this batch is waiting for a step."), null],
+    finish: [t("Finish production", 'پیداوار مکمل کریں'), t("Record the yarn that came off the machines as finished stock.", 'مشینوں سے نکلا دھاگہ تیار اسٹاک کے طور پر درج کریں۔'), null],
+    dispatch: [t("Ready to dispatch", 'ڈسپیچ کے لیے تیار'), t("Dispatch raises a request for this stock; the sales manager approves it before it leaves.", 'ڈسپیچ اس اسٹاک کی درخواست بھیجتا ہے؛ جانے سے پہلے سیلز مینیجر منظوری دیتا ہے۔'), null],
+    dispatched: [t("Dispatched"), t("This batch has left the factory. Nothing is waiting on it.", 'یہ بیچ فیکٹری سے جا چکا ہے۔ اس پر کچھ منتظر نہیں۔'), null],
+    empty: [t("No stock left", 'کوئی اسٹاک باقی نہیں'), t("Nothing in this batch is waiting for a step.", 'اس بیچ میں کوئی قدم منتظر نہیں۔'), null],
   };
   const next = nextText[stock.next];
   // QC-passed raw stock goes to production next; the button only shows for people who can start production.
@@ -239,8 +239,8 @@ function LotDetail({ lot, state, onAction, onProduce, onFinish, onDispatch, onCh
   const status = <StatusTag tone={stock.tone} label={t(...STOCK_STATUS_LABEL[stock.kind])} icon={stock.kind === 'dispatched' ? Truck : undefined} />;
   const primaryAction = nextAllowed && next[2] ? { label: actions[next[2]][0], onClick: () => onAction({ type: next[2]!, lotId: lot.id }), icon: <ArrowRight aria-hidden="true" /> }
     : toProduce && onProduce ? { label: t('To production'), onClick: onProduce, icon: <Factory aria-hidden="true" /> }
-    : toFinish && onFinish ? { label: t('Mark finished'), onClick: onFinish, icon: <CheckCircle2 aria-hidden="true" /> }
-    : toDispatch && onDispatch ? { label: t('Request dispatch'), onClick: onDispatch, icon: <Truck aria-hidden="true" /> } : null;
+    : toFinish && onFinish ? { label: t('Mark finished', 'تیار درج کریں'), onClick: onFinish, icon: <CheckCircle2 aria-hidden="true" /> }
+    : toDispatch && onDispatch ? { label: t('Request dispatch', 'ڈسپیچ کی درخواست کریں'), onClick: onDispatch, icon: <Truck aria-hidden="true" /> } : null;
   const raw = at('raw'), wip = at('wip'), finished = at('finished'), total = raw + wip + finished;
   const split: [string, string, number][] = [['raw', t('Raw', 'خام مال'), raw], ['wip', t('In production', 'زیرِ تیاری'), wip], ['finished', t('Finished', 'تیار مال'), finished]];
   const moveRow = (m: StockMovement) => {
@@ -261,8 +261,8 @@ function LotDetail({ lot, state, onAction, onProduce, onFinish, onDispatch, onCh
         <strong>{t(movedName[m.action] || m.action)}{reversedBy && <StatusTag tone="neutral" label={t('Reversed', 'الٹ دیا گیا')} />}</strong>
         {(from || to) && <span className="bp-stages">{from && <span>{from}</span>}{from && to && <ArrowRight size={14} aria-hidden="true" className="bp-arrow" />}{to && <span>{to}</span>}</span>}
         <span className="bp-who">{m.actor_name || t('System', 'سسٹم')} · <time dateTime={new Date(m.created_at).toISOString()}>{when.format(m.created_at, language)}</time>{m.cartons || m.cones ? ` · ${m.cartons} ${t('cartons', 'کارٹن')} · ${m.cones} ${t('cones', 'کونز')}` : ''}</span>
-        {m.note && <span className="bp-note">{isReversal ? t('Reason', 'وجہ') : t('Note', 'نوٹ')}: {m.note}</span>}
-        {reversible && <ReverseControl label={t("Reverse")} confirm={isBatch ? t("Reverse batch entry") : t("Reverse movement")} impact={impact} isAdmin={state.member.role === 'admin'} adminIntervention run={async ({ id, reason, interventionReason }) => { await api(isBatch ? '/erp/stock/batches/reverse' : '/erp/stock/transfers/reverse', { id, movementId: m.id, reason, ...(interventionReason ? { interventionReason } : {}) }); await onChanged(isBatch ? t("Batch entry reversed. Its finished stock is taken back out.") : t("Movement reversed. Stock is back where it was.")); }} />}
+        {m.note && <span className="bp-note">{isReversal ? t('Reason', 'وجہ') : t('Note', 'نوٹ')}: <bdi>{m.note}</bdi></span>}
+        {reversible && <ReverseControl label={t("Reverse", 'واپس کریں')} confirm={isBatch ? t("Reverse batch entry", 'بیچ کا اندراج واپس کریں') : t("Reverse movement", 'یہ اندراج واپس کریں')} impact={impact} isAdmin={state.member.role === 'admin'} adminIntervention run={async ({ id, reason, interventionReason }) => { await api(isBatch ? '/erp/stock/batches/reverse' : '/erp/stock/transfers/reverse', { id, movementId: m.id, reason, ...(interventionReason ? { interventionReason } : {}) }); await onChanged(isBatch ? t("Batch entry reversed. Its finished stock is taken back out.", 'بیچ کا اندراج واپس ہو گیا۔ اس کا تیار اسٹاک واپس نکال لیا گیا۔') : t("Movement reversed. Stock is back where it was.", 'اندراج واپس ہو گیا۔ اسٹاک پہلی جگہ پر واپس ہے۔')); }} />}
       </div>
       <span className="bp-kg" dir="ltr">{kgOf}<small> kg</small></span>
     </li>;
@@ -280,7 +280,7 @@ function LotDetail({ lot, state, onAction, onProduce, onFinish, onDispatch, onCh
         <div className="bp-split-bar" aria-hidden="true">{total > 0 ? split.filter(([, , grams]) => grams > 0).map(([key, , grams]) => <span key={key} data-stage={key} style={{ flexGrow: grams }} />) : <span data-stage="empty" style={{ flexGrow: 1 }} />}</div>
         <dl className="bp-split-legend">{split.map(([key, label, grams]) => <div key={key} data-stage={key}><dt>{label}</dt><dd dir="ltr">{weight(grams)} <small>kg</small></dd></div>)}</dl>
       </div>
-      <p className="bp-meta"><span>{lot.supplier || t('Supplier not recorded', 'سپلائر درج نہیں')}</span><span>{t('Received', 'موصول ہوا')} {when.format(lot.created_at, language)}</span></p>
+      <p className="bp-meta"><span>{lot.supplier ? <bdi>{lot.supplier}</bdi> : t('Supplier not recorded', 'سپلائر درج نہیں')}</span><span>{t('Received', 'موصول ہوا')} {when.format(lot.created_at, language)}</span></p>
       <div className="bp-actions">
         {primaryAction && <button type="button" className="bp-pill is-primary" onClick={primaryAction.onClick}>{primaryAction.label}{primaryAction.icon}</button>}
         <button type="button" className="bp-pill yf-more-button" aria-label={t('More actions', 'مزید کام')} onClick={() => setMoreOpen(true)}><Menu size={18} aria-hidden="true" />{primaryAction ? t('More', 'مزید') : t('More actions', 'مزید کام')}</button>
@@ -291,9 +291,9 @@ function LotDetail({ lot, state, onAction, onProduce, onFinish, onDispatch, onCh
       <div><h3><span>{t('Next step', 'اگلا مرحلہ')}</span>{next[0]}</h3><p>{nextAllowed || !next[2] ? next[1] : whoCan}</p></div>
     </section>
     {evidence?.photos.length ? <section className="bp-photos" aria-label={t('Inspection photos', 'معائنے کی تصاویر')}>{evidence.photos.map(photo => <figure key={photo.id}><a href={`/api/photos/${photo.id}`} target="_blank" rel="noreferrer"><img src={`/api/photos/${photo.id}`} alt={`${t('Inspection evidence for batch', 'بیچ کے معائنے کا ثبوت')} ${lot.batch}`} width={420} height={320} loading="lazy" /></a><figcaption>{photo.actor_name} · {timestamp(photo.created_at)}</figcaption></figure>)}</section> : null}
-    <section className="bp-card bp-history" aria-label={t("Movements in this batch")}>
+    <section className="bp-card bp-history" aria-label={t("Movements in this batch", 'اس بیچ کی نقل و حرکت')}>
       <h3>{t('History', 'ہسٹری')}{lotMoves.length > 0 && <span>{lotMoves.length}</span>}</h3>
-      {lotMoves.length ? <ol className="bp-timeline yf-timeline yf-batch-timeline" aria-label={t("Movements in this batch")}>{lotMoves.slice(0, shownMoves).map(moveRow)}</ol> : <p className="bp-empty">{t("No movements yet.")}</p>}
+      {lotMoves.length ? <ol className="bp-timeline yf-timeline yf-batch-timeline" aria-label={t("Movements in this batch", 'اس بیچ کی نقل و حرکت')}>{lotMoves.slice(0, shownMoves).map(moveRow)}</ol> : <p className="bp-empty">{t("No movements yet.", 'ابھی کوئی نقل و حرکت نہیں۔')}</p>}
       <details className="bp-more">
         <summary>{t("History and details", "تاریخ اور تفصیلات")}</summary>
         {lotMoves.length > shownMoves && <ol className="bp-timeline yf-timeline yf-batch-timeline" aria-label={t('Earlier movements', 'پہلے کی نقل و حرکت')}>{lotMoves.slice(shownMoves).map(moveRow)}</ol>}
@@ -301,7 +301,7 @@ function LotDetail({ lot, state, onAction, onProduce, onFinish, onDispatch, onCh
         {evidenceError && <p className="live-error" role="alert">{t("Batch history could not be refreshed.")}<button className="live-text-button" onClick={() => setEvidenceRetry(value => value + 1)}>{t("Retry history")}</button></p>}
         {!evidence && !evidenceError && <p role="status" className="bp-empty">{t("Loading this batch’s inspection history…")}</p>}
         {notes.length ? <ol className="bp-timeline yf-timeline">{notes.map(n => n.kind === 'inspection'
-          ? <li key={n.id}><span className="bp-node"><ClipboardCheck size={18} aria-hidden="true" /></span><div className="bp-move"><strong>{n.i.source === 'manual' ? t("Manual inspection") : t("TexPilot evidence")}</strong><span className="bp-note">{n.i.note}{n.i.label_text ? ` · Label: ${n.i.label_text}` : ''}</span><span className="bp-who">{n.i.actor_name} · <time>{when.format(n.at, language)}</time></span></div></li>
+          ? <li key={n.id}><span className="bp-node"><ClipboardCheck size={18} aria-hidden="true" /></span><div className="bp-move"><strong>{n.i.source === 'manual' ? t("Manual inspection") : t("TexPilot evidence")}</strong><span className="bp-note">{n.i.note}{n.i.label_text ? ` · ${t('Label', 'لیبل')}: ${n.i.label_text}` : ''}</span><span className="bp-who">{n.i.actor_name} · <time>{when.format(n.at, language)}</time></span></div></li>
           : <li key={n.id}><span className="bp-node"><ShieldCheck size={18} aria-hidden="true" /></span><div className="bp-move"><strong><QualityBadge value={n.e.status} /></strong><span className="bp-note">{n.e.note}</span><span className="bp-who">{n.e.actor_name} · <time>{when.format(n.at, language)}</time></span></div></li>)}</ol>
           : evidence && !evidenceError && <p className="bp-empty">{t("No inspection notes yet. Record the label and physical checks before approving the batch.")}</p>}
         {evidence?.nextOffset != null && <button className="bp-pill" onClick={() => void loadEvidence()} disabled={evidenceBusy}>{evidenceBusy ? t("Loading…") : t("Load older batch evidence")}</button>}
@@ -310,8 +310,8 @@ function LotDetail({ lot, state, onAction, onProduce, onFinish, onDispatch, onCh
     <Sheet open={moreOpen} title={t('More actions', 'مزید کام')} onClose={() => setMoreOpen(false)} className="yf-more-actions-sheet bp-sheet">
       <div className="yf-more-actions-list">
         {others.map(type => { const [label, Icon] = actions[type]; return <button className="yf-sheet-action" key={type} onClick={() => { setMoreOpen(false); onAction({ type, lotId: lot.id }); }}><Icon size={22} aria-hidden="true" /><span><strong>{label}</strong><small>{t('Record this batch action', 'اس بیچ کا کام درج کریں')}</small></span></button>; })}
-        {produceMore && onProduce && <button className="yf-sheet-action" onClick={() => { setMoreOpen(false); onProduce(); }}><Factory size={22} aria-hidden="true" /><span><strong>{t('To production')}</strong><small>{t('Move approved yarn into production')}</small></span></button>}
-        {finishMore && onFinish && <button className="yf-sheet-action" onClick={() => { setMoreOpen(false); onFinish(); }}><CheckCircle2 size={22} aria-hidden="true" /><span><strong>{t('Mark finished')}</strong><small>{t('Record finished yarn')}</small></span></button>}
+        {produceMore && onProduce && <button className="yf-sheet-action" onClick={() => { setMoreOpen(false); onProduce(); }}><Factory size={22} aria-hidden="true" /><span><strong>{t('To production')}</strong><small>{t('Move approved yarn into production', 'منظور شدہ دھاگہ پیداوار میں بھیجیں')}</small></span></button>}
+        {finishMore && onFinish && <button className="yf-sheet-action" onClick={() => { setMoreOpen(false); onFinish(); }}><CheckCircle2 size={22} aria-hidden="true" /><span><strong>{t('Mark finished', 'تیار درج کریں')}</strong><small>{t('Record finished yarn', 'تیار دھاگہ درج کریں')}</small></span></button>}
         <div className="yf-sheet-label"><div className="live-print-label"><Cone hue={materialHue(state.products, lot.product_id)} size={30} /><strong>{product?.name}</strong><p>{t('Batch', 'بیچ')} {lot.batch} · {product?.sku}</p>{qr && <img src={qr} alt={`${t('QR code for batch', 'بیچ کا QR کوڈ')} ${lot.batch}`} width={240} height={240} className="live-qr" />}<code>YF:{lot.id}</code></div>{qrError && <p role="alert" className="live-error">{qrError}</p>}<p>{t('Print and attach this label to the batch.', 'یہ لیبل پرنٹ کرکے بیچ پر لگائیں۔')}</p><button className="button" disabled={!qr} onClick={() => window.print()}><Printer size={20} aria-hidden="true" />{t('Print batch label', 'بیچ کا لیبل پرنٹ کریں')}</button></div>
       </div>
     </Sheet>
@@ -583,7 +583,7 @@ export default function LiveApp() {
         <div className="hx-body">
           <strong>{t(movedName[m.action] || m.action)}</strong>
           <button className="live-text-button hx-batch" onClick={() => { navigate('inventory', m.lot_id); }}>{yarnName(productName(m.lot_id))} · <bdi>{batchName(m.lot_id)}</bdi></button>
-          <span className="hx-meta">{m.from_stage ? t(stageName[m.from_stage]) : t('External')} → {m.to_stage ? t(stageName[m.to_stage]) : m.action === 'waste' ? t('Waste') : t('Dispatched')} · {m.actor_name}{m.note && <> · <q>{m.note}</q></>}</span>
+          <span className="hx-meta">{m.from_stage ? t(stageName[m.from_stage]) : t('External')} → {m.to_stage ? t(stageName[m.to_stage]) : m.action === 'waste' ? t('Waste') : t('Dispatched')} · {m.actor_name}{m.note && <> · <q><bdi>{m.note}</bdi></q></>}</span>
         </div>
         <div className="hx-side"><span className="hx-kg" dir="ltr">{weight(m.grams)} <small>kg</small></span><time dateTime={new Date(m.created_at).toISOString()}>{clock.format(m.created_at)}</time></div>
       </li>; })}</ol>

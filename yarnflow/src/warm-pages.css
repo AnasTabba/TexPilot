@@ -271,7 +271,7 @@ html[dir="rtl"] .pf-row > svg { transform: rotate(180deg); }
 
 /* ===== Team ===== */
 .live-content[data-page="team"] .yf-team-actions { align-items: center; margin-bottom: 18px; }
-.live-content[data-page="team"] .yf-team-actions > .button { min-height: 48px; padding-inline: 18px; background: var(--ink); color: var(--panel); }
+.live-content[data-page="team"] .yf-team-actions.yf-team-actions.yf-team-actions > .button { min-height: 48px; padding-inline: 18px; background: var(--ink); color: var(--panel); box-shadow: none; font-size: 15px; }
 .live-content[data-page="team"] .yf-team {
   gap: 0; margin: 0; padding: 6px; border-radius: 28px; background: var(--panel); box-shadow: var(--shadow-card); list-style: none;
 }
