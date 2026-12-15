@@ -46,14 +46,16 @@ for (const language of ['en', 'ur']) for (const [width, height] of [[375, 548], 
     await expect(page.getByRole('heading', { name: language === 'ur' ? 'گھر' : 'Home', exact: true })).toBeVisible();
     await page.route('**/api/v1/model', route => route.fulfill({ json: { ready: true, model_version: 'scanner-v8', mode: 'scanner' } }));
     await page.goto('/scan');
-    await expect(page.locator('.scan-model-badge.is-on')).toBeVisible();
-    const open = page.locator('.scan-camera-controls button').first();
+    // The rebuilt scanner shows a status line only while it is not ready, so "ready" is: no offline alert,
+    // and the first capture control (Take photo) is on screen.
+    const open = page.getByRole('main').getByRole('button', { name: language === 'ur' ? 'تصویر لیں' : 'Take photo', exact: true });
     await expect(open).toBeVisible();
+    await expect(page.getByRole('alert')).toHaveCount(0);
     const limit = height;
     const fabricCamera = await open.boundingBox();
     expect(fabricCamera!.y + fabricCamera!.height).toBeLessThanOrEqual(limit - 4);
     await page.getByRole('button', { name: language === 'ur' ? 'یارن کاؤنٹ' : 'Yarn count', exact: true }).click();
-    const photo = page.locator('.spec-form input[type=file]').first();
+    const photo = page.getByRole('main').locator('input[type=file]:visible').first();
     const box = await photo.boundingBox();
     expect(box!.y + box!.height).toBeLessThanOrEqual(limit - 4);
   });
