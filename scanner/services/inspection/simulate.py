@@ -38,6 +38,11 @@ class Rig:
     false_per_frame: float = 0.02  # spurious small regions per photo
     rel_uncertainty: float = 0.01
     skip: float = 0.0  # chance a photo is unusable (blur, glare): not inspected
+    # Off by default, so the default rigs draw the same random numbers as before.
+    scale_error: bool = False  # each photo's true scale is off by N(0, rel_uncertainty)
+    position_mm: float = 0.0  # error of each photo's start_mm, 1 sigma (encoder slip, hand-held)
+    duplicate: float = 0.0  # chance a photo is sent twice (a retake both kept)
+    drop: float = 0.0  # chance a photo is never sent at all (the gap is just missing)
 
 
 @dataclass
@@ -125,16 +130,21 @@ def make_roll(
     while y < length_mm:
         for c in range(cols):
             x_off = min(c * fw, max(0.0, width_mm - fw))
+            # The photo truly covers (tw, th) from (x_off, y); the grader is told (fw, fh) from
+            # (x_off, y + dy). Both equal unless the rig's scale or position errors are on.
+            e = rng.normal(0, rig.rel_uncertainty) if rig.scale_error else 0.0
+            tw, th = fw * (1 + e), fh * (1 + e)
+            dy = rng.normal(0, rig.position_mm) if rig.position_mm else 0.0
             regions = []
             for t in truth:
                 x0, y0, x1, y1 = t.box
                 ix0, iy0 = max(x0, x_off), max(y0, y)
-                ix1, iy1 = min(x1, x_off + fw), min(y1, y + fh)
+                ix1, iy1 = min(x1, x_off + tw), min(y1, y + th)
                 if ix1 <= ix0 or iy1 <= iy0 or rng.random() < rig.miss:
                     continue
                 j = rng.normal(0, rig.jitter_mm, 4)
-                bx = sorted(((ix0 - x_off + j[0]) / fw, (ix1 - x_off + j[2]) / fw))
-                by = sorted(((iy0 - y + j[1]) / fh, (iy1 - y + j[3]) / fh))
+                bx = sorted(((ix0 - x_off + j[0]) / tw, (ix1 - x_off + j[2]) / tw))
+                by = sorted(((iy0 - y + j[1]) / th, (iy1 - y + j[3]) / th))
                 regions.append(
                     FrameRegion(
                         box=(bx[0], by[0], bx[1], by[1]), score=float(rng.uniform(0.5, 1.0))
@@ -144,18 +154,25 @@ def make_roll(
                 cx, cy, s = rng.uniform(0.05, 0.95), rng.uniform(0.05, 0.95), 0.02
                 regions.append(FrameRegion(box=(cx - s, cy - s, cx + s, cy + s), score=0.4))
             usable = rng.random() >= rig.skip
-            frames.append(
-                RollFrame(
-                    frame_id=f"F{n}",
-                    start_mm=y,
-                    x_offset_mm=x_off,
-                    scale=FrameScale(
-                        frame_mm=(fw, fh), rel_uncertainty=rig.rel_uncertainty, source="rig"
-                    ),
-                    regions=regions if usable else [],
-                    capture_ok=usable,
+            copies = 1
+            if rig.drop and rng.random() < rig.drop:
+                copies = 0
+            elif rig.duplicate and rng.random() < rig.duplicate:
+                copies = 2
+            for k in range(copies):
+                frames.append(
+                    RollFrame(
+                        frame_id=f"F{n}" if k == 0 else f"F{n}-retake",
+                        start_mm=max(0.0, y + dy),
+                        x_offset_mm=x_off,
+                        position_uncertainty_mm=rig.position_mm,
+                        scale=FrameScale(
+                            frame_mm=(fw, fh), rel_uncertainty=rig.rel_uncertainty, source="rig"
+                        ),
+                        regions=regions if usable else [],
+                        capture_ok=usable,
+                    )
                 )
-            )
             n += 1
         y += step
     req = RollRequest(

@@ -198,3 +198,27 @@ def test_pixel_header_is_checked_before_opening_any_pillow_decoder(monkeypatch, 
     with pytest.raises(QCImageError) as error:
         decode_original(buf.getvalue())
     assert error.value.code == "PAYLOAD_TOO_LARGE"
+
+
+@pytest.mark.parametrize("value", [0, 1000, 32896, 65535])
+def test_16_bit_greyscale_png_is_scaled_to_8_bits_not_clipped_to_white(value):
+    """A 16-bit PNG (lab scanners, some phone RAW exports) used to decode as near-white."""
+    arr = np.full((48, 64), value, dtype=np.uint16)
+    buf = io.BytesIO()
+    Image.fromarray(arr).save(buf, "PNG")
+    d = decode_original(buf.getvalue())
+    assert d.rgb.shape == (48, 64, 3) and d.rgb.dtype == np.uint8
+    assert d.media_type == "image/png"
+    expected = (value + 128) // 257
+    assert int(d.rgb.min()) == int(d.rgb.max()) == expected
+    # Same answer as v1, so the two decoders agree on these files.
+    assert int(v1.decode_image(buf.getvalue()).mean()) == expected
+
+
+def test_16_bit_gradient_keeps_its_order_after_decoding():
+    arr = np.tile(np.linspace(0, 65535, 256).astype(np.uint16), (8, 1))
+    buf = io.BytesIO()
+    Image.fromarray(arr).save(buf, "PNG")
+    row = decode_original(buf.getvalue()).rgb[0, :, 0].astype(int)
+    assert row[0] == 0 and row[-1] == 255
+    assert (np.diff(row) >= 0).all()

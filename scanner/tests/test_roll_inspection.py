@@ -291,6 +291,103 @@ def test_measured_points_bracket_the_true_points_without_noise():
         assert lo - 1 <= true_points(sim) <= hi + 1
 
 
+# Imperfect photo placement: misplaced, retaken, rescaled or missing photos.
+
+
+def _overlapping_pair(shift_mm=0.0, unc_mm=0.0, second=None):
+    """Photo F0 covers 0-500 mm, F1 covers 300-800 mm but was placed ``shift_mm`` off.
+    One 40 mm spot at 400-440 mm sits in the shared strip."""
+    a = _frame(0, 0.0, [((100 / W, 400 / 500, 140 / W, 440 / 500), None)])
+    seen = second or [((100 / W, 100 / 500, 140 / W, 140 / 500), None)]
+    b = _frame(
+        1,
+        300.0 + shift_mm,
+        [(box, t) for box, t in seen],
+        position_uncertainty_mm=unc_mm,
+    )
+    return RollRequest(roll_id="r", width_mm=W, length_mm=800, frames=[a, b])
+
+
+def test_misplaced_photo_does_not_count_its_fault_twice():
+    # Placed 60 mm late: the second view lands at 460-500 mm, 20 mm past the first (400-440).
+    assert len(grade_roll(_overlapping_pair(60.0)).defects) == 2  # nothing said: two faults
+    rep = grade_roll(_overlapping_pair(60.0, unc_mm=30.0))
+    assert len(rep.defects) == 1
+    d = rep.defects[0]
+    # The joined box is 100 mm long (2 points), but the misplacement may account for 60 mm
+    # of it: the low end allows that, so the 40 mm (1.6 in, 1 point) fault can grade 1.
+    assert d.length_mm[0] <= 40.0 <= d.length_mm[1]
+    assert d.points[0] == 1
+
+
+def test_a_retaken_photo_sent_twice_counts_once():
+    spot = [(_box_mm(300, 200, 340, 240), None), (_box_mm(900, 100, 1300, 105), None)]
+    frames = [_frame(0, 0.0, spot), _frame(1, 0.0, spot), _frame(2, 500.0)]
+    frames[1].frame_id = "F0-retake"
+    rep = grade_roll(RollRequest(roll_id="r", width_mm=W, length_mm=1000, frames=frames))
+    assert len(rep.defects) == 2
+    assert all(d.frames == ["F0", "F0-retake"] for d in rep.defects)
+    assert rep.grade.coverage == 1.0
+
+
+def test_crossing_faults_in_different_photos_stay_two_defects():
+    """A warp streak along the roll and a loom stop across it meet in the shared strip.
+    They are two faults: joined, the stop's full width would swallow the streak's points."""
+    streak_a = ((700 / W, 0.0, 704 / W, 1.0), None)  # runs through all of F0
+    stop_b = ((0.0, 120 / 500, 1.0, 128 / 500), None)  # F1: 420-428 mm, full width
+    streak_b_low = ((700 / W, 300 / 500, 704 / W, 1.0), None)  # F1: 600-800 mm
+    a = _frame(0, 0.0, [streak_a])
+    b = _frame(1, 300.0, [stop_b, streak_b_low])
+    rep = grade_roll(RollRequest(roll_id="r", width_mm=W, length_mm=800, frames=[a, b]))
+    kinds = sorted((d.full_width, round(d.box_mm[2] - d.box_mm[0])) for d in rep.defects)
+    assert any(full for full, _ in kinds), "the stop is its own full-width defect"
+    assert any(not full and w < 10 for full, w in kinds), "the streak is not swallowed"
+
+
+def test_close_faults_are_not_chained_through_a_third_view():
+    """Spots A and B sit 15 mm apart in the shared strip. F0 sees both; F1 sees both. The
+    nearest-first one-to-one match pairs A with A and B with B, not all four into one."""
+    two = [(_box_mm(100, 400, 130, 430), None), (_box_mm(145, 400, 175, 430), None)]
+    again = [
+        ((100 / W, 100 / 500, 130 / W, 130 / 500), None),
+        ((145 / W, 100 / 500, 175 / W, 130 / 500), None),
+    ]
+    a = _frame(0, 0.0, two)
+    b = _frame(1, 300.0, again)
+    rep = grade_roll(RollRequest(roll_id="r", width_mm=W, length_mm=800, frames=[a, b]))
+    assert len(rep.defects) == 2
+    assert all(d.frames == ["F0", "F1"] for d in rep.defects)
+
+
+def test_a_missing_photo_is_a_gap_and_can_stop_the_verdict():
+    req = _tiled(5 * 500.0)
+    req.frames = [f for f in req.frames if f.frame_id != "F2"]  # 1000-1500 mm never sent
+    rep = grade_roll(req)
+    assert [(g.start_mm, g.end_mm) for g in rep.gaps] == [(1000.0, 1500.0)]
+    assert rep.grade.coverage == pytest.approx(0.8)
+    assert rep.grade.verdict == "INSUFFICIENT_COVERAGE"
+    assert rep.grade.inspected_length_mm == pytest.approx(2000.0)
+
+
+@pytest.mark.parametrize(
+    "knobs",
+    [
+        {"overlap": 0.5},
+        {"overlap": 0.3, "position_mm": 15.0},
+        {"overlap": 0.3, "scale_error": True, "rel_uncertainty": 0.02},
+        {"duplicate": 0.2},
+    ],
+)
+def test_placement_errors_keep_the_truth_inside_the_points_interval(knobs):
+    rig = Rig(miss=0.0, false_per_frame=0.0, jitter_mm=1.0, **knobs)
+    inside = 0
+    for seed in range(12):
+        sim = make_roll(seed, random_faults=12, warp_line=True, stops=2, rig=rig)
+        lo, hi = grade_roll(sim.request).grade.points
+        inside += lo <= true_points(sim) <= hi
+    assert inside >= 11  # scripts/eval_roll.py: 92-100 % at 50 seeds
+
+
 # API.
 
 
@@ -304,7 +401,7 @@ def test_grade_endpoint_round_trip():
     body = r.json()
     assert body["grade"]["verdict"] in ("PASS", "FAIL", "BORDERLINE", "INSUFFICIENT_COVERAGE")
     assert any(f["kind"] == "repeating" for f in body["findings"])
-    assert body["method_version"] == "roll-inspection-1"
+    assert body["method_version"] == "roll-inspection-2"
 
 
 @pytest.mark.parametrize(

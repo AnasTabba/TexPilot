@@ -1,8 +1,12 @@
 """Grade a roll from its photos: place, merge, measure, score, cover, explain.
 
 1. Each photo's fault regions are placed on the roll in millimetres (scale.py).
-2. Regions from different photos that touch are one defect: the same fault seen in two
-   overlapping photos, or a running fault that continues into the next photo. Regions inside
+2. Regions from different photos are one defect when they are the same fault seen twice in
+   the part the two photos share, or a running fault that continues into the next photo.
+   Matching is one-to-one for each pair of photos, nearest first, so two separate faults that
+   sit close together are not chained into one through a third photo. The tolerance grows
+   with each photo's position and scale uncertainty, so a photo placed 20 mm off does not
+   count its faults twice; that same slack widens the length interval instead. Regions inside
    one photo are never merged: the fault model already separated them.
 3. A defect's length is its longest extent in the plane of the cloth. A box cannot say whether
    the fault runs along a side or across the diagonal, so the length is an interval from the
@@ -33,8 +37,9 @@ from services.inspection.schemas import (
     RollRequest,
 )
 
-METHOD_VERSION = "roll-inspection-1"
-#: Regions from different photos closer than this are one defect (box edges, mm).
+METHOD_VERSION = "roll-inspection-2"
+#: Regions from different photos closer than this are one defect (box edges, mm), before
+#: each photo's position and scale uncertainty is added.
 JOIN_MM = 10.0
 #: Absolute measurement error of a box edge on the cloth, in mm (fault-map resolution).
 EDGE_MM = 1.0
@@ -63,36 +68,114 @@ def _touch(a, b, gap: float) -> bool:
     return a[0] - gap <= b[2] and b[0] - gap <= a[2] and a[1] - gap <= b[3] and b[1] - gap <= a[3]
 
 
+def _gap(a, b) -> float:
+    """Chebyshev distance between two boxes (0 when they overlap)."""
+    return max(0.0, b[0] - a[2], a[0] - b[2], b[1] - a[3], a[1] - b[3])
+
+
+def _clip(box, zone):
+    x0, y0 = max(box[0], zone[0]), max(box[1], zone[1])
+    x1, y1 = min(box[2], zone[2]), min(box[3], zone[3])
+    return (x0, y0, x1, y1) if x1 >= x0 and y1 >= y0 else None
+
+
+def _iou(a, b) -> float:
+    iw = max(0.0, min(a[2], b[2]) - max(a[0], b[0]))
+    ih = max(0.0, min(a[3], b[3]) - max(a[1], b[1]))
+    inter = iw * ih
+    union = (a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - inter
+    return inter / union if union > 0 else 0.0
+
+
+def _same_shape(a, b, tol: float) -> bool:
+    """Two views of one fault cover about the same span on both axes of the shared part.
+    A warp streak and a stop mark that cross there do not, so they stay two defects."""
+    for lo, hi in ((0, 2), (1, 3)):
+        da, db = a[hi] - a[lo], b[hi] - b[lo]
+        if abs(da - db) > tol + 0.5 * max(da, db):
+            return False
+    return True
+
+
+def _slack(frame, box, extent) -> float:
+    """How far a region may sit from where it truly is, in mm (about 2 sigma): the photo's
+    placement error plus its scale error, which grows with distance from the photo's origin."""
+    reach = max(abs(box[2] - extent[0]), abs(box[3] - extent[1]))
+    return 2.0 * frame.position_uncertainty_mm + 2.0 * frame.scale.rel_uncertainty * reach
+
+
 def _raw_regions(req: RollRequest):
-    """(box_mm, score, type, frame_id, frame_index, rel_uncertainty) for inspected photos."""
+    """(box_mm, score, type, frame_id, frame_index, scale, slack_mm, extent) per inspected
+    region."""
     out = []
     for i, frame in enumerate(req.frames):
         if not (frame.fault_checked and frame.capture_ok):
             continue
+        extent = frame_extent(frame)
         for r in frame.regions:
             x0, y0, x1, y1 = to_roll(frame, r.box)
             x0, x1 = max(0.0, x0), min(req.width_mm, x1)
             if x1 <= x0:
                 continue  # entirely off the cloth (photo wider than the roll)
-            out.append(((x0, y0, x1, y1), r.score, r.type, frame.frame_id, i, frame.scale))
+            box = (x0, y0, x1, y1)
+            slack = _slack(frame, box, extent)
+            out.append((box, r.score, r.type, frame.frame_id, i, frame.scale, slack, extent))
     return out
 
 
 def _merge(raw):
-    """Groups of raw regions that are one defect (different photos, touching)."""
-    uf = _UnionFind(len(raw))
-    order = sorted(range(len(raw)), key=lambda i: raw[i][0][1])
+    """Groups of raw regions that are one defect, and each group's registration slack (mm).
+
+    For each pair of photos, candidates are regions that both reach the part the photos share
+    (widened by the tolerance) and whose clipped parts touch within it. They are matched
+    one-to-one, nearest first; a match joins the two regions' groups.
+    """
+    n = len(raw)
+    uf = _UnionFind(n)
+    max_slack = max((r[6] for r in raw), default=0.0)
+    order = sorted(range(n), key=lambda i: raw[i][0][1])
+    pairs: dict[tuple[int, int], list[tuple[float, float, int, int, float]]] = {}
     for a_pos, a in enumerate(order):
         ay1 = raw[a][0][3]
         for b in order[a_pos + 1 :]:
-            if raw[b][0][1] > ay1 + JOIN_MM:
+            if raw[b][0][1] > ay1 + JOIN_MM + 2 * max_slack:
                 break
-            if raw[a][4] != raw[b][4] and _touch(raw[a][0], raw[b][0], JOIN_MM):
-                uf.union(a, b)
+            fa, fb = raw[a][4], raw[b][4]
+            if fa == fb:
+                continue
+            tol = JOIN_MM + raw[a][6] + raw[b][6]
+            if not _touch(raw[a][0], raw[b][0], tol):
+                continue
+            ea, eb = raw[a][7], raw[b][7]
+            zone = (
+                max(ea[0], eb[0]) - tol,
+                max(ea[1], eb[1]) - tol,
+                min(ea[2], eb[2]) + tol,
+                min(ea[3], eb[3]) + tol,
+            )
+            ca, cb = _clip(raw[a][0], zone), _clip(raw[b][0], zone)
+            if ca is None or cb is None:
+                continue
+            gap = _gap(ca, cb)
+            if gap > tol or not _same_shape(ca, cb, tol):
+                continue
+            key = (fa, fb) if fa < fb else (fb, fa)
+            pairs.setdefault(key, []).append((gap, -_iou(ca, cb), a, b, tol - JOIN_MM))
+    slack = [0.0] * n
+    for cands in pairs.values():
+        cands.sort()
+        used: set[int] = set()
+        for _, _, a, b, s in cands:
+            if a in used or b in used:
+                continue
+            used.update((a, b))
+            uf.union(a, b)
+            slack[a] = max(slack[a], s)
+            slack[b] = max(slack[b], s)
     groups: dict[int, list[int]] = {}
-    for i in range(len(raw)):
+    for i in range(n):
         groups.setdefault(uf.find(i), []).append(i)
-    return list(groups.values())
+    return [(g, max(slack[i] for i in g)) for g in groups.values()]
 
 
 def _coverage(req: RollRequest, roll_len: float):
@@ -142,7 +225,7 @@ def grade_roll(req: RollRequest, *, seed: int = 0) -> RollReport:
     groups = _merge(raw)
 
     defects: list[dict] = []
-    for g in groups:
+    for g, reg_slack in groups:
         boxes = np.array([raw[i][0] for i in g])
         x0, y0 = boxes[:, 0].min(), boxes[:, 1].min()
         x1, y1 = boxes[:, 2].max(), boxes[:, 3].max()
@@ -154,7 +237,13 @@ def grade_roll(req: RollRequest, *, seed: int = 0) -> RollReport:
         w, h = x1 - x0, y1 - y0
         longest = max(w, h)
         member_max = max(max(b[2] - b[0], b[3] - b[1]) for b in boxes)
-        lo = max(0.0, longest * (1 - 2 * rel) - 2 * EDGE_MM)
+        member_h = max(b[3] - b[1] for b in boxes)
+        # Misregistered copies of one fault widen the joined box by up to the slack: the low
+        # end allows for that, but never drops below what one photo saw on its own.
+        lo = max(
+            0.0,
+            max(longest - reg_slack, member_max) * (1 - 2 * rel) - 2 * EDGE_MM,
+        )
         hi = math.hypot(w, h) * (1 + 2 * rel) + 2 * EDGE_MM
         types = [raw[i][2] for i in g if raw[i][2]]
         defects.append(
@@ -162,10 +251,10 @@ def grade_roll(req: RollRequest, *, seed: int = 0) -> RollReport:
                 "box": (float(x0), float(y0), float(x1), float(y1)),
                 "length": (lo, hi),
                 "along": (
-                    max(0.0, h * (1 - 2 * rel) - 2 * EDGE_MM),
+                    max(0.0, max(h - reg_slack, member_h) * (1 - 2 * rel) - 2 * EDGE_MM),
                     h * (1 + 2 * rel) + 2 * EDGE_MM,
                 ),
-                "continuous": len(frames) > 1 and longest > 1.2 * member_max,
+                "continuous": len(frames) > 1 and longest - reg_slack > 1.2 * member_max,
                 "full_width": w >= FULL_WIDTH * req.width_mm,
                 "type": max(set(types), key=types.count) if types else None,
                 "score": float(max(raw[i][1] for i in g)),
@@ -194,7 +283,7 @@ def grade_roll(req: RollRequest, *, seed: int = 0) -> RollReport:
             p = fourpoint.defect_points(
                 length,
                 defect_type=d["type"],
-                full_width=d["full_width"],
+                full_width=bool(d["full_width"]),
                 units=units,
                 hole_rule=req.hole_rule,
             )
@@ -219,8 +308,8 @@ def grade_roll(req: RollRequest, *, seed: int = 0) -> RollReport:
                 box_mm=d["box"],
                 length_mm=(round(d["length"][0], 1), round(d["length"][1], 1)),
                 points=(min(pts), max(pts)),
-                continuous=d["continuous"],
-                full_width=d["full_width"],
+                continuous=bool(d["continuous"]),
+                full_width=bool(d["full_width"]),
                 type=d["type"],
                 score=d["score"],
                 frames=d["frames"],

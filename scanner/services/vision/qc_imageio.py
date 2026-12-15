@@ -20,6 +20,7 @@ import numpy as np
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 from services.api.qc_schemas import MAX_DECODED_PIXELS, MAX_ORIGINAL_BYTES
+from services.vision.imageio import to_8bit
 
 DECODER_VERSION = "qc-imageio-1"
 MAX_SIDE = 20_000
@@ -254,7 +255,7 @@ def decode_original(data: bytes) -> DecodedOriginal:
             orientation = int(im.getexif().get(0x0112, 1) or 1)
             if not 1 <= orientation <= 8:
                 orientation = 1
-            upright = ImageOps.exif_transpose(im).convert("RGB")
+            upright = to_8bit(ImageOps.exif_transpose(im)).convert("RGB")
             rgb = np.asarray(upright).copy()
         except (OSError, SyntaxError, ValueError, EOFError, MemoryError) as e:
             raise QCImageDecodeError("original cannot be decoded") from e

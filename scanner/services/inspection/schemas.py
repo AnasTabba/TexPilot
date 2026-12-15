@@ -54,6 +54,9 @@ class RollFrame(BaseModel):
     frame_id: str
     start_mm: float = Field(ge=0)  # along the roll, where the photo's top edge (or left) sits
     x_offset_mm: float = Field(default=0.0, ge=0)  # across the roll, the photo's left edge
+    # How far start_mm / x_offset_mm may be off, in mm, 1 sigma: about 0 for a rig with an
+    # encoder, tens of mm for photos placed by hand. Wider tolerance when matching duplicates.
+    position_uncertainty_mm: float = Field(default=0.0, ge=0, le=1000)
     scale: FrameScale
     along_axis: Literal["y", "x"] = "y"
     regions: list[FrameRegion] = []

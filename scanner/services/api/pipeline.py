@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import logging
+import math
+import os
 import re
+import threading
 import time
 import uuid
-from concurrent.futures import ThreadPoolExecutor
 
 from services.api.schemas import (
     CaptureQuality,
@@ -35,6 +37,89 @@ from services.vision.predictor import (
 )
 
 log = logging.getLogger(__name__)
+
+#: Seconds one scan may wait for its models. The app's client gives up after 120 s, so the
+#: server answers first with an honest "not sure" (flag TIMEOUT) instead of letting it hang.
+#: 0 or less waits forever. Override with TEXPILOT_SCAN_TIMEOUT_S.
+DEFAULT_SCAN_TIMEOUT_S = 90.0
+#: Timed-out model calls that may still be running before new scans are refused straight away.
+#: Python cannot kill a thread, so without this cap a stuck GPU would collect one per request.
+MAX_STRANDED = 2
+TIMEOUT = "TIMEOUT"
+_stranded = 0
+_stranded_lock = threading.Lock()
+
+
+def scan_timeout_s() -> float | None:
+    raw = os.environ.get("TEXPILOT_SCAN_TIMEOUT_S")
+    try:
+        value = DEFAULT_SCAN_TIMEOUT_S if raw is None or not raw.strip() else float(raw)
+    except ValueError:
+        log.warning(
+            "TEXPILOT_SCAN_TIMEOUT_S=%r is not a number; using %s s", raw, DEFAULT_SCAN_TIMEOUT_S
+        )
+        value = DEFAULT_SCAN_TIMEOUT_S
+    if not math.isfinite(value):
+        log.warning(
+            "TEXPILOT_SCAN_TIMEOUT_S=%r is not finite; using %s s", raw, DEFAULT_SCAN_TIMEOUT_S
+        )
+        value = DEFAULT_SCAN_TIMEOUT_S
+    return value if value > 0 else None
+
+
+def stranded_calls() -> int:
+    return _stranded
+
+
+class _Job:
+    """One call on a daemon thread that the request can stop waiting for.
+
+    A call still running when its request gives up is "stranded": it is counted until it
+    returns, and its late result is thrown away.
+    """
+
+    def __init__(self, fn):
+        self._fn = fn
+        self._done = threading.Event()
+        self._abandoned = False
+        self._value = None
+        self._error: BaseException | None = None
+        threading.Thread(target=self._run, name="scan-job", daemon=True).start()
+
+    def _run(self) -> None:
+        global _stranded
+        try:
+            self._value = self._fn()
+        except BaseException as e:  # noqa: BLE001 -- re-raised in the request thread
+            self._error = e
+        finally:
+            with _stranded_lock:
+                self._done.set()
+                if self._abandoned:
+                    _stranded -= 1
+
+    def wait(self, timeout: float | None) -> bool:
+        """True when the call finished in time; otherwise it is stranded and counted."""
+        global _stranded
+        if self._done.wait(timeout):
+            return True
+        with _stranded_lock:
+            if self._done.is_set():
+                return True
+            self._abandoned = True
+            _stranded += 1
+        return False
+
+    def result(self):
+        if self._error is not None:
+            raise self._error
+        return self._value
+
+
+def _remaining(deadline: float | None) -> float | None:
+    return None if deadline is None else max(0.0, deadline - time.monotonic())
+
+
 _REASONS = {
     "NO_LABEL_TEXT": ("NO_LABEL_TEXT", "No composition text found in the label photo."),
     "UNREADABLE": (
@@ -160,49 +245,72 @@ def run_scan(
         label_ms = round(1000 * (time.perf_counter() - t), 1)
         return out
 
+    timeout = scan_timeout_s()
+    deadline = None if timeout is None else time.monotonic() + timeout
+    if stranded_calls() >= MAX_STRANDED:
+        # The models are still stuck on earlier scans: answer now rather than queue behind them.
+        note = Note(TIMEOUT, "the models are still busy with earlier scans that ran out of time")
+        return _timed_out(
+            vision_note=note, flat_fabric=flat_fabric, start=start, model_version=model_version
+        )
+
     # The label reader is a separate OCR process, so it runs while the vision models do.
-    # The executor context waits for the reader on every exit, so no thread outlives the call.
-    with ThreadPoolExecutor(max_workers=1) as pool:
-        label_job = pool.submit(read_label)
+    label_job = _Job(read_label)
+    vision_job = _Job(
+        (lambda: predictor.predict(surface_image, flat_fabric=True))
+        if flat_fabric
+        else (lambda: predictor.predict(surface_image))
+    )
+    if not vision_job.wait(_remaining(deadline)):
+        log.error("vision predictor gave no answer within %s s", timeout)
+        note = Note(TIMEOUT, f"the vision models gave no answer within {timeout:g} s")
+        vision = VisionOutput(None, None, None, notes=(note,))
+    else:
         try:
-            vision = (
-                predictor.predict(surface_image, flat_fabric=True)
-                if flat_fabric
-                else predictor.predict(surface_image)
-            )
+            vision = vision_job.result()
         except UnsupportedImage:
             raise
         except Exception as e:  # noqa: BLE001 -- a crashed model abstains; a 500 is retried forever
             log.exception("vision predictor failed")
             note = Note("COMPONENT_FAILED", f"vision predictor failed: {type(e).__name__}")
             vision = VisionOutput(None, None, None, notes=(note,))
-        notes = [_info(n.code, n.message) for n in vision.notes]
-        timings = dict(vision.timings_ms)
-        no_fabric = next((flag for flag in notes if flag.code == NO_FABRIC_FOUND), None)
-        if no_fabric is not None:
-            label_job.cancel()
-            verdict = evaluate(vision, None)
-            timings["total"] = round(1000 * (time.perf_counter() - start), 1)
-            return ScanResult(
-                scan_id=str(uuid.uuid4()),
-                verdict=Outcome.INSUFFICIENT_EVIDENCE,
-                flat_fabric=flat_fabric,
-                flags=[no_fabric],
-                timings_ms=timings,
-                model_version=model_version,
-                kb_version=str(verdict.kb_version),
-            )
+    notes = [_info(n.code, n.message) for n in vision.notes]
+    timings = dict(vision.timings_ms)
+    no_fabric = next((flag for flag in notes if flag.code == NO_FABRIC_FOUND), None)
+    if no_fabric is not None:
+        # The label cannot change "no fabric", so its reader is left to finish on its own.
+        verdict = evaluate(vision, None)
+        timings["total"] = round(1000 * (time.perf_counter() - start), 1)
+        return ScanResult(
+            scan_id=str(uuid.uuid4()),
+            verdict=Outcome.INSUFFICIENT_EVIDENCE,
+            flat_fabric=flat_fabric,
+            flags=[no_fabric],
+            timings_ms=timings,
+            model_version=model_version,
+            kb_version=str(verdict.kb_version),
+        )
+    if label_job.wait(_remaining(deadline)):
         composition, stated = label_job.result()
+    else:
+        log.error("label reader gave no answer within %s s", timeout)
+        composition, stated = None, StatedComposition()
+        label_notes.append(_info(TIMEOUT, f"The label reader gave no answer within {timeout:g} s."))
     notes += label_notes
     if label_image is not None and not label_text:
         timings["label_reader"] = label_ms
     timings["total"] = round(1000 * (time.perf_counter() - start), 1)
 
     verdict = evaluate(vision, composition)
+    if any(f.code == TIMEOUT for f in notes):
+        # A scan that ran out of time is never a pass or a fail: what was checked is incomplete.
+        outcome = Outcome.INSUFFICIENT_EVIDENCE
+    else:
+        outcome = Outcome(verdict.outcome)
     g = vision.garment
     return ScanResult(
         scan_id=str(uuid.uuid4()),
-        verdict=Outcome(verdict.outcome),
+        verdict=outcome,
         flat_fabric=flat_fabric,
         structure=_head(vision.structure),
         structure_answer=structure_answer(vision),
@@ -223,6 +331,22 @@ def run_scan(
         + notes
         + _fault_flags(vision.fault),
         fault=_fault(vision.fault),
+        model_version=model_version,
+        kb_version=str(verdict.kb_version),
+    )
+
+
+def _timed_out(
+    *, vision_note: Note, flat_fabric: bool, start: float, model_version: str
+) -> ScanResult:
+    vision = VisionOutput(None, None, None, notes=(vision_note,))
+    verdict = evaluate(vision, None)
+    return ScanResult(
+        scan_id=str(uuid.uuid4()),
+        verdict=Outcome.INSUFFICIENT_EVIDENCE,
+        flat_fabric=flat_fabric,
+        flags=[_info(vision_note.code, vision_note.message)],
+        timings_ms={"total": round(1000 * (time.perf_counter() - start), 1)},
         model_version=model_version,
         kb_version=str(verdict.kb_version),
     )

@@ -43,8 +43,14 @@ options: the acceptance limit (default 40, the buyer's choice) and the trade rul
 (≤1 in: 2 points, larger: 4).
 
 **Roll map and grade** (`roll.py`). Each photo's regions go onto the roll in mm. Regions from
-*different* photos that touch (within 10 mm) are one defect; regions inside one photo are never
-merged, because the fault model already separated them. A box cannot say whether a fault runs along
+*different* photos are one defect when they are the same fault seen twice in the strip the two photos
+share, or a running fault that carries on into the next photo; regions inside one photo are never
+merged, because the fault model already separated them. Views are matched one-to-one for each pair
+of photos, nearest first, and only when they cover about the same span on both axes, so two spots
+15 mm apart are not chained into one through a third photo, and a loom stop crossing a warp streak
+stays two defects. The join gap is 10 mm plus each photo's placement and scale uncertainty
+(`position_uncertainty_mm`, `rel_uncertainty`), so a photo placed by hand 30 mm off does not count
+its faults twice; the same slack lowers the low end of the joined defect's length instead. A box cannot say whether a fault runs along
 its side or its diagonal, so length is an interval [longest side, diagonal], widened by the scale's
 uncertainty and 1 mm per edge. Points follow for both ends, so the grade is an interval, and a limit
 inside it gives **BORDERLINE** with the defects that decide it listed for a tape measure. Photos whose
@@ -69,7 +75,8 @@ reported; four faults in phase are the minimum.
 
 1. **Arithmetic against the standard**: band edges, the 4-per-yard cap, running and full-width
    rules, the per-100 formulas against worked numbers (40 points, 60 in, 100 yd → 24.0).
-2. **Geometry**: overlap duplicates counted once, running faults joined into one 4-point-per-yard
+2. **Geometry**: overlap duplicates counted once, retaken photos counted once, misplaced photos
+   matched within their stated uncertainty, crossing faults kept apart, close faults not chained, running faults joined into one 4-point-per-yard
    defect, rotated photos (`along_axis: "x"`), unusable photos becoming gaps, coverage and the
    denominator.
 3. **Pixels to points**: a 127 mm streak drawn on synthetic twill, found by the fault detector
@@ -99,9 +106,30 @@ lines and stops are still found (96–100 %), edge crowding and bursts drop to 4
 
 **What limits the grade is the fault model, not the grading**: the points error grows with false
 regions per photo (mean error −1.6, −0.4, +3.1, +10.2, +23.1 points per 30 m roll at 0, 0.005,
-0.02, 0.05, 0.1 false regions per photo; verdicts right 82 %, 84 %, 86 %, 66 %, 66 %). A 30 m roll
+0.02, 0.05, 0.1 false regions per photo; verdicts right 82 %, 84 %, 86 %, 66 %, 66 %; figures from
+`roll-inspection-1`, within 0.2 points of `roll-inspection-2`). A 30 m roll
 here is 252 photos, so a fault model needs well under one false region per hundred photos for a
 trustworthy roll grade. That is a measurable target for the retrained model.
+
+**Photo placement.** Real photos are not placed exactly: a hand-held phone is off by centimetres,
+the scale drifts with the camera's height, operators keep a retake. With exact fault boxes, the
+same 50 simulated rolls (12 random faults, a warp streak, two loom stops crossing it) graded by the
+first version (`roll-inspection-1`, touch within 10 mm and join everything that touches) and the
+current one (`roll-inspection-2`, the matching above):
+
+| Photo placement | True points inside the interval, v1 → v2 | Something counted twice, v1 → v2 |
+|---|---|---|
+| As planned, 10 % overlap | 100 % → 100 % | 0 % → 0 % |
+| 50 % overlap | 78 % → 100 % | 2 % → 0 % |
+| Scale off by 3 % per photo, 30 % overlap | 72 % → 92 % | 18 % → 6 % |
+| Placed 15 mm off (1 sigma), 30 % overlap | 48 % → 96 % | 38 % → 2 % |
+| Placed 30 mm off (1 sigma), 30 % overlap | 24 % → 86 % | 74 % → 8 % |
+| 20 % of photos sent twice | 90 % → 98 % | 2 % → 0 % |
+
+Most of the v1 misses at 50 % overlap came from separate faults joined through a third view, or a
+loom stop joined with the warp streak it crossed (one full-width defect instead of a stop plus a
+running streak). A missing photo is a gap like an unusable one: the cloth it would have shown is
+left out of the denominator and counts against coverage.
 
 ## Limits (say these out loud)
 
@@ -124,6 +152,7 @@ trustworthy roll grade. That is a measurable target for the retrained model.
   "machines": [{"name": "calender roll 2", "circumference_mm": 471}],
   "frames": [
     {"frame_id": "F0", "start_mm": 0, "x_offset_mm": 0, "along_axis": "y",
+     "position_uncertainty_mm": 0,
      "scale": {"frame_mm": [500, 400], "rel_uncertainty": 0.01, "source": "rig"},
      "regions": [{"box": [0.1, 0.2, 0.15, 0.24], "score": 0.9, "type": null}],
      "fault_checked": true, "reference": "trained", "capture_ok": true}
@@ -132,7 +161,9 @@ trustworthy roll grade. That is a measurable target for the retrained model.
 ```
 
 `regions`, `reference` and `fault_checked` are copied from each `POST /api/v1/scan` result's
-`fault` (`fault_checked` is false when `fault` is null or `skipped_reason` is set). The report:
+`fault` (`fault_checked` is false when `fault` is null or `skipped_reason` is set).
+`position_uncertainty_mm` (default 0) is how far `start_mm`/`x_offset_mm` may be off, 1 sigma: 0 for
+a rig with an encoder, 10–30 for photos placed by hand. The report:
 `grade` {verdict, points [low, high], points_per_100 [low, high], unit_area, coverage,
 inspected_length_mm}, `defects` [{defect_id, box_mm, length_mm [low, high], points [low, high],
 continuous, full_width, frames, yards}], `linear_units` [{index, points, inspected}], `findings`
@@ -143,3 +174,14 @@ p_value}], `gaps` [{start_mm, end_mm}], `borderline_defects`, `frames_not_inspec
 `POST /api/v1/roll/calibrate` (multipart `image`, optional `marker_mm`, default 30) →
 {mm_per_px, rel_uncertainty, image_px, frame_mm, marker_mm, tilt_ratio}. Use `frame_mm` and
 `rel_uncertainty` as every photo's `scale` while the camera and zoom stay fixed.
+
+## Hardening done alongside
+
+- `tests/test_edge_cases.py`: 155 edge cases (odd image modes, huge and tiny photos, NaN maps,
+  broken models). A crashed model gives a "not sure" scan with `COMPONENT_FAILED`, never a 500.
+- 16-bit greyscale photos decode correctly in both decoders (v1 and QC v2); they used to come out
+  near white.
+- A scan waits at most `TEXPILOT_SCAN_TIMEOUT_S` seconds (default 90, under the app's 120 s) for
+  its models. Past that it answers `INSUFFICIENT_EVIDENCE` with a `TIMEOUT` flag. A stuck call
+  cannot be killed in Python, so while two are still stuck new scans answer at once instead of
+  queueing behind them.

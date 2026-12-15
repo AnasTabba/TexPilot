@@ -149,6 +149,50 @@ def false_alarm_sweep(seeds: int) -> dict:
     return out
 
 
+PLACEMENT = {
+    "photos as planned (10 % overlap)": {},
+    "50 % overlap": {"overlap": 0.5},
+    "scale off by 3 % per photo, 30 % overlap": {
+        "overlap": 0.3,
+        "scale_error": True,
+        "rel_uncertainty": 0.03,
+    },
+    "photos placed 15 mm off (1 sigma), 30 % overlap": {"overlap": 0.3, "position_mm": 15.0},
+    "photos placed 30 mm off (1 sigma), 30 % overlap": {"overlap": 0.3, "position_mm": 30.0},
+    "20 % of photos sent twice": {"duplicate": 0.2},
+}
+
+
+def placement_sweep(seeds: int) -> dict:
+    """Exact fault boxes, imperfect photo placement: does each fault count once?
+
+    12 random faults, a warp streak and two loom stops (which cross the streak) per roll.
+    "over" means the low end of the points interval is above the truth: something counted
+    twice. "under": the high end is below it: separate faults were joined.
+    """
+    out = {}
+    for name, knobs in PLACEMENT.items():
+        rig = Rig(miss=0.0, false_per_frame=0.0, jitter_mm=1.0, **knobs)
+        inside = over = under = 0
+        extra = []
+        for seed in range(seeds):
+            sim = make_roll(7000 + seed, random_faults=12, warp_line=True, stops=2, rig=rig)
+            rep = grade_roll(sim.request, seed=seed)
+            tp = true_points(sim)
+            lo, hi = rep.grade.points
+            inside += lo <= tp <= hi
+            over += lo > tp
+            under += hi < tp
+            extra.append(len(rep.defects) - len(sim.truth))
+        out[name] = {
+            "truth_in_points_interval": round(inside / seeds, 3),
+            "counted_twice_over": round(over / seeds, 3),
+            "joined_under": round(under / seeds, 3),
+            "defects_found_minus_true_mean": round(float(np.mean(extra)), 2),
+        }
+    return out
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--seeds", type=int, default=50)
@@ -156,10 +200,11 @@ def main() -> None:
     args = ap.parse_args()
     res = run(args.seeds)
     res["false_alarm_sweep (false regions per photo -> verdict)"] = false_alarm_sweep(args.seeds)
+    res["placement_sweep (exact boxes, imperfect photo placement)"] = placement_sweep(args.seeds)
     args.out.write_text(json.dumps(res, indent=2) + "\n")
     for rig, rows in res.items():
         print(f"\n{rig}")
-        if rig.startswith("false_alarm"):
+        if rig.startswith(("false_alarm", "placement")):
             print(json.dumps(rows, indent=1))
             continue
         print(
