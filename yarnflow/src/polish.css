@@ -140,9 +140,161 @@ html[dir="rtl"] .wh .home-updates { padding: 14px 14px 14px 18px; }
   .live-topbar { -webkit-backdrop-filter: saturate(1.2) blur(14px); backdrop-filter: saturate(1.2) blur(14px); }
 }
 
+/* ===================== Surfaces the first pass did not reach ===================== */
+
+/* ----- Page banners (offline, connection error, saved): a white card with a tinted icon square, no tinted slab,
+   no underlined link. Inline form errors keep their own look. ----- */
+.live-content > :is(.live-error, .live-warning, .live-success) {
+  display: flex; flex-wrap: nowrap; align-items: center; gap: 12px; min-height: 64px; margin: 0 0 16px; padding: 10px 12px 10px 10px;
+  border: 0; border-radius: 20px; background: var(--panel); box-shadow: var(--shadow-card); color: var(--ink); font-size: 14.5px; line-height: 1.4;
+}
+html[dir="rtl"] .live-content > :is(.live-error, .live-warning, .live-success) { padding: 10px 10px 10px 12px; }
+.live-content > :is(.live-error, .live-warning, .live-success) > svg:first-child { box-sizing: content-box; flex: none; width: 20px; height: 20px; padding: 10px; border-radius: 14px; }
+.live-content > .live-error > svg:first-child { background: var(--bad-bg); color: var(--bad); }
+.live-content > .live-warning > svg:first-child { background: #FBE6D8; color: var(--peach-ink); }
+.live-content > .live-success > svg:first-child { background: var(--ok-bg); color: var(--ok); }
+.live-content > :is(.live-error, .live-warning, .live-success) .live-text-button {
+  flex: none; min-height: 44px; margin-inline-start: auto; padding: 0 16px; border-radius: var(--r-pill); background: var(--sunken); color: var(--ink);
+  font-weight: 600; font-size: 14px; text-decoration: none;
+}
+.live-content > .live-success .live-icon-button { flex: none; width: 44px; height: 44px; margin-inline-start: auto; border-radius: 50%; background: var(--ground); color: var(--ink); }
+.live-content > :is(.live-error, .live-warning) + :is(.live-error, .live-warning) { margin-top: -6px; }
+
+/* ----- Toast for a new notice: a floating white card, icon in a peach square, Open as an ink pill ----- */
+.notice-toast { border-radius: var(--r-card); box-shadow: var(--shadow-float), 0 0 0 1px rgba(30, 29, 28, .04); padding: 12px 10px 12px 12px; }
+.notice-toast > svg { box-sizing: content-box; width: 20px; height: 20px; padding: 11px; border-radius: var(--r-icon); background: #FBE6D8; color: var(--peach-ink); }
+.notice-toast-copy strong { font-size: 15px; font-weight: 600; }
+.notice-toast-detail, .notice-toast-copy time { color: var(--ink-3); font-size: 13px; }
+.notice-toast-open { min-height: 44px; padding: 0 18px; }
+.notice-toast-dismiss { width: 44px; height: 44px; background: var(--ground); }
+
+/* ----- Command palette (Ctrl K): a floating white card; results as soft rows with an icon square ----- */
+.yf-palette { border: 0; border-radius: 28px; background: var(--panel); box-shadow: var(--shadow-float), 0 0 0 1px rgba(30, 29, 28, .05); }
+.yf-palette::backdrop { background: color-mix(in srgb, var(--ink) 30%, transparent); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+.yf-palette-field { min-height: 64px; margin: 8px 8px 0; padding: 0 16px; border: 0; border-radius: 20px; background: var(--ground); color: var(--ink-3); }
+.yf-palette-field:focus-within { color: var(--ink); box-shadow: 0 0 0 3px var(--peach-soft); }
+.yf-palette input { font-size: 17px; }
+.yf-palette-list { padding: 8px; }
+.yf-palette-list [role="option"] { min-height: 56px; border-radius: 16px; }
+.yf-palette-list [role="option"] > svg { box-sizing: content-box; flex: none; width: 18px; height: 18px; padding: 9px; border-radius: 12px; background: var(--ground); color: var(--ink); }
+.yf-palette-list [role="option"][aria-selected="true"] { background: var(--ground); box-shadow: none; }
+.yf-palette-list [role="option"][aria-selected="true"] > svg { background: var(--panel); box-shadow: var(--shadow-card); }
+.yf-palette-detail { color: var(--ink-3); font-size: 13px; }
+.yf-palette-hint { border-top: 0; color: var(--ink-3); }
+.yf-search kbd, .yf-palette kbd { border: 0; border-radius: 8px; background: var(--sunken); color: var(--ink-2); font-size: 12.5px; }
+
+/* ----- Batch label scan sheet: a dark camera viewfinder with white corner marks, the code as a soft field ----- */
+.ui-sheet .barcode-panel { padding: 0; border: 0; background: none; box-shadow: none; }
+.barcode-panel .live-panel-heading h2 { font-size: 19px; font-weight: 600; }
+.barcode-panel .live-panel-heading p, .barcode-panel .barcode-code-hint { color: var(--ink-3); font-size: 13.5px; line-height: 1.45; }
+.barcode-panel .barcode-code-form > label { color: var(--ink-2); font-size: 13.5px; font-weight: 600; }
+.barcode-panel .barcode-code-form input { min-height: 52px; padding: 0 16px; border: 0; border-radius: var(--r-icon); background: var(--ground); font-size: 16px; }
+.barcode-panel .barcode-code-form input:focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; background: var(--panel); }
+.barcode-panel .barcode-code-form .button { border-radius: var(--r-pill); }
+.barcode-panel .barcode-view { position: relative; border: 0; border-radius: var(--r-card); background: var(--rail); color: rgba(255, 255, 255, .86); }
+.barcode-panel .barcode-view::before {
+  content: ""; position: absolute; inset: 22px; pointer-events: none; border-radius: 6px;
+  background:
+    linear-gradient(#fff, #fff) top left / 28px 3px, linear-gradient(#fff, #fff) top left / 3px 28px,
+    linear-gradient(#fff, #fff) top right / 28px 3px, linear-gradient(#fff, #fff) top right / 3px 28px,
+    linear-gradient(#fff, #fff) bottom left / 28px 3px, linear-gradient(#fff, #fff) bottom left / 3px 28px,
+    linear-gradient(#fff, #fff) bottom right / 28px 3px, linear-gradient(#fff, #fff) bottom right / 3px 28px;
+  background-repeat: no-repeat; opacity: .9;
+}
+.barcode-panel .barcode-view.is-active::before { opacity: .7; }
+.barcode-panel .barcode-view svg { color: #fff; }
+.barcode-panel .live-actions .button { border-radius: var(--r-pill); }
+.barcode-panel .live-actions > .button:first-child { background: var(--peach); color: var(--ink); }
+@media (max-width: 640px) { .barcode-panel .live-actions > .button:first-child { background: var(--peach); color: var(--ink); } }
+.barcode-panel .live-actions > .live-upload { background: var(--sunken); color: var(--ink); }
+
+/* ----- Inspect an arrival: a soft dialog; fields are filled rounded boxes with small labels, pills at the end ----- */
+.inspect-arrival { border-radius: 28px; box-shadow: var(--shadow-float); }
+.inspect-arrival::backdrop { background: color-mix(in srgb, var(--ink) 38%, transparent); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+.inspect-arrival-form { gap: 22px; padding: 24px 24px 20px; }
+.inspect-arrival-form header h2 { margin: 0 0 4px; font-size: 22px; font-weight: 600; letter-spacing: -.01em; }
+.inspect-arrival-form header p { color: var(--ink-3); font-size: 14px; }
+.inspect-arrival-form header p + p { display: inline-flex; margin-top: 10px; padding: 6px 12px; border-radius: var(--r-pill); background: #FBE6D8; color: var(--peach-ink); font-weight: 600; font-size: 13.5px; }
+.inspect-arrival .live-field > label { color: var(--ink-2); font-size: 13.5px; font-weight: 600; }
+.inspect-arrival :is(input:not([type="checkbox"], [type="radio"], [type="file"]), select, textarea) { min-height: 52px; border: 0; border-radius: var(--r-icon); background: var(--ground); font-size: 16px; }
+.inspect-arrival textarea { padding-block: 14px; }
+.inspect-arrival :is(input, select, textarea):focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; background: var(--panel); }
+.inspect-arrival .inspect-arrival-quantities input.inspect-qty, .inspect-arrival .inspect-arrival-quantities .live-field input { font-size: 22px; font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.inspect-arrival input[type="file"] { padding: 8px; border: 0; border-radius: var(--r-icon); background: var(--ground); color: var(--ink-3); font-size: 14px; }
+.inspect-arrival input[type="file"]::file-selector-button { min-height: 40px; margin-inline-end: 12px; padding: 0 16px; border: 0; border-radius: var(--r-pill); background: var(--panel); box-shadow: var(--shadow-card); color: var(--ink); font: 600 14px var(--font); cursor: pointer; }
+.inspect-arrival-preview { border-radius: var(--r-icon); }
+.inspect-arrival .live-actions { gap: 10px; }
+.inspect-arrival .live-actions .button { border-radius: var(--r-pill); }
+.inspect-arrival .live-actions .button:not(.primary) { background: var(--sunken); }
+@media (max-width: 640px) {
+  .inspect-arrival { border-radius: 0; }
+  .inspect-arrival-form { padding: calc(20px + var(--safe-top)) 20px calc(16px + var(--safe-bottom)); }
+}
+
+/* ----- Purchase order facts (procurement sheet): quiet tiles, shipments as soft cards ----- */
+.pb-sheet .erp-facts { gap: 8px; }
+.pb-sheet .erp-facts > div { padding: 12px 14px; border-radius: var(--r-icon); background: var(--ground); }
+.pb-sheet .erp-facts dt { color: var(--ink-3); font-size: 12.5px; font-weight: 500; }
+.pb-sheet .erp-facts dd { font-size: 15.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.po-specs { color: var(--ink-2); line-height: 1.5; }
+.po-mono { color: var(--ink-2); font-size: 13.5px; }
+.po-block h4 { color: var(--ink); font-size: 15px; }
+.po-ship { margin-top: 8px; padding: 12px 14px; border: 0; border-radius: var(--r-icon); background: var(--ground); }
+.po-ship:first-of-type { padding-top: 12px; }
+.po-ship strong { font-size: 14px; }
+.po-empty { border: 0; border-radius: var(--r-card); box-shadow: var(--shadow-card); }
+
+/* ----- Supplier directory: the filters on one line, each supplier a white card with a round status dot ----- */
+.live-content[data-page="procurement"] .pb-directory { padding: 0; background: none; box-shadow: none; }
+.live-content[data-page="procurement"] .pb-directory > .yf-head { align-items: center; margin-bottom: 14px; }
+.live-content[data-page="procurement"] .pb-directory > .yf-head h2 { font: 600 22px/1.2 var(--font); letter-spacing: -.01em; }
+.live-content[data-page="procurement"] .pb-directory > .yf-head p { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.live-content[data-page="procurement"] .pb-directory .erp-filters { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-bottom: 16px; }
+.live-content[data-page="procurement"] .pb-directory .erp-filters label { gap: 6px; color: var(--ink-3); font-size: 12.5px; font-weight: 600; }
+.live-content[data-page="procurement"] .pb-directory .erp-filters :is(input, select) { min-height: 52px; border: 0; border-radius: 18px; background: var(--panel); box-shadow: var(--shadow-card); font-size: 15.5px; }
+@media (min-width: 760px) { .live-content[data-page="procurement"] .pb-directory .erp-filters { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); } }
+.live-content[data-page="procurement"] .pb-directory .erp-records { display: grid; gap: 12px; }
+@media (min-width: 1100px) { .live-content[data-page="procurement"] .pb-directory .erp-records { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }
+.live-content[data-page="procurement"] .pb-directory .erp-record { display: flex; flex-wrap: wrap; align-content: start; gap: 10px 8px; padding: 16px; border-radius: var(--r-card); box-shadow: var(--shadow-card), var(--card-highlight); }
+.pb-directory .erp-record > :not(.button) { flex: 1 1 100%; min-width: 0; }
+.pb-directory .erp-record-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.pb-directory .pb-record-title { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.pb-directory .pb-chip-icon { display: grid; flex: none; place-items: center; width: 46px; height: 46px; border-radius: var(--r-icon); background: #FBE6D8; color: var(--peach-ink); }
+.pb-directory .pb-chip-icon svg { width: 22px; height: 22px; }
+.live-content[data-page="procurement"] .pb-directory .erp-record h3 { margin: 0; font: 600 16.5px/1.3 var(--font); }
+.live-content[data-page="procurement"] .pb-directory .erp-record :is(p, .live-muted) { margin: 0; color: var(--ink-3); font-size: 13.5px; }
+.pb-directory .erp-status { flex: none; gap: 6px; min-height: 0; padding: 0; background: none; color: var(--ink-2); font-size: 13px; font-weight: 600; }
+.pb-directory .erp-status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--ink-3); }
+.pb-directory .erp-status.is-pending { background: none; color: var(--peach-ink); }
+.pb-directory .erp-status.is-pending::before { background: var(--peach); }
+.pb-directory .erp-status.is-approved { background: none; color: var(--ink-2); }
+.pb-directory .erp-status.is-approved::before { background: #4C9A5A; }
+.pb-directory .erp-status:is(.is-rejected, .is-suspended) { background: none; color: var(--bad); }
+.pb-directory .erp-status:is(.is-rejected, .is-suspended)::before { background: var(--bad); }
+.live-content[data-page="procurement"] .pb-directory .erp-record .live-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 2px 0 0; }
+.live-content[data-page="procurement"] .pb-directory .erp-record .live-actions .button,
+.live-content[data-page="procurement"] .pb-directory .erp-record > .button {
+  flex: 0 1 auto; width: auto; min-height: 44px; margin: 0; padding: 0 14px; border: 0; border-radius: var(--r-pill); background: var(--ground); box-shadow: none; color: var(--ink); font: 500 14px var(--font);
+}
+.live-content[data-page="procurement"] .pb-directory .erp-record > .button { display: inline-flex; flex: 0 0 auto; width: auto; }
+.pb-directory .erp-record .live-actions .button svg, .pb-directory .erp-record > .button svg { width: 16px; height: 16px; }
+.pb-directory .erp-record .live-actions .button { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ----- Help: each question a calm row in one white card, the chevron in a small round well ----- */
+.live-content[data-page="help"] .yf-help { padding: 8px 20px; border-radius: 28px; }
+.live-content[data-page="help"] .yf-help > h2 { padding-top: 14px; font: 600 15px/1.3 var(--font); color: var(--ink-3); }
+.yf-help summary { min-height: 64px; font-size: 16.5px; font-weight: 600; }
+.yf-help summary::after { box-sizing: border-box; width: 32px; height: 32px; border: 0; border-radius: 50%; transform: none;
+  background: var(--ground) no-repeat center / 14px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231E1D1C' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  transition: transform 200ms var(--ease-out), background-color 150ms ease; }
+.yf-help details[open] summary::after { transform: rotate(180deg); background-color: #FBE6D8; }
+.yf-help details p { padding-inline-end: 44px; color: var(--ink-2); font-size: 15px; line-height: 1.6; }
+html[dir="rtl"] .yf-help details p { padding-inline-end: 0; }
+.yf-help details:first-of-type { border-top: 0; }
+
 /* ===================== Reduced motion ===================== */
 @media (prefers-reduced-motion: reduce) {
-  .hb-card, .wh-act, .ui-job-tile, .home-updates, .ui-row-wrap, .ws-card, .bp-pill, .hg-scan, .ws-add, .yf-filter-chip, .button, .ui-action, .live-text-button, .po-chip, .live-bottom-nav button svg { transition: none; }
+  .hb-card, .wh-act, .ui-job-tile, .home-updates, .ui-row-wrap, .ws-card, .bp-pill, .hg-scan, .ws-add, .yf-filter-chip, .button, .ui-action, .live-text-button, .po-chip, .live-bottom-nav button svg, .yf-help summary::after { transition: none; }
   .hb-card:active, .wh-act:active, .ui-job-tile:active, .home-updates:active, .ui-row-wrap:has(button.ui-row:active),
   .bp-pill:active, .hg-scan:active, .ws-add:active, .ui-action:active, .live-text-button:active, .yf-filter-chip:active, .po-chip:active, .button:active,
   .live-bottom-nav button:active svg, .yf-dock-scan:active { transform: none !important; }
