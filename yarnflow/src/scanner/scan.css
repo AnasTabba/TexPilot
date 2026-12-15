@@ -356,3 +356,4 @@ button.sc-card[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--peach), var(--
   .sc-sweep b { top: 50%; }
   .sc-pill, .sc-switch, .sc-switch::before, .sc-row-chevron, .sc-dots i { transition: none; }
 }
+.sc-options > .sc-note { margin-top: 0; }
