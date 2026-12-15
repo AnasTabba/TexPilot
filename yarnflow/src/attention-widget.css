@@ -1,34 +1,43 @@
 /* Needs attention: an open section with clear, reachable row actions. */
-.att-card { display: grid; gap: 20px; align-content: start; min-width: 0; color: var(--ink); animation: att-in 200ms var(--ease-out) backwards; }
+.att-card { display: grid; gap: 14px; align-content: start; min-width: 0; color: var(--ink); animation: att-in 200ms var(--ease-out) backwards; }
 .att-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .att-head h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 19px; font-weight: 700; line-height: 1.4; }
-.att-head h2 svg { color: var(--warn); }
+.att-head h2 svg { color: var(--peach-ink); }
 /* The count repeats the queue state with a word in the heading and action details below. */
-.att-count { min-width: 32px; padding: 2px 10px; border-radius: var(--r-pill); background: var(--warn-bg); color: var(--warn); font-size: 14px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
-.att-reason { display: grid; gap: 8px; }
+.att-count { min-width: 26px; padding: 1px 8px; border-radius: var(--r-pill); background: var(--peach); color: var(--ink); font-size: 14px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
+.att-reason { display: grid; gap: 8px; padding: 16px; border-radius: 24px; background: var(--panel); box-shadow: var(--shadow-card); }
 .att-reason label, .att-reject label { font-size: 14px; font-weight: 600; line-height: 1.4; }
 .att-reason small, .att-muted { color: var(--ink-2); font-size: 14px; line-height: 1.5; }
-.att-input { width: 100%; min-height: 48px; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: var(--r-control); background: var(--panel); color: var(--ink); font: inherit; }
+.att-input { width: 100%; min-height: 48px; padding: 10px 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); color: var(--ink); font: inherit; }
 .att-empty { display: grid; justify-items: start; gap: 8px; padding: 8px 0; color: var(--ink-2); }
 .att-empty svg { color: var(--ok); }
 .att-empty p { margin: 0; color: var(--ink); font-size: 16px; line-height: 1.5; font-weight: 600; }
 /* Loading: calm rows in the shape the list will take. */
 .att-skel-list { display: grid; gap: 12px; }
 .att-skel { display: block; min-height: 64px; border-radius: var(--r-control); background: var(--sunken); }
-/* Sections group the queue by kind; hairlines separate their rows. */
-.att-section { display: grid; gap: 8px; }
-.att-section h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 16px; line-height: 1.4; font-weight: 600; }
-.att-tally { min-width: 28px; padding: 2px 8px; border-radius: var(--r-pill); background: var(--warn-bg); color: var(--warn); font-size: 14px; font-weight: 700; text-align: center; }
-.att-section ul { display: grid; margin: 0; padding: 0; list-style: none; }
-.att-row { display: grid; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--line); animation: att-in 200ms var(--ease-out) backwards; animation-delay: var(--d, 0ms); }
-.att-row:last-child { border-bottom: 0; }
-.att-row-main { display: grid; gap: 4px; min-width: 0; }
-.att-row-main strong { font-weight: 600; overflow-wrap: anywhere; line-height: 1.4; }
-.att-row-main span { color: var(--ink-2); font-size: 14px; line-height: 1.5; }
+/* Sections group the queue by kind; each item is a white card in the batch-card language:
+   an icon tile, the reference with a quiet line, the weight in big type with a short status, then the actions. */
+.att-section { display: grid; gap: 10px; }
+.att-section h3 { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--ink-2); font-size: 14px; line-height: 1.4; font-weight: 600; }
+.att-tally { min-width: 24px; padding: 1px 8px; border-radius: var(--r-pill); background: var(--peach-soft); color: var(--ink); font-size: 12.5px; font-weight: 600; text-align: center; }
+.att-section ul { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.att-row { display: grid; gap: 14px; padding: 14px; border-radius: 24px; background: var(--panel); box-shadow: var(--shadow-card); animation: att-in 200ms var(--ease-out) backwards; animation-delay: var(--d, 0ms); }
+.att-row-top { display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+.att-tile { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 16px; background: #FBE6D8; color: var(--peach-ink); }
+.att-tile.is-go { background: var(--ground); color: var(--ink); }
+.att-row-main { display: grid; gap: 3px; min-width: 0; }
+.att-row-main strong { font-size: 15.5px; font-weight: 600; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.att-row-main span { color: var(--ink-2); font-size: 13px; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.att-row-val { display: grid; justify-items: end; gap: 5px; }
+.att-row-val b { font-size: 22px; font-weight: 600; letter-spacing: -.025em; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.att-row-val b small { margin-inline-start: 2px; font-size: 13px; font-weight: 500; letter-spacing: 0; color: var(--ink-2); }
+.att-row-val em { font-style: normal; color: var(--peach-ink); font-size: 12.5px; font-weight: 500; white-space: nowrap; }
+.att-row-val em[data-tone="go"] { color: var(--ink-3); }
 .att-row-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.att-row-actions .button { min-height: 48px; transition: transform 160ms var(--ease-out); }
+.att-row-actions .button { min-height: 46px; padding-inline: 18px; border: 0; border-radius: var(--r-pill); background: var(--sunken); color: var(--ink); font-weight: 500; transition: transform 160ms var(--ease-out); }
+.att-row-actions .button.primary { flex: 1 1 auto; background: var(--ink); color: var(--on-ink); }
 .att-row-actions .button:active { transform: scale(0.97); }
-.att-reject { display: grid; gap: 8px; }
+.att-reject { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
 .att-open { text-decoration: none; }
 @keyframes att-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .att-card, .att-row { animation: none; } .att-row-actions .button { transition: none; } .att-row-actions .button:active { transform: none; } }
@@ -38,4 +47,4 @@
 .yf-lot-line > .live-lot-row { flex: 1 1 auto; min-width: 0; }
 .yf-to-production { flex: none; min-height: 48px; }
 /* A row a notification linked to takes focus; the ring shows where it is. */
-.att-row:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: var(--r-control); }
+.att-row:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }

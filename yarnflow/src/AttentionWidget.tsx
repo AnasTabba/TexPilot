@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type CSSProperties } from 'react';
-import { AlertCircle, ArrowRight, BellRing, Check, CheckCircle2, Factory, LoaderCircle, RotateCcw } from 'lucide-react';
+import { AlertCircle, ArrowRight, BellRing, Check, CheckCircle2, ClipboardCheck, Factory, LoaderCircle, RotateCcw } from 'lucide-react';
 import { errorMessage } from './shared/forms';
 import { useLanguage } from './shared/i18n';
 import { portal } from './PortalCommon';
@@ -134,9 +134,13 @@ export function AttentionWidget({ member, onChanged, queue }: { member: Member; 
     {reports.length > 0 && <section className="att-section" aria-labelledby="att-reports">
       <h3 id="att-reports"><span className="att-tally">{reports.length}</span>{t('QC reports to accept', 'قبول کرنے کے لیے QC رپورٹیں')}</h3>
       <ul>{reports.map((report, index) => <li key={report.inspectionId} id={`att-report-${report.inspectionId}`} tabIndex={-1} className="att-row" style={rowDelay(index)}>
-        <div className="att-row-main">
-          <strong>{report.lotReference}</strong>
-          <span>{report.supplierName} · {kgOf(report.acceptedMilli, report.unit)} kg · {when.format(report.submittedAt, language)}</span>
+        <div className="att-row-top">
+          <span className="att-tile" aria-hidden="true"><ClipboardCheck size={20} /></span>
+          <div className="att-row-main">
+            <strong>{report.lotReference}</strong>
+            <span>{report.supplierName} · {when.format(report.submittedAt, language)}</span>
+          </div>
+          <div className="att-row-val"><b dir="ltr">{kgOf(report.acceptedMilli, report.unit)}<small>kg</small></b><em>{t('Waiting for you', 'آپ کا منتظر')}</em></div>
         </div>
         <div className="att-row-actions">
           <button className="button primary" disabled={!!busyId} onClick={() => void decide(report.inspectionId, 'accept')} aria-label={`${t('Accept', 'قبول کریں')}: ${report.lotReference}`}>
@@ -160,9 +164,13 @@ export function AttentionWidget({ member, onChanged, queue }: { member: Member; 
     {ready.length > 0 && <section className="att-section" aria-labelledby="att-ready">
       <h3 id="att-ready"><span className="att-tally">{ready.length}</span>{t('Ready for production', 'پیداوار کے لیے تیار')}</h3>
       <ul>{ready.map((batch, index) => <li key={batch.lotId} className="att-row" style={rowDelay(index)}>
-        <div className="att-row-main">
-          <strong>{t('Batch', 'بیچ')} {batch.batch}</strong>
-          <span>{batch.productName} · {weight(batch.rawGrams)} kg {t('raw', 'خام')}</span>
+        <div className="att-row-top">
+          <span className="att-tile is-go" aria-hidden="true"><Factory size={20} /></span>
+          <div className="att-row-main">
+            <strong>{t('Batch', 'بیچ')} {batch.batch}</strong>
+            <span>{batch.productName}</span>
+          </div>
+          <div className="att-row-val"><b dir="ltr">{weight(batch.rawGrams)}<small>kg</small></b><em data-tone="go">{t('Ready, raw', 'تیار، خام')}</em></div>
         </div>
         <div className="att-row-actions">
           <button className="button primary" onClick={() => setProducing(batch)} aria-label={`${t('To production', 'پیداوار کے لیے')}: ${t('Batch', 'بیچ')} ${batch.batch}`}><Factory size={18} aria-hidden="true" />{t('To production', 'پیداوار کے لیے')}</button>
