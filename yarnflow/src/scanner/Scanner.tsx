@@ -837,7 +837,7 @@ export default function Scanner({
         headline = n
           ? <>{t(n === 1 ? `1 possible fault.` : `${n} possible faults.`, `${n} ممکنہ خرابیاں۔`)}{" "}
               {fullCheck
-                ? rich(t("Cut around it, keep {n}.", "اس سے بچ کر کاٹیں، {n} بچائیں۔"), `${clear}%`)
+                ? rich(t(n === 1 ? "Cut around it, keep {n}." : "Cut around them, keep {n}.", "ان سے بچ کر کاٹیں، {n} بچائیں۔"), `${clear}%`)
                 : rich(t("{n} of the cloth is clear.", "کپڑے کا {n} حصہ صاف ہے۔"), `${clear}%`)}</>
           : rich(t("{n}. Look at the marked area.", "{n}۔ نشان زد حصہ دیکھیں۔"), t("Possible fault", "ممکنہ خرابی"));
       } else {

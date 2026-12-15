@@ -156,12 +156,12 @@ export default function CutPlanner({ open, onClose, fault, scanId, photo }: Prop
   const title = [t("Measure the fabric", "کپڑا ناپیں"), t("Check the marks", "نشانات جانچیں"), t("Compare cut layouts", "کٹائی کے نقشے دیکھیں")];
   return <section className="cut-planner scanner-stage-result">
     <div className="cut-top">
-      <button className="live-text-button" type="button" onClick={() => {
+      <button className="sc-icon" type="button" aria-label={step === 0 ? t("Back to scan", "اسکین پر واپس") : t("Back", "واپس")} onClick={() => {
         setError("");
         if (step === 0) onClose();
         else { setChecked(false); setStep(step - 1); }
-      }}><ArrowLeft size={18} aria-hidden="true" />{step === 0 ? t("Back to scan", "اسکین پر واپس") : t("Back", "واپس")}</button>
-      <Steps className="scan-stepper" label={t("Cut planning", "کٹائی کا منصوبہ")}>
+      }}><ArrowLeft size={20} aria-hidden="true" /></button>
+      <Steps className="cut-steps" label={t("Cut planning", "کٹائی کا منصوبہ")}>
         {[t("Measure", "پیمائش"), t("Review", "جانچ"), t("Layout", "نقشہ")].map((s, i) =>
           <Step key={i} state={step === i ? "current" : step > i ? "done" : "later"} title={s} />)}
       </Steps>
