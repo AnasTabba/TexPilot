@@ -393,14 +393,14 @@ function ReportsEmpty() {
   ];
   return <div className="yf-reports-empty">
     <EmptyState emptyIso="inbox" message={t('No supervisor reports yet.', 'ابھی کوئی سپروائزر رپورٹ نہیں۔')} />
-    <div className="yf-reports-how">
-      <h3>{t('How a report gets here', 'رپورٹ یہاں کیسے آتی ہے')}</h3>
+    <details className="yf-reports-how qc-how">
+      <summary>{t('How a report gets here', 'رپورٹ یہاں کیسے آتی ہے')}</summary>
       <ol>
         <li>{t('A supervisor opens Report, chooses the dates and checks the items.', 'سپروائزر رپورٹ کھولتا ہے، تاریخیں چنتا ہے اور آئٹمز دیکھتا ہے۔')}</li>
         <li>{t('The report gathers that period’s confirmed rejections, items sent to admins and stock corrections. The supervisor can flag items and add a note for you.', 'رپورٹ میں اس مدت کے تصدیق شدہ مسترد مال، ایڈمن کو بھیجے گئے معاملات اور اسٹاک کی درستگیاں شامل ہوتی ہیں۔ سپروائزر آئٹمز پر نشان لگا کر آپ کے لیے نوٹ لکھ سکتا ہے۔')}</li>
         <li>{t('When they send it, it appears here and stays on record.', 'بھیجنے پر یہ یہاں نظر آتی ہے اور ریکارڈ میں رہتی ہے۔')}</li>
       </ol>
-    </div>
+    </details>
     <nav aria-label={t('Where to look meanwhile', 'اس دوران کہاں دیکھیں')}><ul className="yf-reports-links">{links.map(([href, en, ur, icon]) => <li key={href}><a href={href}>{icon}<span>{t(en, ur)}</span><ChevronRight className="yf-flip" aria-hidden="true" /></a></li>)}</ul></nav>
   </div>;
 }
