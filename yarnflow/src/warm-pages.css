@@ -166,3 +166,39 @@ html[dir="rtl"] .mm-me > svg { transform: rotate(180deg); }
 
 /* Page headings: the big title stays, the helper sentence under it goes (Home keeps its own line). */
 .live-content:not([data-page="dashboard"]) > .live-page-heading p { display: none; }
+
+/* ───────────── Profile and Settings ───────────── */
+.pf { display: grid; gap: 14px; width: 100%; max-width: 620px; }
+.pf-hero { display: grid; justify-items: center; gap: 6px; padding: 28px 20px 22px; border-radius: 28px; background: var(--panel); box-shadow: var(--shadow-card); text-align: center; }
+.pf-hero .yf-profile-identity { display: grid; justify-items: center; gap: 12px; padding: 0; border: 0; background: none; }
+.pf-hero .yf-profile-identity > div { display: grid; justify-items: center; gap: 6px; }
+.pf-hero .yf-avatar.is-large { width: 88px; height: 88px; background: var(--peach-soft); color: #5a2e12; font-size: 36px; font-weight: 600; }
+.pf-hero strong { font-size: 30px; font-weight: 600; letter-spacing: -0.025em; line-height: 1.1; }
+.pf-hero .yf-profile-identity span { display: inline-flex; align-items: center; min-height: 30px; padding: 0 14px; border-radius: var(--r-pill); background: var(--sunken); color: var(--ink-2); font-size: 14px; font-weight: 500; }
+.pf-factory { margin: 0; color: var(--ink-3); font-size: 14px; }
+.pf-card { display: grid; gap: 12px; padding: 18px; border-radius: 26px; background: var(--panel); box-shadow: var(--shadow-card); }
+.pf-card > h2 { margin: 0; padding-inline: 4px; font-size: 18px; font-weight: 600; letter-spacing: -0.01em; }
+html[dir="rtl"] .pf-card > h2, html[dir="rtl"] .pf-hero strong { letter-spacing: 0; }
+/* Choice tiles become one pill segment. */
+.pf .ui-choice-group legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.pf .ui-choice-tiles { display: flex; gap: 4px; padding: 4px; border-radius: 22px; background: var(--seg); }
+.pf .ui-choice { flex: 1 1 0; justify-content: center; align-items: center; gap: 8px; min-height: 52px; padding: 6px 10px; border: 0; border-radius: 18px; background: transparent; color: var(--ink-2); }
+.pf .ui-choice.is-selected { background: var(--panel); color: var(--ink); box-shadow: 0 1px 3px rgba(80, 56, 36, 0.14); }
+.pf .ui-choice-icon { flex: none; width: auto; height: auto; background: none; color: inherit; }
+.pf .ui-choice-icon svg { width: 20px; height: 20px; }
+.pf .ui-choice-copy strong { font-size: 15px; font-weight: 600; text-align: center; }
+.pf .ui-choice:active { background: var(--sunken); }
+.pf-rows { display: grid; }
+.pf-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; width: 100%; min-height: 64px; padding: 8px 4px; border: 0; background: transparent; color: var(--ink); font-family: var(--font); text-align: start; cursor: pointer; }
+.pf-rows > .pf-row + .pf-row, .pf-rows > .pf-row + .pf-result + .pf-row { border-block-start: 1px solid var(--line); }
+.pf-row > span:nth-child(2) { display: grid; gap: 2px; min-width: 0; }
+.pf-row strong { font-size: 16px; font-weight: 600; }
+.pf-row small { color: var(--ink-3); font-size: 13px; }
+.pf-row > svg { color: var(--ink-3); }
+html[dir="rtl"] .pf-row > svg { transform: rotate(180deg); }
+.pf-row-icon { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 16px; background: var(--ground); }
+.pf-row:disabled { opacity: .6; cursor: progress; }
+.pf-row:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 16px; }
+.pf-result { margin: 0 0 8px; padding: 10px 14px; border-radius: 16px; background: var(--ground); color: var(--ink-2); font-size: 14px; }
+@media (min-width: 901px) { .pf { margin-inline: auto; } }
+@media (max-width: 420px) { .pf .ui-choice-tiles:has(> :nth-child(3)) .ui-choice-icon { display: none; } .pf .ui-choice-copy strong { white-space: nowrap; } }
