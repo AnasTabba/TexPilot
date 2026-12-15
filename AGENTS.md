@@ -36,6 +36,9 @@ New on this branch:
 | Enrol a fabric from the command line | `python -m training.fault.enroll --help` (from `scanner/`) |
 | The scanner loads an enrolled fabric (`"method": "memory"`) | `scanner/services/vision/fault.py` |
 | Tests | `scanner/tests/test_fault_memory.py` |
+| Scan screen: photo stays in view while analysing, with a tile sweep | `yarnflow/src/scanner/Scanner.tsx`, `scan.css` |
+| Scan result: faults first, boxed and numbered on the photo, Photo / Heat map switch | `yarnflow/src/scanner/FaultView.tsx`, `fault-view.css` |
+| Daily UI log and before/after screens | `.orca/FYP_UPGRADE_PLAN.md` (UI log), `.orca/ui/<date>/` |
 
 Enrol a fabric (needs the DINOv2 ViT-B/14 reg4 encoder file that a `selfref` fault folder uses):
 
