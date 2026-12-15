@@ -35,6 +35,15 @@ card's ArUco marker: mm per pixel from the four corners, refused if the sides di
 5 % (camera not square to the cloth), uncertainty from corner error and side spread.
 `POST /api/v1/roll/calibrate`. A photo can also declare `frame_mm` directly.
 
+**Scale from the weave, no card** (`weave_scale.py`). A woven fabric is its own ruler: its spec
+sheet gives the finished ends and picks per inch, and the photo shows how many pixels one thread
+takes, measured the way the flatbed spec scan measures it (`threads.py`). With both counts, warp
+and weft give two independent scales that must agree, which catches a wrong count, a harmonic of
+the weave, and a tilted camera. Threads finer than about 3 pixels are refused, because they show
+a false beat pattern rather than threads; the tell is strong power near the pixel limit. Given
+the rig's calibrated scale, it doubles as a check that the camera has not moved.
+`POST /api/v1/roll/calibrate-weave`.
+
 **Four-point rules** (`fourpoint.py`), from the D5430 text: 1/2/3/4 points for ≤3, ≤6, ≤9, >9 in
 (75/150/230 mm metric); at most 4 points in any linear yard (or metre); 4 points in every yard a
 running defect over 9 in crosses; 4 points for a full-width defect; points per 100 sq yd =
@@ -111,6 +120,15 @@ regions per photo (mean error −1.6, −0.4, +3.1, +10.2, +23.1 points per 30 m
 here is 252 photos, so a fault model needs well under one false region per hundred photos for a
 trustworthy roll grade. That is a measurable target for the retrained model.
 
+**Scale from the weave** (`scripts/eval_weave_scale.py`, synthetic cloth: 6 weaves, 1.8 to 20
+pixels per thread, clean and degraded). Of 72 photos whose threads the photo can resolve (3 pixels
+or more each), all 72 gave the right scale (true value within two reported uncertainties) and none
+was refused. Of 36 with threads too fine, 33 were refused, 1 was right, and 2 were wrong by about
+60 %: blurred 1.8-pixel satin and basket weaves whose beat pattern passed both checks. Giving the
+expected scale rules those out. Synthetic cloth is regular, so its 0.01 % median error says
+nothing about real cloth; the declared count's tolerance (3 % by default) is the honest
+uncertainty.
+
 **Photo placement.** Real photos are not placed exactly: a hand-held phone is off by centimetres,
 the scale drifts with the camera's height, operators keep a retake. With exact fault boxes, the
 same 50 simulated rolls (12 random faults, a warp streak, two loom stops crossing it) graded by the
@@ -139,6 +157,8 @@ left out of the denominator and counts against coverage.
 - Defect size comes from the fault model's box, so a model that draws loose boxes inflates points.
 - The defect type (needed for the hole rule) only exists once the naming classifier is wired in.
 - Face side only; hidden faults are invisible to a camera.
+- Scale from the weave is checked only on synthetic cloth so far; real cloth is less regular and
+  its finished counts drift from the spec sheet.
 - The cause rules give the likely machine or process. A person confirms it at the machine.
 
 ## API
@@ -170,6 +190,11 @@ continuous, full_width, frames, yards}], `linear_units` [{index, points, inspect
 [{kind, message, likely_cause, defect_ids, position_mm, period_mm, roller_diameter_mm, machine,
 p_value}], `gaps` [{start_mm, end_mm}], `borderline_defects`, `frames_not_inspected`,
 `frames_self_relative`, `notes`.
+
+`POST /api/v1/roll/calibrate-weave` (multipart `image`, `ends_per_inch` and/or `picks_per_inch`,
+optional `count_tolerance` 0.03, `warp_axis` "y", `expected_mm_per_px`) → {mm_per_px,
+rel_uncertainty, image_px, frame_mm, source: "weave", thread_period_px, cross_checked, skew_deg,
+agrees_with_expected, note}. Use it as a photo's `scale` with `source: "weave"`.
 
 `POST /api/v1/roll/calibrate` (multipart `image`, optional `marker_mm`, default 30) →
 {mm_per_px, rel_uncertainty, image_px, frame_mm, marker_mm, tilt_ratio}. Use `frame_mm` and

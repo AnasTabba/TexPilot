@@ -26,7 +26,7 @@ class FrameScale(BaseModel):
     mm_per_px: float | None = Field(default=None, gt=0)
     image_px: tuple[int, int] | None = None  # (width, height) of the photo in pixels
     rel_uncertainty: float = Field(default=0.02, ge=0.0, le=0.5)  # of the scale, 1 sigma-ish
-    source: Literal["rig", "card", "declared"] = "declared"
+    source: Literal["rig", "card", "weave", "declared"] = "declared"
 
     @model_validator(mode="after")
     def _one_way(self):
@@ -164,3 +164,18 @@ class CalibrationResult(BaseModel):
     frame_mm: tuple[float, float]
     marker_mm: float
     tilt_ratio: float  # longest / shortest marker side; 1.0 = camera square to the cloth
+
+
+class WeaveScaleResult(BaseModel):
+    """POST /api/v1/roll/calibrate-weave: a photo's scale from its declared thread counts."""
+
+    mm_per_px: float
+    rel_uncertainty: float
+    image_px: tuple[int, int]
+    frame_mm: tuple[float, float]
+    source: Literal["weave"] = "weave"
+    thread_period_px: dict[str, float]  # "ends" and/or "picks": pixels from one thread to the next
+    cross_checked: bool  # both counts given and their scales agree
+    skew_deg: float  # how far the threads lean from the photo's axes
+    agrees_with_expected: bool | None = None  # None when no expected scale was given
+    note: str = ""
