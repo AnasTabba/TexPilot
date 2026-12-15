@@ -96,6 +96,12 @@ export function LoadingLines({ lines = 3, className = '' }: { lines?: number; cl
   return <div className={`ui-loading ${className}`} aria-busy="true" aria-label="Loading"><span className="ui-sr-only">Loading</span>{Array.from({ length: count }, (_, i) => <span key={i} className="ui-loading-line" style={{ '--ui-line-index': i } as React.CSSProperties} />)}</div>;
 }
 
+/** Use in place of "Loading…" text: white cards in the shape of the list that is coming, with a soft shimmer.
+ * The label is for screen readers. Example: `<LoadingCards label={t('Loading orders…')} />`. */
+export function LoadingCards({ label, cards = 3, className = '' }: { label: string; cards?: number; className?: string }) {
+  return <div className={`ui-skeleton-cards ${className}`} role="status" aria-label={label}><span className="ui-sr-only">{label}</span>{Array.from({ length: Math.min(6, Math.max(1, cards)) }, (_, i) => <span key={i} className="ui-skeleton-card" aria-hidden="true"><i /><b /><b /></span>)}</div>;
+}
+
 /** Use to show a recoverable error. Example: `<ErrorState reason={t('Could not load stock.')} onRetry={load} />`. */
 export function ErrorState({ reason, onRetry, className = '' }: { reason: string; onRetry: () => void; className?: string }) {
   const { t } = useLanguage();

@@ -9,7 +9,7 @@ import { stageName, weight, type Member, type WorkspaceState } from './inventory
 import { quantity } from './erp-client';
 import { useLanguage } from './shared/i18n';
 import { ReverseControl } from './ToProduction';
-import { ChoiceTiles, EmptyState, ErrorState, LoadingLines, RowCard, Section, Step, Steps, Tabs } from './shared/ui';
+import { ChoiceTiles, EmptyState, ErrorState, LoadingLines, RowCard, Section, Step, Steps, Tabs, LoadingCards } from './shared/ui';
 
 export const SUPERVISOR_SECTIONS = ['requests', 'report'] as const;
 export type SupervisorSection = (typeof SUPERVISOR_SECTIONS)[number];
@@ -98,7 +98,7 @@ export function SupervisorScreens({ section, member, tab = '', itemId = '' }: { 
 
   // Shared list status: loading, error with a retry, or the empty message. Null when there are rows to show.
   const listStatus = (count: number, empty: string) => {
-    if (!loaded) return <p role="status">{t('Loading…', 'لوڈ ہو رہا ہے…')}</p>;
+    if (!loaded) return <LoadingCards label={t('Loading…', 'لوڈ ہو رہا ہے…')} />;
     if (error && !count) return <button className="button" type="button" disabled={busy} onClick={() => void refresh()}><RefreshCw size={18} aria-hidden="true" />{t('Try again', 'دوبارہ کوشش کریں')}</button>;
     if (!count) return <EmptyState emptyIso="inbox" message={empty} />;
     return null;

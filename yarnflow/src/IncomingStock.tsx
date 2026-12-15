@@ -4,7 +4,7 @@ import { AsyncForm, Field, errorMessage } from './shared/forms';
 import { can, inventoryRequest as api, type Member, type Product } from './inventory-client';
 import { useLanguage } from './shared/i18n';
 import { InterventionField } from './PortalCommon';
-import { KeyFacts, NumberWithUnit } from './shared/ui';
+import { KeyFacts, NumberWithUnit, LoadingCards } from './shared/ui';
 import { factoryInput, factoryTime, fixedInput, localFactoryInput, quantity } from './erp-client';
 
 interface InboundOrder { id: string; reference: string; status: string; supplier_name: string; title: string; specifications: string; quantity_milli: number; arrived_milli: number; unit: string }
@@ -18,7 +18,7 @@ export default function IncomingStock({ member, onInventoryChanged, orderId }: {
  const load=useCallback(async()=>{try{const [inbound, { lots }] = await Promise.all([api<Omit<InboundState, 'lots'>>('/erp/inbound'), api<{ lots: QcLot[] }>('/erp/qc/lots')]);setState({ ...inbound, lots });setError('');}catch(e){setError(errorMessage(e));}},[]);
  useEffect(()=>{void load();},[load]);const saved=async()=>{await onInventoryChanged();await load();setOpen('');setNotice(t('Arrival registered. Quality inspectors have been told it is ready to inspect.', 'آمد درج ہو گئی۔ کوالٹی انسپکٹرز کو بتا دیا گیا ہے کہ معائنہ تیار ہے۔'));};
  return <section className="live-panel">{!orderId && <div className="yf-head"><div><h2>{t('Incoming stock', 'آنے والا اسٹاک')}</h2><p>{t('Register each arrival against its purchase order and shipment. Quality inspectors then count, photograph and report what they accepted and rejected.', 'ہر آمد کو اس کے خریداری آرڈر اور شپمنٹ کے ساتھ درج کریں۔ پھر کوالٹی انسپکٹر قبول اور مسترد مال گنتے، تصویر لیتے اور رپورٹ کرتے ہیں۔')}</p></div><button className="button" onClick={()=>void load()}><RefreshCw size={18}/>{t('Refresh arrivals', 'آمد تازہ کریں')}</button></div>}
-  {error&&<p className="live-error" role="alert">{t(error)}</p>}{notice&&<p className="live-success" role="status">{notice}</p>}{!state&&!error&&<p role="status">{t('Loading incoming orders…','آنے والے آرڈر لوڈ ہو رہے ہیں…')}</p>}
+  {error&&<p className="live-error" role="alert">{t(error)}</p>}{notice&&<p className="live-success" role="status">{notice}</p>}{!state&&!error&&<LoadingCards label={t('Loading incoming orders…','آنے والے آرڈر لوڈ ہو رہے ہیں…')} />}
   {state&&!state.orders.length&&<p className="live-muted">{t('Accepted supplier purchase orders appear here.', 'منظور شدہ سپلائر خریداری آرڈر یہاں نظر آئیں گے۔')}</p>}
   <div className="erp-records">{state?.orders.filter(o=>!orderId||o.id===orderId).map(o=>{const receipts=state.receipts.filter(r=>r.purchase_order_id===o.id),lots=state.lots.filter(l=>l.purchase_order_id===o.id),remaining=o.quantity_milli-o.arrived_milli;return <article className="erp-record" key={o.id}><h3>{o.reference} · {o.supplier_name}</h3><h4>{o.title}</h4><p className="erp-multiline">{o.specifications}</p><p>{t('Still to arrive:', 'آنا باقی:')} {quantity(remaining)} {o.unit}</p>
    {open==='receive:'+o.id?<ArrivalForm member={member} order={o} remaining={remaining} products={state.products} shipments={state.shipments.filter(x=>x.purchase_order_id===o.id)} onSaved={saved} onCancel={()=>setOpen('')}/>:remaining>0&&['purchase_manager','admin'].includes(member.role)&&['accepted','dispatched'].includes(o.status)&&<button className="button primary" onClick={()=>setOpen('receive:'+o.id)}><Plus size={18}/>{t('Register arrival', 'آمد درج کریں')}</button>}

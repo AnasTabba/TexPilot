@@ -7,7 +7,7 @@ import { inventoryRequest as api, type Member, type WorkspaceState } from './inv
 import { InterventionField, ReasonField, SectionTabs, StatusTag, kg, money, portal } from './PortalCommon';
 import { Correction } from './CorrectionForm';
 import { when } from './WorkspaceDashboard';
-import { ActionBar, EmptyState, KeyFacts, RowCard, Sheet, Step, Steps, Tabs } from './shared/ui';
+import { ActionBar, EmptyState, KeyFacts, RowCard, Sheet, Step, Steps, Tabs, LoadingCards } from './shared/ui';
 import { AUDIT_KINDS, NO_AUDIT_FILTER, auditDestination, auditFilterFromHash, auditFilterToHash, auditQueries, mergeAuditPages, auditReason, auditSentence, isSystemActor, type AuditEvent, type AuditFilter, type AuditPage } from './audit-text';
 import './admin-screens.css';
 import './approvals-ui.css';
@@ -60,7 +60,7 @@ function RetryError({ error, reload }: { error: string; reload: () => void }) {
 function Loaded<T>({ res, children }: { res: { value: T | null; error: string; reload: () => void }; children: (value: T) => ReactNode }) {
   const { t } = useLanguage();
   if (res.error) return <RetryError error={res.error} reload={res.reload} />;
-  if (res.value === null) return <p className="live-muted" role="status">{t('Loading…', 'لوڈ ہو رہا ہے…')}</p>;
+  if (res.value === null) return <LoadingCards label={t('Loading…', 'لوڈ ہو رہا ہے…')} />;
   return <>{children(res.value)}</>;
 }
 
@@ -204,7 +204,7 @@ export function InvoiceSettings({ settings, loadError, reload }: { settings: Set
   const { t } = useLanguage();
   const [draft, setDraft] = useState<Settings | null>(null), [creditText, setCreditText] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false), [step, setStep] = useState(1);
   useEffect(() => { if (settings) { setDraft({ ...settings }); setCreditText(settings.credit_alert_days.join(', ')); } }, [settings]);
-  if (!draft) return loadError ? <RetryError error={loadError} reload={reload} /> : <p className="live-muted" role="status">{t('Loading settings…', 'ترتیبات لوڈ ہو رہی ہیں…')}</p>;
+  if (!draft) return loadError ? <RetryError error={loadError} reload={reload} /> : <LoadingCards cards={2} label={t('Loading settings…', 'ترتیبات لوڈ ہو رہی ہیں…')} />;
   async function save(event: FormEvent) {
     event.preventDefault();
     if (step === 1) { setStep(2); return; }
