@@ -749,12 +749,14 @@ export default function Scanner({
             <label className="sc-row sc-switch-row">
               <span className="sc-row-icon" aria-hidden="true"><Scissors size={19} /></span>
               <span className="sc-row-text">
-                <strong>{t("Flat fabric for cutting", "کٹائی کے لیے ہموار کپڑا")}</strong>
-                <small>{flatFabric
+                <strong id="sc-flat-name">{t("Flat fabric for cutting", "کٹائی کے لیے ہموار کپڑا")}</strong>
+                <small id="sc-flat-note">{flatFabric
                   ? t("Fill the frame with one flat rectangle, grain running top to bottom. The fault check will cover the full photo.", "پورے فریم میں کپڑے کا ایک ہموار مستطیل حصہ رکھیں، تانے کا رخ اوپر سے نیچے ہو۔ پوری تصویر جانچی جائے گی۔")
                   : t("Check the whole photo, then plan cuts", "پوری تصویر جانچیں، پھر کٹائی کا منصوبہ")}</small>
               </span>
+              {/* Named by the title alone, so the name stays the same when the switch flips; the note describes it. */}
               <input type="checkbox" role="switch" className="sc-switch" checked={flatFabric}
+                aria-labelledby="sc-flat-name" aria-describedby="sc-flat-note"
                 onChange={(e) => setFlatFabric(e.target.checked)} />
             </label>
           )}
