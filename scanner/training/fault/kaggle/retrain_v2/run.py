@@ -208,7 +208,7 @@ def load_config(env=None, baked=None) -> Config:
         raise ValueError(f"BASELINE must be auto, on or off, got {baseline!r}")
     return Config(
         mode=mode,
-        branch=str(get("branch", "claude/dataset-retrain")),
+        branch=str(get("branch", "main")),
         commit=str(get("commit", "")),
         sources=str(get("sources", d.get("sources", "default"))),
         iters=int(get("iters", d["iters"])),

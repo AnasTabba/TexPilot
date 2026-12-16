@@ -1,5 +1,5 @@
 # Retrain the fault model on Kaggle (kernel anastabba/texpilot-retrain-v2) and bring the results
-# back. Start a run by changing .github/kaggle-run.json on claude/dataset-retrain, e.g.
+# back. Start a run by changing .github/kaggle-run.json on main, e.g.
 #   {"mode": "smoke", "note": "first try"}    small run, about 30 min of GPU
 #   {"mode": "full", "note": "v2 candidate"}  10,000 iterations, about 6 to 10 h of GPU
 #   {"mode": "collect"}                       only fetch the results of the last run
@@ -15,7 +15,7 @@ name: Kaggle retrain (fault model v2)
 
 on:
   push:
-    branches: [claude/dataset-retrain, claude/fault-overnight]
+    branches: [main]
     paths: [.github/kaggle-run.json]
   workflow_dispatch:
     inputs:
@@ -36,9 +36,9 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # A push runs (and commits back to) its own branch; the schedule and a dispatch never touch
-  # main, which deploys live.
-  BRANCH: ${{ github.event_name == 'push' && github.ref_name || 'claude/dataset-retrain' }}
+  # One branch (Anas, 16 Dec): runs start from main and commit their report back to it, which
+  # redeploys the web app only; the scanner model is not part of that deploy.
+  BRANCH: main
   KERNEL: anastabba/texpilot-retrain-v2
   HELPER: scanner/training/fault/kaggle/retrain_v2/ci.py
   RUN_CONFIG: .github/kaggle-run.json
@@ -50,7 +50,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'push' && github.sha || 'claude/dataset-retrain' }}
+          ref: ${{ github.event_name == 'push' && github.sha || 'main' }}
           fetch-depth: 1
 
       - uses: actions/setup-python@v5
