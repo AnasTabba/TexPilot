@@ -1,0 +1,1742 @@
+{
+  "categories": {
+    "aitex__00": {
+      "classes": {
+        "test/broken_yarn": 9,
+        "test/good": 4,
+        "train/good": 16
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "aitex",
+      "splits": {
+        "test": 13,
+        "train": 16
+      }
+    },
+    "aitex__00__phone": {
+      "classes": {
+        "test/broken_yarn": 9,
+        "test/good": 4,
+        "train/good": 8
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "aitex",
+      "splits": {
+        "test": 13,
+        "train": 8
+      }
+    },
+    "aitex__01": {
+      "classes": {
+        "test/broken_yarn": 3,
+        "test/contamination": 1,
+        "test/fold_crease": 2,
+        "test/good": 4,
+        "test/misweave": 11,
+        "test/synth_broken_yarn": 1,
+        "test/synth_hole": 1,
+        "test/synth_stain": 1,
+        "train/good": 20
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "aitex",
+      "splits": {
+        "synth_base": 1,
+        "test": 24,
+        "train": 20
+      }
+    },
+    "aitex__01__phone": {
+      "classes": {
+        "test/broken_yarn": 3,
+        "test/contamination": 1,
+        "test/fold_crease": 2,
+        "test/good": 4,
+        "test/misweave": 11,
+        "test/synth_broken_yarn": 1,
+        "test/synth_hole": 1,
+        "test/synth_stain": 1,
+        "train/good": 10
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "aitex",
+      "splits": {
+        "test": 24,
+        "train": 10
+      }
+    },
+    "aitex__02": {
+      "classes": {
+        "test/broken_yarn": 8,
+        "test/contamination": 9,
+        "test/good": 5,
+        "test/synth_broken_yarn": 1,
+        "test/synth_hole": 1,
+        "test/synth_stain": 1,
+        "train/good": 22
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "aitex",
+      "splits": {
+        "synth_base": 1,
+        "test": 25,
+        "train": 22
+      }
+    },
+    "aitex__02__phone": {
+      "classes": {
+        "test/broken_yarn": 8,
+        "test/contamination": 9,
+        "test/good": 5,
+        "test/synth_broken_yarn": 1,
+        "test/synth_hole": 1,
+        "test/synth_stain": 1,
+        "train/good": 11
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "aitex",
+      "splits": {
+        "test": 25,
+        "train": 11
+      }
+    },
+    "aitex__03": {
+      "classes": {
+        "test/broken_yarn": 4,
+        "test/contamination": 5,
+        "test/good": 4,
+        "test/misweave": 6,
+        "test/slub_knot": 2,
+        "train/good": 16
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "aitex",
+      "splits": {
+        "test": 21,
+        "train": 16
+      }
+    },
+    "aitex__03__phone": {
+      "classes": {
+        "test/broken_yarn": 4,
+        "test/contamination": 5,
+        "test/good": 4,
+        "test/misweave": 6,
+        "test/slub_knot": 2,
+        "train/good": 8
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "aitex",
+      "splits": {
+        "test": 21,
+        "train": 8
+      }
+    },
+    "aitex__04": {
+      "classes": {
+        "test/broken_yarn": 2,
+        "test/contamination": 8,
+        "test/good": 5,
+        "test/slub_knot": 2,
+        "test/synth_broken_yarn": 1,
+        "test/synth_hole": 1,
+        "test/synth_stain": 1,
+        "train/good": 22
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "aitex",
+      "splits": {
+        "synth_base": 1,
+        "test": 20,
+        "train": 22
+      }
+    },
+    "aitex__04__phone": {
+      "classes": {
+        "test/broken_yarn": 2,
+        "test/contamination": 8,
+        "test/good": 5,
+        "test/slub_knot": 2,
+        "test/synth_broken_yarn": 1,
+        "test/synth_hole": 1,
+        "test/synth_stain": 1,
+        "train/good": 11
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "aitex",
+      "splits": {
+        "test": 20,
+        "train": 11
+      }
+    },
+    "aitex__05": {
+      "classes": {
+        "test/good": 5,
+        "test/slub_knot": 1,
+        "test/synth_broken_yarn": 1,
+        "test/synth_hole": 1,
+        "test/synth_stain": 1,
+        "train/good": 20
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "aitex",
+      "splits": {
+        "synth_base": 1,
+        "test": 9,
+        "train": 20
+      }
+    },
+    "aitex__05__phone": {
+      "classes": {
+        "test/good": 5,
+        "test/slub_knot": 1,
+        "test/synth_broken_yarn": 1,
+        "test/synth_hole": 1,
+        "test/synth_stain": 1,
+        "train/good": 10
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "aitex",
+      "splits": {
+        "test": 9,
+        "train": 10
+      }
+    },
+    "aitex__06": {
+      "classes": {
+        "test/broken_yarn": 2,
+        "test/contamination": 5,
+        "test/good": 5,
+        "test/synth_broken_yarn": 1,
+        "test/synth_hole": 1,
+        "test/synth_stain": 1,
+        "train/good": 22
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "aitex",
+      "splits": {
+        "synth_base": 1,
+        "test": 15,
+        "train": 22
+      }
+    },
+    "aitex__06__phone": {
+      "classes": {
+        "test/broken_yarn": 2,
+        "test/contamination": 5,
+        "test/good": 5,
+        "test/synth_broken_yarn": 1,
+        "test/synth_hole": 1,
+        "test/synth_stain": 1,
+        "train/good": 11
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "aitex",
+      "splits": {
+        "test": 15,
+        "train": 11
+      }
+    },
+    "bdfd9__all": {
+      "classes": {
+        "test/broken_yarn": 24,
+        "test/contamination": 24,
+        "test/good": 2,
+        "test/hole": 17,
+        "test/misweave": 72,
+        "test/slub_knot": 42,
+        "test/stain": 14
+      },
+      "eval_only": true,
+      "phone": false,
+      "source": "bdfd9",
+      "splits": {
+        "test": 195
+      }
+    },
+    "bdfd9__all__phone": {
+      "classes": {
+        "test/broken_yarn": 24,
+        "test/contamination": 24,
+        "test/good": 2,
+        "test/hole": 17,
+        "test/misweave": 72,
+        "test/slub_knot": 42,
+        "test/stain": 14
+      },
+      "eval_only": true,
+      "phone": true,
+      "source": "bdfd9",
+      "splits": {
+        "test": 195
+      }
+    },
+    "itd__type10cam2": {
+      "classes": {
+        "test/good": 3,
+        "test/other": 10,
+        "train/good": 14
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "itd",
+      "splits": {
+        "test": 13,
+        "train": 14
+      }
+    },
+    "itd__type10cam2__phone": {
+      "classes": {
+        "test/good": 3,
+        "test/other": 10,
+        "train/good": 7
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "itd",
+      "splits": {
+        "test": 13,
+        "train": 7
+      }
+    },
+    "itd__type1cam1": {
+      "classes": {
+        "test/good": 3,
+        "test/other": 10,
+        "train/good": 14
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "itd",
+      "splits": {
+        "test": 13,
+        "train": 14
+      }
+    },
+    "itd__type1cam1__phone": {
+      "classes": {
+        "test/good": 3,
+        "test/other": 10,
+        "train/good": 7
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "itd",
+      "splits": {
+        "test": 13,
+        "train": 7
+      }
+    },
+    "itd__type2cam2": {
+      "classes": {
+        "test/good": 3,
+        "test/other": 10,
+        "train/good": 14
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "itd",
+      "splits": {
+        "test": 13,
+        "train": 14
+      }
+    },
+    "itd__type2cam2__phone": {
+      "classes": {
+        "test/good": 3,
+        "test/other": 10,
+        "train/good": 7
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "itd",
+      "splits": {
+        "test": 13,
+        "train": 7
+      }
+    },
+    "itd__type3cam1": {
+      "classes": {
+        "test/good": 3,
+        "test/other": 10,
+        "train/good": 14
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "itd",
+      "splits": {
+        "test": 13,
+        "train": 14
+      }
+    },
+    "itd__type3cam1__phone": {
+      "classes": {
+        "test/good": 3,
+        "test/other": 10,
+        "train/good": 7
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "itd",
+      "splits": {
+        "test": 13,
+        "train": 7
+      }
+    },
+    "itd__type4cam2": {
+      "classes": {
+        "test/good": 3,
+        "test/other": 10,
+        "train/good": 14
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "itd",
+      "splits": {
+        "test": 13,
+        "train": 14
+      }
+    },
+    "itd__type4cam2__phone": {
+      "classes": {
+        "test/good": 3,
+        "test/other": 10,
+        "train/good": 7
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "itd",
+      "splits": {
+        "test": 13,
+        "train": 7
+      }
+    },
+    "itd__type5cam2": {
+      "classes": {
+        "test/good": 3,
+        "test/other": 10,
+        "train/good": 14
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "itd",
+      "splits": {
+        "test": 13,
+        "train": 14
+      }
+    },
+    "itd__type5cam2__phone": {
+      "classes": {
+        "test/good": 3,
+        "test/other": 10,
+        "train/good": 7
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "itd",
+      "splits": {
+        "test": 13,
+        "train": 7
+      }
+    },
+    "itd__type6cam2": {
+      "classes": {
+        "test/good": 3,
+        "test/other": 10,
+        "train/good": 14
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "itd",
+      "splits": {
+        "test": 13,
+        "train": 14
+      }
+    },
+    "itd__type6cam2__phone": {
+      "classes": {
+        "test/good": 3,
+        "test/other": 10,
+        "train/good": 7
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "itd",
+      "splits": {
+        "test": 13,
+        "train": 7
+      }
+    },
+    "itd__type7cam2": {
+      "classes": {
+        "test/good": 3,
+        "test/other": 10,
+        "train/good": 14
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "itd",
+      "splits": {
+        "test": 13,
+        "train": 14
+      }
+    },
+    "itd__type7cam2__phone": {
+      "classes": {
+        "test/good": 3,
+        "test/other": 10,
+        "train/good": 7
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "itd",
+      "splits": {
+        "test": 13,
+        "train": 7
+      }
+    },
+    "itd__type8cam1": {
+      "classes": {
+        "test/good": 3,
+        "test/other": 10,
+        "train/good": 14
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "itd",
+      "splits": {
+        "test": 13,
+        "train": 14
+      }
+    },
+    "itd__type8cam1__phone": {
+      "classes": {
+        "test/good": 3,
+        "test/other": 10,
+        "train/good": 7
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "itd",
+      "splits": {
+        "test": 13,
+        "train": 7
+      }
+    },
+    "itd__type9cam2": {
+      "classes": {
+        "test/good": 4,
+        "test/other": 10
+      },
+      "eval_only": true,
+      "phone": false,
+      "source": "itd",
+      "splits": {
+        "test": 14
+      }
+    },
+    "itd__type9cam2__phone": {
+      "classes": {
+        "test/good": 4,
+        "test/other": 10
+      },
+      "eval_only": true,
+      "phone": true,
+      "source": "itd",
+      "splits": {
+        "test": 14
+      }
+    },
+    "mvtec__carpet": {
+      "classes": {
+        "test/good": 15,
+        "test/hole": 31,
+        "test/stain": 19,
+        "test/synth_broken_yarn": 1,
+        "test/synth_hole": 1,
+        "test/synth_stain": 1,
+        "train/good": 64
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "mvtec",
+      "splits": {
+        "synth_base": 3,
+        "test": 68,
+        "train": 64
+      }
+    },
+    "mvtec__carpet__phone": {
+      "classes": {
+        "test/good": 15,
+        "test/hole": 31,
+        "test/stain": 19,
+        "test/synth_broken_yarn": 1,
+        "test/synth_hole": 1,
+        "test/synth_stain": 1,
+        "train/good": 32
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "mvtec",
+      "splits": {
+        "test": 68,
+        "train": 32
+      }
+    },
+    "mvtec__grid": {
+      "classes": {
+        "test/broken_yarn": 12,
+        "test/contamination": 15,
+        "test/good": 15,
+        "test/misweave": 12,
+        "test/stain": 11,
+        "test/synth_broken_yarn": 1,
+        "test/synth_hole": 1,
+        "test/synth_stain": 1,
+        "train/good": 62
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "mvtec",
+      "splits": {
+        "synth_base": 3,
+        "test": 68,
+        "train": 62
+      }
+    },
+    "mvtec__grid__phone": {
+      "classes": {
+        "test/broken_yarn": 12,
+        "test/contamination": 15,
+        "test/good": 15,
+        "test/misweave": 12,
+        "test/stain": 11,
+        "test/synth_broken_yarn": 1,
+        "test/synth_hole": 1,
+        "test/synth_stain": 1,
+        "train/good": 31
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "mvtec",
+      "splits": {
+        "test": 68,
+        "train": 31
+      }
+    },
+    "raw_fabrid__all": {
+      "classes": {
+        "test/good": 30,
+        "test/other": 100,
+        "test/synth_broken_yarn": 1,
+        "test/synth_hole": 1,
+        "test/synth_stain": 1,
+        "train/good": 130
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "raw_fabrid",
+      "splits": {
+        "synth_base": 5,
+        "test": 133,
+        "train": 130
+      }
+    },
+    "raw_fabrid__all__phone": {
+      "classes": {
+        "test/good": 30,
+        "test/other": 100,
+        "test/synth_broken_yarn": 1,
+        "test/synth_hole": 1,
+        "test/synth_stain": 1,
+        "train/good": 65
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "raw_fabrid",
+      "splits": {
+        "test": 133,
+        "train": 65
+      }
+    },
+    "texture_ad_cloth__1": {
+      "classes": {
+        "test/good": 7,
+        "test/other": 7
+      },
+      "eval_only": true,
+      "phone": false,
+      "source": "texture_ad_cloth",
+      "splits": {
+        "test": 14
+      }
+    },
+    "texture_ad_cloth__10": {
+      "classes": {
+        "test/good": 7,
+        "test/other": 7
+      },
+      "eval_only": true,
+      "phone": false,
+      "source": "texture_ad_cloth",
+      "splits": {
+        "test": 14
+      }
+    },
+    "texture_ad_cloth__10__phone": {
+      "classes": {
+        "test/good": 7,
+        "test/other": 7
+      },
+      "eval_only": true,
+      "phone": true,
+      "source": "texture_ad_cloth",
+      "splits": {
+        "test": 14
+      }
+    },
+    "texture_ad_cloth__11": {
+      "classes": {
+        "test/good": 7,
+        "test/other": 7
+      },
+      "eval_only": true,
+      "phone": false,
+      "source": "texture_ad_cloth",
+      "splits": {
+        "test": 14
+      }
+    },
+    "texture_ad_cloth__11__phone": {
+      "classes": {
+        "test/good": 7,
+        "test/other": 7
+      },
+      "eval_only": true,
+      "phone": true,
+      "source": "texture_ad_cloth",
+      "splits": {
+        "test": 14
+      }
+    },
+    "texture_ad_cloth__12": {
+      "classes": {
+        "test/good": 7,
+        "test/other": 7
+      },
+      "eval_only": true,
+      "phone": false,
+      "source": "texture_ad_cloth",
+      "splits": {
+        "test": 14
+      }
+    },
+    "texture_ad_cloth__12__phone": {
+      "classes": {
+        "test/good": 7,
+        "test/other": 7
+      },
+      "eval_only": true,
+      "phone": true,
+      "source": "texture_ad_cloth",
+      "splits": {
+        "test": 14
+      }
+    },
+    "texture_ad_cloth__13": {
+      "classes": {
+        "test/good": 7,
+        "test/other": 7
+      },
+      "eval_only": true,
+      "phone": false,
+      "source": "texture_ad_cloth",
+      "splits": {
+        "test": 14
+      }
+    },
+    "texture_ad_cloth__13__phone": {
+      "classes": {
+        "test/good": 7,
+        "test/other": 7
+      },
+      "eval_only": true,
+      "phone": true,
+      "source": "texture_ad_cloth",
+      "splits": {
+        "test": 14
+      }
+    },
+    "texture_ad_cloth__14": {
+      "classes": {
+        "test/good": 7,
+        "test/other": 7
+      },
+      "eval_only": true,
+      "phone": false,
+      "source": "texture_ad_cloth",
+      "splits": {
+        "test": 14
+      }
+    },
+    "texture_ad_cloth__14__phone": {
+      "classes": {
+        "test/good": 7,
+        "test/other": 7
+      },
+      "eval_only": true,
+      "phone": true,
+      "source": "texture_ad_cloth",
+      "splits": {
+        "test": 14
+      }
+    },
+    "texture_ad_cloth__15": {
+      "classes": {
+        "test/good": 7,
+        "test/other": 7
+      },
+      "eval_only": true,
+      "phone": false,
+      "source": "texture_ad_cloth",
+      "splits": {
+        "test": 14
+      }
+    },
+    "texture_ad_cloth__15__phone": {
+      "classes": {
+        "test/good": 7,
+        "test/other": 7
+      },
+      "eval_only": true,
+      "phone": true,
+      "source": "texture_ad_cloth",
+      "splits": {
+        "test": 14
+      }
+    },
+    "texture_ad_cloth__1__phone": {
+      "classes": {
+        "test/good": 7,
+        "test/other": 7
+      },
+      "eval_only": true,
+      "phone": true,
+      "source": "texture_ad_cloth",
+      "splits": {
+        "test": 14
+      }
+    },
+    "texture_ad_cloth__2": {
+      "classes": {
+        "test/good": 7,
+        "test/other": 7
+      },
+      "eval_only": true,
+      "phone": false,
+      "source": "texture_ad_cloth",
+      "splits": {
+        "test": 14
+      }
+    },
+    "texture_ad_cloth__2__phone": {
+      "classes": {
+        "test/good": 7,
+        "test/other": 7
+      },
+      "eval_only": true,
+      "phone": true,
+      "source": "texture_ad_cloth",
+      "splits": {
+        "test": 14
+      }
+    },
+    "texture_ad_cloth__3": {
+      "classes": {
+        "test/good": 7,
+        "test/other": 7
+      },
+      "eval_only": true,
+      "phone": false,
+      "source": "texture_ad_cloth",
+      "splits": {
+        "test": 14
+      }
+    },
+    "texture_ad_cloth__3__phone": {
+      "classes": {
+        "test/good": 7,
+        "test/other": 7
+      },
+      "eval_only": true,
+      "phone": true,
+      "source": "texture_ad_cloth",
+      "splits": {
+        "test": 14
+      }
+    },
+    "texture_ad_cloth__4": {
+      "classes": {
+        "test/good": 7,
+        "test/other": 7
+      },
+      "eval_only": true,
+      "phone": false,
+      "source": "texture_ad_cloth",
+      "splits": {
+        "test": 14
+      }
+    },
+    "texture_ad_cloth__4__phone": {
+      "classes": {
+        "test/good": 7,
+        "test/other": 7
+      },
+      "eval_only": true,
+      "phone": true,
+      "source": "texture_ad_cloth",
+      "splits": {
+        "test": 14
+      }
+    },
+    "texture_ad_cloth__5": {
+      "classes": {
+        "test/good": 6,
+        "test/other": 6
+      },
+      "eval_only": true,
+      "phone": false,
+      "source": "texture_ad_cloth",
+      "splits": {
+        "test": 12
+      }
+    },
+    "texture_ad_cloth__5__phone": {
+      "classes": {
+        "test/good": 6,
+        "test/other": 6
+      },
+      "eval_only": true,
+      "phone": true,
+      "source": "texture_ad_cloth",
+      "splits": {
+        "test": 12
+      }
+    },
+    "texture_ad_cloth__6": {
+      "classes": {
+        "test/good": 6,
+        "test/other": 6
+      },
+      "eval_only": true,
+      "phone": false,
+      "source": "texture_ad_cloth",
+      "splits": {
+        "test": 12
+      }
+    },
+    "texture_ad_cloth__6__phone": {
+      "classes": {
+        "test/good": 6,
+        "test/other": 6
+      },
+      "eval_only": true,
+      "phone": true,
+      "source": "texture_ad_cloth",
+      "splits": {
+        "test": 12
+      }
+    },
+    "texture_ad_cloth__7": {
+      "classes": {
+        "test/good": 6,
+        "test/other": 6
+      },
+      "eval_only": true,
+      "phone": false,
+      "source": "texture_ad_cloth",
+      "splits": {
+        "test": 12
+      }
+    },
+    "texture_ad_cloth__7__phone": {
+      "classes": {
+        "test/good": 6,
+        "test/other": 6
+      },
+      "eval_only": true,
+      "phone": true,
+      "source": "texture_ad_cloth",
+      "splits": {
+        "test": 12
+      }
+    },
+    "texture_ad_cloth__8": {
+      "classes": {
+        "test/good": 6,
+        "test/other": 6
+      },
+      "eval_only": true,
+      "phone": false,
+      "source": "texture_ad_cloth",
+      "splits": {
+        "test": 12
+      }
+    },
+    "texture_ad_cloth__8__phone": {
+      "classes": {
+        "test/good": 6,
+        "test/other": 6
+      },
+      "eval_only": true,
+      "phone": true,
+      "source": "texture_ad_cloth",
+      "splits": {
+        "test": 12
+      }
+    },
+    "texture_ad_cloth__9": {
+      "classes": {
+        "test/good": 6,
+        "test/other": 6
+      },
+      "eval_only": true,
+      "phone": false,
+      "source": "texture_ad_cloth",
+      "splits": {
+        "test": 12
+      }
+    },
+    "texture_ad_cloth__9__phone": {
+      "classes": {
+        "test/good": 6,
+        "test/other": 6
+      },
+      "eval_only": true,
+      "phone": true,
+      "source": "texture_ad_cloth",
+      "splits": {
+        "test": 12
+      }
+    },
+    "wfdd__grey_cloth": {
+      "classes": {
+        "test/contamination": 20,
+        "test/good": 8,
+        "test/stain": 5,
+        "test/synth_broken_yarn": 1,
+        "test/synth_hole": 1,
+        "test/synth_stain": 1,
+        "train/good": 32
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "wfdd",
+      "splits": {
+        "synth_base": 1,
+        "test": 36,
+        "train": 32
+      }
+    },
+    "wfdd__grey_cloth__phone": {
+      "classes": {
+        "test/contamination": 20,
+        "test/good": 8,
+        "test/stain": 5,
+        "test/synth_broken_yarn": 1,
+        "test/synth_hole": 1,
+        "test/synth_stain": 1,
+        "train/good": 16
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "wfdd",
+      "splits": {
+        "test": 36,
+        "train": 16
+      }
+    },
+    "wfdd__grid_cloth": {
+      "classes": {
+        "test/good": 8,
+        "test/other": 25,
+        "test/synth_broken_yarn": 1,
+        "test/synth_hole": 1,
+        "test/synth_stain": 1,
+        "train/good": 32
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "wfdd",
+      "splits": {
+        "synth_base": 1,
+        "test": 36,
+        "train": 32
+      }
+    },
+    "wfdd__grid_cloth__phone": {
+      "classes": {
+        "test/good": 8,
+        "test/other": 25,
+        "test/synth_broken_yarn": 1,
+        "test/synth_hole": 1,
+        "test/synth_stain": 1,
+        "train/good": 16
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "wfdd",
+      "splits": {
+        "test": 36,
+        "train": 16
+      }
+    },
+    "wfdd__pink_flower": {
+      "classes": {
+        "test/good": 6,
+        "test/other": 17,
+        "test/synth_broken_yarn": 1,
+        "test/synth_hole": 1,
+        "test/synth_stain": 1,
+        "train/good": 24
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "wfdd",
+      "splits": {
+        "synth_base": 1,
+        "test": 26,
+        "train": 24
+      }
+    },
+    "wfdd__pink_flower__phone": {
+      "classes": {
+        "test/good": 6,
+        "test/other": 17,
+        "test/synth_broken_yarn": 1,
+        "test/synth_hole": 1,
+        "test/synth_stain": 1,
+        "train/good": 12
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "wfdd",
+      "splits": {
+        "test": 26,
+        "train": 12
+      }
+    },
+    "wfdd__yellow_cloth": {
+      "classes": {
+        "test/good": 7,
+        "test/other": 25,
+        "test/synth_broken_yarn": 1,
+        "test/synth_hole": 1,
+        "test/synth_stain": 1,
+        "train/good": 32
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "wfdd",
+      "splits": {
+        "synth_base": 1,
+        "test": 35,
+        "train": 32
+      }
+    },
+    "wfdd__yellow_cloth__phone": {
+      "classes": {
+        "test/good": 7,
+        "test/other": 25,
+        "test/synth_broken_yarn": 1,
+        "test/synth_hole": 1,
+        "test/synth_stain": 1,
+        "train/good": 16
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "wfdd",
+      "splits": {
+        "test": 35,
+        "train": 16
+      }
+    },
+    "zd001__zd001_fd": {
+      "classes": {
+        "test/other": 83
+      },
+      "eval_only": true,
+      "phone": false,
+      "source": "zd001",
+      "splits": {
+        "test": 83
+      }
+    },
+    "zd001__zd001_fd__phone": {
+      "classes": {
+        "test/other": 83
+      },
+      "eval_only": true,
+      "phone": true,
+      "source": "zd001",
+      "splits": {
+        "test": 83
+      }
+    },
+    "zd001__zd001_specialized_test_sets": {
+      "classes": {
+        "test/other": 100
+      },
+      "eval_only": true,
+      "phone": false,
+      "source": "zd001",
+      "splits": {
+        "test": 100
+      }
+    },
+    "zd001__zd001_specialized_test_sets__phone": {
+      "classes": {
+        "test/other": 100
+      },
+      "eval_only": true,
+      "phone": true,
+      "source": "zd001",
+      "splits": {
+        "test": 100
+      }
+    }
+  },
+  "config": {
+    "dedupe": {
+      "max_hamming": 4,
+      "min_corr": 0.9
+    },
+    "limit_per_source": 200,
+    "max_side": 1024,
+    "min_good": 8,
+    "phone_category": true,
+    "phone_copies": 1,
+    "seed": 2026,
+    "sources": "wfdd,mvtec,aitex,itd,raw_fabrid,texture_ad_cloth,bdfd9,zd001",
+    "synth_base_max": 5,
+    "synthetic_per_category": 3,
+    "test_fraction": 0.3
+  },
+  "duplicates": {
+    "by_source_pair": {
+      "aitex->aitex": 2,
+      "bdfd9->bdfd9": 5,
+      "itd->itd": 6,
+      "mvtec->mvtec": 1,
+      "wfdd->wfdd": 15,
+      "zd001->zd001": 17
+    },
+    "exact": 1,
+    "label_conflicts": 7,
+    "near": 45,
+    "removed": 46
+  },
+  "eval_only": [
+    "bdfd9__all",
+    "itd__type9cam2",
+    "texture_ad_cloth__1",
+    "texture_ad_cloth__10",
+    "texture_ad_cloth__11",
+    "texture_ad_cloth__12",
+    "texture_ad_cloth__13",
+    "texture_ad_cloth__14",
+    "texture_ad_cloth__15",
+    "texture_ad_cloth__2",
+    "texture_ad_cloth__3",
+    "texture_ad_cloth__4",
+    "texture_ad_cloth__5",
+    "texture_ad_cloth__6",
+    "texture_ad_cloth__7",
+    "texture_ad_cloth__8",
+    "texture_ad_cloth__9",
+    "zd001__zd001_fd",
+    "zd001__zd001_specialized_test_sets"
+  ],
+  "label_fallbacks": {
+    "texture_ad_cloth": {
+      "0": 100
+    },
+    "zd001": {
+      "JPEGImages": 100,
+      "images2": 100
+    }
+  },
+  "label_mapping": {
+    "aitex": {
+      "002": "broken_yarn",
+      "006": "broken_yarn",
+      "010": "broken_yarn",
+      "016": "misweave",
+      "019": "contamination",
+      "022": "broken_yarn",
+      "023": "fold_crease",
+      "027": "slub_knot",
+      "029": "contamination",
+      "030": "slub_knot",
+      "036": "misweave"
+    },
+    "bdfd9": {
+      "DropStitch": "broken_yarn",
+      "Hole": "hole",
+      "Horizontal LineMark": "misweave",
+      "Knot": "slub_knot",
+      "Oil Spot": "stain",
+      "Setup": "misweave",
+      "Slub": "slub_knot",
+      "Vertical LineMark": "misweave",
+      "Yarn Dust": "contamination"
+    },
+    "itd": {
+      "anomaly": "other"
+    },
+    "mvtec": {
+      "bent": "misweave",
+      "broken": "broken_yarn",
+      "color": "stain",
+      "cut": "hole",
+      "glue": "stain",
+      "hole": "hole",
+      "metal_contamination": "contamination",
+      "thread": "contamination"
+    },
+    "raw_fabrid": {
+      "defect": "other"
+    },
+    "texture_ad_cloth": {
+      "0": "other"
+    },
+    "wfdd": {
+      "contaminated": "contamination",
+      "defect": "other",
+      "flecked": "stain"
+    },
+    "zd001": {
+      "JPEGImages": "other",
+      "images2": "other"
+    }
+  },
+  "per_source": {
+    "aitex": {
+      "synth_base": {
+        "good": 5
+      },
+      "test": {
+        "broken_yarn": 28,
+        "contamination": 28,
+        "fold_crease": 2,
+        "good": 32,
+        "misweave": 17,
+        "slub_knot": 5
+      },
+      "train": {
+        "good": 69
+      }
+    },
+    "bdfd9": {
+      "test": {
+        "broken_yarn": 24,
+        "contamination": 24,
+        "good": 2,
+        "hole": 17,
+        "misweave": 72,
+        "slub_knot": 42,
+        "stain": 14
+      }
+    },
+    "itd": {
+      "test": {
+        "good": 31,
+        "other": 100
+      },
+      "train": {
+        "good": 63
+      }
+    },
+    "mvtec": {
+      "synth_base": {
+        "good": 6
+      },
+      "test": {
+        "broken_yarn": 12,
+        "contamination": 15,
+        "good": 30,
+        "hole": 31,
+        "misweave": 12,
+        "stain": 30
+      },
+      "train": {
+        "good": 63
+      }
+    },
+    "raw_fabrid": {
+      "synth_base": {
+        "good": 5
+      },
+      "test": {
+        "good": 30,
+        "other": 100
+      },
+      "train": {
+        "good": 65
+      }
+    },
+    "texture_ad_cloth": {
+      "test": {
+        "good": 100,
+        "other": 100
+      }
+    },
+    "wfdd": {
+      "synth_base": {
+        "good": 4
+      },
+      "test": {
+        "contamination": 20,
+        "good": 29,
+        "other": 67,
+        "stain": 5
+      },
+      "train": {
+        "good": 60
+      }
+    },
+    "zd001": {
+      "test": {
+        "other": 183
+      }
+    }
+  },
+  "phone": {
+    "images": 1878,
+    "phone_categories": [
+      "aitex__00__phone",
+      "aitex__01__phone",
+      "aitex__02__phone",
+      "aitex__03__phone",
+      "aitex__04__phone",
+      "aitex__05__phone",
+      "aitex__06__phone",
+      "bdfd9__all__phone",
+      "itd__type10cam2__phone",
+      "itd__type1cam1__phone",
+      "itd__type2cam2__phone",
+      "itd__type3cam1__phone",
+      "itd__type4cam2__phone",
+      "itd__type5cam2__phone",
+      "itd__type6cam2__phone",
+      "itd__type7cam2__phone",
+      "itd__type8cam1__phone",
+      "itd__type9cam2__phone",
+      "mvtec__carpet__phone",
+      "mvtec__grid__phone",
+      "raw_fabrid__all__phone",
+      "texture_ad_cloth__10__phone",
+      "texture_ad_cloth__11__phone",
+      "texture_ad_cloth__12__phone",
+      "texture_ad_cloth__13__phone",
+      "texture_ad_cloth__14__phone",
+      "texture_ad_cloth__15__phone",
+      "texture_ad_cloth__1__phone",
+      "texture_ad_cloth__2__phone",
+      "texture_ad_cloth__3__phone",
+      "texture_ad_cloth__4__phone",
+      "texture_ad_cloth__5__phone",
+      "texture_ad_cloth__6__phone",
+      "texture_ad_cloth__7__phone",
+      "texture_ad_cloth__8__phone",
+      "texture_ad_cloth__9__phone",
+      "wfdd__grey_cloth__phone",
+      "wfdd__grid_cloth__phone",
+      "wfdd__pink_flower__phone",
+      "wfdd__yellow_cloth__phone",
+      "zd001__zd001_fd__phone",
+      "zd001__zd001_specialized_test_sets__phone"
+    ],
+    "phone_category_images": 1558,
+    "train_copies": 320
+  },
+  "skipped": {
+    "blank": 12,
+    "empty_mask_after_crop": 60
+  },
+  "sources": {
+    "aitex": {
+      "academic_ok": true,
+      "citation": "Silvestre-Blanes J., Albero-Albero T., Miralles I., Perez-Llorens R., Moreno J. A Public Fabric Database for Defect Detection Methods and Results. AUTEX Research Journal 19(4), 2019. doi:10.2478/aut-2019-0035",
+      "commercial_ok": false,
+      "downloads": [],
+      "homepage": "https://www.aitex.es/afid/",
+      "id": "aitex",
+      "in_default": true,
+      "kaggle_slug": "nexuswho/aitex-fabric-image-database",
+      "kept": 186,
+      "layout": "NODefect_images/<sub>/nnnn_000_ff.png, Defect_images/nnnn_ddd_ff.png, Mask_images/nnnn_ddd_ff_mask.png (+_mask1/_mask2); 4096x256 strips cut into 256x256",
+      "licence": "CC BY-NC-ND 4.0 per Kaggle mirror (CC0 per Dataset Ninja); academic use only",
+      "licence_url": "https://riunet.upv.es/handle/10251/154810",
+      "limited_to": 200,
+      "loaded": 188,
+      "mendeley": null,
+      "name": "AITEX Fabric Image Database (AFID)",
+      "notes": "",
+      "priority": 78,
+      "raw_items": 2423,
+      "root": "/tmp/texpilot-raw/aitex",
+      "status": "indexed",
+      "verified": "defect codes from Table 1 of the AUTEX paper; Defect_images/ and Mask_images/ on the Kaggle file list; folders as already read by training/fault/data.py"
+    },
+    "bdfd9": {
+      "academic_ok": true,
+      "citation": "BDFD9: An annotated image dataset of nine fabric defect types collected in Bangladeshi textile and garment factories. Mendeley Data z49cc7zvfc, v3.",
+      "commercial_ok": true,
+      "downloads": [
+        "https://data.mendeley.com/public-files/datasets/z49cc7zvfc/files/ce1231c0-4ecc-4f60-a45e-41b1ec1e061e/file_downloaded"
+      ],
+      "homepage": "https://data.mendeley.com/datasets/z49cc7zvfc",
+      "id": "bdfd9",
+      "in_default": true,
+      "kaggle_slug": null,
+      "kept": 195,
+      "layout": "{train,valid,test}/{images,labels,labels_seg} YOLO (polygons preferred) + yaml",
+      "licence": "CC BY 4.0",
+      "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+      "limited_to": 200,
+      "loaded": 200,
+      "mendeley": null,
+      "name": "BDFD9: Bangladesh-centric fabric defect dataset (9 types)",
+      "notes": "Phone photos on factory lines; defect images only (categories are eval-only).",
+      "priority": 58,
+      "raw_items": 1088,
+      "root": "/tmp/texpilot-raw/bdfd9",
+      "status": "indexed",
+      "verified": "Mendeley public API (folders/<version> + files?folder_id=) listed by the research worker; file GETs not testable from the build container; inner layout from the dataset description"
+    },
+    "itd": {
+      "academic_ok": true,
+      "citation": "Thomine S., Snoussi H. Industrial Textile Dataset (ITD). Hugging Face SimTho/IndustrialTextileDataset.",
+      "commercial_ok": true,
+      "downloads": [
+        "https://huggingface.co/datasets/SimTho/IndustrialTextileDataset/resolve/main/ITD.zip"
+      ],
+      "homepage": "https://huggingface.co/datasets/SimTho/IndustrialTextileDataset",
+      "id": "itd",
+      "in_default": true,
+      "kaggle_slug": null,
+      "kept": 194,
+      "layout": "<typeXcamY>/{train/good,test/good,test/anomaly} for 10 fabrics; no masks",
+      "licence": "MIT",
+      "licence_url": "https://github.com/SimonThomine/IndustrialTextileDataset",
+      "limited_to": 200,
+      "loaded": 200,
+      "mendeley": null,
+      "name": "Industrial Textile Dataset (ITD)",
+      "notes": "Defects are unlabelled anomalies (-> other) without masks.",
+      "priority": 74,
+      "raw_items": 5532,
+      "root": "/tmp/texpilot-raw/itd/ITD/ITD",
+      "status": "indexed",
+      "verified": "HF API + README (categories and counts); top folder inside the zip not seen"
+    },
+    "mvtec": {
+      "academic_ok": true,
+      "citation": "Bergmann P., Fauser M., Sattlegger D., Steger C. MVTec AD - A Comprehensive Real-World Dataset for Unsupervised Anomaly Detection. CVPR 2019.",
+      "commercial_ok": false,
+      "downloads": [],
+      "homepage": "https://www.mvtec.com/company/research/datasets/mvtec-ad",
+      "id": "mvtec",
+      "in_default": true,
+      "kaggle_slug": "ipythonx/mvtec-ad",
+      "kept": 199,
+      "layout": "<root>/{carpet,grid}/{train/good,test/<cls>,ground_truth/<cls>/<stem>_mask.png}",
+      "licence": "CC BY-NC-SA 4.0",
+      "licence_url": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "limited_to": 200,
+      "loaded": 200,
+      "mendeley": null,
+      "name": "MVTec AD (carpet, grid)",
+      "notes": "Non-commercial: the built dataset inherits NC when this source is included. 'grid' is a metal wire mesh, not fabric; kept as a texture category.",
+      "priority": 80,
+      "raw_items": 739,
+      "root": "/tmp/texpilot-raw/mvtec",
+      "status": "indexed",
+      "verified": "standard MVTec AD layout (as read by training/fault/data.py)"
+    },
+    "raw_fabrid": {
+      "academic_ok": true,
+      "citation": "RAW-FABRID: RAW FABRic Image Dataset for defect detection. Mendeley Data db6g85xsyg, v1.",
+      "commercial_ok": true,
+      "downloads": [
+        "https://data.mendeley.com/public-files/datasets/db6g85xsyg/files/93e17d48-b5e6-45f7-9064-be84cc5fb91c/file_downloaded"
+      ],
+      "homepage": "https://data.mendeley.com/datasets/db6g85xsyg",
+      "id": "raw_fabrid",
+      "in_default": true,
+      "kaggle_slug": null,
+      "kept": 200,
+      "layout": "images/*.png (1792x1024 grey) + masks/*.png for defective images; the MVTec/ patch folder is ignored (patches of the same images)",
+      "licence": "CC BY 4.0",
+      "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+      "limited_to": 200,
+      "loaded": 200,
+      "mendeley": null,
+      "name": "RAW-FABRID: RAW FABRic Image Dataset",
+      "notes": "",
+      "priority": 72,
+      "raw_items": 709,
+      "root": "/tmp/texpilot-raw/raw_fabrid/RAW_FABRID/RAW_FABRID",
+      "status": "indexed",
+      "verified": "Mendeley public API (folders/<version> + files?folder_id=) listed by the research worker; file GETs not testable from the build container"
+    },
+    "texture_ad_cloth": {
+      "academic_ok": true,
+      "citation": "Texture-AD: An Anomaly Detection Dataset and Benchmark for Real Algorithm Development. Hugging Face texture-ad/Texture-AD-Benchmark (Cloth).",
+      "commercial_ok": true,
+      "downloads": [
+        "https://huggingface.co/datasets/texture-ad/Texture-AD-Benchmark/resolve/main/Cloth.zip"
+      ],
+      "homepage": "https://huggingface.co/datasets/texture-ad/Texture-AD-Benchmark",
+      "id": "texture_ad_cloth",
+      "in_default": false,
+      "kaggle_slug": null,
+      "kept": 200,
+      "layout": "Cloth.zip (4.6 GB), expected MVTec-like per cloth type; walked generically",
+      "licence": "Apache-2.0",
+      "licence_url": "https://huggingface.co/datasets/texture-ad/Texture-AD-Benchmark",
+      "limited_to": 200,
+      "loaded": 200,
+      "mendeley": null,
+      "name": "Texture-AD benchmark, Cloth subset",
+      "notes": "Large; not in the default set. Some defects were made by hand on purpose.",
+      "priority": 68,
+      "raw_items": 6720,
+      "root": "/tmp/texpilot-raw/texture_ad_cloth",
+      "status": "indexed",
+      "verified": "HF API (licence, file name, size); inner layout not seen"
+    },
+    "wfdd": {
+      "academic_ok": true,
+      "citation": "Chen Q., Luo H., Lv C., Zhang Z. A Unified Anomaly Synthesis Strategy with Gradient Ascent for Industrial Anomaly Detection and Localization. ECCV 2024.",
+      "commercial_ok": true,
+      "downloads": [],
+      "homepage": "https://github.com/cqylunlun/GLASS",
+      "id": "wfdd",
+      "in_default": true,
+      "kaggle_slug": "hodinhtrieu/the-woven-fabric-defect-detection-wfdd",
+      "kept": 185,
+      "layout": "WFDD/<fabric>/{train/good,test/good,test/<cls>,ground_truth/<cls>/<stem>_mask.png} for fabric in grey_cloth, grid_cloth, pink_flower, yellow_cloth",
+      "licence": "MIT",
+      "licence_url": "https://github.com/cqylunlun/GLASS/blob/main/LICENSE",
+      "limited_to": 200,
+      "loaded": 200,
+      "mendeley": null,
+      "name": "WFDD (Woven Fabric Defect Detection)",
+      "notes": "pink_flower comes from the Tianchi Cloth Flaw Dataset.",
+      "priority": 90,
+      "raw_items": 4101,
+      "root": "/tmp/texpilot-raw/wfdd/WFDD",
+      "status": "indexed",
+      "verified": "GLASS README + shell/run-wfdd.sh + datasets/mvtec.py (the MVTec reader is used for WFDD); grey_cloth test folders (contaminated, flecked, line, string) from the team's frozen WFDD split and the Kaggle file list"
+    },
+    "zd001": {
+      "academic_ok": true,
+      "citation": "ZD001 fabric defect dataset. Mendeley Data 7bw2hngcvz, v1.",
+      "commercial_ok": true,
+      "downloads": [
+        "https://data.mendeley.com/public-files/datasets/7bw2hngcvz/files/fa507fc4-6683-485b-91cb-c6692c8b5482/file_downloaded",
+        "https://data.mendeley.com/public-files/datasets/7bw2hngcvz/files/e706fa10-f2ab-4cab-9db6-326ed514630c/file_downloaded"
+      ],
+      "homepage": "https://data.mendeley.com/datasets/7bw2hngcvz",
+      "id": "zd001",
+      "in_default": false,
+      "kaggle_slug": null,
+      "kept": 183,
+      "layout": "ZD001_FD.rar + specialized test sets zip; inner layout unknown (walked generically); the GAN-augmented _IG archive is not downloaded",
+      "licence": "CC BY 4.0",
+      "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+      "limited_to": 200,
+      "loaded": 200,
+      "mendeley": null,
+      "name": "ZD001 fabric defects (IFD-GAN base set)",
+      "notes": "RAR: needs unrar/unar/7z. Not in the default set until its layout is checked.",
+      "priority": 52,
+      "raw_items": 17726,
+      "root": "/tmp/texpilot-raw/zd001",
+      "status": "indexed",
+      "verified": "Mendeley public API (folders/<version> + files?folder_id=) listed by the research worker; file GETs not testable from the build container; inner layout not stated anywhere"
+    }
+  },
+  "synthetic": {
+    "categories_without_bases": [
+      "aitex__00",
+      "aitex__03",
+      "bdfd9__all",
+      "itd__type10cam2",
+      "itd__type1cam1",
+      "itd__type2cam2",
+      "itd__type3cam1",
+      "itd__type4cam2",
+      "itd__type5cam2",
+      "itd__type6cam2",
+      "itd__type7cam2",
+      "itd__type8cam1",
+      "itd__type9cam2",
+      "texture_ad_cloth__1",
+      "texture_ad_cloth__10",
+      "texture_ad_cloth__11",
+      "texture_ad_cloth__12",
+      "texture_ad_cloth__13",
+      "texture_ad_cloth__14",
+      "texture_ad_cloth__15",
+      "texture_ad_cloth__2",
+      "texture_ad_cloth__3",
+      "texture_ad_cloth__4",
+      "texture_ad_cloth__5",
+      "texture_ad_cloth__6",
+      "texture_ad_cloth__7",
+      "texture_ad_cloth__8",
+      "texture_ad_cloth__9",
+      "zd001__zd001_fd",
+      "zd001__zd001_specialized_test_sets"
+    ],
+    "failed": 0,
+    "per_class": {
+      "broken_yarn": 12,
+      "hole": 12,
+      "stain": 12
+    },
+    "total": 36
+  },
+  "totals": {
+    "categories": 84,
+    "images": 3436,
+    "masks": 1401,
+    "phone": 1878,
+    "real": 1522,
+    "real_defect": 948,
+    "real_good": 574,
+    "synth_base": 20,
+    "synthetic": 36,
+    "test": 2476,
+    "train": 960
+  },
+  "version": 1
+}
