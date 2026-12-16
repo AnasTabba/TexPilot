@@ -62,7 +62,9 @@ export async function buildRollPdf(roll: Roll, now = Date.now()): Promise<jsPDF>
   // ---- Roll details (left) and grade (right) ----
   y += 22;
   const top = y;
-  fill(CREAM); pdf.roundedRect(L, top, CW, 150, 16, 16, 'F');
+  // A linked stock batch adds one row, so the box grows by one line.
+  const boxH = roll.lot ? 168 : 150;
+  fill(CREAM); pdf.roundedRect(L, top, CW, boxH, 16, 16, 'F');
   const widthText = roll.widthUnit === 'in' ? `${fmtM(roll.width)} in (${fmtM(roll.width * 2.54)} cm)` : `${fmtM(roll.width)} cm (${fmtM(roll.width / 2.54)} in)`;
   const details: [string, string][] = [
     ['Roll', roll.rollNo],
@@ -72,6 +74,7 @@ export async function buildRollPdf(roll: Roll, now = Date.now()): Promise<jsPDF>
     ['Inspected', `${fmtM(s.inspectedM)} m${roll.status === 'open' ? ' (roll still open)' : ''}`],
     ['Inspector', roll.inspector || '-'],
     ['Photos', String(roll.stops.length)],
+    ...(roll.lot ? [['Stock batch', roll.lot.code.length > 24 ? `${roll.lot.code.slice(0, 21)}...` : roll.lot.code] as [string, string]] : []),
   ];
   font(10);
   details.forEach(([k, v], i) => {
@@ -117,7 +120,7 @@ export async function buildRollPdf(roll: Roll, now = Date.now()): Promise<jsPDF>
     text(`Buyer's limit: A up to ${fmtM(roll.limits.a)}, B up to ${fmtM(roll.limits.b)}, C up to ${fmtM(roll.limits.c)}`, sx, top + 124);
     text(`${s.points} points${s.cappedYards ? ` (${s.rawPoints} before the 4-per-yard cap)` : ''}, ${s.confirmed.length} defects`, sx, top + 138);
   }
-  y = top + 150;
+  y = top + boxH;
 
   // ---- Defect map ----
   y += 30;
