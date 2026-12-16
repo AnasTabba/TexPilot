@@ -25,42 +25,51 @@ test("the fault check shows fault, no fault, not run and nothing at all, without
   await signIn(page, "Qasim");
   await page.goto("/scan");
   await page.locator("input[type=file]").first().setInputFiles("src/assets/fabrics/denim.webp");
-  const analyze = page.getByRole("button", { name: "Analyze material", exact: true });
-  const block = page.locator(".scan-fault");
+  const analyze = page.getByRole("button", { name: "Check fabric", exact: true });
+  // The result sentence carries the fault news; the photo view carries its tone (flag, pass, check).
+  const verdict = page.locator(".sc-result-head");
+  const view = page.locator(".fault-view");
+  const answers = page.getByRole("list", { name: "What the fabric is" });
+  const details = page.locator(".sc-details");
 
   await analyze.click();
-  await expect(block).toContainText("Possible fabric fault");
-  await expect(page.locator(".scan-details")).toContainText("0.612 · limit 0.400");
-  await expect(block).toHaveClass(/flag/);
-  await expect.poll(() => block.getByRole("img", { name: "Fault heat map" }).evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
-  await block.scrollIntoViewIfNeeded();
+  await expect(verdict).toContainText("Possible fault. Look at the marked area.");
+  await page.locator("summary").filter({ hasText: "Details" }).click();
+  await expect(details).toBeVisible();
+  await expect(details).toContainText("0.612 · limit 0.400");
+  await expect(view).toHaveAttribute("data-tone", "flag");
+  await expect.poll(() => view.getByRole("img", { name: "Fault heat map" }).evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+  await view.scrollIntoViewIfNeeded();
   await page.screenshot({ path: testInfo.outputPath("scanner-fault.png"), fullPage: true });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
   result = { ...base, fault: { ...fault, score: 0.2, is_fault: false } };
   await analyzeAgain(page);
-  await expect(block).toContainText("No fabric fault found");
-  await expect(block).toHaveClass(/pass/);
+  await expect(verdict).toContainText("No faults found");
+  await expect(view).toHaveAttribute("data-tone", "pass");
 
   result = { ...base, fault: { ...fault, score: 0.3, is_fault: false, reference: "self_relative" } };
   await analyzeAgain(page);
-  await expect(block).toContainText("check by eye");
-  await expect(block).not.toContainText("No fabric fault found");
-  await expect(page.locator(".scan-details")).toContainText("This photo's own level");
+  await expect(verdict).toContainText("check by eye");
+  await expect(verdict).not.toContainText("No faults found");
+  await expect(view).toHaveAttribute("data-tone", "check");
+  await expect(details).toContainText("This photo's own level");
 
   result = { ...base, fault: { ...fault, reference: "self_relative" } };
   await analyzeAgain(page);
-  await expect(block).toContainText("Unusual area marked");
-  await expect(block).not.toContainText("No fabric fault found");
+  await expect(verdict).toContainText("Unusual area marked");
+  await expect(verdict).not.toContainText("No faults found");
 
   result = { ...base, fault: { ...fault, score: 0, is_fault: false, heatmap_png_b64: null, skipped_reason: "garment too small for a close-up fault check" } };
   await analyzeAgain(page);
-  await expect(block).toHaveCount(0); // a skipped check shows nothing
+  await expect(answers).toBeVisible();
+  await expect(view).toHaveCount(0); // a skipped check shows nothing
+  await expect(verdict).not.toContainText("fault");
 
   result = { ...base, fault: null }; // a scanner serving no fault model
   await analyzeAgain(page);
-  await expect(page.locator(".scan-rows")).toBeVisible();
-  await expect(block).toHaveCount(0);
+  await expect(answers).toBeVisible();
+  await expect(view).toHaveCount(0);
 
   result = {
     ...base,
@@ -76,8 +85,8 @@ test("the fault check shows fault, no fault, not run and nothing at all, without
   await analyzeAgain(page);
   await expect(page.getByRole("heading", { name: "No fabric found" })).toBeVisible();
   await expect(page.getByText("Photograph a garment or a close-up of the fabric.")).toBeVisible();
-  await expect(page.locator(".scan-rows")).toHaveCount(0);
-  await expect(block).toHaveCount(0);
+  await expect(answers).toHaveCount(0);
+  await expect(view).toHaveCount(0);
   await page.evaluate(() => {
     localStorage.setItem("yf-language", "ur");
     window.dispatchEvent(new StorageEvent("storage", { key: "yf-language", newValue: "ur" }));

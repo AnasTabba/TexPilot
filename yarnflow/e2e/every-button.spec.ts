@@ -241,35 +241,47 @@ test.describe("desktop", () => {
     await mockScanner(page);
     await page.goto("/scan");
     await expect(page.getByText("Scanner connected")).toBeVisible();
-    await page.getByRole("button", { name: "Model connection" }).click();
-    await expect(page.locator(".scan-connect")).toBeVisible();
-    await page.getByRole("button", { name: "Model connection" }).click();
+    // The scanner server setting lives in the top bar's more menu; its card opens and closes.
+    await page.getByRole("button", { name: /^More\b/ }).click();
+    await page.getByRole("button", { name: "Scanner server", exact: true }).click();
+    const server = page.getByRole("region", { name: "Connect your TexPilot model" });
+    await expect(server).toBeVisible();
+    await expect(server.getByLabel("TexPilot server URL")).toBeVisible();
+    await server.getByRole("button", { name: "Close", exact: true }).click();
+    await expect(server).toHaveCount(0);
 
     const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByText("Choose photo", { exact: true }).click()]);
     await chooser.setFiles(photo);
     await page.getByRole("button", { name: "Remove selected photo" }).click();
-    await expect(page.locator(".scan-camera-empty")).toBeVisible();
+    // With no photo the idle picture and Take photo come back.
+    await expect(page.getByRole("img", { name: /^Example: a denim photo/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Take photo", exact: true })).toBeVisible();
     await page.locator('input[type=file][aria-label="Upload material photo"]').setInputFiles(photo);
-    await page.locator(".scan-manual-label summary").click();
-    await expect(page.locator(".scan-manual-label textarea")).toBeVisible();
+    await page.locator("summary").filter({ hasText: "Add care label" }).click();
+    await expect(page.getByLabel("Composition printed on the care label")).toBeVisible();
     // A label photo switches to the label slot; the slot switch then appears so the fabric photo stays reachable.
     await page.getByRole("button", { name: "Add label photo" }).click();
-    await expect(page.getByRole("button", { name: /Care label/ })).toHaveAttribute("aria-pressed", "true");
-    await page.getByRole("button", { name: /Fabric \/ garment/ }).click();
+    await expect(page.getByRole("button", { name: "Care label", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await page.getByRole("button", { name: "Fabric photo", exact: true }).click();
     // Back on the fabric slot with no label photo, the switch hides again and the fabric photo is still attached.
+    await expect(page.getByRole("button", { name: "Care label", exact: true })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Remove selected photo" })).toBeVisible();
 
-    await page.getByRole("button", { name: "Analyze material" }).click();
-    await expect(page.locator(".scan-garment-hero h3")).toHaveText("T-shirt");
-    // The result no longer shows a Pattern row; the Finish row carries the mocked 90% confidence.
-    await expect(page.locator('.scan-rows li').filter({ hasText: 'Finish' })).toContainText('90%');
-    await page.locator(".scan-details summary").click();
-    await expect(page.locator(".scan-details dl")).toBeVisible();
+    await page.getByRole("button", { name: "Check fabric", exact: true }).click();
+    const answers = page.getByRole("list", { name: "What the fabric is" });
+    await expect(answers.getByRole("listitem").first().locator(".sc-card-text strong")).toHaveText("T-shirt");
+    // The result shows no Pattern row; the Finish card carries the mocked 90% confidence.
+    await expect(answers.getByRole("listitem").filter({ hasText: "Finish" })).toContainText("90%");
+    await expect(answers).not.toContainText("Pattern");
+    await page.locator("summary").filter({ hasText: "Details" }).click();
+    await expect(page.locator(".sc-details dl")).toBeVisible();
     const [result] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download result" }).click()]);
     expect(result.suggestedFilename()).toMatch(/\.json$/);
 
-    await page.getByRole("button", { name: "Measure yarn count" }).click();
-    await expect(page.getByRole("heading", { level: 2, name: "Yarn count" })).toBeVisible();
+    // The result's Yarn count pill opens the yarn count measure (the top bar's mode switch follows).
+    await page.getByRole("main").getByRole("button", { name: "Yarn count", exact: true }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Measure yarn count" })).toBeVisible();
+    await expect(page.getByRole("group", { name: "Scan mode" }).getByRole("button", { name: "Yarn count", exact: true })).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByRole("button", { name: "Next", exact: true })).toBeDisabled();
     await page.locator(".spec-form input[type=file]").first().setInputFiles(photo);
     await expect(page.getByRole("button", { name: "Next", exact: true })).toBeEnabled();
