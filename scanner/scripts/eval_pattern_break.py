@@ -57,6 +57,7 @@ def _bench_one(job):
         "score": round(r.score, 3),
         "flagged": r.is_fault,
         "caught": hit,
+        "channels": json.dumps(r.channels),
         "seconds": round(time.time() - t, 3),
     }
 

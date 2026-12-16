@@ -4,6 +4,7 @@ The photos come from tests/fault_bench.py: drawn cloth, not camera photos. These
 behaviour that must hold; the measured rates are in docs/pattern_break_eval.md.
 """
 
+import numpy as np
 import pytest
 
 from services.vision.fault import add_pattern_check
@@ -92,3 +93,24 @@ def test_each_channel_reports_its_two_strongest_regions():
     assert set(pb.channels) == {"L", "a", "b", "E", "N", "R"}
     assert all(len(v) == 2 and v[0] >= v[1] >= 0 for v in pb.channels.values())
     assert max(v[0] for v in pb.channels.values()) == pytest.approx(pb.score, abs=0.01)
+
+
+@pytest.mark.parametrize(
+    "convert",
+    [
+        lambda a: a.astype(np.uint16) * 257,  # 16-bit PNG
+        lambda a: a.astype(np.float32) / 255.0,  # float in 0..1
+        lambda a: a.astype(np.float64),  # float in 0..255
+    ],
+    ids=["uint16", "float01", "float255"],
+)
+def test_other_pixel_types_are_judged_like_the_8_bit_photo(convert):
+    for defect in (None, "hole"):
+        img = _photo("jersey_tshirt", 1000, defect)
+        want = pattern_break(img).score
+        assert pattern_break(convert(img)).score == pytest.approx(want, abs=0.05)
+
+
+def test_a_photo_of_nan_does_not_crash():
+    pb = pattern_break(np.full((300, 300, 3), np.nan, np.float32))
+    assert not pb.is_fault

@@ -358,6 +358,17 @@ def channel_breaks(image: np.ndarray):
     return cands, zmap, float(cloth.mean())
 
 
+def _to_uint8(image: np.ndarray) -> np.ndarray:
+    """8-bit from 16-bit (top byte), from floats in 0..1 or 0..255, NaN as black. A plain
+    clip read 16-bit photos as white and 0..1 floats as near-black, both judged wrongly."""
+    if image.dtype == np.uint16:
+        return (image >> 8).astype(np.uint8)
+    a = np.nan_to_num(image.astype(np.float32), nan=0.0, posinf=255.0, neginf=0.0)
+    if np.issubdtype(image.dtype, np.floating) and a.size and a.max() <= 1.0:
+        a = a * 255.0
+    return np.clip(np.rint(a), 0, 255).astype(np.uint8)
+
+
 def pattern_break(
     image: np.ndarray,
     box: tuple[float, float, float, float] | None = None,
@@ -368,7 +379,7 @@ def pattern_break(
         image = np.repeat(image[..., None], 3, -1)
     image = np.ascontiguousarray(image[..., :3])
     if image.dtype != np.uint8:
-        image = np.clip(image, 0, 255).astype(np.uint8)
+        image = _to_uint8(image)
     H, W = image.shape[:2]
     x0, y0, x1, y1 = box if box is not None else (0.0, 0.0, 1.0, 1.0)
     cx0, cy0 = int(round(x0 * W)), int(round(y0 * H))
