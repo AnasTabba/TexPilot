@@ -115,7 +115,7 @@ export default function ScannerApp() {
   }
 
   const hasWorkspace = Object.hasOwn(roleLabel, screen.session.role);
-  return <div className="sc-app">
+  return <div className="sc-app" data-roll={mode === 'fabric' && rollRoute !== null ? '' : undefined}>
     <header className="sc-top">
       {hasWorkspace
         ? <a className="sc-icon" href="/" aria-label={t('Back to factory workspace', 'فیکٹری ورک اسپیس پر واپس')} title={t('Factory workspace', 'فیکٹری ورک اسپیس')}>

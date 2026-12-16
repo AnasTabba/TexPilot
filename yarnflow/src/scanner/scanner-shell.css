@@ -84,3 +84,5 @@ html[dir="rtl"] .sc-menu-row { padding: 0 12px 0 4px; }
   .sc-menu { animation: none; }
   .texpilot-wake-bar::after { animation: none; width: 100%; }
 }
+/* Roll screens carry their own back bar, so the scanner bar steps aside (as for the cut planner). */
+.sc-app[data-roll] > .sc-top { display: none; }
