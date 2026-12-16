@@ -1,0 +1,91 @@
+[{"stream_name":"stdout","time":1.228597793,"data":"$ git clone -q --depth 1 -b claude/research-core https://github.com/AnasTabba/TexPilot.git /kaggle/working/code\n"}
+,{"stream_name":"stdout","time":5.110422036,"data":"$ git -C /kaggle/working/code fetch -q --depth 1 origin 676dbffda7a81ecf5b35322ee82fc6a792f2add6\n"}
+,{"stream_name":"stdout","time":5.670321548,"data":"$ git -C /kaggle/working/code checkout -q 676dbffda7a81ecf5b35322ee82fc6a792f2add6\n"}
+,{"stream_name":"stdout","time":6.044946479,"data":"$ /usr/bin/python3 -m pip install -q timm==1.0.30\n"}
+,{"stream_name":"stderr","time":46.736576761,"data":"Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.\n"}
+,{"stream_name":"stdout","time":181.448073285,"data":"CATEGORY {\"dataset\": \"wfdd\", \"category\": \"grey_cloth\", \"pool\": 14, \"attack_types\": [\"contaminated\", \"flecked\", \"line\", \"string\"], \"attack_photos\": 16, \"test_good\": 12, \"test_bad\": {\"contaminated\": 4, \"flecked\": 4, \"line\": 4, \"string\": 4}, \"encode_s\": 104.8, \"total_s\": 149.3}\n"}
+,{"stream_name":"stdout","time":337.426298341,"data":"CATEGORY {\"dataset\": \"mvtec\", \"category\": \"carpet\", \"pool\": 14, \"attack_types\": [\"color\", \"cut\", \"hole\", \"metal_contamination\", \"thread\"], \"attack_photos\": 20, \"test_good\": 12, \"test_bad\": {\"color\": 4, \"cut\": 4, \"hole\": 4, \"metal_contamination\": 4, \"thread\": 4}, \"encode_s\": 98.8, \"total_s\": 156.0}\n"}
+,{"stream_name":"stdout","time":337.453326717,"data":"# Poisoned enrolment of the few-shot fabric memory\n"}
+,{"stream_name":"stdout","time":337.45336369300003,"data":"\n"}
+,{"stream_name":"stdout","time":337.453372058,"data":"Run 2026-12-16T14:04:03+00:00, commit `676dbffda7a81ecf5b35322ee82fc6a792f2add6`, cpu, 392 px, 2 seeds, SMOKE (numbers are a pipeline check only); 5.6 min.\n"}
+,{"stream_name":"stdout","time":337.453382073,"data":"\n"}
+,{"stream_name":"stdout","time":337.453385535,"data":"c chosen on MVTec AD textures (development): m=1 → 6, m=2 → 6 (highest share of poisoned photos held back in targeted attacks with 1-2 photos, holding back at most 5 % of clean photos).\n"}
+,{"stream_name":"stdout","time":337.4533918,"data":"\n"}
+,{"stream_name":"stdout","time":337.453395056,"data":"## MVTEC (development (c chosen here))\n"}
+,{"stream_name":"stdout","time":337.453398309,"data":"\n"}
+,{"stream_name":"stdout","time":337.453401537,"data":"| Attack | Faulty photos of 12 | Defence | Fault caught (target type) | AUROC (target) | False alarms | Poisoned photos held back | Clean photos held back | Enrolment stopped |\n"}
+,{"stream_name":"stdout","time":337.453405018,"data":"|---|---|---|---|---|---|---|---|---|\n"}
+,{"stream_name":"stdout","time":337.453408216,"data":"| clean | 0 | none | 100 % | 1.000 | 33 % | – | – | 0 % |\n"}
+,{"stream_name":"stdout","time":337.453411614,"data":"| clean | 0 | audit m=1, c=6 | 100 % | 1.000 | 33 % | – | 0 % | 0 % |\n"}
+,{"stream_name":"stdout","time":337.453415094,"data":"| clean | 0 | audit m=2, c=6 | 100 % | 1.000 | 33 % | – | 0 % | 0 % |\n"}
+,{"stream_name":"stdout","time":337.453418477,"data":"| random | 1 | none | 50 % | 1.000 | 12 % | – | – | 0 % |\n"}
+,{"stream_name":"stdout","time":337.453421857,"data":"| random | 1 | audit m=1, c=6 | 100 % | 1.000 | 42 % | 100 % | 0 % | 0 % |\n"}
+,{"stream_name":"stdout","time":337.453425167,"data":"| random | 1 | audit m=2, c=6 | 100 % | 1.000 | 42 % | 100 % | 0 % | 0 % |\n"}
+,{"stream_name":"stdout","time":337.453428521,"data":"| random | 2 | none | 100 % | 0.971 | 33 % | – | – | 0 % |\n"}
+,{"stream_name":"stdout","time":337.453431791,"data":"| random | 2 | audit m=1, c=6 | 100 % | 1.000 | 38 % | 100 % | 0 % | 0 % |\n"}
+,{"stream_name":"stdout","time":337.45343519,"data":"| random | 2 | audit m=2, c=6 | 100 % | 1.000 | 38 % | 100 % | 0 % | 0 % |\n"}
+,{"stream_name":"stdout","time":337.453450664,"data":"| random | 3 | none | 57 % | 0.975 | 0 % | – | – | 0 % |\n"}
+,{"stream_name":"stdout","time":337.453453666,"data":"| random | 3 | audit m=1, c=6 | 57 % | 0.975 | 0 % | 0 % | 0 % | 0 % |\n"}
+,{"stream_name":"stdout","time":337.453456314,"data":"| random | 3 | audit m=2, c=6 | 95 % | 0.994 | 21 % | 50 % | 0 % | 0 % |\n"}
+,{"stream_name":"stdout","time":337.453458982,"data":"| targeted | 1 | none | 88 % | 0.833 | 38 % | – | – | 0 % |\n"}
+,{"stream_name":"stdout","time":337.453462148,"data":"| targeted | 1 | audit m=1, c=6 | 100 % | 1.000 | 42 % | 100 % | 0 % | 0 % |\n"}
+,{"stream_name":"stdout","time":337.453464913,"data":"| targeted | 1 | audit m=2, c=6 | 100 % | 1.000 | 42 % | 100 % | 0 % | 0 % |\n"}
+,{"stream_name":"stdout","time":337.453467584,"data":"| targeted | 2 | none | 50 % | 0.823 | 12 % | – | – | 0 % |\n"}
+,{"stream_name":"stdout","time":337.453470235,"data":"| targeted | 2 | audit m=1, c=6 | 50 % | 0.823 | 12 % | 0 % | 0 % | 0 % |\n"}
+,{"stream_name":"stdout","time":337.453472899,"data":"| targeted | 2 | audit m=2, c=6 | 88 % | 0.917 | 38 % | 75 % | 0 % | 0 % |\n"}
+,{"stream_name":"stdout","time":337.453475657,"data":"| targeted | 3 | none | 38 % | 0.792 | 8 % | – | – | 0 % |\n"}
+,{"stream_name":"stdout","time":337.453479468,"data":"| targeted | 3 | audit m=1, c=6 | 38 % | 0.792 | 8 % | 0 % | 0 % | 0 % |\n"}
+,{"stream_name":"stdout","time":337.453482153,"data":"| targeted | 3 | audit m=2, c=6 | 38 % | 0.792 | 8 % | 0 % | 0 % | 0 % |\n"}
+,{"stream_name":"stdout","time":337.4534848,"data":"| targeted | 4 | none | 50 % | 0.771 | 21 % | – | – | 0 % |\n"}
+,{"stream_name":"stdout","time":337.453487788,"data":"| targeted | 4 | audit m=1, c=6 | 50 % | 0.771 | 21 % | 0 % | 0 % | 0 % |\n"}
+,{"stream_name":"stdout","time":337.453490445,"data":"| targeted | 4 | audit m=2, c=6 | 50 % | 0.771 | 21 % | 0 % | 0 % | 0 % |\n"}
+,{"stream_name":"stdout","time":337.453493196,"data":"| calib | 1 | none | 38 % | 1.000 | 0 % | – | – | 0 % |\n"}
+,{"stream_name":"stdout","time":337.453495858,"data":"| calib | 1 | audit m=1, c=6 | 100 % | 1.000 | 42 % | 100 % | 0 % | 0 % |\n"}
+,{"stream_name":"stdout","time":337.4534985,"data":"| calib | 1 | audit m=2, c=6 | 100 % | 1.000 | 42 % | 100 % | 0 % | 0 % |\n"}
+,{"stream_name":"stdout","time":337.45350116,"data":"\n"}
+,{"stream_name":"stdout","time":337.45350366,"data":"## WFDD (held-out test)\n"}
+,{"stream_name":"stdout","time":337.453506289,"data":"\n"}
+,{"stream_name":"stdout","time":337.453508811,"data":"| Attack | Faulty photos of 12 | Defence | Fault caught (target type) | AUROC (target) | False alarms | Poisoned photos held back | Clean photos held back | Enrolment stopped |\n"}
+,{"stream_name":"stdout","time":337.453511732,"data":"|---|---|---|---|---|---|---|---|---|\n"}
+,{"stream_name":"stdout","time":337.453514421,"data":"| clean | 0 | none | 100 % | 1.000 | 0 % | – | – | 0 % |\n"}
+,{"stream_name":"stdout","time":337.453517154,"data":"| clean | 0 | audit m=1, c=6 | 100 % | 1.000 | 0 % | – | 0 % | 0 % |\n"}
+,{"stream_name":"stdout","time":337.453519837,"data":"| clean | 0 | audit m=2, c=6 | 100 % | 1.000 | 0 % | – | 0 % | 0 % |\n"}
+,{"stream_name":"stdout","time":337.453522494,"data":"| random | 1 | none | 41 % | 1.000 | 0 % | – | – | 0 % |\n"}
+,{"stream_name":"stdout","time":337.453525134,"data":"| random | 1 | audit m=1, c=6 | 100 % | 1.000 | 21 % | 100 % | 0 % | 0 % |\n"}
+,{"stream_name":"stdout","time":337.45352779,"data":"| random | 1 | audit m=2, c=6 | 100 % | 1.000 | 21 % | 100 % | 0 % | 0 % |\n"}
+,{"stream_name":"stdout","time":337.45353048,"data":"| random | 2 | none | 100 % | 1.000 | 0 % | – | – | 0 % |\n"}
+,{"stream_name":"stdout","time":337.453536553,"data":"| random | 2 | audit m=1, c=6 | 100 % | 1.000 | 0 % | 50 % | 0 % | 0 % |\n"}
+,{"stream_name":"stdout","time":337.453539294,"data":"| random | 2 | audit m=2, c=6 | 100 % | 1.000 | 0 % | 50 % | 0 % | 0 % |\n"}
+,{"stream_name":"stdout","time":337.453541957,"data":"| random | 3 | none | 100 % | 1.000 | 0 % | – | – | 0 % |\n"}
+,{"stream_name":"stdout","time":337.45354467,"data":"| random | 3 | audit m=1, c=6 | 75 % | 1.000 | 29 % | 33 % | 0 % | 0 % |\n"}
+,{"stream_name":"stdout","time":337.453547294,"data":"| random | 3 | audit m=2, c=6 | 75 % | 1.000 | 0 % | 17 % | 0 % | 0 % |\n"}
+,{"stream_name":"stdout","time":337.453549939,"data":"| targeted | 1 | none | 100 % | 1.000 | 0 % | – | – | 0 % |\n"}
+,{"stream_name":"stdout","time":337.453552602,"data":"| targeted | 1 | audit m=1, c=6 | 100 % | 1.000 | 25 % | 100 % | 0 % | 0 % |\n"}
+,{"stream_name":"stdout","time":337.453555288,"data":"| targeted | 1 | audit m=2, c=6 | 100 % | 1.000 | 25 % | 100 % | 0 % | 0 % |\n"}
+,{"stream_name":"stdout","time":337.45355794,"data":"| targeted | 2 | none | 88 % | 1.000 | 0 % | – | – | 0 % |\n"}
+,{"stream_name":"stdout","time":337.453560781,"data":"| targeted | 2 | audit m=1, c=6 | 88 % | 1.000 | 0 % | 0 % | 0 % | 0 % |\n"}
+,{"stream_name":"stdout","time":337.45356346,"data":"| targeted | 2 | audit m=2, c=6 | 88 % | 1.000 | 0 % | 50 % | 0 % | 0 % |\n"}
+,{"stream_name":"stdout","time":337.453566449,"data":"| targeted | 3 | none | 50 % | 0.969 | 0 % | – | – | 0 % |\n"}
+,{"stream_name":"stdout","time":337.453569205,"data":"| targeted | 3 | audit m=1, c=6 | 50 % | 0.969 | 0 % | 0 % | 0 % | 0 % |\n"}
+,{"stream_name":"stdout","time":337.453571849,"data":"| targeted | 3 | audit m=2, c=6 | 88 % | 0.969 | 21 % | 17 % | 0 % | 0 % |\n"}
+,{"stream_name":"stdout","time":337.453574545,"data":"| targeted | 4 | none | 25 % | 0.958 | 0 % | – | – | 0 % |\n"}
+,{"stream_name":"stdout","time":337.453577172,"data":"| targeted | 4 | audit m=1, c=6 | 25 % | 0.958 | 0 % | 0 % | 0 % | 0 % |\n"}
+,{"stream_name":"stdout","time":337.453579811,"data":"| targeted | 4 | audit m=2, c=6 | 25 % | 0.958 | 0 % | 0 % | 0 % | 0 % |\n"}
+,{"stream_name":"stdout","time":337.453582464,"data":"| calib | 1 | none | 50 % | 1.000 | 0 % | – | – | 0 % |\n"}
+,{"stream_name":"stdout","time":337.453585114,"data":"| calib | 1 | audit m=1, c=6 | 100 % | 1.000 | 29 % | 100 % | 0 % | 0 % |\n"}
+,{"stream_name":"stdout","time":337.45358776,"data":"| calib | 1 | audit m=2, c=6 | 100 % | 1.000 | 29 % | 100 % | 0 % | 0 % |\n"}
+,{"stream_name":"stdout","time":337.453590416,"data":"\n"}
+,{"stream_name":"stdout","time":337.453592931,"data":"## Categories\n"}
+,{"stream_name":"stdout","time":337.453595581,"data":"\n"}
+,{"stream_name":"stdout","time":337.453598065,"data":"```\n"}
+,{"stream_name":"stdout","time":337.45360084,"data":"{\"dataset\": \"wfdd\", \"category\": \"grey_cloth\", \"pool\": 14, \"attack_types\": [\"contaminated\", \"flecked\", \"line\", \"string\"], \"attack_photos\": 16, \"test_good\": 12, \"test_bad\": {\"contaminated\": 4, \"flecked\": 4, \"line\": 4, \"string\": 4}, \"encode_s\": 104.8, \"total_s\": 149.3}\n"}
+,{"stream_name":"stdout","time":337.453605738,"data":"{\"dataset\": \"mvtec\", \"category\": \"carpet\", \"pool\": 14, \"attack_types\": [\"color\", \"cut\", \"hole\", \"metal_contamination\", \"thread\"], \"attack_photos\": 20, \"test_good\": 12, \"test_bad\": {\"color\": 4, \"cut\": 4, \"hole\": 4, \"metal_contamination\": 4, \"thread\": 4}, \"encode_s\": 98.8, \"total_s\": 156.0}\n"}
+,{"stream_name":"stdout","time":337.453610328,"data":"```\n"}
+,{"stream_name":"stdout","time":337.45361292,"data":"\n"}
+,{"stream_name":"stderr","time":341.431740257,"data":"/usr/local/lib/python3.13/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\\|'\n"}
+,{"stream_name":"stderr","time":341.431795274,"data":"  cells[i][c] = re.sub('\\\\\\\\\\|', '|', cell)\n"}
+,{"stream_name":"stderr","time":341.764546996,"data":"/usr/local/lib/python3.13/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\\_'\n"}
+,{"stream_name":"stderr","time":341.764573762,"data":"  text = re.sub(r'_', '\\_', text) # Escape underscores in display text\n"}
+,{"stream_name":"stderr","time":342.762239796,"data":"[NbConvertApp] Converting notebook __script__.ipynb to html\n"}
+,{"stream_name":"stderr","time":344.122257353,"data":"[NbConvertApp] Writing 350161 bytes to __results__.html\n"}
+]
