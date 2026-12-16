@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import base64
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -270,6 +271,38 @@ class FaultDetector:
             model_version=self.version,
             reference=reference,
         )
+
+
+def add_pattern_check(
+    out: FaultOutput, image: np.ndarray, box: tuple[float, float, float, float] | None
+) -> FaultOutput:
+    """On fabric unlike the trained ones, add the training-free pattern-break check: a spot it
+    finds above its own threshold is a possible fault too, marked ``found_by="pattern"``. The
+    model's own spots are kept. Unchanged when the fault check was skipped or is trained."""
+    from services.vision.pattern_break import pattern_break
+
+    if out.skipped_reason is not None or out.reference != "self_relative":
+        return out
+    pb = pattern_break(image, box)
+    if not pb.usable:
+        return replace(out, pattern_threshold=pb.threshold)
+    model = tuple(replace(r, found_by=r.found_by or "model") for r in out.regions)
+    extra = tuple(
+        FaultRegion(b.box, b.score, found_by="pattern")
+        for b in pb.breaks
+        if b.score > pb.threshold and not any(_touch(b.box, r.box) for r in model)
+    )
+    return replace(
+        out,
+        is_fault=out.is_fault or bool(extra) or pb.is_fault,
+        regions=(model + extra)[:MAX_REGIONS],
+        pattern_score=pb.score,
+        pattern_threshold=pb.threshold,
+    )
+
+
+def _touch(a, b) -> bool:
+    return a[0] <= b[2] and b[0] <= a[2] and a[1] <= b[3] and b[1] <= a[3]
 
 
 class StopLatch:

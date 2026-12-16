@@ -139,16 +139,23 @@ def _info(code: str, message: str) -> FlagModel:
     return FlagModel(code=code, message=message, severity="info")
 
 
-def _fault(out: FaultOutput | None) -> FaultModel | None:
+def _fault(out: FaultOutput | None, quality: dict | None = None) -> FaultModel | None:
     if out is None:
         return None
+    from services.vision.fault_verdict import fault_verdict
+
+    v = fault_verdict(out, quality)
     return FaultModel(
         score=out.score,
         is_fault=out.is_fault,
         threshold=out.threshold,
         regions=[
             FaultRegionModel(
-                box=r.box, score=r.score, type=r.type, type_confidence=r.type_confidence
+                box=r.box,
+                score=r.score,
+                type=r.type,
+                type_confidence=r.type_confidence,
+                found_by=r.found_by,
             )
             for r in out.regions
         ],
@@ -156,6 +163,14 @@ def _fault(out: FaultOutput | None) -> FaultModel | None:
         model_version=out.model_version,
         skipped_reason=out.skipped_reason,
         reference=out.reference,
+        verdict=v.verdict if v else None,
+        verdict_text=v.text if v else None,
+        confidence=v.confidence if v else None,
+        retake_reasons=list(v.retake_reasons) if v else [],
+        checked_by=list(v.checked_by) if v else [],
+        verdict_note=v.note if v else None,
+        pattern_score=out.pattern_score,
+        pattern_threshold=out.pattern_threshold,
     )
 
 
@@ -163,7 +178,9 @@ def _fault_flags(out: FaultOutput | None) -> list[FlagModel]:
     if out is None or not out.is_fault:
         return []
     if out.reference == "self_relative":
-        message = f"Unusual area: check by eye (score {out.score:.2f})"
+        message = (
+            f"Possible fabric fault: a spot unlike the rest of the cloth (score {out.score:.2f})"
+        )
         return [FlagModel(code="FAULT_DETECTED", message=message, severity="medium")]
     top = max(out.regions, key=lambda r: r.score, default=None)
     kind = top.type if top is not None and top.type else "unknown type"
@@ -330,7 +347,7 @@ def run_scan(
         ]
         + notes
         + _fault_flags(vision.fault),
-        fault=_fault(vision.fault),
+        fault=_fault(vision.fault, vision.quality),
         model_version=model_version,
         kb_version=str(verdict.kb_version),
     )
