@@ -1,1 +1,1 @@
-{"stage": "train", "mode": "smoke", "note": "retry: segmenter batch 8 to fit one T4"}
+{"stage": "scrape", "mode": "full", "note": "full collection: up to 120 catalogue pages and 7000 photos per shop, one request every 2 s per shop"}
