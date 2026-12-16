@@ -100,6 +100,11 @@ jobs:
             --mode "$MODE" --branch "$BRANCH" --commit "$GITHUB_SHA"
           python "$HELPER" push --dir "$RUNNER_TEMP/kernel"
 
+      - name: Weekly GPU quota (read only)
+        if: steps.creds.outputs.configured == 'true'
+        continue-on-error: true
+        run: kaggle quota 2>&1 | grep -viE 'token|key' || true
+
       - name: Wait for the kernel (polls every 60 s)
         id: wait
         if: steps.push.outputs.pushed == 'true'

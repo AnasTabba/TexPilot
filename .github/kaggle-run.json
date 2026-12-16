@@ -1,5 +1,1 @@
-{
-  "mode": "full",
-  "note": "first full v2 run: all default sources, hard negatives, 10k iterations",
-  "datasets": []
-}
+{"mode":"full","note":"full v2 run, second try: image set built under /tmp as JPEG, 1,500 photos per source, 1 phone copy, disk guard; training on both T4s (DDP) with a one-GPU fallback","datasets":[]}

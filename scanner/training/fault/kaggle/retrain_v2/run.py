@@ -58,6 +58,12 @@ BAKED: dict = {}  # replaced by .github/workflows/kaggle-retrain.yml in the copy
 INPUT = Path(os.environ.get("KAGGLE_INPUT", "/kaggle/input"))
 WORK = Path(os.environ.get("KAGGLE_WORKING", "/kaggle/working"))
 RAW = Path(os.environ.get("TEXPILOT_RAW", "/tmp/texpilot-raw"))  # writable, not kernel output
+# Where the builder writes the image set. /kaggle/working holds about 20 GB, and the first full
+# run filled it while writing phone copies, so on Kaggle the set is built under /tmp and only its
+# tar (when it fits) goes to the output.
+BUILD = Path(
+    os.environ.get("TEXPILOT_BUILD", "/tmp" if str(WORK) == "/kaggle/working" else str(WORK))
+)
 REPO = "https://github.com/AnasTabba/TexPilot.git"
 KERNEL_ID = "anastabba/texpilot-retrain-v2"
 DATASET_DIR = "texpilot-fabric-v1"
@@ -92,6 +98,7 @@ MODE_DEFAULTS = {
         "synth_per_category": 3,
         "phone_copies": 1,
         "max_side": 1024,
+        "image_format": "jpg",
         "limit_per_source": 200,
         "hard_negative_cap": 200,
         "download_max_mb": 500,
@@ -104,15 +111,20 @@ MODE_DEFAULTS = {
     "full": {
         "iters": 10000,
         "synth_per_category": 40,
-        "phone_copies": 2,
+        # first full run: 29,163 photos loaded and 2 phone copies filled the disk after 89 min
+        "phone_copies": 1,
         "max_side": 1024,
-        "limit_per_source": 0,
+        "image_format": "jpg",
+        "limit_per_source": 1500,
         "hard_negative_cap": 750,
         "download_max_mb": 0,
         "memory_shots": "1,4,16",
         "baseline": "auto",
         "max_train_tiles": 24000,
         "budget_hours": 11.0,
+        # the kernel's accelerator (NvidiaTeslaT4) is two T4s; DDP halves training, and a DDP
+        # failure falls back to one GPU (fit_dinomaly)
+        "gpus": 2,
         "clean_eval_max": 0,
     },
 }
@@ -131,6 +143,7 @@ class Config:
     synth_per_category: int
     phone_copies: int
     max_side: int
+    image_format: str
     limit_per_source: int
     hard_negative_cap: int
     download_max_mb: int
@@ -180,6 +193,7 @@ def load_config(env=None, baked=None) -> Config:
         synth_per_category=int(get("synth_per_category", d["synth_per_category"])),
         phone_copies=int(get("phone_copies", d["phone_copies"])),
         max_side=int(get("max_side", d["max_side"])),
+        image_format=str(get("image_format", d["image_format"])).lower(),
         limit_per_source=int(get("limit_per_source", d["limit_per_source"])),
         hard_negative_cap=int(get("hard_negative_cap", d["hard_negative_cap"])),
         download_max_mb=int(get("download_max_mb", d["download_max_mb"])),
@@ -189,7 +203,7 @@ def load_config(env=None, baked=None) -> Config:
         max_train_tiles=int(get("max_train_tiles", d["max_train_tiles"])),
         budget_hours=float(get("budget_hours", d["budget_hours"])),
         clean_eval_max=int(get("clean_eval_max", d["clean_eval_max"])),
-        gpus=int(get("gpus", 1)),
+        gpus=int(get("gpus", d.get("gpus", 1))),
         download=str(get("download", "1")).lower() not in ("0", "false", "no"),
         note=str(get("note", "")),
     )
@@ -606,7 +620,7 @@ class Pipeline:
         start = datetime.now(timezone.utc)
         self.run_id = f"{start:%Y%m%d-%H%M%S}-{self.cfg.mode}"
         self.code: Path | None = None
-        self.out = WORK / DATASET_DIR
+        self.out = BUILD / DATASET_DIR
         self.model_dir = WORK / "model" / MODEL_NAME
         self.samples: list = []
         self.rows: dict[str, list[dict]] = {}
@@ -767,7 +781,10 @@ class Pipeline:
 
         cfg = self.cfg
         max_bytes = cfg.download_max_mb * 1024**2 if cfg.download_max_mb > 0 else None
-        max_images = cfg.limit_per_source if cfg.limit_per_source > 0 else None
+        # Only smoke caps downloads by count; the full run downloads everything and the builder's
+        # stratified --limit-per-source picks the subset, so a cut download can't skew labels.
+        smoke_cap = cfg.mode == "smoke" and cfg.limit_per_source > 0
+        max_images = cfg.limit_per_source if smoke_cap else None
         keep = []
         for src in registry.resolve(cfg.sources):
             root = src.find_root(RAW)
@@ -811,13 +828,19 @@ class Pipeline:
                 "--raw", RAW, "--out", self.out, "--sources", ",".join(sources),
                 "--synthetic-per-category", cfg.synth_per_category,
                 "--phone-copies", cfg.phone_copies, "--seed", SEED, "--max-side", cfg.max_side,
+                "--image-format", cfg.image_format,
                 "--overwrite",
             ]  # fmt: skip
             if cfg.limit_per_source:
                 args += ["--limit-per-source", cfg.limit_per_source]
             args += ["--hard-negative-cap", cfg.hard_negative_cap]
+            free = {str(p): round(shutil.disk_usage(p).free / GIB, 1) for p in (BUILD, WORK)}
+            self.metrics["disk_free_gb_before_build"] = free
+            print("disk free (GB) before build:", free, flush=True)
             t0 = time.time()
             self.run(*args, cwd=self.code)
+            # Later stages read only the built set; drop downloads (inputs are only symlinks).
+            shutil.rmtree(RAW, ignore_errors=True)
             stats_file = self.out / "stats.json"
             if not stats_file.is_file():
                 raise RuntimeError(f"builder wrote no {stats_file}")
@@ -933,7 +956,18 @@ class Pipeline:
         )
         if torch.cuda.is_available():
             torch.cuda.reset_peak_memory_stats()
-        model.fit(tiles)
+        try:
+            model.fit(tiles)
+        except Exception as e:  # noqa: BLE001 - two-GPU DDP is new on Kaggle; one GPU still works
+            if gpus == 1:
+                raise
+            self.skip("two-GPU training", f"{type(e).__name__}: {e}; retrained on one GPU")
+            info["gpus"] = 1
+            free_gpu()
+            model = Dinomaly(
+                str(repo), backbone="dinov2reg_vit_base_14", iters=self.cfg.iters, amp=True, gpus=1
+            )
+            model.fit(tiles)
         del tiles
         gc.collect()
         info["fit_minutes"] = round((time.time() - t0) / 60, 1)

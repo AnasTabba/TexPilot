@@ -291,7 +291,9 @@ def test_build_stage_on_fake_kaggle(kaggle_tree):
     assert set(saved["inputs"]) >= {"wfdd", "factory"}
     assert sorted(saved["sources_used"]) == ["factory", "wfdd"]
     assert {"source mvtec", "source aitex"} <= {s["what"] for s in saved["skipped"]}
-    assert (kaggle_tree / "raw" / "factory" / "denim_blue" / "good").is_dir()
+    # the build reads RAW and the stage then drops it (inputs were only linked there)
+    assert not (kaggle_tree / "raw").exists()
+    assert (kaggle_tree / "input").is_dir()
     idx = pipe.metrics["dataset"]["indexed"]
     assert idx["categories"] >= 3 and {"wfdd", "factory"} <= set(idx["sources"])
     assert idx["test_real_defects"] > 0 and idx["train"] > 0

@@ -1158,3 +1158,40 @@ def test_download_size_limit_and_smoke_subset(tmp_path) -> None:
     assert "data.yaml" in got and "huge.zip" not in got and n == len(got)
     listing = S.mendeley_listing("ds9", 1, get_json=fake, skip=r"(^|/)other$")
     assert not any(r.startswith("other/") for r, _, _ in listing)
+
+
+def test_jpg_format_writes_jpegs_and_png_masks(tmp_path, monkeypatch) -> None:
+    raw = tmp_path / "raw"
+    make_raw(raw)
+    install_stubs(monkeypatch)
+    out = tmp_path / "out"
+    B.build(cfg_for(raw, out, workers=1, image_format="jpg", synthetic_per_category=2))
+    rows = [r for r in read_manifest(out) if r["path"]]  # synth bases have no file
+    assert rows and all(r["path"].endswith(".jpg") for r in rows)
+    assert all(r["mask"].endswith("_mask.png") for r in rows if r["mask"])
+    assert all((out / r["path"]).is_file() for r in rows)
+    assert any(r["category"].endswith("__phone") for r in rows)
+    assert not list(out.rglob("*.png.tmp")) and not list(out.rglob("*.jpg.tmp"))
+    assert B.IMAGE_EXT == ".jpg"
+    B.build(cfg_for(raw, tmp_path / "png", workers=1, synthetic_per_category=0))
+    assert B.IMAGE_EXT == ".png"
+
+
+def test_phone_copies_are_cut_to_fit_the_disk(tmp_path, monkeypatch) -> None:
+    raw = tmp_path / "raw"
+    make_raw(raw)
+    install_stubs(monkeypatch)
+    real = B.shutil.disk_usage
+    # every image "weighs" 1000 bytes; the disk has room for 3.5 more above the 1 GiB reserve
+    monkeypatch.setattr(B, "_avg_image_bytes", lambda cfg, recs, sample=200: 1000.0)
+    monkeypatch.setattr(
+        B.shutil, "disk_usage", lambda p: real(p)._replace(free=(1 << 30) + int(1150 * 3.5))
+    )
+    out = tmp_path / "out"
+    stats = B.build(cfg_for(raw, out, workers=1, phone_copies=2, min_free_gb=1.0))
+    ph = stats["phone"]
+    assert "disk_cut" in ph and "phone category dropped" in ph["disk_cut"]
+    assert ph["train_copies"] == 3
+    rows = read_manifest(out)
+    assert sum("_ph" in Path(r["path"]).stem for r in rows) == 3
+    assert not any(r["category"].endswith("__phone") for r in rows)

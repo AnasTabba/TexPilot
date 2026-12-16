@@ -79,6 +79,8 @@ MANIFEST_FIELDS = [
 ]
 PHONE_SUFFIX = "__phone"
 STAGE_DIR = ".staging"
+IMAGE_EXT = ".png"  # set from Config.image_format in build(); workers are forked after
+JPEG_QUALITY = 95
 
 
 @dataclass
@@ -92,6 +94,8 @@ class Config:
     phone_category: bool = True
     seed: int = 2026
     max_side: int = 1024
+    image_format: str = "png"  # png (lossless) or jpg (quality 95, about 5x smaller)
+    min_free_gb: float = 2.0  # keep this much disk free; phone copies are cut first
     limit_per_source: int | None = None
     hard_negative_cap: int = 1500  # images per hard-negative source; 0 = no cap
     source_caps: bool = True  # apply Source.good_cap / defect_cap after dedupe
@@ -169,11 +173,16 @@ def resize_pair(img: np.ndarray, mask: np.ndarray | None, max_side: int):
 
 
 def save_png(arr: np.ndarray, path: Path) -> None:
+    """Save an image; the suffix picks the format (.jpg/.jpeg -> JPEG q95, anything else PNG)."""
     from PIL import Image
 
+    path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + ".tmp")
-    Image.fromarray(arr).save(tmp, format="PNG", compress_level=6)
+    if path.suffix.lower() in (".jpg", ".jpeg"):
+        Image.fromarray(arr).save(tmp, format="JPEG", quality=JPEG_QUALITY, subsampling=0)
+    else:
+        Image.fromarray(arr).save(tmp, format="PNG", compress_level=6)
     os.replace(tmp, path)
 
 
@@ -237,7 +246,7 @@ def pool_map(fn, jobs: list, workers: int, cfg: Config | None = None, label: str
 
 
 def _load_job(job: tuple) -> dict:
-    idx, item, max_side, stage = job
+    idx, item, max_side, stage, ext = job
     res: dict = {"idx": idx, "ok": False}
     try:
         img = load_rgb(item.path)
@@ -269,7 +278,7 @@ def _load_job(job: tuple) -> dict:
         res["empty_mask"] = True
         mask = None
     fp = dd.fingerprint(img)
-    img_path = Path(stage) / f"{idx:07d}.png"
+    img_path = Path(stage) / f"{idx:07d}{ext}"
     save_png(img, img_path)
     mask_path = None
     if mask is not None:
@@ -343,7 +352,7 @@ def _rel_paths(rec: Rec, category: str | None = None, name: str | None = None) -
     cat = category or rec.category
     stem = name or rec.id
     top = "train" if rec.split == "train" else "test"
-    img = f"{cat}/{top}/{_class_dir(rec)}/{stem}.png"
+    img = f"{cat}/{top}/{_class_dir(rec)}/{stem}{IMAGE_EXT}"
     mask = f"{cat}/ground_truth/{_class_dir(rec)}/{stem}_mask.png" if rec.label else ""
     return img, mask
 
@@ -679,6 +688,7 @@ def make_phone(cfg: Config, recs: list[Rec], cats: dict, stats: dict) -> list[Re
                 )
             )
             new.append(c)
+    jobs, new, n_train_copies = fit_phone_to_disk(cfg, recs, jobs, new, n_train_copies, ph)
     log(cfg, f"[phone] {len(jobs)} phone-capture images ({n_train_copies} train copies)")
     for c, res in zip(new, pool_map(_phone_job, jobs, cfg.workers, cfg, "phone"), strict=True):
         c.sha1, c.dhash = res["sha1"], res["dhash"]
@@ -692,6 +702,42 @@ def make_phone(cfg: Config, recs: list[Rec], cats: dict, stats: dict) -> list[Re
         base = cats[cat[: -len(PHONE_SUFFIX)]]
         cats[cat] = {"source": base["source"], "eval_only": base["eval_only"], "synth_bases": []}
     return new
+
+
+def _avg_image_bytes(cfg: Config, recs: list[Rec], sample: int = 200) -> float:
+    sizes = []
+    for r in recs[:: max(1, len(recs) // sample)][:sample]:
+        try:
+            sizes.append((cfg.out / r.path).stat().st_size)
+        except OSError:
+            continue
+    return float(np.mean(sizes)) if sizes else 2e6
+
+
+def fit_phone_to_disk(cfg, recs, jobs, new, n_train_copies, ph):
+    """Cut phone images so the build keeps cfg.min_free_gb free: the parallel phone category
+    goes first (it is evaluation only), then train copies. A full disk mid-build loses the run."""
+    if not jobs:
+        return jobs, new, n_train_copies
+    free = shutil.disk_usage(cfg.out).free - cfg.min_free_gb * (1 << 30)
+    per = _avg_image_bytes(cfg, [r for r in recs if r.path]) * 1.15
+    fit = max(0, int(free // per))
+    if fit >= len(jobs):
+        return jobs, new, n_train_copies
+    keep_train = min(n_train_copies, fit)
+    keep_cat = min(len(jobs) - n_train_copies, fit - keep_train)
+    idx = list(range(keep_train)) + list(range(n_train_copies, n_train_copies + keep_cat))
+    note = (
+        f"disk: room for {fit} of {len(jobs)} phone images "
+        f"({free / (1 << 30):.1f} GB spare, about {per / 1e6:.2f} MB each)"
+    )
+    log(cfg, f"[phone] {note}; keeping {keep_train} train copies, {keep_cat} phone-category")
+    ph["disk_cut"] = note
+    if keep_cat < len(jobs) - n_train_copies:
+        # a partial phone category would be a biased evaluation set: drop it whole
+        idx = list(range(keep_train))
+        ph["disk_cut"] += "; phone category dropped"
+    return [jobs[i] for i in idx], [new[i] for i in idx], keep_train
 
 
 def _copy(r: Rec, **kw) -> Rec:
@@ -745,6 +791,10 @@ def _prepare_out(cfg: Config) -> None:
 
 
 def build(cfg: Config) -> dict:
+    global IMAGE_EXT
+    if cfg.image_format not in ("png", "jpg"):
+        raise ValueError(f"image_format must be png or jpg, not {cfg.image_format!r}")
+    IMAGE_EXT = "." + cfg.image_format
     t0 = time.time()
     chosen = resolve(cfg.sources)
     _prepare_out(cfg)
@@ -754,7 +804,7 @@ def build(cfg: Config) -> dict:
     pairs = index_sources(cfg, chosen, stats)
     stage = cfg.out / STAGE_DIR
     stage.mkdir(parents=True, exist_ok=True)
-    jobs = [(i, it, cfg.max_side, str(stage)) for i, (_, it) in enumerate(pairs)]
+    jobs = [(i, it, cfg.max_side, str(stage), IMAGE_EXT) for i, (_, it) in enumerate(pairs)]
     log(cfg, f"[load] {len(jobs)} images with {cfg.workers} workers (max side {cfg.max_side})")
     loaded = pool_map(_load_job, jobs, cfg.workers, cfg, "load")
 
@@ -972,6 +1022,18 @@ def parse_args(argv: list[str] | None = None) -> Config:
     )
     p.add_argument("--seed", type=int, default=2026)
     p.add_argument("--max-side", type=int, default=1024, help="0 keeps the original size")
+    p.add_argument(
+        "--image-format",
+        choices=("png", "jpg"),
+        default="png",
+        help="png keeps images lossless; jpg (quality 95) is about 5x smaller on disk",
+    )
+    p.add_argument(
+        "--min-free-gb",
+        type=float,
+        default=2.0,
+        help="disk to keep free; phone copies are cut to fit when space runs short",
+    )
     p.add_argument("--limit-per-source", type=int, default=None)
     p.add_argument(
         "--hard-negative-cap",
@@ -1014,6 +1076,8 @@ def parse_args(argv: list[str] | None = None) -> Config:
         phone_category=not a.no_phone_category,
         seed=a.seed,
         max_side=a.max_side,
+        image_format=a.image_format,
+        min_free_gb=a.min_free_gb,
         limit_per_source=a.limit_per_source,
         hard_negative_cap=max(0, a.hard_negative_cap),
         source_caps=not a.no_source_caps,
