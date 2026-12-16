@@ -7,7 +7,13 @@ Stages (the notebook notebooks/retrain_kaggle.ipynb runs the same stages one cel
   3. train     Dinomaly ViT-B unified (AMP, T4) on every train/good tile of the training sources
   4. evaluate  bench.run_benchmark per source and per category: real defects, synthetic defects
                (test/synth_*) and phone-capture categories (*__phone*) reported apart; FabricMemory
-               at k = 1, 4, 16; held-out sources (factory, fabrid) are never trained on
+               at k = 1, 4, 16; held-out sources (factory, fabrid) are never trained on. Then the
+               served view (export.served_map, the scanner's own tiling): every clean test photo
+               of every fabric scored for false alarms at the exported default threshold, at the
+               fabric's own calibrated threshold, and for the unfamiliar-fabric gate (map median
+               > max_map_median: the scanner falls back to 'check by eye'); and every test photo
+               of the eval-only fabrics (no train or calib photos, which bench cannot score) at
+               the exported default threshold
   5. export    export.export_dinomaly -> /kaggle/working/model/fault-texpilot-v2/, then
                validate_model_dir
   6. report    report.md + metrics.json + the dataset's stats.json, manifest.csv, DATASET_CARD.md
@@ -17,6 +23,8 @@ Settings come from environment variables (the notebook's first cell sets them), 
 environment), then from the mode defaults: MODE (smoke or full), BRANCH, COMMIT, SOURCES, ITERS,
 SYNTH_PER_CATEGORY, PHONE_COPIES, MAX_SIDE, LIMIT_PER_SOURCE, HOLDOUT_SOURCES, MEMORY_SHOTS,
 BASELINE (auto, on or off: the current recipe retrained on WFDD only), MAX_TRAIN_TILES,
+CLEAN_EVAL_MAX (clean test photos scored per fabric by the served path for the false-alarm and
+'check by eye' view; smoke 40, full 0 = all),
 BUDGET_HOURS, GPUS (1, or 2 for Dinomaly's DDP path on Kaggle's T4 x2: about half the training
 time, but not yet measured on Kaggle), DOWNLOAD (default on in both modes: Mendeley, Hugging
 Face and GitHub sources are fetched over HTTP; smoke fetches at most LIMIT_PER_SOURCE images per
@@ -63,6 +71,7 @@ KEEP_DATASET_BELOW = 5 * GIB
 SECONDS_PER_ITER = 1.3
 SECONDS_PER_EVAL_TILE = 0.06
 SECONDS_PER_MEMORY_TILE = 0.05
+MAX_SERVED_TILES = 6  # services/vision/fault.py MAX_TILES: the scanner scores at most 6 tiles
 WEIGHT_SHA256 = "73182a088cf94833c94b1666d1c99e02fe87e2007bff57b564fb6206e25dba71"
 # Measured in this repo (scanner/docs/results.md): the served model, Dinomaly ViT-B trained on all
 # WFDD good images, on the original WFDD test split (444 photos) with a fixed 0.118 threshold.
@@ -70,6 +79,9 @@ REFERENCE = {
     "model": "fault-wfdd-v1 (served)",
     "dataset": "WFDD original test split, 444 photos",
     "macro_f1_two_class": 0.871,
+    # The failure v2 is meant to fix: real phone uploads of clean, unfamiliar or patterned fabric
+    # whose map median was over the gate, so the scanner fell back to 'check by eye'.
+    "real_uploads_check_by_eye": {"photos": 125, "fallback": 121},
     "note": "pooled over photos, fixed threshold; v2 numbers use the rebuilt split and per-fabric "
     "calibration, so compare with the WFDD-only baseline below when it ran",
 }
@@ -87,6 +99,7 @@ MODE_DEFAULTS = {
         "baseline": "off",
         "max_train_tiles": 4000,
         "budget_hours": 2.0,
+        "clean_eval_max": 40,
     },
     "full": {
         "iters": 10000,
@@ -100,6 +113,7 @@ MODE_DEFAULTS = {
         "baseline": "auto",
         "max_train_tiles": 24000,
         "budget_hours": 11.0,
+        "clean_eval_max": 0,
     },
 }
 
@@ -125,6 +139,7 @@ class Config:
     baseline: str
     max_train_tiles: int
     budget_hours: float
+    clean_eval_max: int
     gpus: int
     download: bool
     note: str
@@ -173,6 +188,7 @@ def load_config(env=None, baked=None) -> Config:
         baseline=baseline,
         max_train_tiles=int(get("max_train_tiles", d["max_train_tiles"])),
         budget_hours=float(get("budget_hours", d["budget_hours"])),
+        clean_eval_max=int(get("clean_eval_max", d["clean_eval_max"])),
         gpus=int(get("gpus", 1)),
         download=str(get("download", "1")).lower() not in ("0", "false", "no"),
         note=str(get("note", "")),
@@ -377,6 +393,208 @@ def dir_size(path: Path) -> int:
     return sum(p.stat().st_size for p in path.rglob("*") if p.is_file() and not p.is_symlink())
 
 
+def combine_views(real_rows: list[dict], synth_rows: list[dict]) -> list[dict]:
+    """Per fabric, real and synthetic defects together. Both views score the same good photos
+    with the same frozen model and calibrated threshold, so the defect counts add up and the
+    false alarms are those of either view. AUROC and pixel scores cannot be pooled from rows."""
+    real = {r["category"]: r for r in real_rows}
+    synth = {r["category"]: r for r in synth_rows}
+    out = []
+    for cat in sorted(set(real) | set(synth)):
+        rows = [r for r in (real.get(cat), synth.get(cat)) if r]
+        base = rows[0]
+        n_defect = sum(r["n_defect"] for r in rows)
+        tp = sum(two_class(r)["tp"] for r in rows)
+        fp = two_class(base)["fp"]
+        out.append(
+            {
+                "category": cat,
+                "n_good": base["n_good"],
+                "n_defect": n_defect,
+                "recall": tp / n_defect if n_defect else None,
+                "false_alarms_per_1000": base["false_alarms_per_1000"],
+                "f1": _f1(tp, fp, n_defect - tp) if n_defect else None,
+                "auroc": None,
+                "pixel_auroc": None,
+            }
+        )
+    return out
+
+
+# ---- served-path views: clean-fabric false alarms, 'check by eye', eval-only fabrics ----------
+
+
+def source_kinds() -> dict[str, str]:
+    """{source id: 'defect' or 'hard_negative'} from the registry ({} without it)."""
+    try:
+        from training.fault.dataset import sources as registry
+    except ImportError:
+        return {}
+    return {s.id: s.kind for s in registry.REGISTRY.values()}
+
+
+def cap_per_category(samples, limit: int, salt: str):
+    """At most ``limit`` samples per (category, label), seeded; 0 keeps all."""
+    if limit <= 0:
+        return list(samples)
+    by_key = defaultdict(list)
+    for s in samples:
+        by_key[(s.category, s.label)].append(s)
+    out = []
+    for key in sorted(by_key):
+        items = sorted(by_key[key], key=lambda s: s.path)
+        random.Random(f"{SEED}-{salt}-{key[0]}-{key[1]}").shuffle(items)
+        out += items[:limit]
+    return out
+
+
+def served_records(score_tiles, samples, relative_z: float) -> list[dict]:
+    """Score each sample's whole photo exactly as the scanner does (export.served_map: scaled to
+    at most MAX_TILES tiles, stitched by per-pixel max). Per photo: the scan score (map max, so
+    the largest tile maximum), the map median (what the unfamiliar-fabric gate reads) and the
+    verdict of the scanner's self-relative rule, used when the gate fires."""
+    import numpy as np
+
+    from training.fault.export import served_map
+    from training.fault.tiles import load_rgb
+
+    out = []
+    for s in samples:
+        amap = served_map(score_tiles, load_rgb(s.path))
+        med = float(np.median(amap))
+        mad = float(np.median(np.abs(amap - med)))
+        score = float(amap.max())
+        out.append(
+            {
+                "path": s.path,
+                "category": s.category,
+                "label": int(s.label),
+                "synthetic": is_synthetic(s),
+                "score": round(score, 6),
+                "median": round(med, 6),
+                "self_relative_fault": bool(score > med + relative_z * 1.4826 * mad),
+            }
+        )
+    return out
+
+
+def served_fault(rec: dict, threshold: float, gate: float | None) -> bool:
+    """FaultDetector.detect's verdict: over the gate, the self-relative rule; else the threshold."""
+    if gate is not None and rec["median"] > gate:
+        return rec["self_relative_fault"]
+    return rec["score"] > threshold
+
+
+def _rate(k: int, n: int) -> float | None:
+    return round(k / n, 4) if n else None
+
+
+def _group_key(g: str) -> tuple:
+    order = ("all", "kind:", "held_out", "unseen_fabric", "not_phone", "phone", "source:")
+    return (next(i for i, p in enumerate(order) if g.startswith(p)), g)
+
+
+def clean_view(
+    records: list[dict],
+    thresholds: dict,
+    gate: float | None,
+    holdout: list[str],
+    trained: set[str],
+    kinds: dict[str, str],
+) -> dict[str, dict]:
+    """False alarms on clean photos (label 0), per group: at the default threshold, at the
+    fabric's own calibrated threshold (photos whose fabric has calib photos), the 'check by eye'
+    fallback (map median over ``gate``) and the scanner's actual verdict (threshold, or the
+    self-relative rule after a fallback). Groups: all, kind:<source kind>, held_out (sources never
+    trained on), unseen_fabric (any fabric not trained on), phone / not_phone, source:<id>."""
+    default = thresholds["default"]
+    acc: dict[str, dict] = defaultdict(lambda: defaultdict(int))
+    for r in records:
+        if r["label"] != 0:
+            continue
+        cat = r["category"]
+        src = source_of(cat)
+        own = thresholds.get(cat) if cat != "default" else None
+        groups = ["all", f"kind:{kinds.get(src, 'unknown')}", f"source:{src}"]
+        groups.append("phone" if is_phone_category(cat) else "not_phone")
+        if src in holdout:
+            groups.append("held_out")
+        if cat not in trained:
+            groups.append("unseen_fabric")
+        for g in groups:
+            a = acc[g]
+            a["photos"] += 1
+            a["fa_default"] += r["score"] > default
+            if own is not None:
+                a["with_own"] += 1
+                a["fa_own"] += r["score"] > own
+            a["check_by_eye"] += gate is not None and r["median"] > gate
+            a["fa_served"] += served_fault(r, default, gate)
+    out = {}
+    for g in sorted(acc, key=_group_key):
+        a, n = acc[g], acc[g]["photos"]
+        out[g] = {
+            "photos": n,
+            "false_alarms_default": a["fa_default"],
+            "false_alarm_rate_default": _rate(a["fa_default"], n),
+            "photos_with_own_threshold": a["with_own"],
+            "false_alarm_rate_own_threshold": _rate(a["fa_own"], a["with_own"]),
+            "check_by_eye": a["check_by_eye"],
+            "check_by_eye_rate": _rate(a["check_by_eye"], n),
+            "served_false_alarm_rate": _rate(a["fa_served"], n),
+        }
+    return out
+
+
+def eval_only_rows(records: list[dict], threshold: float, gate: float | None, method: str):
+    """bench-style rows for fabrics bench cannot score (no train or calib photos): image level,
+    a defect is detected when the photo's map max (its largest tile maximum) is over the exported
+    default ``threshold``. Also the scanner's own verdict (with the gate) and the fallback rate."""
+    import numpy as np
+
+    from training.fault.metrics import image_metrics, operating_point
+
+    by_cat = defaultdict(list)
+    for r in records:
+        by_cat[r["category"]].append(r)
+    rows = []
+    for cat in sorted(by_cat):
+        rs = by_cat[cat]
+        y = np.array([r["label"] for r in rs])
+        s = np.array([r["score"] for r in rs])
+        im = image_metrics(y, s)
+        op = operating_point(y, s, threshold)
+        served = np.array([served_fault(r, threshold, gate) for r in rs])
+        good, bad = y == 0, y == 1
+        rows.append(
+            {
+                "dataset": source_of(cat),
+                "category": cat,
+                "method": method,
+                "mode": "eval_only_default_threshold",
+                "perturbation": None,
+                "auroc": im["auroc"],
+                "ap": im["ap"],
+                "pixel_auroc": None,
+                "pixel_ap": None,
+                "aupro": None,
+                **{k: op[k] for k in ("f1", "recall", "precision", "false_alarms_per_1000")},
+                "fa_ci95": op["fa_ci95"],
+                "n_good": op["n_good"],
+                "n_defect": op["n_defect"],
+                "threshold": threshold,
+                "check_by_eye_rate": _rate(sum(r["median"] > gate for r in rs), len(rs))
+                if gate is not None
+                else None,
+                "served_recall": _rate(int(served[bad].sum()), int(bad.sum())),
+                "served_false_alarms_per_1000": round(1000 * float(served[good].mean()), 1)
+                if good.any()
+                else None,
+            }
+        )
+    return rows
+
+
 # ---- the pipeline ----------------------------------------------------------------------------
 
 
@@ -394,6 +612,7 @@ class Pipeline:
         self.rows: dict[str, list[dict]] = {}
         self.model = None
         self.dinomaly_repo: Path | None = None
+        self._calib: dict[str, dict] = {}  # model name -> export.calibration_scores, per fabric
         self.metrics: dict = {
             "run_id": self.run_id,
             "kernel": KERNEL_ID,
@@ -782,6 +1001,107 @@ class Pipeline:
             est = self.eval_tiles(self.samples) * SECONDS_PER_EVAL_TILE * 2 / 60
             print(f"estimated evaluation: {est:.0f} min (two passes over test good)", flush=True)
             self.evaluate_dinomaly(self.model, self.samples, "dinomaly_v2")
+            real, synth = (self.rows.get(f"dinomaly_v2__{v}", []) for v in ("real", "synthetic"))
+            if real and synth:
+                both = combine_views(real, synth)
+                self.metrics["results"]["dinomaly_v2__real_plus_synthetic"] = {
+                    "note": "real and synthetic defects together; AUROC cannot be pooled",
+                    "groups": {
+                        g: summarize(r)
+                        for g, r in group_rows(both, self.cfg.holdout_sources).items()
+                    },
+                }
+            trained = sorted({s.category for s in self.training_samples()})
+            calibrated = sorted({s.category for s in self.samples if s.split == "calib"})
+            self.evaluate_served(self.model, "dinomaly_v2", trained, calibrated, set(trained))
+
+    def calib_scores(self, model, name: str, categories) -> dict:
+        """export.calibration_scores of ``model`` on the calib good photos of ``categories``,
+        cached per model name: export() and the served views score each photo once."""
+        cache = self._calib.setdefault(name, {"tile_max": {}, "photo_max": {}, "median": {}})
+        todo = set(categories) - set(cache["median"])
+        photos = [
+            (s.category, s.path)
+            for s in self.samples
+            if s.split == "calib" and s.label == 0 and s.category in todo
+        ]
+        if photos:
+            from training.fault import export as exporter
+
+            new = exporter.calibration_scores(model.score_tiles, photos)
+            for key, per_cat in new.items():
+                cache[key].update(per_cat)
+        keep = set(categories)
+        return {key: {c: v for c, v in d.items() if c in keep} for key, d in cache.items()}
+
+    def evaluate_served(self, model, name: str, cal_categories, own_categories, trained) -> None:
+        """The scanner's own view (export.served_map tiling), with the threshold and gate the
+        export would write (calibrated on ``cal_categories``):
+
+        * clean fabric false alarms: every test/good photo of every fabric (CLEAN_EVAL_MAX per
+          fabric when set), at the default threshold, at the fabric's own calibrated threshold
+          (``own_categories``), and the share whose map median is over max_map_median, where the
+          scanner falls back to 'check by eye' (the analogue of 121 of 125 real uploads);
+        * eval-only fabrics (no calib photos, so bench skips them): every test photo at the
+          default threshold, reported as ``<name>__eval_only`` rows."""
+        from training.fault import export as exporter
+
+        cfg = self.cfg
+        cal = exporter.calibrate(self.calib_scores(model, name, cal_categories))
+        own = exporter.calibrate(self.calib_scores(model, name, own_categories))["thresholds"]
+        default, gate = cal["thresholds"]["default"], cal["max_map_median"]
+        thresholds = {**{c: t for c, t in own.items() if c != "default"}, "default": default}
+        has_calib = {s.category for s in self.samples if s.split == "calib"}
+        eval_only = sorted({s.category for s in self.samples} - has_calib)
+        test = [s for s in self.samples if s.split == "test"]
+        photos = [s for s in test if s.label == 0 or s.category in eval_only]
+        cap = cfg.clean_eval_max
+        est = len(cap_per_category(photos, cap, name)) * MAX_SERVED_TILES * SECONDS_PER_EVAL_TILE
+        if est > self.remaining() - 1800 and (cap <= 0 or cap > 50):
+            cap = 50
+            self.skip(f"{name} served view (part)", f"~{est / 60:.0f} min; capped at 50 per fabric")
+        photos = cap_per_category(photos, cap, name)
+        print(
+            f"{name} served view: {len(photos)} photos ({len(eval_only)} eval-only fabrics), "
+            f"~{len(photos) * MAX_SERVED_TILES * SECONDS_PER_EVAL_TILE / 60:.0f} min at most",
+            flush=True,
+        )
+        t0 = time.time()
+        relative_z = exporter.RELATIVE_Z
+        records = served_records(model.score_tiles, photos, relative_z)
+        out = WORK / "results" / f"{name}__served_photos.json"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(records))
+        groups = clean_view(
+            records, thresholds, gate, cfg.holdout_sources, set(trained), source_kinds()
+        )
+        self.metrics.setdefault("clean_false_alarms", {})[name] = {
+            "default_threshold": default,
+            "max_map_median": gate,
+            "relative_z": relative_z,
+            "calibrated_on": len(cal_categories),
+            "per_fabric_cap": cap,
+            "minutes": round((time.time() - t0) / 60, 1),
+            "groups": groups,
+        }
+        for g, v in groups.items():
+            if not g.startswith("source:"):
+                self.result({"eval": f"{name}__clean", "group": g, **v})
+        rows = eval_only_rows(
+            [r for r in records if r["category"] in eval_only], default, gate, name
+        )
+        if rows:
+            (WORK / "results" / f"{name}__eval_only.json").write_text(json.dumps(rows, indent=2))
+            groups = group_rows(rows, cfg.holdout_sources)
+            self.metrics["results"][f"{name}__eval_only"] = {
+                "threshold": default,
+                "groups": {g: summarize(r) for g, r in groups.items()},
+            }
+            self.rows[f"{name}__eval_only"] = rows
+            self.result({"eval": f"{name}__eval_only", **summarize(rows)})
+        elif eval_only:
+            self.skip(f"{name}__eval_only", "eval-only fabrics have no test photos")
+        self.save_progress()
 
     def evaluate_memory(self) -> None:
         """FabricMemory at each k on every category, real and synthetic defects apart; the
@@ -848,6 +1168,15 @@ class Pipeline:
                     for who, rows in (("v2", v2), ("wfdd_only", base))
                     for kind in ("clean", "phone")
                 }
+            # The same clean photos as v2, through the scanner's path with the baseline's own
+            # threshold and gate (calibrated on WFDD, as the served v1 was).
+            cats = sorted({s.category for s in train})
+            photos = [s for s in self.samples if s.split == "test" and s.label == 0]
+            n = len(cap_per_category(photos, cfg.clean_eval_max, "baseline"))
+            if n * MAX_SERVED_TILES * SECONDS_PER_EVAL_TILE > self.remaining() - 600:
+                self.skip("dinomaly_wfdd_only served view", f"{n} photos, too little time left")
+            else:
+                self.evaluate_served(model, "dinomaly_wfdd_only", cats, cats, set(cats))
             del model
             free_gpu()
 
@@ -864,12 +1193,7 @@ class Pipeline:
             if not manifest.is_file():
                 raise RuntimeError(f"no {manifest}: the model folder must record its data")
             trained = sorted({s.category for s in self.training_samples()})
-            photos = [
-                (s.category, s.path)
-                for s in self.samples
-                if s.split == "calib" and s.label == 0 and s.category in trained
-            ]
-            cal = exporter.calibrate(exporter.calibration_scores(self.model.score_tiles, photos))
+            cal = exporter.calibrate(self.calib_scores(self.model, "dinomaly_v2", trained))
             test_metrics = {
                 tag: block["groups"]
                 for tag, block in self.metrics["results"].items()
@@ -987,6 +1311,7 @@ class Pipeline:
                     self.metrics["dataset"]["images_dropped"] = (
                         f"{size / GIB:.1f} GB is over the 5 GB output limit; manifest kept"
                     )
+            self.metrics["headline"] = headline(self.metrics)
             self.metrics["finished_utc"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
             self.save_progress()
             (WORK / "report.md").write_text(render_report(self.metrics))
@@ -1013,6 +1338,23 @@ class Pipeline:
                     if not any(k in weight.resolve().parents for k in keep):
                         weight.unlink(missing_ok=True)
         shutil.rmtree(RAW, ignore_errors=True)
+        self.pack_model()
+
+    def pack_model(self) -> None:
+        """One archive instead of thousands of loose files: Kaggle's output API rate-limits a
+        download of every file in the Dinomaly checkout (429 on the first smoke run)."""
+        if not self.model_dir.is_dir():
+            return
+        import tarfile
+
+        archive = self.model_dir.parent / f"{MODEL_NAME}.tar.gz"
+        with tarfile.open(archive, "w:gz") as tar:
+            tar.add(self.model_dir, arcname=MODEL_NAME)
+        print(f"model packed: {archive} ({archive.stat().st_size / 1e6:.0f} MB)", flush=True)
+        for name in ("config.json", "data_manifest.csv"):  # small copies stay readable
+            if (self.model_dir / name).is_file():
+                shutil.copy(self.model_dir / name, self.model_dir.parent / f"{MODEL_NAME}.{name}")
+        shutil.rmtree(self.model_dir, ignore_errors=True)
 
     # -- all -----------------------------------------------------------------------------------
     def run_all(self) -> None:
@@ -1106,6 +1448,112 @@ def _fmt(v) -> str:
     return f"{v:.3f}" if isinstance(v, float) else str(v)
 
 
+def _pct(v) -> str:
+    return "-" if v is None else f"{100 * v:.1f} %"
+
+
+def headline(m: dict) -> list[dict]:
+    """The compact comparison at the top of report.md (also saved in metrics.json): defect F1,
+    AUROC, two-class macro F1 on real defects; clean-photo false alarms at the default threshold
+    and the 'check by eye' fallback rate, through the scanner's tiling."""
+    res = m.get("results", {})
+    clean = m.get("clean_false_alarms", {})
+
+    def scores(tag, group):
+        return (res.get(tag, {}).get("groups") or {}).get(group) or {}
+
+    def served(name, group):
+        return (clean.get(name, {}).get("groups") or {}).get(group) or {}
+
+    rows = []
+
+    def add(model, defects, s, clean_set, c, **extra):
+        if not s and not c:
+            return
+        rows.append(
+            {
+                "model": model,
+                "defects": defects,
+                "defect_f1": s.get("defect_f1"),
+                "macro_f1_two_class": s.get("macro_f1_two_class_pooled"),
+                "auroc": s.get("auroc"),
+                "clean_photos": clean_set,
+                "clean_n": c.get("photos"),
+                "clean_false_alarm_rate": c.get("false_alarm_rate_default"),
+                "check_by_eye_rate": c.get("check_by_eye_rate"),
+                **extra,
+            }
+        )
+
+    add("v2", "real, all trained fabrics", scores("dinomaly_v2__real", "all"),
+        "all fabrics", served("dinomaly_v2", "all"))  # fmt: skip
+    add("v2", "real, held-out sources", scores("dinomaly_v2__held_out_real", "all"),
+        "held-out sources", served("dinomaly_v2", "held_out"))  # fmt: skip
+    add("v2", "real, WFDD", scores("dinomaly_v2__real", "source:wfdd"),
+        "WFDD", served("dinomaly_v2", "source:wfdd"))  # fmt: skip
+    add("WFDD-only baseline", "real, WFDD", scores("dinomaly_wfdd_only__real", "all"),
+        "WFDD", served("dinomaly_wfdd_only", "source:wfdd"))  # fmt: skip
+    add("WFDD-only baseline", "-", {}, "all fabrics", served("dinomaly_wfdd_only", "all"))
+    ref = m.get("reference") or REFERENCE
+    up = ref.get("real_uploads_check_by_eye") or {}
+    rows.append(
+        {
+            "model": "v1 served (reference)",
+            "defects": ref.get("dataset"),
+            "defect_f1": None,
+            "macro_f1_two_class": ref.get("macro_f1_two_class"),
+            "auroc": None,
+            "clean_photos": "real phone uploads",
+            "clean_n": up.get("photos"),
+            "clean_false_alarm_rate": None,
+            "check_by_eye_rate": round(up["fallback"] / up["photos"], 4) if up else None,
+        }
+    )
+    return rows
+
+
+def render_headline(rows: list[dict]) -> list[str]:
+    lines = [
+        "| Model | Defects scored | Defect F1 | Macro F1 (2-class) | AUROC | Clean photos | "
+        "False alarms (default thr.) | Check by eye |",
+        "|---|---|---:|---:|---:|---|---:|---:|",
+    ]
+    for r in rows:
+        n = f" ({r['clean_n']})" if r.get("clean_n") else ""
+        lines.append(
+            f"| {r['model']} | {r['defects']} | {_fmt(r['defect_f1'])} | "
+            f"{_fmt(r['macro_f1_two_class'])} | {_fmt(r['auroc'])} | {r['clean_photos']}{n} | "
+            f"{_pct(r['clean_false_alarm_rate'])} | {_pct(r['check_by_eye_rate'])} |"
+        )
+    return lines
+
+
+def render_clean(name: str, block: dict) -> list[str]:
+    lines = [
+        "",
+        f"### {name}: default threshold {_fmt(block.get('default_threshold'))}, gate "
+        f"(max_map_median) {_fmt(block.get('max_map_median'))}"
+        + (
+            f", at most {block['per_fabric_cap']} photos per fabric"
+            if block.get("per_fabric_cap")
+            else ""
+        ),
+        "",
+        "| Group | Clean photos | False alarms, default thr. | Own-fabric thr. (photos) | "
+        "Check by eye | Scanner verdict false alarms |",
+        "|---|---:|---:|---:|---:|---:|",
+    ]
+    for g, v in block.get("groups", {}).items():
+        own = v.get("false_alarm_rate_own_threshold")
+        lines.append(
+            f"| {g} | {v['photos']} | {_pct(v['false_alarm_rate_default'])} | "
+            f"{_pct(own)} ({v['photos_with_own_threshold']}) | "
+            f"**{_pct(v['check_by_eye_rate'])}** ({v['check_by_eye']}) | "
+            f"{_pct(v['served_false_alarm_rate'])} |"
+        )
+    return lines
+
+
 def render_report(m: dict) -> str:
     cfg = m.get("config", {})
     code = m.get("code") or {}
@@ -1118,6 +1566,20 @@ def render_report(m: dict) -> str:
     ]
     if cfg.get("note"):
         lines += ["", f"Note: {cfg['note']}"]
+    top = m.get("headline") or headline(m)
+    if any(r["model"] != "v1 served (reference)" for r in top):
+        lines += [
+            "",
+            "## Headline",
+            "",
+            "Defect F1 and AUROC are means over fabrics at each fabric's calibrated threshold "
+            "(bench.py); clean photos go through the scanner's own tiling: a false alarm is a "
+            "clean photo scored over the exported default threshold, and 'check by eye' is a "
+            "photo whose map median is over the unfamiliar-fabric gate, where the scanner gives "
+            "up on the trained threshold (the served v1 did that for 121 of 125 real uploads).",
+            "",
+            *render_headline(top),
+        ]
     ds = m.get("dataset", {})
     idx = ds.get("indexed", {})
     if idx:
@@ -1151,7 +1613,12 @@ def render_report(m: dict) -> str:
             "",
             "Threshold per fabric at 0.5 % false alarms on held-out good photos (bench.py). "
             "Defect F1, AUROC and false alarms are means over fabrics; two-class macro F1 is "
-            "pooled over photos (the measure of the served model's 0.871).",
+            "pooled over photos (the measure of the served model's 0.871). __real has no "
+            "synthetic defects, __synthetic only synthetic ones, __real_plus_synthetic both "
+            "(no AUROC: it cannot be pooled from rows). __eval_only: fabrics with no train or "
+            "calib photos, which bench skips, scored with the scanner's tiling at the exported "
+            "default threshold (a defect is found when the photo's largest tile score is over "
+            "it). Groups: all, source:<id>, phone / not_phone, held_out.",
             "",
             "| Evaluation | Group | Fabrics | Good | Defect | Defect F1 | AUROC | "
             "False alarms /1000 | Macro F1 (2-class) |",
@@ -1165,6 +1632,22 @@ def render_report(m: dict) -> str:
                     f"{_fmt(s['false_alarms_per_1000'])} | "
                     f"{_fmt(s['macro_f1_two_class_pooled'])} |"
                 )
+    clean = m.get("clean_false_alarms", {})
+    if clean:
+        lines += [
+            "",
+            "## Clean fabric false alarms and 'check by eye'",
+            "",
+            "Every clean test photo (test/good) scored as the scanner scores a scan "
+            "(export.served_map). Columns: share over the exported default threshold; share "
+            "over the fabric's own calibrated threshold, for fabrics with calib photos; share "
+            "whose map median is over max_map_median, where the scanner falls back to its "
+            "self-relative rule and shows 'check by eye' (served v1: 121 of 125 real uploads); "
+            "share the scanner would actually call a fault. kind:hard_negative is clean, "
+            "patterned or unfamiliar fabric; held_out / unseen_fabric were never trained on.",
+        ]
+        for name, block in clean.items():
+            lines += render_clean(name, block)
     ref = m.get("reference", {})
     lines += [
         "",

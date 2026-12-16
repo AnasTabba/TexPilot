@@ -80,6 +80,10 @@ HELP = {
         "The weekly Kaggle GPU quota is used up. It refills each week (see kaggle.com > Settings "
         "> Quotas); re-run then, or push mode smoke, which needs far less GPU time."
     ),
+    "ratelimit": (
+        "Kaggle rate-limited the download (429 Too Many Requests) after several retries. Wait "
+        "ten minutes, then push .github/kaggle-run.json with mode collect."
+    ),
     "sessions": (
         "Kaggle allows only a few GPU sessions at once and they are in use. Stop the other "
         "running notebook at kaggle.com > Code > Your Work, or wait, then re-run."
@@ -94,6 +98,8 @@ HELP = {
 def explain(text: str) -> str | None:
     """Plain-English reason for a Kaggle CLI failure, or None when nothing is recognised."""
     t = text.lower()
+    if "429" in t or "too many requests" in t or "rate limit" in t:
+        return HELP["ratelimit"]
     if "phone" in t:
         return HELP["phone"]
     if "401" in t or "unauthorized" in t or "invalid credentials" in t:
@@ -341,6 +347,11 @@ def already_collected(docs: Path, run_id: str) -> Path | None:
 
 def pack_model(out: Path, dest: Path) -> Path | None:
     model = out / MODEL_DIR
+    packed = model.parent / f"{model.name}.tar.gz"  # newer kernels pack the folder themselves
+    if packed.is_file():
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(packed), dest)
+        return dest
     if not (model / "config.json").is_file():
         return None
     dest.parent.mkdir(parents=True, exist_ok=True)
@@ -426,9 +437,19 @@ def cmd_collect(a) -> None:
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     # Skip the dataset images (they stay as kernel output on Kaggle); keep everything else.
-    proc = kaggle(
-        "kernels", "output", KERNEL, "-p", str(out), "--file-pattern", f"^(?!{DATASET_DIR}/)"
-    )
+    # The loose model folder (older runs) holds a whole Dinomaly checkout: thousands of files
+    # that trip Kaggle's rate limit. New runs ship it as one model/<name>.tar.gz instead.
+    pattern = f"^(?!{DATASET_DIR}/|model/[^/]+/Dinomaly/)"
+    for attempt in range(6):
+        proc = kaggle("kernels", "output", KERNEL, "-p", str(out), "--file-pattern", pattern)
+        text = (proc.stdout or "") + (proc.stderr or "")
+        if "429" not in text and "too many requests" not in text.lower():
+            break
+        wait = 60 * (attempt + 1)
+        print(f"Kaggle rate limit (429); retrying in {wait} s", flush=True)
+        time.sleep(wait)
+    else:
+        fail(HELP["ratelimit"])
     if proc.returncode:
         text = (proc.stdout or "") + (proc.stderr or "")
         if "file-pattern" in text or "unrecognized" in text:  # older CLI: take everything

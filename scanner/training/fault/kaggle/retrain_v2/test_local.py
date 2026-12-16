@@ -309,5 +309,159 @@ def test_build_stage_on_fake_kaggle(kaggle_tree):
         )
 
 
+class StubModel:
+    """Stands in for a fitted Dinomaly: one map per tile, its level set by the tile's mean grey
+    (so fabrics differ), +0.5 on dark pixels (the 'defects') and +0.3 on very bright pixels (a
+    fabric unlike the trained ones: the whole map is raised, as the served v1 did)."""
+
+    name = "stub"
+
+    def score_tiles(self, tiles):
+        out = []
+        for t in tiles:
+            g = np.asarray(t, np.float32).mean(axis=2)
+            level = 0.02 + round(float(g.mean()) / 10) / 255  # steps of 10 grey levels
+            m = level + 0.5 * (g < 40) + 0.3 * (g > 200)
+            out.append(m.astype(np.float32))
+        return out
+
+
+def stub_samples(root: Path):
+    """Five fabrics: a trained WFDD one with real and synthetic defects, a trained hard-negative
+    one with two unfamiliar-looking (very bright) clean photos, a held-out factory fabric, and an
+    eval-only fabric (bdfd9: test photos only, no train or calib)."""
+    from training.fault.data import Sample
+
+    rng = np.random.default_rng(3)
+    out = []
+
+    def add(cat, split, name, grey, label=0, kind="good"):
+        sub = "train/good" if split in ("train", "calib") else f"test/{kind}"
+        path = root / cat / sub / f"{name}.png"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        img = np.clip(grey + rng.normal(0, 3, (300, 300, 3)), 0, 255).astype(np.uint8)
+        if label:
+            img[120:160, 120:160] = 10
+        Image.fromarray(img).save(path)
+        out.append(Sample(str(path), label, None, cat, cat.split("__")[0], split))
+
+    for cat, grey in (("wfdd__grey_cloth", 120), ("annotated_textile_fabric__plaid", 150)):
+        for i in range(3):
+            add(cat, "train", f"t{i}", grey)
+            add(cat, "calib", f"c{i}", grey)
+    for i in range(4):
+        add("wfdd__grey_cloth", "test", f"g{i}", 140 if i == 0 else 120)  # g0: over own thr.
+        add("annotated_textile_fabric__plaid", "test", f"g{i}", 235 if i < 2 else 150)
+    for i in range(2):
+        add("wfdd__grey_cloth", "test", f"d{i}", 120, 1, "stain")
+        add("wfdd__grey_cloth", "test", f"s{i}", 120, 1, "synth_hole")
+    for i in range(2):
+        add("factory__denim", "train", f"t{i}", 130)
+        add("factory__denim", "calib", f"c{i}", 130)
+        add("factory__denim", "test", f"g{i}", 130)
+    for i in range(3):
+        add("bdfd9__knit", "test", f"g{i}", 120)
+        add("bdfd9__knit", "test", f"d{i}", 120, 1, "hole")
+    return out
+
+
+def test_served_views_with_stub_model(tmp_path, monkeypatch):
+    """evaluate() with a stub model: bench views, the clean-fabric false-alarm / 'check by eye'
+    view through the scanner's tiling, eval-only fabrics at the default threshold, the
+    real+synthetic view, and the headline table in report.md and metrics.json."""
+    monkeypatch.setenv("KAGGLE_WORKING", str(tmp_path / "working"))
+    run = load("retrain_v2_served", HERE / "run.py")
+    from training.fault import export as exporter
+
+    pipe = run.Pipeline(run.load_config(env={}, baked={}))
+    pipe.samples = run.tag_sources(stub_samples(tmp_path / "data"))
+    pipe.model = StubModel()
+    pipe.evaluate()
+
+    m = pipe.metrics
+    trained = ["annotated_textile_fabric__plaid", "wfdd__grey_cloth"]
+    assert sorted({s.category for s in pipe.training_samples()}) == trained
+    calib = [
+        (s.category, s.path) for s in pipe.samples if s.split == "calib" and s.category in trained
+    ]
+    cal = exporter.calibrate(exporter.calibration_scores(pipe.model.score_tiles, calib))
+    block = m["clean_false_alarms"]["dinomaly_v2"]
+    # the same threshold and gate the export writes (same scoring path, same calib photos)
+    assert block["default_threshold"] == cal["thresholds"]["default"]
+    assert block["max_map_median"] == cal["max_map_median"]
+    g = block["groups"]
+    assert list(g)[0] == "all"
+    assert g["all"]["photos"] == 4 + 4 + 2 + 3  # every test/good photo, eval-only included
+    hard = g["kind:hard_negative"]
+    assert (hard["photos"], hard["check_by_eye"], hard["check_by_eye_rate"]) == (4, 2, 0.5)
+    assert hard["false_alarm_rate_default"] == 0.5 and hard["served_false_alarm_rate"] == 0.0
+    wfdd = g["source:wfdd"]
+    assert wfdd["false_alarm_rate_default"] == 0.0 and wfdd["check_by_eye"] == 0
+    assert wfdd["false_alarm_rate_own_threshold"] == 0.25  # g0 is over WFDD's own threshold
+    assert g["held_out"]["photos"] == 2 and g["held_out"]["photos_with_own_threshold"] == 2
+    assert g["unseen_fabric"]["photos"] == 2 + 3
+    assert g["source:bdfd9"]["photos_with_own_threshold"] == 0
+    assert g["all"]["check_by_eye"] == 2
+
+    eo = m["results"]["dinomaly_v2__eval_only"]
+    assert eo["threshold"] == cal["thresholds"]["default"]
+    s = eo["groups"]["all"]
+    assert (s["categories"], s["n_good"], s["n_defect"], s["defect_f1"]) == (1, 3, 3, 1.0)
+    (row,) = pipe.rows["dinomaly_v2__eval_only"]
+    assert row["category"] == "bdfd9__knit" and row["auroc"] == 1.0
+    assert row["served_recall"] == 1.0 and row["check_by_eye_rate"] == 0.0
+    # bench itself drops the eval-only fabric (no train / calib): only the served view has it
+    assert all(r["category"] != "bdfd9__knit" for r in pipe.rows["dinomaly_v2__held_out_real"])
+
+    both = m["results"]["dinomaly_v2__real_plus_synthetic"]["groups"]["all"]
+    real = m["results"]["dinomaly_v2__real"]["groups"]["all"]
+    assert both["n_defect"] == real["n_defect"] + 2 and both["auroc"] is None
+    assert {"all", "not_phone", "source:wfdd"} <= set(m["results"]["dinomaly_v2__real"]["groups"])
+    records = json.loads(
+        (tmp_path / "working" / "results" / "dinomaly_v2__served_photos.json").read_text()
+    )
+    assert len(records) == 13 + 3
+
+    pipe.report()
+    report = (tmp_path / "working" / "report.md").read_text()
+    saved = json.loads((tmp_path / "working" / "metrics.json").read_text())
+    top = saved["headline"]
+    assert top[0]["model"] == "v2" and top[0]["check_by_eye_rate"] == round(2 / 13, 4)
+    assert top[-1]["check_by_eye_rate"] == round(121 / 125, 4)
+    for text in ("## Headline", "## Clean fabric false alarms", "dinomaly_v2__eval_only",
+                 "dinomaly_v2__real_plus_synthetic", "| kind:hard_negative | 4 | 50.0 % |",
+                 "**50.0 %** (2)", "121 of 125"):  # fmt: skip
+        assert text in report, text
+
+
+def test_clean_view_and_combined_rows_helpers():
+    run = load("retrain_v2_clean", HERE / "run.py")
+    recs = [
+        {"category": "a__x", "label": 0, "score": 0.2, "median": 0.01, "self_relative_fault": 0},
+        {"category": "a__x", "label": 0, "score": 0.05, "median": 0.01, "self_relative_fault": 0},
+        {"category": "b__y__phone", "label": 0, "score": 0.9, "median": 0.5,
+         "self_relative_fault": True},
+        {"category": "b__y__phone", "label": 1, "score": 0.9, "median": 0.5,
+         "self_relative_fault": True},
+    ]  # fmt: skip
+    g = run.clean_view(
+        recs, {"default": 0.1, "a__x": 0.3}, 0.1, ["b"], {"a__x"}, {"b": "hard_negative"}
+    )
+    assert g["all"]["photos"] == 3 and g["all"]["false_alarms_default"] == 2
+    assert g["source:a"]["false_alarm_rate_own_threshold"] == 0.0
+    assert g["phone"]["check_by_eye_rate"] == 1.0 and g["phone"]["served_false_alarm_rate"] == 1.0
+    assert g["kind:unknown"]["photos"] == 2 and g["held_out"]["photos"] == 1
+    assert run.served_fault(recs[2], 0.95, None) is False  # no gate: the threshold decides
+
+    real = [{"category": "c", "n_good": 10, "n_defect": 4, "recall": 0.5,
+             "false_alarms_per_1000": 100.0, "f1": 0.5, "auroc": 0.8}]  # fmt: skip
+    synth = [{**real[0], "n_defect": 6, "recall": 1.0}]
+    (row,) = run.combine_views(real, synth)
+    # tp 2 + 6, fp 1, fn 2: F1 16 / 19
+    assert (row["n_defect"], row["recall"], row["auroc"]) == (10, 0.8, None)
+    assert row["f1"] == 16 / 19
+    assert run.cap_per_category([], 3, "x") == []
+
+
 if __name__ == "__main__":
     sys.exit(pytest.main([__file__, "-q", *sys.argv[1:]]))
