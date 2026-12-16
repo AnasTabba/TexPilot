@@ -1,1 +1,1 @@
-{"stage": "train", "mode": "full", "note": "retrain on the full collection (32,109 photos), try 7 for a free GPU"}
+{"stage": "train", "mode": "full", "note": "retrain on the full collection (32,109 photos), try 8 for a free GPU"}
