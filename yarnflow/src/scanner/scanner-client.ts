@@ -548,3 +548,238 @@ export function resultFilename(result: ScanResult) {
     ".json"
   );
 }
+
+/** The scan ran out of time on the server (TEXPILOT_SCAN_TIMEOUT_S, 90 s by default): an honest "not sure", not a
+ * failure. The photo was fine; the same spot is worth trying again. */
+export function scanTimedOut(result: ScanResult): boolean {
+  return result.flags.some(({ code }) => code === "TIMEOUT");
+}
+
+/** Wire contract: scanner/services/inspection/schemas.py, POST /api/v1/roll/grade (RollRequest -> RollReport). */
+export type RollBox = [number, number, number, number];
+export interface RollFrameScale {
+  frame_mm?: [number, number] | null;
+  mm_per_px?: number | null;
+  image_px?: [number, number] | null;
+  rel_uncertainty?: number;
+  source?: "rig" | "card" | "weave" | "declared";
+}
+export interface RollFrameWire {
+  frame_id: string;
+  start_mm: number;
+  x_offset_mm?: number;
+  position_uncertainty_mm?: number;
+  scale: RollFrameScale;
+  along_axis?: "y" | "x";
+  regions: { box: RollBox; score: number; type?: string | null }[];
+  fault_checked?: boolean;
+  reference?: "trained" | "self_relative" | null;
+  capture_ok?: boolean;
+}
+export interface RollGradeRequest {
+  roll_id: string;
+  width_mm: number;
+  length_mm?: number | null;
+  construction?: "woven" | "knit";
+  units?: "imperial" | "metric";
+  acceptance_points?: number;
+  min_coverage?: number;
+  hole_rule?: "common" | "none";
+  machines?: { name: string; circumference_mm: number }[];
+  frames: RollFrameWire[];
+}
+export type RollVerdict = "PASS" | "FAIL" | "BORDERLINE" | "INSUFFICIENT_COVERAGE";
+export interface RollDefectWire {
+  defect_id: string;
+  box_mm: RollBox;
+  length_mm: [number, number];
+  points: [number, number];
+  continuous: boolean;
+  full_width: boolean;
+  type?: string | null;
+  score: number;
+  frames: string[];
+  yards: number[];
+}
+export type FindingKind = "repeating" | "lengthwise_line" | "widthwise_mark" | "selvedge" | "cluster" | "scattered";
+export interface RollFinding {
+  kind: FindingKind;
+  message: string;
+  likely_cause: string;
+  defect_ids: string[];
+  position_mm?: number | null;
+  period_mm?: number | null;
+  roller_diameter_mm?: number | null;
+  machine?: string | null;
+  p_value?: number | null;
+}
+export interface RollReportWire {
+  roll_id: string;
+  grade: {
+    verdict: RollVerdict;
+    points: [number, number];
+    points_per_100: [number, number];
+    unit_area: "100 sq yd" | "100 m2";
+    acceptance_points: number;
+    inspected_length_mm: number;
+    coverage: number;
+    scheme: string;
+  };
+  defects: RollDefectWire[];
+  linear_units: { index: number; points: [number, number]; inspected: boolean }[];
+  findings: RollFinding[];
+  gaps: { start_mm: number; end_mm: number }[];
+  borderline_defects: string[];
+  frames_used: number;
+  frames_not_inspected: string[];
+  frames_self_relative: string[];
+  notes: string[];
+  method_version: string;
+}
+const finite = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+const pair = (v: unknown): v is [number, number] => Array.isArray(v) && v.length === 2 && v.every(finite);
+const strings = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string");
+const FINDING_KINDS = ["repeating", "lengthwise_line", "widthwise_mark", "selvedge", "cluster", "scattered"];
+export function parseRollReport(value: unknown): RollReportWire {
+  const g = record(value) ? value.grade : null;
+  if (
+    !record(value) ||
+    typeof value.roll_id !== "string" ||
+    !record(g) ||
+    !["PASS", "FAIL", "BORDERLINE", "INSUFFICIENT_COVERAGE"].includes(String(g.verdict)) ||
+    !pair(g.points) ||
+    !pair(g.points_per_100) ||
+    !["100 sq yd", "100 m2"].includes(String(g.unit_area)) ||
+    !finite(g.acceptance_points) ||
+    !finite(g.inspected_length_mm) ||
+    !finite(g.coverage) ||
+    typeof g.scheme !== "string" ||
+    !Array.isArray(value.defects) ||
+    !value.defects.every(
+      (d) =>
+        record(d) &&
+        typeof d.defect_id === "string" &&
+        Array.isArray(d.box_mm) && d.box_mm.length === 4 && d.box_mm.every(finite) &&
+        pair(d.length_mm) &&
+        pair(d.points) &&
+        typeof d.continuous === "boolean" &&
+        typeof d.full_width === "boolean" &&
+        strings(d.frames),
+    ) ||
+    !Array.isArray(value.findings) ||
+    !value.findings.every(
+      (f) =>
+        record(f) &&
+        FINDING_KINDS.includes(String(f.kind)) &&
+        typeof f.message === "string" &&
+        typeof f.likely_cause === "string" &&
+        strings(f.defect_ids) &&
+        (f.period_mm == null || finite(f.period_mm)) &&
+        (f.position_mm == null || finite(f.position_mm)) &&
+        (f.machine == null || typeof f.machine === "string"),
+    ) ||
+    !Array.isArray(value.gaps) ||
+    !value.gaps.every((x) => record(x) && finite(x.start_mm) && finite(x.end_mm)) ||
+    !strings(value.borderline_defects) ||
+    !strings(value.frames_not_inspected) ||
+    !strings(value.frames_self_relative ?? []) ||
+    !strings(value.notes ?? [])
+  )
+    throw new ScanError("response");
+  const report = value as unknown as RollReportWire;
+  return {
+    ...report,
+    linear_units: report.linear_units ?? [],
+    frames_self_relative: report.frames_self_relative ?? [],
+    notes: report.notes ?? [],
+  };
+}
+/** Grade a roll from the fault regions the phone already has: pure arithmetic on the server, under a second. */
+export async function gradeRoll(
+  endpoint: string,
+  roll: RollGradeRequest,
+  signal?: AbortSignal,
+): Promise<RollReportWire> {
+  return request<RollReportWire>(
+    endpoint + "/api/v1/roll/grade",
+    { method: "POST", body: JSON.stringify(roll), headers: { "Content-Type": "application/json", Accept: "application/json" } },
+    signal,
+    30000,
+    async (response) => {
+      if (!response.ok) return failure(response);
+      return parseRollReport(await body(response));
+    },
+  );
+}
+/** POST /api/v1/roll/calibrate: one photo with the printed card lying flat -> what every photo covers, in mm. */
+export interface CardCalibration {
+  mm_per_px: number;
+  rel_uncertainty: number;
+  image_px: [number, number];
+  frame_mm: [number, number];
+  marker_mm: number;
+  tilt_ratio: number;
+}
+/** POST /api/v1/roll/calibrate-weave: a photo's scale from the spec sheet's ends and picks per inch. */
+export interface WeaveCalibration {
+  mm_per_px: number;
+  rel_uncertainty: number;
+  image_px: [number, number];
+  frame_mm: [number, number];
+  source: "weave";
+  cross_checked: boolean;
+  skew_deg: number;
+  agrees_with_expected?: boolean | null;
+  note?: string;
+}
+function parseCalibration<T extends { mm_per_px: number; rel_uncertainty: number; frame_mm: [number, number] }>(value: unknown): T {
+  if (
+    !record(value) ||
+    !positive(value.mm_per_px) ||
+    !finite(value.rel_uncertainty) ||
+    !range(value.frame_mm)
+  )
+    throw new ScanError("response");
+  return value as unknown as T;
+}
+export async function calibrateCard(
+  endpoint: string,
+  photo: File,
+  signal?: AbortSignal,
+): Promise<CardCalibration> {
+  validateImage(photo);
+  const form = new FormData();
+  form.append("image", photo, photo.name);
+  return request<CardCalibration>(
+    endpoint + "/api/v1/roll/calibrate",
+    { method: "POST", body: form },
+    signal,
+    60000,
+    async (response) => {
+      if (!response.ok) return failure(response);
+      return parseCalibration<CardCalibration>(await body(response));
+    },
+  );
+}
+export async function calibrateWeave(
+  endpoint: string,
+  photo: File,
+  counts: { ends?: number; picks?: number },
+  signal?: AbortSignal,
+): Promise<WeaveCalibration> {
+  validateImage(photo);
+  const form = new FormData();
+  form.append("image", photo, photo.name);
+  if (counts.ends) form.append("ends_per_inch", String(counts.ends));
+  if (counts.picks) form.append("picks_per_inch", String(counts.picks));
+  return request<WeaveCalibration>(
+    endpoint + "/api/v1/roll/calibrate-weave",
+    { method: "POST", body: form },
+    signal,
+    60000,
+    async (response) => {
+      if (!response.ok) return failure(response);
+      return parseCalibration<WeaveCalibration>(await body(response));
+    },
+  );
+}

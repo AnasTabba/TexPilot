@@ -4,6 +4,7 @@
 import type { jsPDF } from 'jspdf';
 import type { Roll, Stop } from './roll-store';
 import { fmt, fmtM, GRADE_EN, karachiDateTime, summarize, TYPE_EN } from './roll-summary';
+import { coverageOf, currentGrade, findingText, lettersFor, machineFindings, pct, span, verdictEn } from './roll-grade';
 
 const INK: [number, number, number] = [30, 29, 28];
 const INK2: [number, number, number] = [87, 82, 76];
@@ -15,7 +16,7 @@ const CREAM: [number, number, number] = [245, 242, 237];
 const LINE: [number, number, number] = [230, 224, 216];
 
 /** Plain Latin text for Helvetica: anything it cannot draw becomes "?" rather than garbage. */
-const latin = (s: string) => s.normalize('NFC').replace(/[^\x20-\x7E -ÿ]/g, '?');
+const latin = (s: string) => s.normalize('NFC').replace(/[\u2013\u2014]/g, '-').replace(/[\u2018\u2019]/g, "'").replace(/[^\x20-\x7E -ÿ]/g, '?');
 
 export function reportFileName(roll: Roll) {
   const safe = roll.rollNo.replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '') || 'roll';
@@ -34,6 +35,11 @@ export async function buildRollPdf(roll: Roll, now = Date.now()): Promise<jsPDF>
   const pdf = new jsPDF({ unit: 'pt', format: 'a4' });
   const W = 595.28, L = 40, R = W - 40, CW = R - L;
   const s = summarize(roll);
+  const graded = currentGrade(roll);
+  const g = graded?.report.grade;
+  const server = g && g.verdict !== 'INSUFFICIENT_COVERAGE' ? g : null;
+  const findings = graded ? machineFindings(graded.report).slice(0, 2) : [];
+  const en = (x: string) => x;
   const color = (c: [number, number, number]) => pdf.setTextColor(c[0], c[1], c[2]);
   const fill = (c: [number, number, number]) => pdf.setFillColor(c[0], c[1], c[2]);
   const draw = (c: [number, number, number]) => pdf.setDrawColor(c[0], c[1], c[2]);
@@ -73,20 +79,44 @@ export async function buildRollPdf(roll: Roll, now = Date.now()): Promise<jsPDF>
     color(INK3); text(k, L + 18, ly);
     color(INK); pdf.setFont('helvetica', 'bold'); text(v, L + 110, ly); pdf.setFont('helvetica', 'normal');
   });
-  // Grade disc.
-  const gx = R - 64, gy = top + 54;
-  fill(roll.sample ? LINE : PEACH); pdf.circle(gx, gy, 38, 'F');
-  font(s.grade === 'R' ? 15 : 40, 'bold'); color(INK); text(GRADE_EN[s.grade], gx, gy + (s.grade === 'R' ? 5 : 14), 'center');
-  font(9); color(INK2); text(roll.sample ? 'Grade (sample)' : 'Grade', gx, top + 106, 'center');
-  // Score beside it.
   const sx = L + 262;
-  font(28, 'bold'); color(INK); text(fmt(s.per100yd2), sx, top + 50);
-  font(9); color(INK2); text('points / 100 yd²', sx, top + 64);
-  font(12, 'bold'); color(INK); text(fmt(s.per100m2), sx, top + 90);
-  font(9); color(INK2); text('points / 100 m²', sx, top + 103);
-  font(9); color(INK3);
-  text(`Buyer's limit: A up to ${fmtM(roll.limits.a)}, B up to ${fmtM(roll.limits.b)}, C up to ${fmtM(roll.limits.c)}`, sx, top + 124);
-  text(`${s.points} points${s.cappedYards ? ` (${s.rawPoints} before the 4-per-yard cap)` : ''}, ${s.confirmed.length} defects`, sx, top + 138);
+  if (server && graded) {
+    // TexPilot's verdict leads; the inspector's count on the phone follows in one line.
+    const letters = lettersFor(server.points_per_100, roll.limits);
+    const gx = R - 58, gy = top + 54;
+    fill(roll.sample ? LINE : server.verdict === 'FAIL' ? INK : PEACH); pdf.circle(gx, gy, 32, 'F');
+    const letterText = letters[0] === letters[1] ? GRADE_EN[letters[0]] : `${letters[0]}/${letters[1] === 'R' ? 'Rej' : letters[1]}`;
+    font(letterText.length > 2 ? 15 : 34, 'bold'); color(server.verdict === 'FAIL' && !roll.sample ? [255, 255, 255] : INK);
+    text(letterText, gx, gy + (letterText.length > 2 ? 5 : 12), 'center');
+    font(9); color(INK2); text(roll.sample ? 'Grade (sample)' : 'Grade', gx, top + 100, 'center');
+    font(9); color(INK3); text(roll.sample ? 'Graded by TexPilot (sample)' : 'Graded by TexPilot', sx, top + 26);
+    font(26, 'bold'); color(server.verdict === 'BORDERLINE' ? PEACH_INK : server.verdict === 'FAIL' ? [179, 38, 30] : INK);
+    text(verdictEn[server.verdict], sx, top + 52);
+    // Two lines, so the range never runs under the grade disc.
+    font(11, 'bold'); color(INK); text(`${span(server.points)} points`, sx, top + 70);
+    font(10, 'bold'); text(`${span(server.points_per_100, 1)} points / 100 yd²`, sx, top + 83);
+    font(9); color(INK2);
+    text(`Photographed ${pct(server.coverage)} of the roll`, sx, top + 97);
+    text(`Pass up to ${fmtM(server.acceptance_points)} / 100 yd² (buyer's limit C)`, sx, top + 109);
+    color(INK3);
+    text(`Buyer's limit: A up to ${fmtM(roll.limits.a)}, B up to ${fmtM(roll.limits.b)}, C up to ${fmtM(roll.limits.c)}`, sx, top + 126);
+    text(`On this phone (inspector): ${GRADE_EN[s.grade]}, ${fmt(s.per100yd2)} / 100 yd², ${s.points} pts`, sx, top + 139);
+  } else {
+    // Grade disc.
+    const gx = R - 64, gy = top + 54;
+    fill(roll.sample ? LINE : PEACH); pdf.circle(gx, gy, 38, 'F');
+    font(s.grade === 'R' ? 15 : 40, 'bold'); color(INK); text(GRADE_EN[s.grade], gx, gy + (s.grade === 'R' ? 5 : 14), 'center');
+    font(9); color(INK2); text(roll.sample ? 'Grade (sample)' : 'Grade', gx, top + 106, 'center');
+    // Score beside it.
+    font(9); color(INK3); text(g ? `Counted on this phone. TexPilot: not graded, ${pct(g.coverage)} photographed.` : 'Counted on this phone', sx, top + 24);
+    font(28, 'bold'); color(INK); text(fmt(s.per100yd2), sx, top + 52);
+    font(9); color(INK2); text('points / 100 yd²', sx, top + 66);
+    font(12, 'bold'); color(INK); text(fmt(s.per100m2), sx, top + 90);
+    font(9); color(INK2); text('points / 100 m²', sx, top + 103);
+    font(9); color(INK3);
+    text(`Buyer's limit: A up to ${fmtM(roll.limits.a)}, B up to ${fmtM(roll.limits.b)}, C up to ${fmtM(roll.limits.c)}`, sx, top + 124);
+    text(`${s.points} points${s.cappedYards ? ` (${s.rawPoints} before the 4-per-yard cap)` : ''}, ${s.confirmed.length} defects`, sx, top + 138);
+  }
   y = top + 150;
 
   // ---- Defect map ----
@@ -111,9 +141,48 @@ export async function buildRollPdf(roll: Roll, now = Date.now()): Promise<jsPDF>
   });
   y = mapY + mapH + 30;
 
+  // ---- Coverage: what was photographed edge to edge ----
+  if (graded || roll.stops.length) {
+    const cov = coverageOf(roll, graded);
+    font(9, 'bold'); color(INK); text(`Photographed: ${pct(cov.share)} of the roll`, L, y);
+    font(8); color(INK3);
+    const reshoot = cov.frames.filter(f => f.state === 'reshoot').length;
+    text(`${cov.gaps.length} gap${cov.gaps.length === 1 ? '' : 's'}${reshoot ? `, ${reshoot} photo${reshoot === 1 ? '' : 's'} to take again` : ''}${cov.narrow ? ' - photos narrower than the cloth' : ''}`, R, y, 'right');
+    const by = y + 6, bh = 8;
+    fill(CREAM); pdf.roundedRect(L, by, CW, bh, 4, 4, 'F');
+    const bx = (m: number) => L + (Math.min(Math.max(m, 0), roll.lengthM) / Math.max(0.001, roll.lengthM)) * CW;
+    for (const f of cov.frames) {
+      fill(f.state === 'reshoot' ? PEACH_INK : f.state === 'partial' ? LINE : INK2);
+      pdf.rect(bx(f.start), by + (f.state === 'partial' ? 2.5 : 0), Math.max(0.8, bx(f.end) - bx(f.start)), f.state === 'partial' ? 3 : bh, 'F');
+    }
+    const furthest = cov.frames.reduce((m, f) => Math.max(m, f.end), 0);
+    if (!cov.narrow) for (const gap of cov.gaps.filter(x => x.start < furthest - 0.01)) {
+      fill(PEACH); pdf.rect(bx(gap.start), by, Math.max(1.5, bx(Math.min(gap.end, furthest)) - bx(gap.start)), bh, 'F');
+    }
+    y = by + bh + 18;
+  }
+
+  // ---- Machine findings ----
+  if (graded && findings.length) {
+    font(11, 'bold'); color(INK); text('Machine findings', L, y);
+    font(8); color(INK3); text('Likely causes, to confirm at the machine', R, y, 'right');
+    y += 8;
+    for (const f of findings) {
+      const ft = findingText(f, en, graded.report);
+      fill(CREAM); pdf.roundedRect(L, y, CW, 34, 8, 8, 'F');
+      fill(PEACH); pdf.circle(L + 16, y + 17, 6, 'F');
+      font(10, 'bold'); color(INK); text(ft.title, L + 30, y + 14);
+      const tw = pdf.getTextWidth(latin(ft.title));
+      font(9, 'bold'); color(PEACH_INK); text(ft.detail.replace(/ · /g, ', '), L + 36 + tw, y + 14);
+      font(8.5); color(INK2); text(ft.cause, L + 30, y + 27);
+      y += 40;
+    }
+    y += 2;
+  }
+
   // ---- Defect table ----
   y += 12;
-  font(11, 'bold'); color(INK); text('Defects', L, y);
+  font(11, 'bold'); color(INK); text(server ? 'Defects confirmed by the inspector' : 'Defects', L, y);
   y += 10;
   const cols: [string, number, 'left' | 'right'][] = [['#', 24, 'left'], ['At', 60, 'right'], ['Type', 140, 'left'], ['Est. size', 80, 'right'], ['Points', 60, 'right'], ['Found by', CW - 364, 'left']];
   const rowH = 17;
@@ -123,7 +192,7 @@ export async function buildRollPdf(roll: Roll, now = Date.now()): Promise<jsPDF>
   for (const [label, w, align] of cols) { text(label, align === 'right' ? x + w - 10 : x, y + 12, align); x += w; }
   y += rowH;
   const photos = pickPhotos(roll);
-  const maxRows = photos.length ? 12 : 22;
+  const maxRows = Math.max(4, (photos.length ? 12 : 22) - findings.length * 2 - (graded || roll.stops.length ? 2 : 0));
   const rows = s.confirmed.slice(0, maxRows);
   font(9.5); color(INK);
   if (!rows.length) { color(INK3); text('No defects confirmed.', L + 8, y + 13); y += rowH; }
@@ -142,7 +211,7 @@ export async function buildRollPdf(roll: Roll, now = Date.now()): Promise<jsPDF>
   if (s.open.length) { font(9); color(PEACH_INK); text(`${s.open.length} AI marks were not confirmed and are not scored.`, L + 8, y + 13); y += rowH; }
 
   // ---- Photos ----
-  if (photos.length) {
+  if (photos.length && 770 - y - 44 >= 90) {
     y += 18;
     font(11, 'bold'); color(INK); text('Photos', L, y);
     y += 10;
@@ -167,7 +236,8 @@ export async function buildRollPdf(roll: Roll, now = Date.now()): Promise<jsPDF>
 
   // ---- Footer ----
   draw(LINE); pdf.setLineWidth(0.6); pdf.line(L, 790, R, 790);
-  font(9, 'bold'); color(INK); text('Points confirmed by the inspector. AI marks are suggestions.', L, 804);
+  font(9, 'bold'); color(INK);
+  text(server ? 'Verdict by TexPilot from AI marks and photo scale. The defect list is the inspector\'s.' : 'Points confirmed by the inspector. AI marks are suggestions.', L, 804);
   font(7.5); color(INK3);
   text('4-point system (ASTM D5430): points/100 yd² = points x 3600 / (yards inspected x width in); points/100 m² = points x 10000 / (metres x width cm).', L, 816);
   text(`Max 4 points per linear yard. Sizes from photos are estimates. Grade bands are the buyer's limit; above C the roll is rejected.${roll.sample ? ' SAMPLE - not a real inspection.' : ''}`, L, 826);
