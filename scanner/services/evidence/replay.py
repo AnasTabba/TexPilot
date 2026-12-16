@@ -27,9 +27,13 @@ MAX_FEATURES = 1000
 #: Lowe's ratio test: keep a match only when it is clearly better than the second best.
 RATIO = 0.8
 RANSAC_PX = 6.0
-#: Default number of agreeing features that marks a replay. Chosen on the development set of the
-#: replay study; see its report for the honest and replayed distributions.
+#: Floor for the number of agreeing features that marks a replay, used until a fabric has enough
+#: stored photos for its own cut-off (``cut_for_fabric``).
 REPLAY_INLIERS = 25
+#: A fabric's own cut-off is FABRIC_ALPHA x the most features two of its different stored photos
+#: share. Printed and grid cloth share many by pattern alone, plain cloth almost none, so one
+#: number for all fabrics fails (docs/REPLAY_DETECTION.md). 2.0 was chosen on MVTec AD textures.
+FABRIC_ALPHA = 2.0
 
 
 @dataclass(frozen=True)
@@ -102,6 +106,14 @@ def match(a: Fingerprint, b: Fingerprint) -> int:
     dst = b.points[[m.trainIdx for m in good]]
     _, mask = cv2.findHomography(src, dst, cv2.RANSAC, RANSAC_PX, maxIters=2000, confidence=0.995)
     return 0 if mask is None else int(mask.sum())
+
+
+def cut_for_fabric(
+    stored: list[Fingerprint], alpha: float = FABRIC_ALPHA, floor: int = REPLAY_INLIERS
+) -> int:
+    """Replay cut-off for one fabric from its own earlier photos (at least ``floor``)."""
+    shared = [match(a, b) for i, a in enumerate(stored) for b in stored[i + 1 :]]
+    return max(floor, int(round(alpha * max(shared)))) if shared else floor
 
 
 def find_replays(

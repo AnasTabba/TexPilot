@@ -58,3 +58,12 @@ def test_evaluate_scores_a_perfect_and_a_useless_method():
     assert rs.evaluate(flat)["auroc"] == 0.5
     bits = rs.phash(img := np.zeros((64, 64, 3), np.uint8))
     assert bits.shape == (64,) and set(np.unique(bits)) <= {0, 1} and img.sum() == 0
+
+
+def test_cut_for_fabric_rises_with_how_alike_the_fabric_is(cloth):
+    a, b, c = cloth[:400, :400], cloth[400:800, 400:800], cloth[800:, 800:]
+    plain = [replay.fingerprint(x) for x in (a, b, c)]
+    assert replay.cut_for_fabric(plain) == replay.REPLAY_INLIERS  # unrelated metres share little
+    assert replay.cut_for_fabric([]) == replay.REPLAY_INLIERS
+    same = [replay.fingerprint(a), replay.fingerprint(rs.alter(a, "light", 3))]
+    assert replay.cut_for_fabric(same) > 2 * replay.REPLAY_INLIERS  # near-duplicates raise it
