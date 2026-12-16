@@ -70,7 +70,9 @@ test('PIN resets revoke sessions; pending activation and every account change ar
   const old = await f.login('Saima');
   assert.equal((await f.call(update,{id,pin:'1357'})).status,200);
   assert.equal((await f.call('/workspace',undefined,null,{Cookie:old.cookie})).status,401);
-  assert.equal((await f.login('Saima','1357')).status,200);
+  const reset = await f.login('Saima','1357');
+  assert.equal(reset.status,200);
+  assert.equal(reset.data.mustChangePin,true,'a PIN set by an admin must be replaced at the next sign-in');
   assert.equal((await f.call(update,{id,role:'quality_inspector'})).status,200);
   assert.equal((await f.call(update,{id,active:false})).status,200);
   assert.equal((await f.call(update,{id,active:true})).status,200);
@@ -82,6 +84,7 @@ test('PIN resets revoke sessions; pending activation and every account change ar
   assert.equal((await f.login('Waiting')).status,200);
   // If the audit write fails, neither account mutation nor session deletion may commit.
   const session = await f.login('Saima','1357');
+  assert.equal((await f.call('/auth/pin',{currentPin:'1357',newPin:'8642'},null,{Cookie:session.cookie})).status,200);
   f.sql.exec("CREATE TRIGGER reject_test_audit BEFORE INSERT ON erp_audit_events BEGIN SELECT RAISE(ABORT,'test audit unavailable'); END");
   const { adminApi } = await import('../server/admin.mjs');
   await assert.rejects(adminApi(new Request('https://yarnflow.test/api/erp/admin/users/update',{method:'POST'}),f.env,await f.member('Anas'),'/api/erp/admin/users/update',{id,active:false}), /test audit unavailable/);

@@ -8,7 +8,7 @@ import { inventoryApi } from '../server/inventory.mjs';
 // The published Worker's own entry: /api/v1/* goes to the scanner exactly as it does in production.
 import worker from '../server/cloudflare.mjs';
 import { sqliteBinding } from '../server/sqlite.mjs';
-import { seedRows, userRow } from '../server/auth.mjs';
+import { SEED_ADMINS, hashPin, seedRows, userRow } from '../server/auth.mjs';
 import { notifyRole } from '../server/notify.mjs';
 import { seedDemoStock } from './demo-stock.mjs';
 
@@ -34,7 +34,14 @@ async function open() {
     const pin = process.env.YARNFLOW_SEED_PIN;
     if (!pin) throw new Error('New local database: set YARNFLOW_SEED_PIN (4 digits) for the admins Anas, Fahad and Zuhair.');
     for (const { sql, args } of await seedRows(pin)) database.prepare(sql).run(...args);
-    if (process.env.YARNFLOW_TEST_MODE !== '1' || dbPath !== ':memory:') return { database, DB };
+    // As in production, the shared starting PIN is temporary: each admin chooses their own at first
+    // sign-in. YARNFLOW_KEEP_SEED_PIN=1 keeps it (end-to-end tests and screenshot scripts sign in with it).
+    // The demo stock below is entered first, while the PIN still opens the workspace.
+    const temporary = async () => {
+      if (process.env.YARNFLOW_KEEP_SEED_PIN === '1') return;
+      for (const name of SEED_ADMINS) { const { salt, hash } = await hashPin(pin, { temporary: true }); database.prepare('UPDATE users SET pin_salt=?,pin_hash=? WHERE name=?').run(salt, hash, name); }
+    };
+    if (process.env.YARNFLOW_TEST_MODE !== '1' || dbPath !== ':memory:') { await temporary(); return { database, DB }; }
     // Test mode also has one person for each other role.
     const workspaceId = database.prepare('SELECT id FROM workspaces').get().id;
     for (const [name, role] of [['Pervaiz', 'purchase_manager'], ['Qasim', 'quality_inspector'], ['Saima', 'supervisor'], ['Sana', 'sales_manager'], ['Danish', 'dispatch']]) {
@@ -44,6 +51,7 @@ async function open() {
     const cookie = (await call('/auth/login', { name: 'Anas', pin })).headers.get('Set-Cookie').split(';')[0];
     await seedDemoStock({ sql: database, post: async (path, body) => { const response = await call(path, body, cookie); if (!response.ok) throw new Error(`Demo stock ${path}: ${response.status}`); return response.json(); } });
     database.exec('DELETE FROM sessions');
+    await temporary();
   }
   return { database, DB };
 }

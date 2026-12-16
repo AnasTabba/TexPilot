@@ -2,7 +2,7 @@
 import * as store from './qc-store.mjs';
 import { ERROR_STATUS, LIMITS, SCHEMA, canonicalJson, sha256Hex, violation, withDefaults } from './qc-contract.mjs';
 import { all, one, query, json, keys, text, integer, recordId, reason, role, readJson, ErpProblem } from './erp-utils.mjs';
-import { pinHash, randomHex, validPin, LOCK_AFTER, LOCK_MS } from './auth.mjs';
+import { checkPin, randomHex, validPin } from './auth.mjs';
 import { issueQCAssertion } from './qc-service-auth.mjs';
 import { sendQCToScanner } from './scanner-proxy.mjs';
 const PREFIX = '/api/qc/v2', encoder = new TextEncoder(), UUID = /^[a-f\d]{8}(-[a-f\d]{4}){3}-[a-f\d]{12}$/;
@@ -180,9 +180,9 @@ export async function handleQC(request, env, authContext) {
     if (r.name === 'reauth') {
       own(data,['pin','payload_sha256']); if (!validPin(data.pin) || !/^[a-f\d]{64}$/.test(data.payload_sha256)) fail('VALIDATION_FAILED');
       const replay = await callStore('replayOf',db,ctx,idem); if (replay) return reply(replay);
-      const user = await one(db,'SELECT * FROM users WHERE id=? AND workspace_id=?',ctx.user_id,w); if (!user || user.locked_until > now) fail('FORBIDDEN');
-      if (await pinHash(data.pin,user.pin_salt) !== user.pin_hash) { const attempts = user.failed_attempts + 1, locked = attempts >= LOCK_AFTER; await query(db,'UPDATE users SET failed_attempts=?,locked_until=? WHERE id=?',locked ? 0 : attempts,locked ? now + LOCK_MS : 0,user.id).run(); fail(locked ? 'CAPACITY_LIMIT' : 'FORBIDDEN'); }
-      await query(db,'UPDATE users SET failed_attempts=0,locked_until=0 WHERE id=?',user.id).run();
+      const user = await one(db,'SELECT * FROM users WHERE id=? AND workspace_id=?',ctx.user_id,w); if (!user) fail('FORBIDDEN');
+      // The same counted check as sign-in: a wrong PIN here counts towards the same lockout.
+      const check = await checkPin(db,user,data.pin,now); if (!check.ok) fail(check.locked && user.locked_until <= now ? 'CAPACITY_LIMIT' : 'FORBIDDEN');
       const begun = await callStore('beginRequest',db,ctx,idem,now);
       if (begun.replay) return reply(begun.replay);
       if (begun.pending) fail('CONFLICT');

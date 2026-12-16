@@ -1,10 +1,15 @@
-import { ROLES, userRow, validPin, randomHex, pinHash, nameKey } from './auth.mjs';
+import { ROLES, userRow, validPin, hashPin, nameKey, weakPin } from './auth.mjs';
 import { all, one, query, json, fail, keys, text, recordId, integer, role, viewer, audit } from './erp-utils.mjs';
 import { THRESHOLDS, DEFAULT_SETTINGS, settingsOf, settingValue } from './governance.mjs';
 import { notifyRole } from './notify.mjs';
 import { reversalReason, replayed, reversalRow } from './governance.mjs';
 const roleOf = value => { if (!ROLES.includes(value)) fail(422, 'Choose a valid role.'); return value; };
-const pinOf = value => { if (!validPin(value)) fail(422, 'The PIN must be exactly 4 digits.'); return value; };
+const pinOf = value => {
+  if (!validPin(value)) fail(422, 'The PIN must be exactly 4 digits.');
+  // Even a starting PIN should not be one an attacker tries first; the person replaces it at first sign-in.
+  if (weakPin(value)) fail(422, 'That PIN is too easy to guess. Avoid repeated digits, runs like 1234 and common PINs.');
+  return value;
+};
 
 export async function adminApi(request, env, member, path, data) {
   const db = env.DB, w = member.workspace_id;
@@ -122,7 +127,8 @@ export async function adminApi(request, env, member, path, data) {
   }
   if (path === '/api/erp/admin/users') {
     keys(data, ['name','pin','role','interventionReason']);
-    const row = await userRow({ workspaceId: w, name: text(data.name, 'Name', 2, 40), pin: pinOf(data.pin), role: roleOf(data.role), createdBy: member.user_id });
+    // The admin knows this starting PIN, so it is temporary: the person chooses their own at first sign-in.
+    const row = await userRow({ workspaceId: w, name: text(data.name, 'Name', 2, 40), pin: pinOf(data.pin), role: roleOf(data.role), createdBy: member.user_id, temporary: true, env });
     try { await db.batch([query(db, row.sql, ...row.args), notifyRole(db, w, 'admin', 'user.added', 'user', row.args[0], data.name.trim(), member.user_id), audit(db, member, 'user.created', row.args[0], { name: data.name.trim(), role: data.role })]); }
     catch (error) { if (/UNIQUE constraint failed: users.name_key/.test(String(error))) fail(409, 'That name is already taken.'); throw error; }
     return json({ id: row.args[0] }, 201);
@@ -200,7 +206,8 @@ export async function adminApi(request, env, member, path, data) {
     events.push(audit(db, member, 'user.renamed', target.id, { from: target.name, to: newName }, 'staff', { before: { name: target.name }, after: { name: newName } }));
   }
   if (data.pin !== undefined) {
-    const salt = randomHex(), hash = await pinHash(pinOf(data.pin), salt);
+    // A reset PIN is temporary too: the person must choose their own at the next sign-in.
+    const { salt, hash } = await hashPin(pinOf(data.pin), { temporary: true, env });
     changes.push(query(db, 'UPDATE users SET pin_salt=?,pin_hash=?,failed_attempts=0,locked_until=0 WHERE id=?', salt, hash, target.id));
     events.push(audit(db, member, 'user.pin_reset', target.id, {}));
   }

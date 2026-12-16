@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { inventoryApi } from '../server/inventory.mjs';
 import { sqliteBinding } from '../server/sqlite.mjs';
-import { seedRows, userRow } from '../server/auth.mjs';
+import { hashPin, seedRows, userRow } from '../server/auth.mjs';
 import { portalFixture } from './portal-fixture.mjs';
 
 const PIN = '2468';
@@ -41,6 +41,9 @@ async function fixture() {
   async function addPerson(name, role) {
     const result = await call('/erp/admin/users', { name, pin: PIN, role });
     assert.equal(result.status, 201);
+    // An admin's starting PIN is temporary; these tests stand for the person after choosing their own.
+    const { salt, hash } = await hashPin(PIN);
+    sql.prepare('UPDATE users SET pin_salt=?,pin_hash=? WHERE id=?').run(salt, hash, result.data.id);
     return result.data.id;
   }
   async function addOutsider() {

@@ -116,6 +116,7 @@ const PHRASES: Record<string, [string, string]> = {
   'user.deactivated': ['{actor} deactivated {name}', '{actor} نے {name} کو غیر فعال کیا'],
   'user.reactivated': ['{actor} reactivated {name}', '{actor} نے {name} کو دوبارہ فعال کیا'],
   'user.pin_reset': ['{actor} set a new PIN for {name}', '{actor} نے {name} کا نیا پن مقرر کیا'],
+  'user.pin_changed': ['{actor} chose a new PIN', '{actor} نے اپنا نیا پن منتخب کیا'],
   'user.renamed': ['{actor} renamed {from} to {to}', '{actor} نے {from} کا نام بدل کر {to} رکھا'],
   'user.role_changed': ['{actor} changed {name}’s role from {from} to {to}', '{actor} نے {name} کا کردار {from} سے {to} کیا'],
   'user_threshold.changed': ['{actor} changed {name}’s approval limit', '{actor} نے {name} کی منظوری کی حد بدلی'],

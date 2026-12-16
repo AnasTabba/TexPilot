@@ -45,6 +45,10 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
+          # PIN_HASH_UPGRADE=off: the preview reads PBKDF2 PIN hashes but keeps writing the older
+          # format, so nobody who signs in here is locked out of the live app while it still runs
+          # older code (both share one database). Remove the --var once live runs this code too.
           npx wrangler versions upload --preview-alias fyp \
+            --var PIN_HASH_UPGRADE:off \
             --message "fyp ${GITHUB_SHA::7}" | tee upload.log
           echo "Preview: https://fyp-yarnflow.yarnflow-workspace.workers.dev" >> "$GITHUB_STEP_SUMMARY"
