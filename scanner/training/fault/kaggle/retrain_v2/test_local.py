@@ -1,0 +1,486 @@
+"""Local checks of the retrain kernel wiring: no Kaggle, no GPU, no network.
+
+    cd scanner && pytest training/fault/kaggle/retrain_v2/test_local.py
+
+A fake /kaggle tree (KAGGLE_INPUT / KAGGLE_WORKING overrides, as memory_fewshot uses) with a tiny
+WFDD-like set and a tiny team "texpilot-factory" upload runs the setup and dataset-build stages
+for real. Train, evaluate and export need torch and a GPU kernel; they are skipped here with a
+message when torch is missing. Also checks ci.py (bake, status parsing, error text, collect) and
+that the notebook is valid and calls stages that exist.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import importlib.util
+import json
+import shutil
+import stat
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+from PIL import Image
+
+HERE = Path(__file__).resolve().parent
+SCANNER = HERE.parents[3]
+NOTEBOOK = SCANNER.parent / "notebooks" / "retrain_kaggle.ipynb"
+WORKFLOW = SCANNER.parent / ".github" / "workflows" / "kaggle-retrain.yml"
+
+
+def load(name: str, path: Path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module  # dataclasses look their module up while the class is built
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.fixture
+def kaggle_tree(tmp_path, monkeypatch):
+    """Fake /kaggle/input with WFDD (two fabrics) and a team upload; env points run.py at it."""
+    rng = np.random.default_rng(0)
+
+    def img(path: Path, size=(300, 300), defect=False):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        base = rng.integers(90, 160, (*size, 3), dtype=np.uint8)
+        if defect:
+            base[100:140, 100:140] = 10
+        Image.fromarray(base).save(path)
+
+    wfdd = tmp_path / "input" / "the-woven-fabric-defect-detection-wfdd" / "WFDD"
+    for fabric in ("grey_cloth", "grid_cloth"):
+        for i in range(14):
+            img(wfdd / fabric / "train" / "good" / f"{i:03d}.png")
+        for i in range(4):
+            img(wfdd / fabric / "test" / "good" / f"{i:03d}.png")
+        for i in range(3):
+            img(wfdd / fabric / "test" / "flecked" / f"{i:03d}.png", defect=True)
+            mask = np.zeros((300, 300), np.uint8)
+            mask[100:140, 100:140] = 255
+            gt = wfdd / fabric / "ground_truth" / "flecked" / f"{i:03d}_mask.png"
+            gt.parent.mkdir(parents=True, exist_ok=True)
+            Image.fromarray(mask).save(gt)
+    # the guide's layout, zipped with its top folder: texpilot-factory/factory/<fabric>/<class>
+    factory = tmp_path / "input" / "texpilot-factory" / "factory" / "denim_blue"
+    for i in range(10):
+        img(factory / "good" / f"denim_blue_good_{i:03d}.jpg")
+    for i in range(3):
+        img(factory / "hole" / f"denim_blue_hole_{i:03d}.jpg", defect=True)
+
+    monkeypatch.setenv("KAGGLE_INPUT", str(tmp_path / "input"))
+    monkeypatch.setenv("KAGGLE_WORKING", str(tmp_path / "working"))
+    monkeypatch.setenv("TEXPILOT_RAW", str(tmp_path / "raw"))
+    monkeypatch.setenv("TEXPILOT_LOCAL_CODE", str(SCANNER))
+    monkeypatch.setenv("MODE", "smoke")
+    monkeypatch.setenv("SOURCES", "all")  # the rest are missing: skipped, not fatal
+    monkeypatch.setenv("DOWNLOAD", "0")
+    monkeypatch.setenv("SYNTH_PER_CATEGORY", "2")
+    monkeypatch.setenv("PHONE_COPIES", "1")
+    monkeypatch.setenv("LIMIT_PER_SOURCE", "0")
+    return tmp_path
+
+
+def test_config_env_beats_baked_beats_defaults(monkeypatch):
+    run = load("retrain_v2_cfg", HERE / "run.py")
+    cfg = run.load_config(env={}, baked={})
+    assert (cfg.mode, cfg.iters, cfg.memory_shots) == ("smoke", 200, [1])
+    cfg = run.load_config(env={}, baked={"mode": "full", "iters": 500})
+    assert (cfg.mode, cfg.iters, cfg.memory_shots, cfg.baseline) == (
+        "full",
+        500,
+        [1, 4, 16],
+        "auto",
+    )
+    cfg = run.load_config(env={"ITERS": "7", "HOLDOUT_SOURCES": "factory"}, baked={"iters": 500})
+    assert (cfg.iters, cfg.holdout_sources) == (7, ["factory"])
+    with pytest.raises(ValueError):
+        run.load_config(env={"MODE": "huge"}, baked={})
+
+
+def test_source_defaults_downloads_and_kaggle_inputs(tmp_path, monkeypatch):
+    """Full and smoke both download; smoke passes the size limit and the per-source image limit;
+    Mendeley-only sources are fetched too; every Kaggle slug of a default source is attached and
+    maps back to its source id."""
+    monkeypatch.setenv("TEXPILOT_RAW", str(tmp_path / "raw"))
+    monkeypatch.setenv("KAGGLE_WORKING", str(tmp_path / "working"))
+    run = load("retrain_v2_sources", HERE / "run.py")
+    from training.fault.dataset import sources as registry
+
+    smoke = run.load_config(env={}, baked={})
+    full = run.load_config(env={}, baked={"mode": "full"})
+    assert smoke.sources == full.sources == "default"
+    assert smoke.download and full.download
+    assert (smoke.download_max_mb, full.download_max_mb) == (500, 0)
+    assert (smoke.hard_negative_cap, full.hard_negative_cap) == (200, 750)
+
+    meta = json.loads((HERE / "kernel-metadata.json").read_text())
+    slugs = run.registry_slugs(registry)
+    assert len(slugs) == sum(1 for s in registry.REGISTRY.values() if s.kaggle_slug)  # no clash
+    for src in registry.resolve("default"):
+        if src.kaggle_slug and not (src.downloads or src.mendeley):
+            assert src.kaggle_slug in meta["dataset_sources"], src.id
+    for slug in meta["dataset_sources"]:
+        assert slugs.get(slug.split("/")[1]) in registry.REGISTRY, slug
+    assert slugs["annotated-textile-fabric-image-dataset"] == "annotated_textile_fabric"
+    assert slugs["biodegradable-fabrics-dataset"] == "biodegradable_fabrics"
+
+    calls = []
+
+    def fake_download(src, raw, log=print, max_bytes=None, max_images=None):
+        calls.append((src.id, max_bytes, max_images))
+        if src.id == "raw_fabrid":
+            raise registry.TooLarge("RAW_FABRID.zip: 4130 MB is over the 500 MB limit")
+        dest = raw / src.id / "x" / "Hole"
+        dest.mkdir(parents=True)
+        (dest / "a.jpg").write_bytes(b"x")
+        return raw / src.id
+
+    monkeypatch.setattr(registry, "download_source", fake_download)
+    cfg = dataclasses.replace(smoke, sources="wfdd,fabrid,raw_fabrid")
+    pipe = run.Pipeline(cfg)
+    assert pipe.plan_sources() == ["fabrid"]
+    assert calls == [
+        ("raw_fabrid", 500 * 1024**2, 200),
+        ("fabrid", 500 * 1024**2, 200),
+    ]
+    why = {s["what"]: s["why"] for s in pipe.metrics["skipped"]}
+    assert "not downloaded in smoke mode" in why["source raw_fabrid"]
+    assert "hodinhtrieu/the-woven-fabric-defect-detection-wfdd" in why["source wfdd"]
+    calls.clear()
+    shutil.rmtree(tmp_path / "raw" / "fabrid")
+    pipe = run.Pipeline(dataclasses.replace(full, sources="fabrid"))
+    assert pipe.plan_sources() == ["fabrid"] and calls == [("fabrid", None, None)]
+
+
+def test_views_splits_and_summaries():
+    from training.fault.data import Sample
+
+    run = load("retrain_v2_helpers", HERE / "run.py")
+    cat = "wfdd__grey_cloth"
+    s = [
+        Sample("/d/wfdd__grey_cloth/train/good/a.png", 0, None, cat, "x", "train"),
+        Sample("/d/wfdd__grey_cloth/train/good/a_ph1.png", 0, None, cat, "x", "calib"),
+        Sample("/d/wfdd__grey_cloth/train/good/b.png", 0, None, cat, "x", "train"),
+        Sample("/d/wfdd__grey_cloth/train/good/c.png", 0, None, cat, "x", "calib"),
+        Sample("/d/wfdd__grey_cloth/test/good/d.png", 0, None, cat, "x", "test"),
+        Sample("/d/wfdd__grey_cloth/test/stain/e.png", 1, "m", cat, "x", "test"),
+        Sample("/d/wfdd__grey_cloth/test/synth_hole/f.png", 1, "m", cat, "x", "test"),
+    ]
+    assert run.phone_base(s[1].path) == "a" and run.phone_base("x_photo.png") == "x_photo"
+    fixed, moved = run.fix_phone_leak(s)
+    assert moved == 1 and fixed[1].split == "train"
+    tagged = run.tag_sources(fixed)
+    assert {t.dataset for t in tagged} == {"wfdd"}
+    real = run.eval_view(fixed, run.is_real)
+    assert [x.path.rsplit("/", 1)[1] for x in real] == ["a.png", "c.png", "d.png", "e.png"]
+    synth = run.eval_view(fixed, run.is_synthetic)
+    assert [x.path.rsplit("/", 1)[1] for x in synth] == ["a.png", "c.png", "d.png", "f.png"]
+    shot = run.few_shot(fixed, 1)
+    assert sum(x.split == "train" for x in shot) == 1
+    assert not any(x.path.endswith("_ph1.png") and x.split == "train" for x in shot)
+    counts = {x.path: 4 for x in fixed}
+    assert len(run.cap_train([x for x in fixed if x.split == "train"], 8, counts)) == 2
+
+    row = {
+        "category": "factory__denim__phone", "n_good": 100, "n_defect": 10, "recall": 0.8,
+        "false_alarms_per_1000": 50.0, "f1": 0.7, "auroc": 0.9, "pixel_auroc": None,
+    }  # fmt: skip
+    summary = run.summarize([row])
+    # tp 8, fn 2, fp 5, tn 95: defect F1 16/23, good F1 190/197
+    assert summary["macro_f1_two_class_pooled"] == round((16 / 23 + 190 / 197) / 2, 4)
+    groups = run.group_rows([row], ["factory"])
+    assert set(groups) == {"all", "source:factory", "phone", "held_out"}
+    text = run.render_report({"run_id": "r", "results": {"t": {"groups": {"all": summary}}}})
+    assert "| t | all | 1 | 100 | 10 |" in text
+
+
+def test_ci_bake_status_errors_and_collect(tmp_path, monkeypatch):
+    ci = load("retrain_v2_ci", HERE / "ci.py")
+    settings = {"mode": "full", "note": 'it\'s "quoted"\nnewline', "iters": 300}
+    out = ci.bake(HERE, tmp_path / "k", settings, ["anastabba/texpilot-factory"])
+    baked = load("retrain_v2_baked", out / "run.py")
+    assert settings == baked.BAKED
+    cfg = baked.load_config(env={})
+    assert (cfg.mode, cfg.iters) == ("full", 300)
+    meta = json.loads((out / "kernel-metadata.json").read_text())
+    assert meta["id"] == "anastabba/texpilot-retrain-v2" and meta["enable_gpu"] is True
+    assert "anastabba/texpilot-factory" in meta["dataset_sources"]
+    with pytest.raises(ValueError):
+        ci.bake(HERE, tmp_path / "bad", settings, ["../../etc"])
+
+    assert ci.parse_status('a/b has status "KernelWorkerStatus.COMPLETE"') == ("complete", "")
+    st = ci.parse_status('a/b has status "ERROR"\nFailure message: "boom"')
+    assert st == ("error", "boom")
+    assert ci.explain("401 Client Error: Unauthorized") == ci.HELP["401"]
+    assert ci.explain("Phone verification is required to use GPU") == ci.HELP["phone"]
+    assert ci.explain("403 Client Error: Forbidden") == ci.HELP["403"]
+    assert ci.explain("You have exceeded your GPU quota") == ci.HELP["quota"]
+    assert ci.explain("everything fine") is None
+
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("KAGGLE_USERNAME", "someone")
+    monkeypatch.setenv("KAGGLE_KEY", "abc123")
+    monkeypatch.delenv("GITHUB_OUTPUT", raising=False)
+    ci.main(["credentials"])
+    cred = tmp_path / "home" / ".kaggle" / "kaggle.json"
+    assert json.loads(cred.read_text())["username"] == "someone"
+    assert stat.S_IMODE(cred.stat().st_mode) == 0o600
+    monkeypatch.setenv("KAGGLE_KEY", "")
+    with pytest.raises(SystemExit):
+        ci.main(["credentials"])
+
+    kout = tmp_path / "out"
+    (kout / "model" / "fault-texpilot-v2").mkdir(parents=True)
+    (kout / "model" / "fault-texpilot-v2" / "config.json").write_text("{}")
+    metrics = {"run_id": "20261216-010203-smoke", "config": {"mode": "smoke"}}
+    (kout / "metrics.json").write_text(json.dumps(metrics))
+    (kout / "report.md").write_text("# report\n")
+    (kout / "log.txt").write_text("RUN_ID 20261216-010203-smoke\n" + "line\n" * 400)
+    monkeypatch.setattr(ci, "remote_tags", lambda: {"retrain-v2-2026-12-16-smoke"})
+    docs = tmp_path / "docs"
+    info = ci.collect(kout, docs, "complete", "", tmp_path / "artifact")
+    folder = Path(info["docs_dir"])
+    assert folder.name == "2026-12-16-smoke"
+    assert {p.name for p in folder.iterdir()} == {
+        "report.md", "metrics.json", "log-tail.txt", "run_id.txt"
+    }  # fmt: skip
+    assert len((folder / "log-tail.txt").read_text().splitlines()) == 300
+    assert info["release"] == "true" and info["tag"] == "retrain-v2-2026-12-16-smoke-2"
+    assert Path(info["model_tar"]).is_file()
+    again = ci.collect(kout, docs, "complete", "", tmp_path / "artifact")
+    assert again["docs_dir"] == "" and again["already"] == str(folder)
+    (kout / "metrics.json").unlink()
+    (kout / "log.txt").write_text("RUN_ID 20261217-000000-full\nTraceback (most recent call)\n")
+    err = ci.collect(kout, docs, "error", "Kernel failed", tmp_path / "artifact2")
+    assert (Path(err["docs_dir"]) / "ERROR.md").is_file() and err["release"] == "false"
+
+
+def test_notebook_and_workflow_are_valid():
+    run = load("retrain_v2_nb", HERE / "run.py")
+    nb = json.loads(NOTEBOOK.read_text())
+    try:
+        import nbformat
+
+        nbformat.validate(nbformat.reads(NOTEBOOK.read_text(), as_version=4))
+    except ImportError:
+        assert nb["nbformat"] == 4
+    code = "\n".join("".join(c["source"]) for c in nb["cells"] if c["cell_type"] == "code")
+    for stage in ("setup", "build", "train", "evaluate", "export", "export_memory",
+                  "evaluate_memory", "evaluate_baseline", "report", "cleanup"):  # fmt: skip
+        assert f"pipe.{stage}" in code and callable(getattr(run.Pipeline, stage))
+    yaml = pytest.importorskip("yaml")
+    flow = yaml.safe_load(WORKFLOW.read_text())
+    job = flow["jobs"]["kaggle"]
+    assert job["timeout-minutes"] <= 350 and flow["permissions"]["contents"] == "write"
+
+
+def test_build_stage_on_fake_kaggle(kaggle_tree):
+    if importlib.util.find_spec("training.fault.dataset.build") is None:
+        pytest.skip("training.fault.dataset.build is not written yet")
+    run = load("retrain_v2_build", HERE / "run.py")
+    assert kaggle_tree / "input" == run.INPUT and kaggle_tree / "working" == run.WORK
+    pipe = run.Pipeline(run.load_config())
+    pipe.setup()
+    pipe.build()
+    out = kaggle_tree / "working" / run.DATASET_DIR
+    for name in ("manifest.csv", "stats.json", "DATASET_CARD.md"):
+        assert (out / name).is_file(), name
+    saved = json.loads((kaggle_tree / "working" / "metrics.json").read_text())
+    assert set(saved["inputs"]) >= {"wfdd", "factory"}
+    assert sorted(saved["sources_used"]) == ["factory", "wfdd"]
+    assert {"source mvtec", "source aitex"} <= {s["what"] for s in saved["skipped"]}
+    # the build reads RAW and the stage then drops it (inputs were only linked there)
+    assert not (kaggle_tree / "raw").exists()
+    assert (kaggle_tree / "input").is_dir()
+    idx = pipe.metrics["dataset"]["indexed"]
+    assert idx["categories"] >= 3 and {"wfdd", "factory"} <= set(idx["sources"])
+    assert idx["test_real_defects"] > 0 and idx["train"] > 0
+    assert all(s.dataset == run.source_of(s.category) for s in pipe.samples)
+    assert not pipe.training_samples() or all(
+        run.source_of(s.category) not in pipe.cfg.holdout_sources for s in pipe.training_samples()
+    )
+    pipe.report()
+    report = (kaggle_tree / "working" / "report.md").read_text()
+    assert "## Dataset" in report and (kaggle_tree / "working" / "stats.json").is_file()
+    if not run.torch_available():
+        pytest.skip(
+            "torch is not installed: train/evaluate/export run only in the Kaggle GPU kernel; "
+            "setup, build and report wiring passed"
+        )
+
+
+class StubModel:
+    """Stands in for a fitted Dinomaly: one map per tile, its level set by the tile's mean grey
+    (so fabrics differ), +0.5 on dark pixels (the 'defects') and +0.3 on very bright pixels (a
+    fabric unlike the trained ones: the whole map is raised, as the served v1 did)."""
+
+    name = "stub"
+
+    def score_tiles(self, tiles):
+        out = []
+        for t in tiles:
+            g = np.asarray(t, np.float32).mean(axis=2)
+            level = 0.02 + round(float(g.mean()) / 10) / 255  # steps of 10 grey levels
+            m = level + 0.5 * (g < 40) + 0.3 * (g > 200)
+            out.append(m.astype(np.float32))
+        return out
+
+
+def stub_samples(root: Path):
+    """Five fabrics: a trained WFDD one with real and synthetic defects, a trained hard-negative
+    one with two unfamiliar-looking (very bright) clean photos, a held-out factory fabric, and an
+    eval-only fabric (bdfd9: test photos only, no train or calib)."""
+    from training.fault.data import Sample
+
+    rng = np.random.default_rng(3)
+    out = []
+
+    def add(cat, split, name, grey, label=0, kind="good"):
+        sub = "train/good" if split in ("train", "calib") else f"test/{kind}"
+        path = root / cat / sub / f"{name}.png"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        img = np.clip(grey + rng.normal(0, 3, (300, 300, 3)), 0, 255).astype(np.uint8)
+        if label:
+            img[120:160, 120:160] = 10
+        Image.fromarray(img).save(path)
+        out.append(Sample(str(path), label, None, cat, cat.split("__")[0], split))
+
+    for cat, grey in (("wfdd__grey_cloth", 120), ("annotated_textile_fabric__plaid", 150)):
+        for i in range(3):
+            add(cat, "train", f"t{i}", grey)
+            add(cat, "calib", f"c{i}", grey)
+    for i in range(4):
+        add("wfdd__grey_cloth", "test", f"g{i}", 140 if i == 0 else 120)  # g0: over own thr.
+        add("annotated_textile_fabric__plaid", "test", f"g{i}", 235 if i < 2 else 150)
+    for i in range(2):
+        add("wfdd__grey_cloth", "test", f"d{i}", 120, 1, "stain")
+        add("wfdd__grey_cloth", "test", f"s{i}", 120, 1, "synth_hole")
+    for i in range(2):
+        add("factory__denim", "train", f"t{i}", 130)
+        add("factory__denim", "calib", f"c{i}", 130)
+        add("factory__denim", "test", f"g{i}", 130)
+    for i in range(3):
+        add("bdfd9__knit", "test", f"g{i}", 120)
+        add("bdfd9__knit", "test", f"d{i}", 120, 1, "hole")
+    return out
+
+
+def test_served_views_with_stub_model(tmp_path, monkeypatch):
+    """evaluate() with a stub model: bench views, the clean-fabric false-alarm / 'check by eye'
+    view through the scanner's tiling, eval-only fabrics at the default threshold, the
+    real+synthetic view, and the headline table in report.md and metrics.json."""
+    monkeypatch.setenv("KAGGLE_WORKING", str(tmp_path / "working"))
+    run = load("retrain_v2_served", HERE / "run.py")
+    from training.fault import export as exporter
+
+    pipe = run.Pipeline(run.load_config(env={}, baked={}))
+    pipe.samples = run.tag_sources(stub_samples(tmp_path / "data"))
+    pipe.model = StubModel()
+    pipe.evaluate()
+
+    m = pipe.metrics
+    trained = ["annotated_textile_fabric__plaid", "wfdd__grey_cloth"]
+    assert sorted({s.category for s in pipe.training_samples()}) == trained
+    calib = [
+        (s.category, s.path) for s in pipe.samples if s.split == "calib" and s.category in trained
+    ]
+    cal = exporter.calibrate(exporter.calibration_scores(pipe.model.score_tiles, calib))
+    block = m["clean_false_alarms"]["dinomaly_v2"]
+    # the same threshold and gate the export writes (same scoring path, same calib photos)
+    assert block["default_threshold"] == cal["thresholds"]["default"]
+    assert block["max_map_median"] == cal["max_map_median"]
+    g = block["groups"]
+    assert list(g)[0] == "all"
+    assert g["all"]["photos"] == 4 + 4 + 2 + 3  # every test/good photo, eval-only included
+    hard = g["kind:hard_negative"]
+    assert (hard["photos"], hard["check_by_eye"], hard["check_by_eye_rate"]) == (4, 2, 0.5)
+    assert hard["false_alarm_rate_default"] == 0.5 and hard["served_false_alarm_rate"] == 0.0
+    wfdd = g["source:wfdd"]
+    assert wfdd["false_alarm_rate_default"] == 0.0 and wfdd["check_by_eye"] == 0
+    assert wfdd["false_alarm_rate_own_threshold"] == 0.25  # g0 is over WFDD's own threshold
+    assert g["held_out"]["photos"] == 2 and g["held_out"]["photos_with_own_threshold"] == 2
+    assert g["unseen_fabric"]["photos"] == 2 + 3
+    assert g["source:bdfd9"]["photos_with_own_threshold"] == 0
+    assert g["all"]["check_by_eye"] == 2
+
+    eo = m["results"]["dinomaly_v2__eval_only"]
+    assert eo["threshold"] == cal["thresholds"]["default"]
+    s = eo["groups"]["all"]
+    assert (s["categories"], s["n_good"], s["n_defect"], s["defect_f1"]) == (1, 3, 3, 1.0)
+    (row,) = pipe.rows["dinomaly_v2__eval_only"]
+    assert row["category"] == "bdfd9__knit" and row["auroc"] == 1.0
+    assert row["served_recall"] == 1.0 and row["check_by_eye_rate"] == 0.0
+    # bench itself drops the eval-only fabric (no train / calib): only the served view has it
+    assert all(r["category"] != "bdfd9__knit" for r in pipe.rows["dinomaly_v2__held_out_real"])
+
+    both = m["results"]["dinomaly_v2__real_plus_synthetic"]["groups"]["all"]
+    real = m["results"]["dinomaly_v2__real"]["groups"]["all"]
+    assert both["n_defect"] == real["n_defect"] + 2 and both["auroc"] is None
+    assert {"all", "not_phone", "source:wfdd"} <= set(m["results"]["dinomaly_v2__real"]["groups"])
+    records = json.loads(
+        (tmp_path / "working" / "results" / "dinomaly_v2__served_photos.json").read_text()
+    )
+    assert len(records) == 13 + 3
+
+    pipe.report()
+    report = (tmp_path / "working" / "report.md").read_text()
+    saved = json.loads((tmp_path / "working" / "metrics.json").read_text())
+    top = saved["headline"]
+    assert top[0]["model"] == "v2" and top[0]["check_by_eye_rate"] == round(2 / 13, 4)
+    assert top[-1]["check_by_eye_rate"] == round(121 / 125, 4)
+    for text in ("## Headline", "## Clean fabric false alarms", "dinomaly_v2__eval_only",
+                 "dinomaly_v2__real_plus_synthetic", "| kind:hard_negative | 4 | 50.0 % |",
+                 "**50.0 %** (2)", "121 of 125"):  # fmt: skip
+        assert text in report, text
+
+
+def test_clean_view_and_combined_rows_helpers():
+    run = load("retrain_v2_clean", HERE / "run.py")
+    recs = [
+        {"category": "a__x", "label": 0, "score": 0.2, "median": 0.01, "self_relative_fault": 0},
+        {"category": "a__x", "label": 0, "score": 0.05, "median": 0.01, "self_relative_fault": 0},
+        {"category": "b__y__phone", "label": 0, "score": 0.9, "median": 0.5,
+         "self_relative_fault": True},
+        {"category": "b__y__phone", "label": 1, "score": 0.9, "median": 0.5,
+         "self_relative_fault": True},
+    ]  # fmt: skip
+    g = run.clean_view(
+        recs, {"default": 0.1, "a__x": 0.3}, 0.1, ["b"], {"a__x"}, {"b": "hard_negative"}
+    )
+    assert g["all"]["photos"] == 3 and g["all"]["false_alarms_default"] == 2
+    assert g["source:a"]["false_alarm_rate_own_threshold"] == 0.0
+    assert g["phone"]["check_by_eye_rate"] == 1.0 and g["phone"]["served_false_alarm_rate"] == 1.0
+    assert g["kind:unknown"]["photos"] == 2 and g["held_out"]["photos"] == 1
+    assert run.served_fault(recs[2], 0.95, None) is False  # no gate: the threshold decides
+
+    real = [{"category": "c", "n_good": 10, "n_defect": 4, "recall": 0.5,
+             "false_alarms_per_1000": 100.0, "f1": 0.5, "auroc": 0.8}]  # fmt: skip
+    synth = [{**real[0], "n_defect": 6, "recall": 1.0}]
+    (row,) = run.combine_views(real, synth)
+    # tp 2 + 6, fp 1, fn 2: F1 16 / 19
+    assert (row["n_defect"], row["recall"], row["auroc"]) == (10, 0.8, None)
+    assert row["f1"] == 16 / 19
+    assert run.cap_per_category([], 3, "x") == []
+
+
+if __name__ == "__main__":
+    sys.exit(pytest.main([__file__, "-q", *sys.argv[1:]]))
+
+
+def test_ci_kernel_suffix_picks_a_sibling_notebook(tmp_path, monkeypatch):
+    ci = load("retrain_v2_ci_kernel", HERE / "ci.py")
+    run_cfg = tmp_path / "run.json"
+    run_cfg.write_text(json.dumps({"mode": "full", "kernel": "texpilot-retrain-v2-full"}))
+    ci.select_kernel(run_cfg)
+    assert ci.KERNEL == "anastabba/texpilot-retrain-v2-full"
+    out = ci.bake(HERE, tmp_path / "k", {"mode": "full", "kernel": ci.KERNEL}, [])
+    meta = json.loads((out / "kernel-metadata.json").read_text())
+    assert meta["id"] == ci.KERNEL and meta["title"] == "texpilot-retrain-v2-full"
+    assert load("retrain_v2_baked_kernel", out / "run.py").KERNEL_ID == ci.KERNEL
+    for bad in ("other-kernel", "texpilot-retrain-v2-../x", "texpilot-retrain-v2-"):
+        ci.KERNEL = "anastabba/texpilot-retrain-v2"
+        run_cfg.write_text(json.dumps({"kernel": bad}))
+        with pytest.raises(SystemExit):
+            ci.select_kernel(run_cfg)

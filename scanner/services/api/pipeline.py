@@ -233,7 +233,9 @@ def run_scan(
     label_image: bytes | None = None,
     ocr=None,
     model_version: str = "stub-0",
+    fault_fabric: str | None = None,
 ) -> ScanResult:
+    """``fault_fabric`` (already checked by the API) goes to the predictor for this scan only."""
     start = time.perf_counter()
     label_notes: list[FlagModel] = []
     label_ms = 0.0
@@ -256,11 +258,13 @@ def run_scan(
 
     # The label reader is a separate OCR process, so it runs while the vision models do.
     label_job = _Job(read_label)
-    vision_job = _Job(
-        (lambda: predictor.predict(surface_image, flat_fabric=True))
-        if flat_fabric
-        else (lambda: predictor.predict(surface_image))
-    )
+    # Only the keywords a scan uses are passed, so a predictor without them still works.
+    options: dict = {}
+    if flat_fabric:
+        options["flat_fabric"] = True
+    if fault_fabric is not None:
+        options["fault_fabric"] = fault_fabric
+    vision_job = _Job(lambda: predictor.predict(surface_image, **options))
     if not vision_job.wait(_remaining(deadline)):
         log.error("vision predictor gave no answer within %s s", timeout)
         note = Note(TIMEOUT, f"the vision models gave no answer within {timeout:g} s")

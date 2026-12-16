@@ -74,6 +74,8 @@ class VisionOutput:
 
 @runtime_checkable
 class Predictor(Protocol):
+    # A predictor with a fault model may also take ``fault_fabric=`` (ScannerPredictor); the
+    # pipeline passes it only when a scan names one, so a predictor without it still works.
     def predict(self, image_bytes: bytes, *, flat_fabric: bool = False) -> VisionOutput: ...
 
 

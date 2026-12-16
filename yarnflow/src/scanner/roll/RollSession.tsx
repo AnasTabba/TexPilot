@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { Camera, Check, FileText, Hourglass, Minus, Pencil, Plus, RotateCcw, ScanLine, Upload, WifiOff, X } from 'lucide-react';
-import { analyzeMaterial, calibrateWeave, noFabricFound, ScanError, scanTimedOut, validateImage, type RollFinding } from '../scanner-client';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from 'react';
+import { Camera, Check, FileText, Hourglass, Minus, Pencil, Plus, RotateCcw, Ruler, ScanLine, Upload, WifiOff, X } from 'lucide-react';
+import { analyzeMaterial, calibrateWeave, noFabricFound, roughScaleMissing, ScanError, scanTimedOut, validateImage, type RollFinding } from '../scanner-client';
 import FaultView from '../FaultView';
 import DefectCard, { cropStyle, suggest } from './DefectCard';
 import RollMap, { defectItems } from './RollMap';
@@ -46,6 +46,20 @@ export default function RollSession({ t, roll, save, go, onSample }: {
   const [unsure, setUnsure] = useState<{ file: File; metre: number; preview: string } | null>(null);
   const [chosen, setChosen] = useState<Source | null>(null);
   const [finding, setFinding] = useState<RollFinding | null>(null);
+  /** Thread counts with no rough photo width: the scanner asked for one. The photo is kept to measure again. */
+  const [needWidth, setNeedWidth] = useState<{ file: File; stopId: string } | null>(null);
+  const [widthCm, setWidthCm] = useState('');
+  const [widthTried, setWidthTried] = useState(false);
+  const latestRoll = useRef(roll);
+  latestRoll.current = roll;
+  const widthAsk = useRef<HTMLFormElement>(null);
+  // The new photo scrolls itself into view first; then bring the question up so it is not missed.
+  useEffect(() => {
+    if (!needWidth) return;
+    let inner = 0;
+    const outer = requestAnimationFrame(() => { inner = requestAnimationFrame(() => widthAsk.current?.scrollIntoView({ block: 'center' })); });
+    return () => { cancelAnimationFrame(outer); cancelAnimationFrame(inner); };
+  }, [needWidth]);
   const { current: graded, state: gradeState, retry: regrade } = useServerGrade(roll, save);
   const coverage = useMemo(() => coverageOf(roll, graded), [roll, graded]);
   const serverReady = !!graded && graded.report.grade.verdict !== 'INSUFFICIENT_COVERAGE';
@@ -84,19 +98,23 @@ export default function RollSession({ t, roll, save, go, onSample }: {
       const scale = roll.scale;
       // Thread counts from the spec sheet: each photo measures its own scale while it is being scanned.
       const weave = scale?.mode === 'weave'
-        ? withScanner(endpoint => calibrateWeave(endpoint, file, { ends: scale.endsPerInch, picks: scale.picksPerInch }, controller.signal)).catch(() => null)
+        ? withScanner(endpoint => calibrateWeave(endpoint, file, { ends: scale.endsPerInch, picks: scale.picksPerInch, approxWidthMm: scale.approxWidthMm }, controller.signal))
+          .catch(e => roughScaleMissing(e) ? 'need-width' as const : null)
         : Promise.resolve(null);
       const result = await withScanner(endpoint => analyzeMaterial(endpoint, file, null, '', controller.signal, true));
       if (controller.signal.aborted) return;
       if (scanTimedOut(result)) { keepForRetry(); return; }
-      const woven = await weave;
+      const measured = await weave;
+      const woven = measured === 'need-width' ? null : measured;
       const fault = result.fault && !result.fault.skipped_reason ? result.fault : null;
       if (noFabricFound(result)) setNote(t('No fabric found in that photo. Add defects by hand if you see any.', 'اس تصویر میں کپڑا نہیں ملا۔ کوئی خرابی دیکھیں تو ہاتھ سے شامل کریں۔'));
       else if (!fault) setNote(t('The fault check did not run on this photo. Add defects by hand if you see any.', 'اس تصویر پر خرابی کی جانچ نہیں ہوئی۔ کوئی خرابی دیکھیں تو ہاتھ سے شامل کریں۔'));
-      else if (scale?.mode === 'weave' && !woven) setNote(t('The threads could not be counted in this photo, so its size is the estimate.', 'اس تصویر میں دھاگے نہیں گنے جا سکے، اس لیے اس کا سائز اندازہ ہے۔'));
+      else if (scale?.mode === 'weave' && !woven && measured !== 'need-width') setNote(t('The threads could not be counted in this photo, so its size is the estimate.', 'اس تصویر میں دھاگے نہیں گنے جا سکے، اس لیے اس کا سائز اندازہ ہے۔'));
       const regions = [...(fault?.regions ?? [])].sort((a, b) => b.score - a.score);
+      const stopId = newId();
+      setNeedWidth(measured === 'need-width' ? { file, stopId } : null);
       addStop({
-        id: newId(), metre: at, photo: thumb.url, ratio: thumb.ratio, regions, scanId: result.scan_id, at: Date.now(),
+        id: stopId, metre: at, photo: thumb.url, ratio: thumb.ratio, regions, scanId: result.scan_id, at: Date.now(),
         modelVersion: fault?.model_version ?? result.model_version, faultChecked: !!fault, reference: fault?.reference ?? null,
         ...(woven ? { frameMm: woven.frame_mm, relUncertainty: woven.rel_uncertainty, scaleSource: 'weave' as const } : {}),
       });
@@ -116,6 +134,40 @@ export default function RollSession({ t, roll, save, go, onSample }: {
     } finally {
       URL.revokeObjectURL(preview);
       if (request.current === controller) { request.current = null; setScanning(null); }
+    }
+  }
+
+  /** The rough width the scanner asked for: kept for the next photos, and the photo that asked is measured again. */
+  async function applyWidth(e: FormEvent) {
+    e.preventDefault();
+    setWidthTried(true);
+    const cm = Number(widthCm.replace(',', '.'));
+    const scale = roll.scale;
+    if (!(cm >= 1 && cm <= 1000) || scale?.mode !== 'weave') return;
+    const pending = needWidth;
+    const next = { ...scale, approxWidthMm: cm * 10 };
+    save({ ...roll, scale: next, updatedAt: Date.now() });
+    setNeedWidth(null); setWidthTried(false);
+    if (!pending) return;
+    setNote(t('Counting the threads in that photo again…', 'اس تصویر میں دھاگے دوبارہ گنے جا رہے ہیں…'));
+    try {
+      const woven = await withScanner(endpoint => calibrateWeave(endpoint, pending.file, { ends: next.endsPerInch, picks: next.picksPerInch, approxWidthMm: next.approxWidthMm }));
+      const now = latestRoll.current;
+      const stop = now.stops.find(s => s.id === pending.stopId);
+      if (!stop) return;
+      const measuredStop: Stop = { ...stop, frameMm: woven.frame_mm, relUncertainty: woven.rel_uncertainty, scaleSource: 'weave' };
+      const acrossCm = woven.frame_mm[0] / 10;
+      // Sizes of the marks the inspector has not touched yet follow the measured scale.
+      const defects = now.defects.map(d => {
+        const r = d.region != null ? stop.regions[d.region] : undefined;
+        if (d.stopId !== stop.id || d.source !== 'ai' || d.status !== 'open' || d.points != null || !r) return d;
+        const sizeCm = Math.round(boxLengthCm(r.box, acrossCm, stop.ratio) * 10) / 10;
+        return { ...d, sizeCm, suggested: suggest(sizeCm, d.type) };
+      });
+      save({ ...now, stops: now.stops.map(s => s.id === stop.id ? measuredStop : s), defects, updatedAt: Date.now() });
+      setNote(t('Measured from the threads. The next photos will be too.', 'دھاگوں سے ناپ لیا گیا۔ اگلی تصاویر بھی ایسے ہی ناپی جائیں گی۔'));
+    } catch {
+      setNote(t('Width saved. The threads could not be counted in that photo, so its size is the estimate.', 'چوڑائی محفوظ ہو گئی۔ اس تصویر میں دھاگے نہیں گنے جا سکے، اس لیے اس کا سائز اندازہ ہے۔'));
     }
   }
 
@@ -346,6 +398,24 @@ export default function RollSession({ t, roll, save, go, onSample }: {
                     {error.offline && !roll.sample && <button type="button" className="sc-pill is-pale is-small rl-note-btn" onClick={onSample}>{t('Try a sample roll', 'نمونے کا رول آزمائیں')}</button>}
                   </span>
                 </div>
+              )}
+              {needWidth && !scanning && (
+                <form ref={widthAsk} className="rl-width-ask" onSubmit={e => void applyWidth(e)} noValidate>
+                  <strong><Ruler size={17} aria-hidden="true" />{t('How wide is each photo, roughly?', 'ہر تصویر تقریباً کتنی چوڑی ہے؟')}</strong>
+                  <small>{t('To count the threads, TexPilot needs a rough idea of how much cloth one photo covers across. The defects are saved either way.', 'دھاگے گننے کے لیے ٹیکس پائلٹ کو اندازہ چاہیے کہ ایک تصویر میں کپڑا کتنا چوڑا آتا ہے۔ خرابیاں ہر حال میں محفوظ ہیں۔')}</small>
+                  <label className="rl-field">
+                    <span>{t('Rough photo width (cm)', 'تصویر کی اندازاً چوڑائی (سینٹی میٹر)')}</span>
+                    <input inputMode="decimal" dir="ltr" value={widthCm} onChange={e => setWidthCm(e.target.value)} placeholder="60" autoComplete="off"
+                      aria-describedby="rl-width-ask-hint" aria-invalid={widthTried && !(Number(widthCm.replace(',', '.')) >= 1 && Number(widthCm.replace(',', '.')) <= 1000) ? true : undefined} />
+                    <small id="rl-width-ask-hint">{t('A tape-measure guess is fine.', 'فیتے سے لگایا اندازہ کافی ہے۔')}</small>
+                  </label>
+                  {widthTried && !(Number(widthCm.replace(',', '.')) >= 1 && Number(widthCm.replace(',', '.')) <= 1000) &&
+                    <small className="rl-error" role="alert">{t('Enter a width between 1 and 1000 cm.', '1 سے 1000 سینٹی میٹر کے درمیان چوڑائی لکھیں۔')}</small>}
+                  <span className="rl-note-btns">
+                    <button type="submit" className="sc-pill is-ink is-small">{t('Use this width', 'یہ چوڑائی استعمال کریں')}</button>
+                    <button type="button" className="sc-pill is-pale is-small" onClick={() => { setNeedWidth(null); setWidthTried(false); }}>{t('Not now', 'ابھی نہیں')}</button>
+                  </span>
+                </form>
               )}
               {note && <p className="rl-hint" role="status">{note}</p>}
             </section>

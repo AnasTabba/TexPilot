@@ -23,10 +23,13 @@ import {
   Layers,
   History,
   Sparkles,
+  Shirt,
 } from "lucide-react";
 import {
   analyzeMaterial,
   connectModel,
+  listFabrics,
+  fabricRefused,
   normalizeEndpoint,
   validateImage,
   resultFilename,
@@ -36,6 +39,7 @@ import {
   type ScanResult,
   type ModelInfo,
   type HeadPrediction,
+  type FaultFabrics,
 } from "./scanner-client";
 import { faultHeadline } from "./scan-fault-text";
 import ScannerArtwork from "./ScannerArtwork";
@@ -51,6 +55,13 @@ type Photo = {
   url: string;
 };
 type Box = [number, number, number, number];
+/** The fabric picked for the fault check, kept on this phone. */
+const FABRIC_KEY = "yf-scanner-fault-fabric";
+function savedFabric(): string | null {
+  try { return localStorage.getItem(FABRIC_KEY); } catch { return null; }
+}
+/** "wfdd__grey_cloth" -> "wfdd · grey cloth": the scanner's names, readable. */
+const fabricLabel = (name: string) => name.replace(/__/g, " · ").replace(/[_-]+/g, " ");
 
 /** A sentence with one value set in peach: the template holds "{n}" where the value goes. */
 function rich(text: string, value: string): ReactNode {
@@ -171,6 +182,8 @@ export default function Scanner({
   const [result, setResult] = useState<ScanResult | null>(null);
   const [planning, setPlanning] = useState(false);
   const [flatFabric, setFlatFabric] = useState(false);
+  const [fabrics, setFabrics] = useState<FaultFabrics | null>(null);
+  const [faultFabric, setFaultFabric] = useState<string | null>(savedFabric);
   const planButton = useRef<HTMLButtonElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const stream = useRef<MediaStream | null>(null);
@@ -182,6 +195,9 @@ export default function Scanner({
   const nativeCamera = useRef<HTMLInputElement>(null);
   const resultHeading = useRef<HTMLHeadingElement>(null);
   const activePhoto = slot === "surface" ? surface : label;
+  // Offered only when the scanner has two or more; a remembered name it no longer has is ignored.
+  const fabricChoices = fabrics && fabrics.fabrics.length > 1 ? fabrics.fabrics : [];
+  const chosenFabric = faultFabric && fabricChoices.includes(faultFabric) ? faultFabric : null;
   // Fabric scanning has three visible stages: photo, analysis, and result.
   const step = scanning ? 1 : result ? 2 : 0;
   const msg = (e: unknown) => {
@@ -257,6 +273,7 @@ export default function Scanner({
     setConnecting(true);
     setConnectionError("");
     setInfo(null);
+    setFabrics(null);
     try {
       if (!navigator.onLine) throw new ScanError("offline");
       const clean = normalizeEndpoint(value, location.protocol === "https:");
@@ -269,6 +286,7 @@ export default function Scanner({
       }
       setInfo(data);
       setConfigOpen(false);
+      void loadFabrics(clean, controller.signal);
     } catch (e) {
       if (!mounted.current || controller.signal.aborted) return;
       // A saved address goes stale when the host changes wifi. This page's own server is
@@ -282,6 +300,22 @@ export default function Scanner({
       if (mounted.current && connectionRequest.current === controller)
         setConnecting(false);
     }
+  }
+  /** The scanner's fabric list. Any failure (an older scanner has none) hides the choice. */
+  async function loadFabrics(clean: string, signal?: AbortSignal) {
+    try {
+      const list = await listFabrics(clean, signal);
+      if (mounted.current && !signal?.aborted) setFabrics(list);
+    } catch {
+      if (mounted.current && !signal?.aborted) setFabrics(null);
+    }
+  }
+  function pickFabric(name: string | null) {
+    setFaultFabric(name);
+    try {
+      if (name) localStorage.setItem(FABRIC_KEY, name);
+      else localStorage.removeItem(FABRIC_KEY);
+    } catch { /* Keep the choice for this visit. */ }
   }
   async function openCamera() {
     setCameraError("");
@@ -402,6 +436,7 @@ export default function Scanner({
         labelText,
         controller.signal,
         flatFabric,
+        chosenFabric,
       );
       if (mounted.current && !controller.signal.aborted) {
         setResult(response);
@@ -418,7 +453,13 @@ export default function Scanner({
         }, 0);
       }
     } catch (e) {
-      if (mounted.current) setError(msg(e));
+      if (!mounted.current) return;
+      if (fabricRefused(e)) {
+        // The scanner's fabrics changed since this phone listed them: back to automatic.
+        pickFabric(null);
+        void loadFabrics(normalizeEndpoint(endpoint, location.protocol === "https:"));
+        setError(t("That fabric is no longer on the scanner, so the choice is back to Auto. Check the photo again.", "یہ کپڑا اب اسکینر میں نہیں ہے، اس لیے انتخاب واپس خودکار پر ہے۔ تصویر دوبارہ جانچیں۔"));
+      } else setError(msg(e));
     } finally {
       if (mounted.current) setScanning(false);
     }
@@ -759,6 +800,28 @@ export default function Scanner({
                 aria-labelledby="sc-flat-name" aria-describedby="sc-flat-note"
                 onChange={(e) => setFlatFabric(e.target.checked)} />
             </label>
+          )}
+          {slot === "surface" && fabricChoices.length > 0 && (
+            <div className="sc-row sc-fabric" role="group" aria-labelledby="sc-fabric-name" aria-describedby="sc-fabric-note">
+              <span className="sc-row-icon" aria-hidden="true"><Shirt size={19} /></span>
+              <span className="sc-row-text">
+                <strong id="sc-fabric-name">{t("Fabric type", "کپڑے کی قسم")}</strong>
+                <small id="sc-fabric-note">{chosenFabric
+                  ? t("The fault check compares the photo with this cloth.", "خرابی کی جانچ تصویر کا اسی کپڑے سے موازنہ کرتی ہے۔")
+                  : t("Auto lets the scanner choose. Pick one to match your cloth.", "خودکار میں اسکینر خود چنتا ہے۔ اپنے کپڑے سے ملتا ہوا چنیں۔")}</small>
+              </span>
+              <div className="sc-fabric-pills">
+                <button type="button" aria-pressed={!chosenFabric} onClick={() => { pickFabric(null); setResult(null); }}>
+                  {t("Auto", "خودکار")}
+                </button>
+                {fabricChoices.map((name) => (
+                  <button key={name} type="button" aria-pressed={chosenFabric === name} title={name}
+                    onClick={() => { pickFabric(name); setResult(null); }}>
+                    <bdi dir="ltr">{fabricLabel(name)}</bdi>
+                  </button>
+                ))}
+              </div>
+            </div>
           )}
           <details className="sc-row-details">
             <summary className="sc-row">

@@ -361,3 +361,16 @@ button.sc-card[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--peach), var(--
   .sc-pill, .sc-switch, .sc-switch::before, .sc-row-chevron, .sc-dots i { transition: none; }
 }
 .sc-options > .sc-note { margin-top: 0; }
+
+/* Fabric type for the fault check: shown only when the scanner has two or more. */
+.sc-row.sc-fabric { grid-template-columns: 40px minmax(0, 1fr); row-gap: 12px; cursor: default; }
+.sc-fabric-pills { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
+.sc-fabric-pills button {
+  flex: none; min-height: 44px; padding: 0 18px; border: 0; border-radius: var(--r-pill);
+  background: var(--ground); color: var(--ink-2); font: inherit; font-size: 14.5px; font-weight: 600;
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out);
+}
+.sc-fabric-pills button:hover { color: var(--ink); }
+.sc-fabric-pills button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+.sc-fabric-pills button:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .sc-fabric-pills button { transition: none; } }

@@ -29,7 +29,8 @@ export type Stop = {
 /** How photos get their size on the cloth: the printed card, the spec sheet's thread counts, or an estimate. */
 export type RollScale =
   | { mode: 'card'; frameMm: [number, number]; relUncertainty: number; calibratedAt: number }
-  | { mode: 'weave'; endsPerInch?: number; picksPerInch?: number }
+  /** approxWidthMm: how wide one photo is on the cloth, roughly. The scanner needs it to tell threads from a beat pattern. */
+  | { mode: 'weave'; endsPerInch?: number; picksPerInch?: number; approxWidthMm?: number }
   | { mode: 'estimate' };
 
 /** A roller, cylinder or drum whose circumference the factory knows, so a repeating fault can be named. */

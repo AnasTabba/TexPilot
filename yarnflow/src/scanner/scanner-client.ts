@@ -371,6 +371,36 @@ export async function connectModel(
     verified: true,
   };
 }
+/** GET /api/v1/fabrics: the fabrics the scanner's fault check can be told a photo is of. */
+export interface FaultFabrics {
+  fabrics: string[];
+  default: string | null;
+}
+/** How the scanner spells a fabric (services/api/main.py FABRIC_NAME); anything else is dropped. */
+const FABRIC_NAME = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/;
+export function parseFaultFabrics(value: unknown): FaultFabrics {
+  if (!record(value) || !Array.isArray(value.fabrics)) throw new ScanError("response");
+  const fabrics = [...new Set(value.fabrics.filter((n): n is string => typeof n === "string" && FABRIC_NAME.test(n)))];
+  const fallback = typeof value.default === "string" && fabrics.includes(value.default) ? value.default : null;
+  return { fabrics, default: fallback };
+}
+/** Throws when the scanner has no such list (an older scanner answers 404): the app then offers no choice. */
+export async function listFabrics(endpoint: string, signal?: AbortSignal): Promise<FaultFabrics> {
+  return request<FaultFabrics>(
+    endpoint + "/api/v1/fabrics",
+    { method: "GET" },
+    signal,
+    15000,
+    async (response) => {
+      if (!response.ok) return failure(response);
+      return parseFaultFabrics(await body(response));
+    },
+  );
+}
+/** A 422 from the scanner about the fabric (not the photo): the list on the phone is out of date. */
+export function fabricRefused(e: unknown): boolean {
+  return e instanceof ScanError && e.code === "invalid-image" && e.detail.includes("fault_fabric");
+}
 export async function analyzeMaterial(
   endpoint: string,
   surface: File,
@@ -378,12 +408,14 @@ export async function analyzeMaterial(
   labelText: string,
   signal?: AbortSignal,
   flatFabric = false,
+  faultFabric: string | null = null,
 ): Promise<ScanResult> {
   validateImage(surface);
   if (label) validateImage(label);
   const form = new FormData();
   form.append("surface_image", surface, surface.name);
   if (flatFabric) form.append("flat_fabric", "true");
+  if (faultFabric) form.append("fault_fabric", faultFabric);
   if (label) form.append("label_image", label, label.name);
   if (labelText.trim()) form.append("label_text", labelText.trim());
   return request<ScanResult>(
@@ -742,6 +774,10 @@ function parseCalibration<T extends { mm_per_px: number; rel_uncertainty: number
     throw new ScanError("response");
   return value as unknown as T;
 }
+/** The scanner refused a weave measurement because it was not told roughly how wide the photo is. */
+export function roughScaleMissing(e: unknown): boolean {
+  return e instanceof ScanError && e.code === "invalid-image" && e.detail.includes("give approx_frame_width_mm");
+}
 export async function calibrateCard(
   endpoint: string,
   photo: File,
@@ -764,7 +800,7 @@ export async function calibrateCard(
 export async function calibrateWeave(
   endpoint: string,
   photo: File,
-  counts: { ends?: number; picks?: number },
+  counts: { ends?: number; picks?: number; approxWidthMm?: number },
   signal?: AbortSignal,
 ): Promise<WeaveCalibration> {
   validateImage(photo);
@@ -772,6 +808,8 @@ export async function calibrateWeave(
   form.append("image", photo, photo.name);
   if (counts.ends) form.append("ends_per_inch", String(counts.ends));
   if (counts.picks) form.append("picks_per_inch", String(counts.picks));
+  // The photo's rough width on the cloth: the scanner needs it to tell threads from a beat pattern.
+  if (counts.approxWidthMm) form.append("approx_frame_width_mm", String(Math.round(counts.approxWidthMm * 10) / 10));
   return request<WeaveCalibration>(
     endpoint + "/api/v1/roll/calibrate-weave",
     { method: "POST", body: form },

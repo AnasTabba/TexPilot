@@ -1,0 +1,178 @@
+# Retrain the fault model on Kaggle (kernel anastabba/texpilot-retrain-v2) and bring the results
+# back. Start a run by changing .github/kaggle-run.json on claude/dataset-retrain, e.g.
+#   {"mode": "smoke", "note": "first try"}    small run, about 30 min of GPU
+#   {"mode": "full", "note": "v2 candidate"}  10,000 iterations, about 6 to 10 h of GPU
+#   {"mode": "collect"}                       only fetch the results of the last run
+# or run it from the Actions tab (workflow_dispatch). A full run outlives this job (GitHub stops a
+# job at 6 h): the job then ends green with a note, and a later collect (schedule, dispatch or
+# "mode": "collect") fetches the results once the kernel is done.
+# Needs repository secret KAGGLE_API_TOKEN (kaggle.com > Settings > API > Generate New Token),
+# or the older pair KAGGLE_USERNAME + KAGGLE_KEY.
+# Commits report.md, metrics.json, stats.json, DATASET_CARD.md and the log tail to
+# scanner/docs/retrain-v2/<UTC date>-<mode>/; the model folder goes to a workflow artifact
+# (30 days) and, when under 2 GB, to a release retrain-v2-<date>-<mode>.
+name: Kaggle retrain (fault model v2)
+
+on:
+  push:
+    branches: [claude/dataset-retrain]
+    paths: [.github/kaggle-run.json]
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "smoke, full, or collect (fetch the last run's results)"
+        type: choice
+        options: [collect, smoke, full]
+        default: collect
+  schedule:
+    # Only fires once this file is on the default branch; it collects, never pushes.
+    - cron: "17 */2 * * *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: kaggle-retrain
+  cancel-in-progress: false
+
+env:
+  BRANCH: claude/dataset-retrain
+  KERNEL: anastabba/texpilot-retrain-v2
+  HELPER: scanner/training/fault/kaggle/retrain_v2/ci.py
+  RUN_CONFIG: .github/kaggle-run.json
+
+jobs:
+  kaggle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: claude/dataset-retrain
+          fetch-depth: 1
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Mode
+        id: mode
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_MODE: ${{ inputs.mode }}
+        run: python "$HELPER" mode --config "$RUN_CONFIG"
+
+      - name: Kaggle credentials
+        id: creds
+        env:
+          KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
+          KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT_NAME" = schedule ]; then
+            python "$HELPER" credentials --soft
+          else
+            python "$HELPER" credentials
+          fi
+
+      - name: Install the Kaggle CLI
+        if: steps.creds.outputs.configured == 'true'
+        run: pip install --quiet "kaggle==2.2.5" six  # 2.2.5 imports six without declaring it
+
+      - name: Check the Kaggle sign-in (mode check)
+        if: steps.creds.outputs.configured == 'true' && steps.mode.outputs.mode == 'check'
+        run: |
+          kaggle kernels list --mine --page-size 5 > "$RUNNER_TEMP/kl.txt" 2>&1 || {
+            tail -5 "$RUNNER_TEMP/kl.txt"; echo "::error title=Kaggle sign-in::kaggle kernels list failed"; exit 1; }
+          echo "Kaggle sign-in works. Latest kernels on the account:"
+          cat "$RUNNER_TEMP/kl.txt"
+
+      - name: Bake settings and push the kernel
+        id: push
+        if: >-
+          steps.creds.outputs.configured == 'true' &&
+          (steps.mode.outputs.mode == 'smoke' || steps.mode.outputs.mode == 'full')
+        env:
+          MODE: ${{ steps.mode.outputs.mode }}
+        run: |
+          python "$HELPER" bake --dst "$RUNNER_TEMP/kernel" --config "$RUN_CONFIG" \
+            --mode "$MODE" --branch "$BRANCH" --commit "$GITHUB_SHA"
+          python "$HELPER" push --dir "$RUNNER_TEMP/kernel"
+
+      - name: Weekly GPU quota (read only)
+        if: steps.creds.outputs.configured == 'true'
+        continue-on-error: true
+        run: kaggle quota 2>&1 | grep -viE 'token|key' || true
+
+      - name: Wait for the kernel (polls every 60 s)
+        id: wait
+        if: steps.push.outputs.pushed == 'true'
+        run: python "$HELPER" wait --minutes 320 --interval 60
+
+      - name: Kernel status (collect)
+        id: check
+        if: steps.creds.outputs.configured == 'true' && steps.mode.outputs.mode == 'collect'
+        run: python "$HELPER" status
+
+      - name: Collect outputs
+        id: collect
+        if: >-
+          contains(fromJSON('["complete","error","cancel_acknowledged"]'),
+          steps.wait.outputs.state || steps.check.outputs.state)
+        env:
+          STATE: ${{ steps.wait.outputs.state || steps.check.outputs.state }}
+          MESSAGE: ${{ steps.wait.outputs.message || steps.check.outputs.message }}
+        run: >-
+          python "$HELPER" collect --state "$STATE" --message "$MESSAGE"
+          --out "$RUNNER_TEMP/out" --artifact "$RUNNER_TEMP/artifact"
+          --docs scanner/docs/retrain-v2
+
+      - name: Upload the model folder and outputs (30 days)
+        if: steps.collect.outputs.docs_dir != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.collect.outputs.artifact_name }}
+          path: ${{ runner.temp }}/artifact
+          retention-days: 30
+          if-no-files-found: warn
+
+      - name: Commit the report
+        id: commit
+        if: steps.collect.outputs.docs_dir != ''
+        env:
+          DOCS_DIR: ${{ steps.collect.outputs.docs_dir }}
+          RUN_ID: ${{ steps.collect.outputs.run_id }}
+          STATE: ${{ steps.wait.outputs.state || steps.check.outputs.state }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$DOCS_DIR"
+          git commit -m "Kaggle retrain v2: $STATE, run $RUN_ID" \
+            -m "Report, metrics, dataset stats and log tail from $KERNEL."
+          for attempt in 1 2 3; do
+            git pull --rebase --depth 50 origin "$BRANCH" && git push origin "HEAD:$BRANCH" && break
+            echo "push attempt $attempt failed; retrying"; sleep 15
+            [ "$attempt" = 3 ] && exit 1
+          done
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Release the model folder
+        if: steps.collect.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.collect.outputs.tag }}
+          TAR: ${{ steps.collect.outputs.model_tar }}
+          DOCS_DIR: ${{ steps.collect.outputs.docs_dir }}
+          SHA: ${{ steps.commit.outputs.sha }}
+        run: |
+          gh release create "$TAG" "$TAR" --target "${SHA:-$BRANCH}" --prerelease \
+            --title "Fault model v2 ($TAG)" --notes-file "$DOCS_DIR/report.md"
+
+      - name: Fail when the kernel failed
+        if: steps.collect.outputs.docs_dir != '' && (steps.wait.outputs.state || steps.check.outputs.state) != 'complete'
+        env:
+          DOCS_DIR: ${{ steps.collect.outputs.docs_dir }}
+        run: |
+          echo "::error title=Kaggle retrain::the kernel did not complete; see $DOCS_DIR/ERROR.md and log-tail.txt"
+          exit 1

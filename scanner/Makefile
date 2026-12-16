@@ -46,10 +46,22 @@ models: $(VENV) ## Download the trained models (~2.3 GB) into models/
 # Apple Vision OCR exists only on macOS; elsewhere the scanner runs without label OCR.
 OCR ?= $(if $(filter Darwin,$(shell uname -s)),apple,none)
 
+# Fault model folder. A retrained one is one variable away (check it first):
+#   make check-model FAULT_MODEL=models/fault-combined-v2
+#   make api-scanner FAULT_MODEL=models/fault-combined-v2 [FAULT_FABRIC=denim-3x1]
+# The Modal recipe (deployment/modal_scanner.py) serves the default below; change both together.
+FAULT_MODEL ?= models/fault-wfdd-v1
+# Optional: a memory bank (memory/<fabric>.npz) or thresholds key of that folder for every scan.
+FAULT_FABRIC ?=
+
 api-scanner: ## The real scanner on this machine, reachable from phones on the same wifi
+# served by default: TEXPILOT_FAULT_MODEL=models/fault-wfdd-v1 (the FAULT_MODEL default above)
 	TEXPILOT_VISION=scanner TEXPILOT_GARMENT_DETECTOR=owlv2 TEXPILOT_OCR_BACKEND=$(OCR) \
-	TEXPILOT_FAULT_MODEL=models/fault-wfdd-v1 \
+	TEXPILOT_FAULT_MODEL=$(FAULT_MODEL) TEXPILOT_FAULT_FABRIC=$(FAULT_FABRIC) \
 	$(VENV)/bin/uvicorn services.api.main:app --host 0.0.0.0 --port 8000
+
+check-model: ## Check a fault model folder without torch (FAULT_MODEL=..., default the served one)
+	$(PY) -m training.fault.export --check $(FAULT_MODEL)
 
 check-data: ## Smoke-test TextileNet availability (spec risk #2)
 	$(PY) scripts/check_textilenet.py $(ARGS)
@@ -57,7 +69,7 @@ check-data: ## Smoke-test TextileNet availability (spec risk #2)
 clean:
 	rm -rf $(VENV) .pytest_cache .ruff_cache **/__pycache__
 
-.PHONY: help setup setup-ml setup-paddle models test lint fmt api api-scanner check-data clean
+.PHONY: help setup setup-ml setup-paddle models test lint fmt api api-scanner check-model check-data clean
 
 PADDLE_VENV := .venv-paddle
 
