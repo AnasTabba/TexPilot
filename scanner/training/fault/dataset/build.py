@@ -41,6 +41,7 @@ import shutil
 import sys
 import time
 from collections import Counter
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -230,16 +231,57 @@ def pool_map(fn, jobs: list, workers: int, cfg: Config | None = None, label: str
             if cfg is not None and i % 500 == 0:
                 log(cfg, f"  {label}: {i}/{len(jobs)}")
         return out
+    import threading
+
+    if threading.active_count() > 1:
+        # fork copies a process whose other threads may hold locks (logging, imports, BLAS);
+        # the children can then hang forever, as they did under the full test suite. The CLI
+        # builder (and the Kaggle kernel, which runs it as a subprocess) is single-threaded.
+        if cfg is not None:
+            log(cfg, f"  {label}: other threads are running; working in one process")
+        return pool_map(fn, jobs, 1, cfg, label)
     methods = multiprocessing.get_all_start_methods()
     ctx = multiprocessing.get_context("fork" if "fork" in methods else None)
-    chunk = max(1, len(jobs) // (workers * 8))
     out = []
-    with ctx.Pool(workers) as pool:
-        for i, r in enumerate(pool.imap(fn, jobs, chunksize=chunk), 1):
+    with _no_cv2_pool(), ctx.Pool(workers) as pool:
+        # chunksize 1: imap then returns an IMapIterator whose next() takes a timeout (a chunked
+        # imap is a plain generator); one image per task costs little next to decoding it
+        it = pool.imap(fn, jobs, chunksize=1)
+        for i in range(1, len(jobs) + 1):
+            try:
+                r = it.next(timeout=POOL_RESULT_TIMEOUT)
+            except multiprocessing.TimeoutError:
+                raise RuntimeError(
+                    f"{label}: no result from the worker pool in {POOL_RESULT_TIMEOUT} s "
+                    f"({i - 1}/{len(jobs)} done); a worker is stuck"
+                ) from None
             out.append(r)
             if cfg is not None and i % 500 == 0:
                 log(cfg, f"  {label}: {i}/{len(jobs)}")
     return out
+
+
+POOL_RESULT_TIMEOUT = 1800  # seconds to wait for the next result before calling a worker stuck
+
+
+@contextmanager
+def _no_cv2_pool():
+    """Stop OpenCV's thread pool in this process while workers fork, then restore it.
+
+    If anything here used OpenCV with its default threading (another test, a library), its pool
+    threads exist only in this process; a forked child that touches cv2's thread setting then
+    waits forever on their locks (this hung the scanner test suite). setNumThreads(0) joins those
+    threads before the fork."""
+    cv2 = sys.modules.get("cv2")
+    if cv2 is None or not hasattr(cv2, "setNumThreads"):
+        yield
+        return
+    prev = cv2.getNumThreads()
+    cv2.setNumThreads(0)
+    try:
+        yield
+    finally:
+        cv2.setNumThreads(prev)
 
 
 # ----------------------------------------------------------------------------- stage: load

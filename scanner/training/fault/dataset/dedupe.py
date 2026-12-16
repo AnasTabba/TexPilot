@@ -181,6 +181,12 @@ def _serial_cv2():
     import cv2
 
     prev = cv2.getNumThreads()
+    if prev <= 1:
+        # Already serial. Don't touch the setting: in a child forked from a process whose OpenCV
+        # pool had started, any setNumThreads call waits forever on the parent's pool locks (the
+        # builder's pool_map sets 0 before forking for exactly this case).
+        yield cv2
+        return
     cv2.setNumThreads(1)
     try:
         yield cv2
