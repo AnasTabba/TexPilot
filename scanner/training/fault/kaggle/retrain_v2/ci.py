@@ -439,7 +439,7 @@ def cmd_collect(a) -> None:
     # Skip the dataset images (they stay as kernel output on Kaggle); keep everything else.
     # The loose model folder (older runs) holds a whole Dinomaly checkout: thousands of files
     # that trip Kaggle's rate limit. New runs ship it as one model/<name>.tar.gz instead.
-    pattern = f"^(?!{DATASET_DIR}/|model/[^/]+/Dinomaly/)"
+    pattern = rf"^(?!{DATASET_DIR}/|{DATASET_DIR}\.tar$|model/[^/]+/Dinomaly/)"
     for attempt in range(4):
         proc = kaggle("kernels", "output", KERNEL, "-p", str(out), "--file-pattern", pattern)
         text = (proc.stdout or "") + (proc.stderr or "")
