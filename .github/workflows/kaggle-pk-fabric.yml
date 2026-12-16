@@ -1,0 +1,124 @@
+# Fabric-type (khaddar, lawn, karandi ...) dataset and retrain on Kaggle, from Pakistani shop
+# listings. Two kernels on the anastabba account (scanner/training/pk_fabric/ci.py):
+#   scrape  anastabba/texpilot-pk-shop-scrape  collects the photos; its private output is the dataset
+#   train   anastabba/texpilot-pk-fabric-train crops, encodes and retrains on both T4s
+# Start a run by changing .github/pk-fabric-run.json on claude/pk-fabric, e.g.
+#   {"stage": "scrape", "mode": "smoke"}  {"stage": "scrape", "mode": "full"}
+#   {"stage": "train", "mode": "full"}    {"stage": "train", "mode": "collect"}
+# or from the Actions tab. Commits report.md, metrics.json, stats.json, DATASET_CARD.md and the
+# log tail to scanner/docs/pk-fabric/<run id>/; the new head goes to a workflow artifact.
+# Photos and crops never leave Kaggle. Needs secret KAGGLE_API_TOKEN.
+name: Kaggle fabric type (PK shops)
+
+on:
+  push:
+    branches: [claude/pk-fabric]
+    paths: [.github/pk-fabric-run.json]
+  workflow_dispatch:
+    inputs:
+      stage:
+        type: choice
+        options: [scrape, train]
+        default: train
+      mode:
+        type: choice
+        options: [collect, smoke, full]
+        default: collect
+
+permissions:
+  contents: write
+
+concurrency:
+  group: kaggle-pk-fabric
+  cancel-in-progress: false
+
+env:
+  BRANCH: claude/pk-fabric
+  HELPER: scanner/training/pk_fabric/ci.py
+
+jobs:
+  kaggle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: claude/pk-fabric
+          fetch-depth: 1
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Plan
+        id: plan
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_STAGE: ${{ inputs.stage }}
+          INPUT_MODE: ${{ inputs.mode }}
+        run: python "$HELPER" plan
+
+      - name: Kaggle credentials
+        env:
+          KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
+          KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: python "$HELPER" credentials
+
+      - name: Install the Kaggle CLI
+        run: pip install --quiet "kaggle==2.2.5" six
+
+      - name: Bake and push the kernel
+        id: push
+        if: steps.plan.outputs.mode != 'collect'
+        env:
+          STAGE: ${{ steps.plan.outputs.stage }}
+          MODE: ${{ steps.plan.outputs.mode }}
+        run: |
+          python "$HELPER" bake --stage "$STAGE" --mode "$MODE" --dst "$RUNNER_TEMP/kernel" \
+            --branch "$BRANCH" --commit "$GITHUB_SHA"
+          python "$HELPER" push --stage "$STAGE" --dir "$RUNNER_TEMP/kernel"
+
+      - name: Wait for the kernel
+        id: wait
+        if: steps.push.outputs.pushed == 'true'
+        run: python "$HELPER" wait --stage "${{ steps.plan.outputs.stage }}" --minutes 330
+
+      - name: Kernel status
+        id: check
+        if: steps.plan.outputs.mode == 'collect'
+        run: python "$HELPER" status --stage "${{ steps.plan.outputs.stage }}"
+
+      - name: Collect outputs
+        id: collect
+        if: contains(fromJSON('["complete","error","cancel_acknowledged"]'), steps.wait.outputs.state || steps.check.outputs.state)
+        env:
+          STATE: ${{ steps.wait.outputs.state || steps.check.outputs.state }}
+          MESSAGE: ${{ steps.wait.outputs.message || steps.check.outputs.message }}
+        run: >-
+          python "$HELPER" collect --stage "${{ steps.plan.outputs.stage }}" --state "$STATE"
+          --message "$MESSAGE" --out "$RUNNER_TEMP/out" --artifact "$RUNNER_TEMP/artifact"
+
+      - name: Upload the head and small outputs (30 days)
+        if: steps.collect.outputs.docs_dir != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: pk-fabric-${{ steps.collect.outputs.run_id }}
+          path: ${{ runner.temp }}/artifact
+          retention-days: 30
+
+      - name: Commit the report
+        if: steps.collect.outputs.docs_dir != ''
+        env:
+          DOCS_DIR: ${{ steps.collect.outputs.docs_dir }}
+          RUN_ID: ${{ steps.collect.outputs.run_id }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$DOCS_DIR"
+          git commit -m "Kaggle fabric type: $RUN_ID"
+          for attempt in 1 2 3; do
+            git pull --rebase --depth 50 origin "$BRANCH" && git push origin "HEAD:$BRANCH" && break
+            sleep 15
+            [ "$attempt" = 3 ] && exit 1
+          done
