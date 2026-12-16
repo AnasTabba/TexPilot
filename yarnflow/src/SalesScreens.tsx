@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowRight, BadgeCheck, Ban, Banknote, ChartNoAxesCombined, 
 import { AnalyticsSection, BarList, ReportingPeriodLabel, StackedBar, firstCurrency, type BarRow, type ReportingPeriod, type Tone } from './AnalyticsKit';
 import { AsyncForm, Field } from './shared/forms';
 import { useLanguage } from './shared/i18n';
-import { InterventionField, NextStep, ReasonField, SectionTabs, StatusTag, kg, money } from './PortalCommon';
+import { InterventionField, NextStep, ReasonField, SectionTabs, StatusTag, kg, money, moneyFigure } from './PortalCommon';
 import { StageIcon, stageState, type StageIconName } from './iso/StageIcons';
 import { StepFlow } from './SplitView';
 import { ActionBar, Banner, EmptyState, RowCard, Section, Sheet, Stat, StatRow, Tabs } from './shared/ui';
@@ -162,7 +162,7 @@ export function SalesScreens({ member, section, tab, id, navigate }: Props) {
       <NextStep tone={target[0] ? 'warn' : 'ok'} title={t(target[1], target[2])}
         reason={pendingBuyer?.name ?? openRfq?.reference ?? pendingDispatch?.order_reference ?? t('Buyer reviews, quotations and dispatch approvals appear here.', 'خریدار کی جانچ، قیمتیں اور ڈسپیچ کی منظوری یہاں دکھائی دیتی ہے۔')}
         action={target[0] ? <button className="button primary" onClick={() => navigate(target[0])}><ArrowRight size={18} aria-hidden="true" />{t('Open next item', 'اگلا کام کھولیں')}</button> : undefined} />
-      <section className="live-panel"><h2>{t('Overdue invoices', 'مدت سے واجب انوائسز')}</h2>{overdue.size ? <ul className="erp-facts">{[...overdue].map(([currency, amount]) => <li key={currency}><span>{t('Outstanding', 'بقایا')} · {currency}</span><strong>{money(amount, currency)}</strong></li>)}</ul> : <p>{t('No overdue invoice balance.', 'کوئی واجب انوائس بقایا نہیں۔')}</p>}</section>
+      <section className="live-panel"><h2>{t('Overdue invoices', 'مدت سے واجب انوائسز')}</h2>{overdue.size ? <ul className="erp-facts">{[...overdue].map(([currency, amount]) => <li key={currency}><span>{t('Outstanding', 'بقایا')} · {currency}</span><strong>{moneyFigure(amount, currency)}</strong></li>)}</ul> : <p>{t('No overdue invoice balance.', 'کوئی واجب انوائس بقایا نہیں۔')}</p>}</section>
       <section className="live-panel"><h2>{t('Sales at a glance', 'فروخت کا خلاصہ')}</h2><ul className="erp-facts">
         <li><span>{t('Buyers awaiting review', 'جانچ کے منتظر خریدار')}</span><strong>{s.buyers.filter(b => b.status === 'pending').length}</strong></li>
         <li><span>{t('Buyer requests to quote', 'قیمت کے منتظر خریدار کی درخواستیں')}</span><strong>{s.rfqs.filter(r => r.state === 'open').length}</strong></li>
@@ -199,7 +199,7 @@ export function SalesScreens({ member, section, tab, id, navigate }: Props) {
     const shownBuyers = summaries.filter(buyer => currentTab === 'all' || buyer.status === currentTab);
     return <div className="erp-workspace">
       <SalesList label={t('Buyers', 'خریدار')} focalLabel={t('Buyers in this view', 'اس فہرست میں خریدار')} focalValue={shownBuyers.length} emptyIso="people" tabs={splitTabs('buyers', id => summaries.filter(buyer => id === 'all' || buyer.status === id).length)} tab={currentTab} onTab={value => navigate('buyers/' + value)}
-        items={shownBuyers.map(buyer => ({ id: buyer.id, title: buyer.name, detail: [buyer.contact_name, buyer.city].filter(Boolean).join(' · ') || buyer.email, status: <StatusTag status={buyer.status} />, value: buyer.outstanding.map(row => money(row.outstanding_minor, row.currency)).join(' · '), onSelect: next => navigate(`buyers/${currentTab}/${next}`) }))}
+        items={shownBuyers.map(buyer => ({ id: buyer.id, title: buyer.name, detail: [buyer.contact_name, buyer.city].filter(Boolean).join(' · ') || buyer.email, status: <StatusTag status={buyer.status} />, value: buyer.outstanding.map(row => moneyFigure(row.outstanding_minor, row.currency)).join(' · '), onSelect: next => navigate(`buyers/${currentTab}/${next}`) }))}
         empty={t('No buyers in this view.', 'اس حصے میں کوئی خریدار نہیں۔')} onBack={() => navigate('buyers/' + currentTab)} detail={id ? (() => { const buyer = summaries.find(item => item.id === id); return buyer ? <BuyerRecord buyer={buyer} sales={s} dispatches={dispatches.filter(item => orderBuyer.get(item.sales_order_id) === buyer.id)} member={member} open={open} setOpen={setOpen} navigate={navigate} onDecide={(status, reason, intervention) => saveDecision(buyer, status, reason, intervention)} onProfile={(fields, intervention) => saveProfile(buyer, fields, intervention)} onReopen={(requestId, reason) => saveReopen(buyer, requestId, reason)} /> : null; })() : null} />
       {!id && <a className="sales-portal-link" href="#/buyer" target="_blank" rel="noreferrer"><ExternalLink size={18} aria-hidden="true" />{t('Open buyer registration portal', 'خریدار رجسٹریشن پورٹل کھولیں')}</a>}
     </div>;
@@ -266,13 +266,13 @@ export function SalesScreens({ member, section, tab, id, navigate }: Props) {
     const visibleInvoices = s.invoices.filter(invoice => currentTab === 'all' || paidOnly(invoice));
     const collectByCurrency = new Map<string, number>();
     visibleInvoices.forEach(invoice => collectByCurrency.set(invoice.currency, (collectByCurrency.get(invoice.currency) ?? 0) + invoice.outstanding_minor));
-    const collectable = collectByCurrency.size ? [...collectByCurrency].map(([code, amount]) => money(amount, code)).join(' · ') : money(0, s.settings.currency);
+    const collectable = collectByCurrency.size ? [...collectByCurrency].map(([code, amount]) => moneyFigure(amount, code)).join(' · ') : moneyFigure(0, s.settings.currency);
     const counts = (value: string) => s.invoices.filter(invoice => value === 'all' || (value === 'paid' ? invoice.status === 'paid' : invoice.outstanding_minor > 0)).length;
     return <div className="erp-workspace">
       <p className="live-muted">{t('Invoices are locked once issued.', 'جاری انوائس مقفل ہو جاتی ہے۔')}</p>
       <ActionBar primary={{ label: t('New invoice', 'نئی انوائس'), icon: <Plus size={18} aria-hidden="true" />, onClick: () => { setRegenerateFrom(''); setOpen('new-invoice'); } }} />
       <SalesList label={t('Invoices', 'انوائسز')} focalLabel={t('To collect', 'وصولی کے لیے')} focalValue={collectable} emptyIso="orders" tabs={splitTabs('invoices', counts)} tab={currentTab} onTab={value => navigate('invoices/' + value)}
-        items={s.invoices.filter(invoice => currentTab === 'all' || paidOnly(invoice)).map(invoice => ({ id: invoice.id, title: invoice.buyer_name || invoice.number, detail: invoice.number, status: <StatusTag status={invoice.status} />, value: money(invoice.total_minor, invoice.currency), onSelect: next => navigate(`invoices/${currentTab}/${next}`) }))}
+        items={s.invoices.filter(invoice => currentTab === 'all' || paidOnly(invoice)).map(invoice => ({ id: invoice.id, title: invoice.buyer_name || invoice.number, detail: invoice.number, status: <StatusTag status={invoice.status} />, value: moneyFigure(invoice.total_minor, invoice.currency), onSelect: next => navigate(`invoices/${currentTab}/${next}`) }))}
         empty={t('No invoices in this view.', 'اس حصے میں کوئی انوائس نہیں۔')} onBack={() => navigate('invoices/' + currentTab)} detail={id ? (() => { const invoice = s.invoices.find(item => item.id === id); return invoice ? invoiceDetail(invoice) : null; })() : null} />
       <section className="live-panel"><h2>{t('Credit alerts', 'ادائیگی کی یاددہانیاں')}</h2>{alerts.length ? <ul className="erp-records">{alerts.map(({ invoice, alert }) => <li className="erp-record" key={alert.id}><strong>{invoice.number} · {invoice.buyer_name}</strong><p><StatusTag status={alert.kind} /> · {money(invoice.outstanding_minor, invoice.currency)} · {dueDate(invoice.due_at)}</p></li>)}</ul> : <p>{t('No credit alerts.', 'ادائیگی کی کوئی یاددہانی نہیں۔')}</p>}</section>
     </div>;
@@ -303,14 +303,14 @@ export function SalesScreens({ member, section, tab, id, navigate }: Props) {
   const analyticsView = () => {
     const rangeValid = allTime || Number.isFinite(dateAtStart(from)) && Number.isFinite(dateAtStart(to)) && dateAtStart(to) >= dateAtStart(from);
     const currency = analytics ? firstCurrency(analytics.byPeriod, analytics.byBuyer, analytics.overdueByCurrency) : undefined;
-    const invoiced = analytics && currency ? money(analytics.byPeriod.filter(row => row.currency === currency).reduce((sum, row) => sum + row.totalMinor, 0), currency) : null;
-    const overdue = analytics && currency ? money(analytics.overdueByCurrency.find(row => row.currency === currency)?.overdueMinor ?? 0, currency) : null;
+    const invoiced = analytics && currency ? moneyFigure(analytics.byPeriod.filter(row => row.currency === currency).reduce((sum, row) => sum + row.totalMinor, 0), currency) : null;
+    const overdue = analytics && currency ? moneyFigure(analytics.overdueByCurrency.find(row => row.currency === currency)?.overdueMinor ?? 0, currency) : null;
     const paymentTone: Record<string, Tone> = { unpaid: 'stone', partially_paid: 'warn', paid: 'ok', overdue: 'bad' };
-    const grouped = (rows: { key: string; label: string; currency: string; amount: number }[]): BarRow[] => rows.map(row => ({ key: row.key, label: row.label, value: row.amount, text: money(row.amount, row.currency), group: row.currency }));
+    const grouped = (rows: { key: string; label: string; currency: string; amount: number }[]): BarRow[] => rows.map(row => ({ key: row.key, label: row.label, value: row.amount, text: moneyFigure(row.amount, row.currency), group: row.currency }));
     // Who owes: what each buyer still owes, with the overdue part named on the row. Bars scale per currency.
     const owed: BarRow[] = summaries.flatMap(buyer => buyer.outstanding.filter(row => row.outstanding_minor > 0).map(row => {
       const late = buyer.overdue.find(item => item.currency === row.currency)?.overdue_minor ?? 0;
-      return { key: `${buyer.id}-${row.currency}`, label: buyer.name, sub: late > 0 ? `${t('Overdue', 'مدت گزر گئی')} ${money(late, row.currency)}` : undefined, value: row.outstanding_minor, text: money(row.outstanding_minor, row.currency), group: row.currency };
+      return { key: `${buyer.id}-${row.currency}`, label: buyer.name, sub: late > 0 ? `${t('Overdue', 'مدت گزر گئی')} ${moneyFigure(late, row.currency)}` : undefined, value: row.outstanding_minor, text: moneyFigure(row.outstanding_minor, row.currency), group: row.currency };
     })).sort((a, b) => b.value - a.value);
     return <div className="ak-page">
       <div className="ak-toolbar">
