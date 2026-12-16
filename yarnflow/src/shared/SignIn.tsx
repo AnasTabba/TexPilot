@@ -166,7 +166,7 @@ function ChoosePin({ name, currentPin, onBack, onChosen }: { name: string; curre
     </ol>
     <label className="tp-dots yf-pin-dots" data-shake={shake || undefined} onAnimationEnd={() => setShake(false)}>
       <span className="control-label">{first === null ? t('New 4-digit PIN', 'نیا چار ہندسوں کا پن') : t('New PIN again', 'نیا پن دوبارہ')}</span>
-      <input ref={input} className="tp-pin-input" {...pinInput} autoComplete="new-password" required={false} value={pin} onChange={event => void type(event.target.value)} disabled={busy} aria-invalid={!!error} aria-describedby={error ? errorId : undefined} />
+      <input ref={input} className="tp-pin-input" {...pinInput} autoComplete="new-password" required={false} aria-label={first === null ? t('New 4-digit PIN', 'نیا چار ہندسوں کا پن') : t('New PIN again', 'نیا پن دوبارہ')} value={pin} onChange={event => void type(event.target.value)} disabled={busy} aria-invalid={!!error} aria-describedby={error ? errorId : undefined} />
       {[0, 1, 2, 3].map(i => <span key={i} className={i < pin.length ? 'filled' : ''} />)}
     </label>
     <p className="tp-pin-status" data-state={state} role={error ? 'alert' : 'status'} id={errorId}>

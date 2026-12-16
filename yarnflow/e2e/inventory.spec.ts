@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import QRCode from 'qrcode';
-import { apiPost, origin, seededLot, signIn, workspace } from './helpers';
+import { apiPost, origin, seededLot, signIn, signInChoosingPin, workspace } from './helpers';
 
 test.use({ serviceWorkers: 'block' });
 test.beforeEach(async ({ page }) => { await page.request.post('/__test/reset'); });
@@ -58,7 +58,8 @@ test.describe('Shared inventory', () => {
     await expect(page.getByRole('button', { name: /Batch LOT-1024/ })).toBeVisible();
     const friend = await browser.newContext({ baseURL: origin, viewport: { width: 390, height: 844 } });
     const phone = await friend.newPage();
-    await signIn(phone, 'Nadia', '1357');
+    // The PIN the admin set is temporary: Nadia picks a new one on first sign-in.
+    await signInChoosingPin(phone, 'Nadia', '1357', '5821');
     await phone.goto('/#/inventory');
     await expect(phone.getByRole('button', { name: /Batch LOT-1024/ })).toBeVisible();
     await phone.goto('/#/inventory');
