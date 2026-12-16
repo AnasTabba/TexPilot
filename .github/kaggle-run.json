@@ -1,1 +1,1 @@
-{"mode":"memory","kernel":"texpilot-retrain-v2-memory","note":"overnight (try 2): FabricMemory k=1,4,16 on FabriD (held out), AITEX and FabricSpot, no training","datasets":[]}
+{"mode":"collect","kernel":"texpilot-retrain-v2-memory","note":"collected: the overnight memory-only run (scanner/docs/retrain-v2/2026-12-16-memory)","datasets":[]}
