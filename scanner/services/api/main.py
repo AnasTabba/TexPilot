@@ -11,6 +11,7 @@ is also kept (services/api/store.py).
 from __future__ import annotations
 
 import logging
+import re
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
@@ -71,6 +72,47 @@ def get_predictor() -> Predictor:
     return _state["predictor"]
 
 
+#: How a fault fabric may be spelled (memory bank names are ``[a-z0-9_.-]``; ``thresholds``
+#: categories such as ``wfdd__grey``). Checked before the list, so a path, a dot-dot or a long
+#: string is refused without reaching the model; the name itself never builds a file path.
+FABRIC_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}")
+
+
+def fault_fabrics() -> list[str]:
+    """The fabrics the loaded fault model can score a scan for; [] without one (or the stub)."""
+    names = getattr(get_predictor(), "fault_fabrics", None)
+    if not callable(names):
+        return []
+    try:
+        return [str(n) for n in names()]
+    except Exception:  # noqa: BLE001 -- a broken listing hides the choice; scans still run
+        log.exception("fault fabric list failed")
+        return []
+
+
+def check_fault_fabric(value: str | None) -> str | None:
+    """The request's ``fault_fabric`` if the loaded model has it; None when absent or blank.
+
+    Anything else is a 422 naming what this scanner has, so the app never scans with a
+    fabric it did not mean (the detector would quietly fall back to its default)."""
+    if value is None or not value.strip():
+        return None
+    name = value.strip()
+    if not FABRIC_NAME.fullmatch(name):
+        raise HTTPException(
+            status_code=422,
+            detail="fault_fabric must be one of the names GET /api/v1/fabrics lists",
+        )
+    known = fault_fabrics()
+    if name in known:
+        return name
+    if not known:
+        detail = f"unknown fault_fabric {name!r}: this scanner has no fabric choices"
+    else:
+        detail = f"unknown fault_fabric {name!r}; this scanner knows: {', '.join(known)}"
+    raise HTTPException(status_code=422, detail=detail)
+
+
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
@@ -84,19 +126,32 @@ def model_info() -> dict[str, str | bool]:
     return {"ready": ready, "mode": "scanner" if ready else "stub", "model_version": version}
 
 
+@app.get("/api/v1/fabrics")
+def fabrics() -> dict[str, list[str] | str | None]:
+    """Fabrics the fault model can be told a scan is of (``fault_fabric`` on POST /api/v1/scan),
+    and the one a scan uses when it names none. Empty without a fault model or fabric choices."""
+    names = fault_fabrics()
+    fault = getattr(get_predictor(), "fault", None)
+    default = getattr(fault, "fabric", None)
+    return {"fabrics": names, "default": default if default in names else None}
+
+
 @app.post("/api/v1/scan", response_model=ScanResult)
 def scan(
     surface_image: UploadFile = File(...),
     label_image: UploadFile | None = File(default=None),
     label_text: str | None = Form(default=None),
     flat_fabric: bool = Form(default=False),
+    fault_fabric: str | None = Form(default=None),
 ) -> ScanResult:
     """Scan a garment (or a fabric close-up), cross-checked against its care label.
 
     Set flat_fabric for a measured rectangle of cloth. It uses the entire photo for faults.
     ``label_image`` is read by server-side OCR; ``label_text``, if given, overrides it.
-    Undecodable images (e.g. HEIC) are a 422.
+    ``fault_fabric`` picks one of GET /api/v1/fabrics for this scan's fault check; an unknown
+    name is a 422. Undecodable images (e.g. HEIC) are a 422.
     """
+    fabric = check_fault_fabric(fault_fabric)
     data = surface_image.file.read()
     label = label_image.file.read() if label_image is not None else None
     try:
@@ -116,6 +171,7 @@ def scan(
             label_image=label,
             ocr=_state["ocr"],
             model_version=_state["model_version"],
+            fault_fabric=fabric,
         )
     except UnsupportedImage as e:
         raise HTTPException(status_code=422, detail=str(e)) from e

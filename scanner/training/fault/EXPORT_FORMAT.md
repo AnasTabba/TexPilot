@@ -126,9 +126,11 @@ photo (at most six 392 tiles, stitched):
 
 ## Not done here (needs the API contract, owned by the UI thread)
 
-- A request field naming the fabric, e.g. optional form field `fault_fabric` on
-  `POST /api/v1/scan`, passed to `ScannerPredictor` and on to `detect(..., fabric=)`. Today the
-  fabric comes from `TEXPILOT_FAULT_FABRIC` or the folder config.
+- Done: optional form field `fault_fabric` on `POST /api/v1/scan`, checked against
+  `FaultDetector.fabric_names()` (an unknown or malformed name is a 422, never a fallback) and
+  passed to `ScannerPredictor` and on to `detect(..., fabric=)` for that scan only.
+  `GET /api/v1/fabrics` lists the names and the default; the app shows a chooser when there
+  are two or more.
 - An optional `fault.model_info` object (`trained_on` hash, `categories`, `fabric`) in the
   response. Today `fault.model_version` carries the version (with the data hash in the default
   name and `+fabric=` when a fabric was used); the full record is logged at load

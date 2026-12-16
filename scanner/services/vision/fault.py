@@ -177,7 +177,9 @@ class FaultDetector:
         self.banks = find_memory_banks(model_dir) if self.method == "dinomaly" else {}
         self._bank_nets: dict[str, object] = {}
         self._bank_cfgs: dict[str, dict] = {}
-        self._bank_lock = threading.Lock()  # scans run in a thread pool; load each bank once
+        # Scans run in a thread pool; load each bank (and read its config) once. Re-entrant
+        # because _load_bank reads bank_config while _score_bank_tiles holds the lock.
+        self._bank_lock = threading.RLock()
         chosen = (
             fabric or os.environ.get(FABRIC_ENV) or (cfg.get("memory") or {}).get("default_fabric")
         )
@@ -201,6 +203,13 @@ class FaultDetector:
     def _known_fabric(self, name: str) -> bool:
         return name in self.banks or (name in self.thresholds and name != "default")
 
+    def fabric_names(self) -> list[str]:
+        """Every fabric a scan may name: memory banks and ``thresholds`` categories, sorted.
+        An enrolled ``memory`` or ``selfref`` folder has none (it is one fabric already)."""
+        if self.method != "dinomaly":
+            return []
+        return sorted(set(self.banks) | {k for k in self.thresholds if k != "default"})
+
     def _check_fabric(self, name: str) -> str:
         """A fabric must name a memory bank or a ``thresholds`` key of this folder."""
         name = str(name)
@@ -211,6 +220,10 @@ class FaultDetector:
 
     def bank_config(self, fabric: str) -> dict:
         """The enrolment config of one memory bank (threshold, gate, params), read once."""
+        with self._bank_lock:
+            return self._bank_config(fabric)
+
+    def _bank_config(self, fabric: str) -> dict:
         if fabric not in self._bank_cfgs:
             _, sidecar = self.banks[fabric]
             if not sidecar.is_file():
