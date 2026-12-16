@@ -57,6 +57,7 @@ def run_spec(
     import numpy as np
     from PIL import Image, ImageOps
 
+    from services.vision.imageio import to_8bit
     from services.vision.marker import MARKER_MM, find_card
     from services.vision.threads import (
         MIN_PERIOD_PX,
@@ -67,6 +68,8 @@ def run_spec(
         yarn_count_ne,
     )
 
+    if dpi is not None and not math.isfinite(dpi):
+        raise UnsupportedImage(f"dpi {dpi}: enter the scanner's resolution, e.g. 600")
     if construction not in ("woven", "knit"):
         raise UnsupportedImage("construction must be 'woven' or 'knit'")
     if card_mm is not None and not 10 <= card_mm <= 100:
@@ -83,7 +86,7 @@ def run_spec(
         if im.width * im.height > MAX_PIXELS:
             raise UnsupportedImage("scan too large: crop it to the swatch")
         file_dpi = (im.info.get("dpi") or (None,))[0]
-        gray = np.asarray(im.convert("L"))
+        gray = np.asarray(to_8bit(im).convert("L"))  # a 16-bit grey scan clipped to white
     except UnsupportedImage:
         raise
     except Exception as e:  # noqa: BLE001 -- an undecodable upload is the client's 422

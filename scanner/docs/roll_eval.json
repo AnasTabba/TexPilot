@@ -1,0 +1,446 @@
+{
+  "perfect detection (exact boxes, nothing missed or false)": {
+    "random only (8 faults)": {
+      "rolls": 50,
+      "cause_found": null,
+      "false_machine_diagnosis": 0.0,
+      "points_interval_contains_truth": 1.0,
+      "points_mean_error": -0.44,
+      "verdict_correct": 1.0,
+      "verdict_borderline": 0.0,
+      "verdict_wrong": 0.0,
+      "verdict_insufficient_coverage": 0.0,
+      "period_abs_error_mm": null,
+      "machine_named": null,
+      "seconds_median": 0.002
+    },
+    "random only (25 faults)": {
+      "rolls": 50,
+      "cause_found": null,
+      "false_machine_diagnosis": 0.0,
+      "points_interval_contains_truth": 1.0,
+      "points_mean_error": -0.96,
+      "verdict_correct": 1.0,
+      "verdict_borderline": 0.0,
+      "verdict_wrong": 0.0,
+      "verdict_insufficient_coverage": 0.0,
+      "period_abs_error_mm": null,
+      "machine_named": null,
+      "seconds_median": 0.003
+    },
+    "random only (60 faults)": {
+      "rolls": 50,
+      "cause_found": null,
+      "false_machine_diagnosis": 0.02,
+      "points_interval_contains_truth": 1.0,
+      "points_mean_error": -1.18,
+      "verdict_correct": 1.0,
+      "verdict_borderline": 0.0,
+      "verdict_wrong": 0.0,
+      "verdict_insufficient_coverage": 0.0,
+      "period_abs_error_mm": null,
+      "machine_named": null,
+      "seconds_median": 0.007
+    },
+    "roller 471 mm + 8 random": {
+      "rolls": 50,
+      "cause_found": 1.0,
+      "false_machine_diagnosis": 0.0,
+      "points_interval_contains_truth": 1.0,
+      "points_mean_error": -0.18,
+      "verdict_correct": 1.0,
+      "verdict_borderline": 0.0,
+      "verdict_wrong": 0.0,
+      "verdict_insufficient_coverage": 0.0,
+      "period_abs_error_mm": 0.0,
+      "machine_named": 1.0,
+      "seconds_median": 0.04
+    },
+    "roller 1200 mm + 20 random": {
+      "rolls": 50,
+      "cause_found": 1.0,
+      "false_machine_diagnosis": 0.0,
+      "points_interval_contains_truth": 1.0,
+      "points_mean_error": -0.63,
+      "verdict_correct": 1.0,
+      "verdict_borderline": 0.0,
+      "verdict_wrong": 0.0,
+      "verdict_insufficient_coverage": 0.0,
+      "period_abs_error_mm": 0.0,
+      "machine_named": 1.0,
+      "seconds_median": 0.027
+    },
+    "warp line + 8 random": {
+      "rolls": 50,
+      "cause_found": 1.0,
+      "false_machine_diagnosis": 0.0,
+      "points_interval_contains_truth": 1.0,
+      "points_mean_error": -0.39,
+      "verdict_correct": 0.98,
+      "verdict_borderline": 0.02,
+      "verdict_wrong": 0.0,
+      "verdict_insufficient_coverage": 0.0,
+      "period_abs_error_mm": null,
+      "machine_named": null,
+      "seconds_median": 0.002
+    },
+    "2 loom stops + 8 random": {
+      "rolls": 50,
+      "cause_found": 1.0,
+      "false_machine_diagnosis": 0.0,
+      "points_interval_contains_truth": 1.0,
+      "points_mean_error": -0.41,
+      "verdict_correct": 0.86,
+      "verdict_borderline": 0.14,
+      "verdict_wrong": 0.0,
+      "verdict_insufficient_coverage": 0.0,
+      "period_abs_error_mm": null,
+      "machine_named": null,
+      "seconds_median": 0.002
+    },
+    "selvedge (7) + 8 random": {
+      "rolls": 50,
+      "cause_found": 0.94,
+      "false_machine_diagnosis": 0.06,
+      "points_interval_contains_truth": 1.0,
+      "points_mean_error": -0.42,
+      "verdict_correct": 0.92,
+      "verdict_borderline": 0.08,
+      "verdict_wrong": 0.0,
+      "verdict_insufficient_coverage": 0.0,
+      "period_abs_error_mm": null,
+      "machine_named": null,
+      "seconds_median": 0.003
+    },
+    "burst (8) + 8 random": {
+      "rolls": 50,
+      "cause_found": 1.0,
+      "false_machine_diagnosis": 0.0,
+      "points_interval_contains_truth": 1.0,
+      "points_mean_error": -0.4,
+      "verdict_correct": 0.98,
+      "verdict_borderline": 0.02,
+      "verdict_wrong": 0.0,
+      "verdict_insufficient_coverage": 0.0,
+      "period_abs_error_mm": null,
+      "machine_named": null,
+      "seconds_median": 0.002
+    }
+  },
+  "default rig (2 mm jitter, 5 % missed, 0.02 false/photo)": {
+    "random only (8 faults)": {
+      "rolls": 50,
+      "cause_found": null,
+      "false_machine_diagnosis": 0.0,
+      "points_interval_contains_truth": 0.16,
+      "points_mean_error": 4.08,
+      "verdict_correct": 0.88,
+      "verdict_borderline": 0.1,
+      "verdict_wrong": 0.02,
+      "verdict_insufficient_coverage": 0.0,
+      "period_abs_error_mm": null,
+      "machine_named": null,
+      "seconds_median": 0.002
+    },
+    "random only (25 faults)": {
+      "rolls": 50,
+      "cause_found": null,
+      "false_machine_diagnosis": 0.02,
+      "points_interval_contains_truth": 0.38,
+      "points_mean_error": 2.61,
+      "verdict_correct": 1.0,
+      "verdict_borderline": 0.0,
+      "verdict_wrong": 0.0,
+      "verdict_insufficient_coverage": 0.0,
+      "period_abs_error_mm": null,
+      "machine_named": null,
+      "seconds_median": 0.003
+    },
+    "random only (60 faults)": {
+      "rolls": 50,
+      "cause_found": null,
+      "false_machine_diagnosis": 0.0,
+      "points_interval_contains_truth": 0.68,
+      "points_mean_error": 0.45,
+      "verdict_correct": 1.0,
+      "verdict_borderline": 0.0,
+      "verdict_wrong": 0.0,
+      "verdict_insufficient_coverage": 0.0,
+      "period_abs_error_mm": null,
+      "machine_named": null,
+      "seconds_median": 0.007
+    },
+    "roller 471 mm + 8 random": {
+      "rolls": 50,
+      "cause_found": 1.0,
+      "false_machine_diagnosis": 0.0,
+      "points_interval_contains_truth": 0.12,
+      "points_mean_error": 1.63,
+      "verdict_correct": 1.0,
+      "verdict_borderline": 0.0,
+      "verdict_wrong": 0.0,
+      "verdict_insufficient_coverage": 0.0,
+      "period_abs_error_mm": 0.0,
+      "machine_named": 1.0,
+      "seconds_median": 0.054
+    },
+    "roller 1200 mm + 20 random": {
+      "rolls": 50,
+      "cause_found": 1.0,
+      "false_machine_diagnosis": 0.0,
+      "points_interval_contains_truth": 0.36,
+      "points_mean_error": 1.35,
+      "verdict_correct": 1.0,
+      "verdict_borderline": 0.0,
+      "verdict_wrong": 0.0,
+      "verdict_insufficient_coverage": 0.0,
+      "period_abs_error_mm": 0.3,
+      "machine_named": 0.94,
+      "seconds_median": 0.034
+    },
+    "warp line + 8 random": {
+      "rolls": 50,
+      "cause_found": 1.0,
+      "false_machine_diagnosis": 0.0,
+      "points_interval_contains_truth": 0.2,
+      "points_mean_error": 3.0,
+      "verdict_correct": 0.92,
+      "verdict_borderline": 0.0,
+      "verdict_wrong": 0.08,
+      "verdict_insufficient_coverage": 0.0,
+      "period_abs_error_mm": null,
+      "machine_named": null,
+      "seconds_median": 0.002
+    },
+    "2 loom stops + 8 random": {
+      "rolls": 50,
+      "cause_found": 1.0,
+      "false_machine_diagnosis": 0.04,
+      "points_interval_contains_truth": 0.1,
+      "points_mean_error": 3.85,
+      "verdict_correct": 0.5,
+      "verdict_borderline": 0.12,
+      "verdict_wrong": 0.38,
+      "verdict_insufficient_coverage": 0.0,
+      "period_abs_error_mm": null,
+      "machine_named": null,
+      "seconds_median": 0.002
+    },
+    "selvedge (7) + 8 random": {
+      "rolls": 50,
+      "cause_found": 0.98,
+      "false_machine_diagnosis": 0.02,
+      "points_interval_contains_truth": 0.12,
+      "points_mean_error": 3.83,
+      "verdict_correct": 0.34,
+      "verdict_borderline": 0.06,
+      "verdict_wrong": 0.6,
+      "verdict_insufficient_coverage": 0.0,
+      "period_abs_error_mm": null,
+      "machine_named": null,
+      "seconds_median": 0.003
+    },
+    "burst (8) + 8 random": {
+      "rolls": 50,
+      "cause_found": 1.0,
+      "false_machine_diagnosis": 0.0,
+      "points_interval_contains_truth": 0.06,
+      "points_mean_error": 4.34,
+      "verdict_correct": 0.34,
+      "verdict_borderline": 0.18,
+      "verdict_wrong": 0.48,
+      "verdict_insufficient_coverage": 0.0,
+      "period_abs_error_mm": null,
+      "machine_named": null,
+      "seconds_median": 0.002
+    }
+  },
+  "harsh rig (5 mm jitter, 20 % missed, 0.1 false/photo, 5 % photos unusable)": {
+    "random only (8 faults)": {
+      "rolls": 50,
+      "cause_found": null,
+      "false_machine_diagnosis": 0.0,
+      "points_interval_contains_truth": 0.0,
+      "points_mean_error": 21.58,
+      "verdict_correct": 0.0,
+      "verdict_borderline": 0.0,
+      "verdict_wrong": 0.72,
+      "verdict_insufficient_coverage": 0.28,
+      "period_abs_error_mm": null,
+      "machine_named": null,
+      "seconds_median": 0.003
+    },
+    "random only (25 faults)": {
+      "rolls": 50,
+      "cause_found": null,
+      "false_machine_diagnosis": 0.0,
+      "points_interval_contains_truth": 0.0,
+      "points_mean_error": 15.27,
+      "verdict_correct": 0.62,
+      "verdict_borderline": 0.0,
+      "verdict_wrong": 0.0,
+      "verdict_insufficient_coverage": 0.38,
+      "period_abs_error_mm": null,
+      "machine_named": null,
+      "seconds_median": 0.008
+    },
+    "random only (60 faults)": {
+      "rolls": 50,
+      "cause_found": null,
+      "false_machine_diagnosis": 0.04,
+      "points_interval_contains_truth": 0.22,
+      "points_mean_error": 3.96,
+      "verdict_correct": 0.76,
+      "verdict_borderline": 0.0,
+      "verdict_wrong": 0.0,
+      "verdict_insufficient_coverage": 0.24,
+      "period_abs_error_mm": null,
+      "machine_named": null,
+      "seconds_median": 0.013
+    },
+    "roller 471 mm + 8 random": {
+      "rolls": 50,
+      "cause_found": 1.0,
+      "false_machine_diagnosis": 0.04,
+      "points_interval_contains_truth": 0.04,
+      "points_mean_error": 7.46,
+      "verdict_correct": 0.7,
+      "verdict_borderline": 0.0,
+      "verdict_wrong": 0.0,
+      "verdict_insufficient_coverage": 0.3,
+      "period_abs_error_mm": 0.0,
+      "machine_named": 1.0,
+      "seconds_median": 0.155
+    },
+    "roller 1200 mm + 20 random": {
+      "rolls": 50,
+      "cause_found": 1.0,
+      "false_machine_diagnosis": 0.0,
+      "points_interval_contains_truth": 0.04,
+      "points_mean_error": 10.61,
+      "verdict_correct": 0.58,
+      "verdict_borderline": 0.0,
+      "verdict_wrong": 0.0,
+      "verdict_insufficient_coverage": 0.42,
+      "period_abs_error_mm": 0.2,
+      "machine_named": 0.98,
+      "seconds_median": 0.107
+    },
+    "warp line + 8 random": {
+      "rolls": 50,
+      "cause_found": 1.0,
+      "false_machine_diagnosis": 0.02,
+      "points_interval_contains_truth": 0.0,
+      "points_mean_error": 17.59,
+      "verdict_correct": 0.64,
+      "verdict_borderline": 0.0,
+      "verdict_wrong": 0.06,
+      "verdict_insufficient_coverage": 0.3,
+      "period_abs_error_mm": null,
+      "machine_named": null,
+      "seconds_median": 0.003
+    },
+    "2 loom stops + 8 random": {
+      "rolls": 50,
+      "cause_found": 0.96,
+      "false_machine_diagnosis": 0.02,
+      "points_interval_contains_truth": 0.0,
+      "points_mean_error": 19.14,
+      "verdict_correct": 0.2,
+      "verdict_borderline": 0.0,
+      "verdict_wrong": 0.46,
+      "verdict_insufficient_coverage": 0.34,
+      "period_abs_error_mm": null,
+      "machine_named": null,
+      "seconds_median": 0.003
+    },
+    "selvedge (7) + 8 random": {
+      "rolls": 50,
+      "cause_found": 0.46,
+      "false_machine_diagnosis": 0.0,
+      "points_interval_contains_truth": 0.0,
+      "points_mean_error": 18.92,
+      "verdict_correct": 0.04,
+      "verdict_borderline": 0.0,
+      "verdict_wrong": 0.56,
+      "verdict_insufficient_coverage": 0.4,
+      "period_abs_error_mm": null,
+      "machine_named": null,
+      "seconds_median": 0.004
+    },
+    "burst (8) + 8 random": {
+      "rolls": 50,
+      "cause_found": 0.58,
+      "false_machine_diagnosis": 0.0,
+      "points_interval_contains_truth": 0.0,
+      "points_mean_error": 19.46,
+      "verdict_correct": 0.04,
+      "verdict_borderline": 0.0,
+      "verdict_wrong": 0.64,
+      "verdict_insufficient_coverage": 0.32,
+      "period_abs_error_mm": null,
+      "machine_named": null,
+      "seconds_median": 0.004
+    }
+  },
+  "false_alarm_sweep (false regions per photo -> verdict)": {
+    "0.0": {
+      "verdict_correct": 0.82,
+      "points_mean_error": -1.74
+    },
+    "0.005": {
+      "verdict_correct": 0.84,
+      "points_mean_error": -0.5
+    },
+    "0.02": {
+      "verdict_correct": 0.86,
+      "points_mean_error": 3.06
+    },
+    "0.05": {
+      "verdict_correct": 0.66,
+      "points_mean_error": 10.12
+    },
+    "0.1": {
+      "verdict_correct": 0.66,
+      "points_mean_error": 22.9
+    }
+  },
+  "placement_sweep (exact boxes, imperfect photo placement)": {
+    "photos as planned (10 % overlap)": {
+      "truth_in_points_interval": 0.98,
+      "counted_twice_over": 0.0,
+      "joined_under": 0.02,
+      "defects_found_minus_true_mean": -0.04
+    },
+    "50 % overlap": {
+      "truth_in_points_interval": 1.0,
+      "counted_twice_over": 0.0,
+      "joined_under": 0.0,
+      "defects_found_minus_true_mean": -0.02
+    },
+    "scale off by 3 % per photo, 30 % overlap": {
+      "truth_in_points_interval": 0.92,
+      "counted_twice_over": 0.06,
+      "joined_under": 0.02,
+      "defects_found_minus_true_mean": 0.04
+    },
+    "photos placed 15 mm off (1 sigma), 30 % overlap": {
+      "truth_in_points_interval": 0.96,
+      "counted_twice_over": 0.02,
+      "joined_under": 0.02,
+      "defects_found_minus_true_mean": -0.08
+    },
+    "photos placed 30 mm off (1 sigma), 30 % overlap": {
+      "truth_in_points_interval": 0.86,
+      "counted_twice_over": 0.08,
+      "joined_under": 0.06,
+      "defects_found_minus_true_mean": -0.44
+    },
+    "20 % of photos sent twice": {
+      "truth_in_points_interval": 0.98,
+      "counted_twice_over": 0.0,
+      "joined_under": 0.02,
+      "defects_found_minus_true_mean": -0.04
+    }
+  }
+}

@@ -110,6 +110,11 @@ def thread_density(
             note=f"scan resolution too low: {ppi:.0f} ppi resolves at most "
             f"{ppi / MIN_PERIOD_PX:.0f} threads/inch; scan at >= {MIN_PERIOD_PX * max_tpi:.0f} dpi",
         )
+    if min(gray.shape[:2]) < 4 * ppi / min_tpi:  # also below: the tilt search needs it too
+        h, w = gray.shape[:2]
+        return Density(None, None, note=(
+            f"swatch too small: {w}x{h} px at {ppi:g} ppi; "
+            f"scan at least {4 / min_tpi:.2f} inch of fabric, square to the glass"))  # fmt: skip
     img = gray.astype(float)
     if img.ndim == 3:
         img = img.mean(2)
