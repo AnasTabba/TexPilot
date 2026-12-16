@@ -1,0 +1,5331 @@
+{
+  "categories": {
+    "aitex__00": {
+      "classes": {
+        "test/broken_yarn": 9,
+        "test/good": 17,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 74
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "aitex",
+      "splits": {
+        "synth_base": 4,
+        "test": 66,
+        "train": 74
+      }
+    },
+    "aitex__00__phone": {
+      "classes": {
+        "test/broken_yarn": 9,
+        "test/good": 17,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 37
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "aitex",
+      "splits": {
+        "test": 66,
+        "train": 37
+      }
+    },
+    "aitex__01": {
+      "classes": {
+        "test/broken_yarn": 6,
+        "test/contamination": 1,
+        "test/fold_crease": 2,
+        "test/good": 17,
+        "test/misweave": 15,
+        "test/slub_knot": 3,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 72
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "aitex",
+      "splits": {
+        "synth_base": 4,
+        "test": 84,
+        "train": 72
+      }
+    },
+    "aitex__01__phone": {
+      "classes": {
+        "test/broken_yarn": 6,
+        "test/contamination": 1,
+        "test/fold_crease": 2,
+        "test/good": 17,
+        "test/misweave": 15,
+        "test/slub_knot": 3,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 36
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "aitex",
+      "splits": {
+        "test": 84,
+        "train": 36
+      }
+    },
+    "aitex__02": {
+      "classes": {
+        "test/broken_yarn": 8,
+        "test/contamination": 11,
+        "test/fold_crease": 3,
+        "test/good": 17,
+        "test/slub_knot": 4,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 72
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "aitex",
+      "splits": {
+        "synth_base": 4,
+        "test": 83,
+        "train": 72
+      }
+    },
+    "aitex__02__phone": {
+      "classes": {
+        "test/broken_yarn": 8,
+        "test/contamination": 11,
+        "test/fold_crease": 3,
+        "test/good": 17,
+        "test/slub_knot": 4,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 36
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "aitex",
+      "splits": {
+        "test": 83,
+        "train": 36
+      }
+    },
+    "aitex__03": {
+      "classes": {
+        "test/broken_yarn": 66,
+        "test/contamination": 5,
+        "test/good": 17,
+        "test/misweave": 6,
+        "test/slub_knot": 8,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 72
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "aitex",
+      "splits": {
+        "synth_base": 4,
+        "test": 142,
+        "train": 72
+      }
+    },
+    "aitex__03__phone": {
+      "classes": {
+        "test/broken_yarn": 66,
+        "test/contamination": 5,
+        "test/good": 17,
+        "test/misweave": 6,
+        "test/slub_knot": 8,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 36
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "aitex",
+      "splits": {
+        "test": 142,
+        "train": 36
+      }
+    },
+    "aitex__04": {
+      "classes": {
+        "test/broken_yarn": 2,
+        "test/contamination": 8,
+        "test/good": 17,
+        "test/slub_knot": 2,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 72
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "aitex",
+      "splits": {
+        "synth_base": 4,
+        "test": 69,
+        "train": 72
+      }
+    },
+    "aitex__04__phone": {
+      "classes": {
+        "test/broken_yarn": 2,
+        "test/contamination": 8,
+        "test/good": 17,
+        "test/slub_knot": 2,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 36
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "aitex",
+      "splits": {
+        "test": 69,
+        "train": 36
+      }
+    },
+    "aitex__05": {
+      "classes": {
+        "test/good": 17,
+        "test/slub_knot": 1,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 72
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "aitex",
+      "splits": {
+        "synth_base": 4,
+        "test": 58,
+        "train": 72
+      }
+    },
+    "aitex__05__phone": {
+      "classes": {
+        "test/good": 17,
+        "test/slub_knot": 1,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 36
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "aitex",
+      "splits": {
+        "test": 58,
+        "train": 36
+      }
+    },
+    "aitex__06": {
+      "classes": {
+        "test/broken_yarn": 2,
+        "test/contamination": 5,
+        "test/good": 17,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 72
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "aitex",
+      "splits": {
+        "synth_base": 4,
+        "test": 64,
+        "train": 72
+      }
+    },
+    "aitex__06__phone": {
+      "classes": {
+        "test/broken_yarn": 2,
+        "test/contamination": 5,
+        "test/good": 17,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 36
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "aitex",
+      "splits": {
+        "test": 64,
+        "train": 36
+      }
+    },
+    "annotated_textile_fabric__00547_780605": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 24
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "synth_base": 1,
+        "test": 45,
+        "train": 24
+      }
+    },
+    "annotated_textile_fabric__00547_780605__phone": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 12
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "test": 45,
+        "train": 12
+      }
+    },
+    "annotated_textile_fabric__00547_880100": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 24
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "synth_base": 1,
+        "test": 45,
+        "train": 24
+      }
+    },
+    "annotated_textile_fabric__00547_880100__phone": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 12
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "test": 45,
+        "train": 12
+      }
+    },
+    "annotated_textile_fabric__00547_880206": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 22
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "synth_base": 1,
+        "test": 45,
+        "train": 22
+      }
+    },
+    "annotated_textile_fabric__00547_880206__phone": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 11
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "test": 45,
+        "train": 11
+      }
+    },
+    "annotated_textile_fabric__312l_l165": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 22
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "synth_base": 1,
+        "test": 45,
+        "train": 22
+      }
+    },
+    "annotated_textile_fabric__312l_l165__phone": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 11
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "test": 45,
+        "train": 11
+      }
+    },
+    "annotated_textile_fabric__5412q_00_musel": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 22
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "synth_base": 1,
+        "test": 45,
+        "train": 22
+      }
+    },
+    "annotated_textile_fabric__5412q_00_musel__phone": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 11
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "test": 45,
+        "train": 11
+      }
+    },
+    "annotated_textile_fabric__5612a_00_preola": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 22
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "synth_base": 1,
+        "test": 45,
+        "train": 22
+      }
+    },
+    "annotated_textile_fabric__5612a_00_preola__phone": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 11
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "test": 45,
+        "train": 11
+      }
+    },
+    "annotated_textile_fabric__69705": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 22
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "synth_base": 1,
+        "test": 45,
+        "train": 22
+      }
+    },
+    "annotated_textile_fabric__69705__phone": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 11
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "test": 45,
+        "train": 11
+      }
+    },
+    "annotated_textile_fabric__70012_782102": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 22
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "synth_base": 1,
+        "test": 45,
+        "train": 22
+      }
+    },
+    "annotated_textile_fabric__70012_782102__phone": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 11
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "test": 45,
+        "train": 11
+      }
+    },
+    "annotated_textile_fabric__70612_672901": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 22
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "synth_base": 1,
+        "test": 45,
+        "train": 22
+      }
+    },
+    "annotated_textile_fabric__70612_672901__phone": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 11
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "test": 45,
+        "train": 11
+      }
+    },
+    "annotated_textile_fabric__8419_1475": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 22
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "synth_base": 1,
+        "test": 45,
+        "train": 22
+      }
+    },
+    "annotated_textile_fabric__8419_1475__phone": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 11
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "test": 45,
+        "train": 11
+      }
+    },
+    "annotated_textile_fabric__8421_5007": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 22
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "synth_base": 1,
+        "test": 45,
+        "train": 22
+      }
+    },
+    "annotated_textile_fabric__8421_5007__phone": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 11
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "test": 45,
+        "train": 11
+      }
+    },
+    "annotated_textile_fabric__8426_1975": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 22
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "synth_base": 1,
+        "test": 45,
+        "train": 22
+      }
+    },
+    "annotated_textile_fabric__8426_1975__phone": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 11
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "test": 45,
+        "train": 11
+      }
+    },
+    "annotated_textile_fabric__8435_1475": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 22
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "synth_base": 1,
+        "test": 45,
+        "train": 22
+      }
+    },
+    "annotated_textile_fabric__8435_1475__phone": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 11
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "test": 45,
+        "train": 11
+      }
+    },
+    "annotated_textile_fabric__8444_1975": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 22
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "synth_base": 1,
+        "test": 45,
+        "train": 22
+      }
+    },
+    "annotated_textile_fabric__8444_1975__phone": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 11
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "test": 45,
+        "train": 11
+      }
+    },
+    "annotated_textile_fabric__8519": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 22
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "synth_base": 1,
+        "test": 45,
+        "train": 22
+      }
+    },
+    "annotated_textile_fabric__8519__phone": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 11
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "test": 45,
+        "train": 11
+      }
+    },
+    "annotated_textile_fabric__8523_1100": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 22
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "synth_base": 1,
+        "test": 45,
+        "train": 22
+      }
+    },
+    "annotated_textile_fabric__8523_1100__phone": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 11
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "test": 45,
+        "train": 11
+      }
+    },
+    "annotated_textile_fabric__8523_1475": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 22
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "synth_base": 1,
+        "test": 45,
+        "train": 22
+      }
+    },
+    "annotated_textile_fabric__8523_1475__phone": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 11
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "test": 45,
+        "train": 11
+      }
+    },
+    "annotated_textile_fabric__8526_1475": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 22
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "synth_base": 1,
+        "test": 45,
+        "train": 22
+      }
+    },
+    "annotated_textile_fabric__8526_1475__phone": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 11
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "test": 45,
+        "train": 11
+      }
+    },
+    "annotated_textile_fabric__8537_1475": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 22
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "synth_base": 1,
+        "test": 45,
+        "train": 22
+      }
+    },
+    "annotated_textile_fabric__8537_1475__phone": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 11
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "test": 45,
+        "train": 11
+      }
+    },
+    "annotated_textile_fabric__8539_1475": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 22
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "synth_base": 1,
+        "test": 45,
+        "train": 22
+      }
+    },
+    "annotated_textile_fabric__8539_1475__phone": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 11
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "test": 45,
+        "train": 11
+      }
+    },
+    "annotated_textile_fabric__9274_500": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 22
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "synth_base": 1,
+        "test": 45,
+        "train": 22
+      }
+    },
+    "annotated_textile_fabric__9274_500__phone": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 11
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "test": 45,
+        "train": 11
+      }
+    },
+    "annotated_textile_fabric__aruba": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 22
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "synth_base": 1,
+        "test": 45,
+        "train": 22
+      }
+    },
+    "annotated_textile_fabric__aruba__phone": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 11
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "test": 45,
+        "train": 11
+      }
+    },
+    "annotated_textile_fabric__ch_6862_110115": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 22
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "synth_base": 1,
+        "test": 45,
+        "train": 22
+      }
+    },
+    "annotated_textile_fabric__ch_6862_110115__phone": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 11
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "test": 45,
+        "train": 11
+      }
+    },
+    "annotated_textile_fabric__ch_6862_1315": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 22
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "synth_base": 1,
+        "test": 45,
+        "train": 22
+      }
+    },
+    "annotated_textile_fabric__ch_6862_1315__phone": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 11
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "test": 45,
+        "train": 11
+      }
+    },
+    "annotated_textile_fabric__ch_6862_2123": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 22
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "synth_base": 1,
+        "test": 45,
+        "train": 22
+      }
+    },
+    "annotated_textile_fabric__ch_6862_2123__phone": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 11
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "test": 45,
+        "train": 11
+      }
+    },
+    "annotated_textile_fabric__d023_6390": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 22
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "synth_base": 1,
+        "test": 45,
+        "train": 22
+      }
+    },
+    "annotated_textile_fabric__d023_6390__phone": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 11
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "test": 45,
+        "train": 11
+      }
+    },
+    "annotated_textile_fabric__d023_8197": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 22
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "synth_base": 1,
+        "test": 45,
+        "train": 22
+      }
+    },
+    "annotated_textile_fabric__d023_8197__phone": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 11
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "test": 45,
+        "train": 11
+      }
+    },
+    "annotated_textile_fabric__f_25799_hauteur": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 22
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "synth_base": 1,
+        "test": 45,
+        "train": 22
+      }
+    },
+    "annotated_textile_fabric__f_25799_hauteur__phone": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 11
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "test": 45,
+        "train": 11
+      }
+    },
+    "annotated_textile_fabric__jaunty_a_68791": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 22
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "synth_base": 1,
+        "test": 45,
+        "train": 22
+      }
+    },
+    "annotated_textile_fabric__jaunty_a_68791__phone": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 11
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "test": 45,
+        "train": 11
+      }
+    },
+    "annotated_textile_fabric__lucy_print_la1301": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 22
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "synth_base": 1,
+        "test": 45,
+        "train": 22
+      }
+    },
+    "annotated_textile_fabric__lucy_print_la1301__phone": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 11
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "test": 45,
+        "train": 11
+      }
+    },
+    "annotated_textile_fabric__mf_4040": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 22
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "synth_base": 1,
+        "test": 45,
+        "train": 22
+      }
+    },
+    "annotated_textile_fabric__mf_4040__phone": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 11
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "test": 45,
+        "train": 11
+      }
+    },
+    "annotated_textile_fabric__nemesi_print_la1298": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 22
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "synth_base": 1,
+        "test": 45,
+        "train": 22
+      }
+    },
+    "annotated_textile_fabric__nemesi_print_la1298__phone": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 11
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "test": 45,
+        "train": 11
+      }
+    },
+    "annotated_textile_fabric__paco_joy_twin_la1660": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 22
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "synth_base": 1,
+        "test": 45,
+        "train": 22
+      }
+    },
+    "annotated_textile_fabric__paco_joy_twin_la1660__phone": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 11
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "test": 45,
+        "train": 11
+      }
+    },
+    "annotated_textile_fabric__paco_plain_la1302": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 22
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "synth_base": 1,
+        "test": 45,
+        "train": 22
+      }
+    },
+    "annotated_textile_fabric__paco_plain_la1302__phone": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 11
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "test": 45,
+        "train": 11
+      }
+    },
+    "annotated_textile_fabric__pne_4040": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 22
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "synth_base": 1,
+        "test": 45,
+        "train": 22
+      }
+    },
+    "annotated_textile_fabric__pne_4040__phone": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 11
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "test": 45,
+        "train": 11
+      }
+    },
+    "annotated_textile_fabric__pse_5070": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 22
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "synth_base": 1,
+        "test": 45,
+        "train": 22
+      }
+    },
+    "annotated_textile_fabric__pse_5070__phone": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 11
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "test": 45,
+        "train": 11
+      }
+    },
+    "annotated_textile_fabric__r149_1297": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 22
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "synth_base": 1,
+        "test": 45,
+        "train": 22
+      }
+    },
+    "annotated_textile_fabric__r149_1297__phone": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 11
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "test": 45,
+        "train": 11
+      }
+    },
+    "annotated_textile_fabric__sharm_a": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 22
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "synth_base": 1,
+        "test": 45,
+        "train": 22
+      }
+    },
+    "annotated_textile_fabric__sharm_a__phone": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 11
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "test": 45,
+        "train": 11
+      }
+    },
+    "annotated_textile_fabric__t353110": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 22
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "synth_base": 1,
+        "test": 45,
+        "train": 22
+      }
+    },
+    "annotated_textile_fabric__t353110__phone": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 11
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "test": 45,
+        "train": 11
+      }
+    },
+    "annotated_textile_fabric__tulle_99936": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 22
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "synth_base": 1,
+        "test": 45,
+        "train": 22
+      }
+    },
+    "annotated_textile_fabric__tulle_99936__phone": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 11
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "test": 45,
+        "train": 11
+      }
+    },
+    "annotated_textile_fabric__y7201_00257": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 22
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "synth_base": 1,
+        "test": 45,
+        "train": 22
+      }
+    },
+    "annotated_textile_fabric__y7201_00257__phone": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 11
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "test": 45,
+        "train": 11
+      }
+    },
+    "annotated_textile_fabric__y7201_00260": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 22
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "synth_base": 1,
+        "test": 45,
+        "train": 22
+      }
+    },
+    "annotated_textile_fabric__y7201_00260__phone": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 11
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "test": 45,
+        "train": 11
+      }
+    },
+    "annotated_textile_fabric__y7201_00263": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 22
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "synth_base": 1,
+        "test": 45,
+        "train": 22
+      }
+    },
+    "annotated_textile_fabric__y7201_00263__phone": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 11
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "test": 45,
+        "train": 11
+      }
+    },
+    "annotated_textile_fabric__y7202_00258": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 22
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "synth_base": 1,
+        "test": 45,
+        "train": 22
+      }
+    },
+    "annotated_textile_fabric__y7202_00258__phone": {
+      "classes": {
+        "test/good": 5,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 11
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "annotated_textile_fabric",
+      "splits": {
+        "test": 45,
+        "train": 11
+      }
+    },
+    "bdfd9__all": {
+      "classes": {
+        "test/broken_yarn": 116,
+        "test/contamination": 190,
+        "test/good": 2,
+        "test/hole": 82,
+        "test/misweave": 313,
+        "test/slub_knot": 228,
+        "test/stain": 86
+      },
+      "eval_only": true,
+      "phone": false,
+      "source": "bdfd9",
+      "splits": {
+        "test": 1017
+      }
+    },
+    "bdfd9__all__phone": {
+      "classes": {
+        "test/broken_yarn": 116,
+        "test/contamination": 190,
+        "test/good": 2,
+        "test/hole": 82,
+        "test/misweave": 313,
+        "test/slub_knot": 228,
+        "test/stain": 86
+      },
+      "eval_only": true,
+      "phone": true,
+      "source": "bdfd9",
+      "splits": {
+        "test": 1017
+      }
+    },
+    "biodegradable_fabrics__abaca": {
+      "classes": {
+        "test/good": 38,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 164
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "biodegradable_fabrics",
+      "splits": {
+        "synth_base": 5,
+        "test": 78,
+        "train": 164
+      }
+    },
+    "biodegradable_fabrics__abaca__phone": {
+      "classes": {
+        "test/good": 38,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 82
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "biodegradable_fabrics",
+      "splits": {
+        "test": 78,
+        "train": 82
+      }
+    },
+    "biodegradable_fabrics__cotton": {
+      "classes": {
+        "test/good": 38,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 164
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "biodegradable_fabrics",
+      "splits": {
+        "synth_base": 5,
+        "test": 78,
+        "train": 164
+      }
+    },
+    "biodegradable_fabrics__cotton__phone": {
+      "classes": {
+        "test/good": 38,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 82
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "biodegradable_fabrics",
+      "splits": {
+        "test": 78,
+        "train": 82
+      }
+    },
+    "biodegradable_fabrics__hessian": {
+      "classes": {
+        "test/good": 38,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 164
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "biodegradable_fabrics",
+      "splits": {
+        "synth_base": 5,
+        "test": 78,
+        "train": 164
+      }
+    },
+    "biodegradable_fabrics__hessian__phone": {
+      "classes": {
+        "test/good": 38,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 82
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "biodegradable_fabrics",
+      "splits": {
+        "test": 78,
+        "train": 82
+      }
+    },
+    "biodegradable_fabrics__linen": {
+      "classes": {
+        "test/good": 38,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 164
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "biodegradable_fabrics",
+      "splits": {
+        "synth_base": 5,
+        "test": 78,
+        "train": 164
+      }
+    },
+    "biodegradable_fabrics__linen__phone": {
+      "classes": {
+        "test/good": 38,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 82
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "biodegradable_fabrics",
+      "splits": {
+        "test": 78,
+        "train": 82
+      }
+    },
+    "biodegradable_fabrics__silk": {
+      "classes": {
+        "test/good": 38,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 164
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "biodegradable_fabrics",
+      "splits": {
+        "synth_base": 5,
+        "test": 78,
+        "train": 164
+      }
+    },
+    "biodegradable_fabrics__silk__phone": {
+      "classes": {
+        "test/good": 38,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 82
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "biodegradable_fabrics",
+      "splits": {
+        "test": 78,
+        "train": 82
+      }
+    },
+    "biodegradable_fabrics__wool": {
+      "classes": {
+        "test/good": 36,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 160
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "biodegradable_fabrics",
+      "splits": {
+        "synth_base": 5,
+        "test": 76,
+        "train": 160
+      }
+    },
+    "biodegradable_fabrics__wool__phone": {
+      "classes": {
+        "test/good": 36,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 80
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "biodegradable_fabrics",
+      "splits": {
+        "test": 76,
+        "train": 80
+      }
+    },
+    "cottonfabricimagebd__30cotton": {
+      "classes": {
+        "test/good": 11,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 50
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "cottonfabricimagebd",
+      "splits": {
+        "synth_base": 2,
+        "test": 51,
+        "train": 50
+      }
+    },
+    "cottonfabricimagebd__30cotton__phone": {
+      "classes": {
+        "test/good": 11,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 25
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "cottonfabricimagebd",
+      "splits": {
+        "test": 51,
+        "train": 25
+      }
+    },
+    "cottonfabricimagebd__40cotton": {
+      "classes": {
+        "test/good": 10,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 46
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "cottonfabricimagebd",
+      "splits": {
+        "synth_base": 2,
+        "test": 50,
+        "train": 46
+      }
+    },
+    "cottonfabricimagebd__40cotton__phone": {
+      "classes": {
+        "test/good": 10,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 23
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "cottonfabricimagebd",
+      "splits": {
+        "test": 50,
+        "train": 23
+      }
+    },
+    "cottonfabricimagebd__50cotton": {
+      "classes": {
+        "test/good": 10,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 42
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "cottonfabricimagebd",
+      "splits": {
+        "synth_base": 2,
+        "test": 50,
+        "train": 42
+      }
+    },
+    "cottonfabricimagebd__50cotton__phone": {
+      "classes": {
+        "test/good": 10,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 21
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "cottonfabricimagebd",
+      "splits": {
+        "test": 50,
+        "train": 21
+      }
+    },
+    "cottonfabricimagebd__53cotton": {
+      "classes": {
+        "test/good": 15,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 64
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "cottonfabricimagebd",
+      "splits": {
+        "synth_base": 3,
+        "test": 55,
+        "train": 64
+      }
+    },
+    "cottonfabricimagebd__53cotton__phone": {
+      "classes": {
+        "test/good": 15,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 32
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "cottonfabricimagebd",
+      "splits": {
+        "test": 55,
+        "train": 32
+      }
+    },
+    "cottonfabricimagebd__58cotton": {
+      "classes": {
+        "test/good": 10,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 40
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "cottonfabricimagebd",
+      "splits": {
+        "synth_base": 2,
+        "test": 50,
+        "train": 40
+      }
+    },
+    "cottonfabricimagebd__58cotton__phone": {
+      "classes": {
+        "test/good": 10,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 20
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "cottonfabricimagebd",
+      "splits": {
+        "test": 50,
+        "train": 20
+      }
+    },
+    "cottonfabricimagebd__60cotton": {
+      "classes": {
+        "test/good": 14,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 62
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "cottonfabricimagebd",
+      "splits": {
+        "synth_base": 3,
+        "test": 54,
+        "train": 62
+      }
+    },
+    "cottonfabricimagebd__60cotton__phone": {
+      "classes": {
+        "test/good": 14,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 31
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "cottonfabricimagebd",
+      "splits": {
+        "test": 54,
+        "train": 31
+      }
+    },
+    "cottonfabricimagebd__63cotton": {
+      "classes": {
+        "test/good": 6,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 26
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "cottonfabricimagebd",
+      "splits": {
+        "synth_base": 1,
+        "test": 46,
+        "train": 26
+      }
+    },
+    "cottonfabricimagebd__63cotton__phone": {
+      "classes": {
+        "test/good": 6,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 13
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "cottonfabricimagebd",
+      "splits": {
+        "test": 46,
+        "train": 13
+      }
+    },
+    "cottonfabricimagebd__65cotton": {
+      "classes": {
+        "test/good": 10,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 42
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "cottonfabricimagebd",
+      "splits": {
+        "synth_base": 2,
+        "test": 50,
+        "train": 42
+      }
+    },
+    "cottonfabricimagebd__65cotton__phone": {
+      "classes": {
+        "test/good": 10,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 21
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "cottonfabricimagebd",
+      "splits": {
+        "test": 50,
+        "train": 21
+      }
+    },
+    "cottonfabricimagebd__66cotton": {
+      "classes": {
+        "test/good": 8,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 36
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "cottonfabricimagebd",
+      "splits": {
+        "synth_base": 1,
+        "test": 48,
+        "train": 36
+      }
+    },
+    "cottonfabricimagebd__66cotton__phone": {
+      "classes": {
+        "test/good": 8,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 18
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "cottonfabricimagebd",
+      "splits": {
+        "test": 48,
+        "train": 18
+      }
+    },
+    "cottonfabricimagebd__80cotton": {
+      "classes": {
+        "test/good": 16,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 70
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "cottonfabricimagebd",
+      "splits": {
+        "synth_base": 3,
+        "test": 56,
+        "train": 70
+      }
+    },
+    "cottonfabricimagebd__80cotton__phone": {
+      "classes": {
+        "test/good": 16,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 35
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "cottonfabricimagebd",
+      "splits": {
+        "test": 56,
+        "train": 35
+      }
+    },
+    "cottonfabricimagebd__95cotton": {
+      "classes": {
+        "test/good": 11,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 46
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "cottonfabricimagebd",
+      "splits": {
+        "synth_base": 2,
+        "test": 51,
+        "train": 46
+      }
+    },
+    "cottonfabricimagebd__95cotton__phone": {
+      "classes": {
+        "test/good": 11,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 23
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "cottonfabricimagebd",
+      "splits": {
+        "test": 51,
+        "train": 23
+      }
+    },
+    "cottonfabricimagebd__98cotton": {
+      "classes": {
+        "test/good": 15,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 66
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "cottonfabricimagebd",
+      "splits": {
+        "synth_base": 3,
+        "test": 55,
+        "train": 66
+      }
+    },
+    "cottonfabricimagebd__98cotton__phone": {
+      "classes": {
+        "test/good": 15,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 33
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "cottonfabricimagebd",
+      "splits": {
+        "test": 55,
+        "train": 33
+      }
+    },
+    "cottonfabricimagebd__99cotton": {
+      "classes": {
+        "test/good": 9,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 40
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "cottonfabricimagebd",
+      "splits": {
+        "synth_base": 2,
+        "test": 49,
+        "train": 40
+      }
+    },
+    "cottonfabricimagebd__99cotton__phone": {
+      "classes": {
+        "test/good": 9,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 20
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "cottonfabricimagebd",
+      "splits": {
+        "test": 49,
+        "train": 20
+      }
+    },
+    "dme__all": {
+      "classes": {
+        "test/broken_yarn": 20,
+        "test/good": 5,
+        "test/hole": 40,
+        "test/stain": 20,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 22
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "dme",
+      "splits": {
+        "synth_base": 1,
+        "test": 125,
+        "train": 22
+      }
+    },
+    "dme__all__phone": {
+      "classes": {
+        "test/broken_yarn": 20,
+        "test/good": 5,
+        "test/hole": 40,
+        "test/stain": 20,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 11
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "dme",
+      "splits": {
+        "test": 125,
+        "train": 11
+      }
+    },
+    "fabric_stain__s1984x1488": {
+      "classes": {
+        "test/good": 20,
+        "test/stain": 397,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 88
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "fabric_stain",
+      "splits": {
+        "synth_base": 4,
+        "test": 457,
+        "train": 88
+      }
+    },
+    "fabric_stain__s1984x1488__phone": {
+      "classes": {
+        "test/good": 20,
+        "test/stain": 397,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 44
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "fabric_stain",
+      "splits": {
+        "test": 457,
+        "train": 44
+      }
+    },
+    "fabricspot__all": {
+      "classes": {
+        "test/good": 11,
+        "test/stain": 500,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 46
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "fabricspot",
+      "splits": {
+        "synth_base": 2,
+        "test": 551,
+        "train": 46
+      }
+    },
+    "fabricspot__all__phone": {
+      "classes": {
+        "test/good": 11,
+        "test/stain": 500,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 23
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "fabricspot",
+      "splits": {
+        "test": 551,
+        "train": 23
+      }
+    },
+    "fabrid__all": {
+      "classes": {
+        "test/broken_yarn": 168,
+        "test/good": 221,
+        "test/hole": 575,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 1024
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "fabrid",
+      "splits": {
+        "synth_base": 5,
+        "test": 1004,
+        "train": 1024
+      }
+    },
+    "fabrid__all__phone": {
+      "classes": {
+        "test/broken_yarn": 168,
+        "test/good": 221,
+        "test/hole": 575,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 512
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "fabrid",
+      "splits": {
+        "test": 1004,
+        "train": 512
+      }
+    },
+    "itd__type10cam2": {
+      "classes": {
+        "test/good": 19,
+        "test/other": 64,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 78
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "itd",
+      "splits": {
+        "synth_base": 4,
+        "test": 123,
+        "train": 78
+      }
+    },
+    "itd__type10cam2__phone": {
+      "classes": {
+        "test/good": 19,
+        "test/other": 64,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 39
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "itd",
+      "splits": {
+        "test": 123,
+        "train": 39
+      }
+    },
+    "itd__type1cam1": {
+      "classes": {
+        "test/good": 19,
+        "test/other": 86,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 78
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "itd",
+      "splits": {
+        "synth_base": 4,
+        "test": 145,
+        "train": 78
+      }
+    },
+    "itd__type1cam1__phone": {
+      "classes": {
+        "test/good": 19,
+        "test/other": 86,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 39
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "itd",
+      "splits": {
+        "test": 145,
+        "train": 39
+      }
+    },
+    "itd__type2cam2": {
+      "classes": {
+        "test/good": 18,
+        "test/other": 38,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 78
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "itd",
+      "splits": {
+        "synth_base": 4,
+        "test": 96,
+        "train": 78
+      }
+    },
+    "itd__type2cam2__phone": {
+      "classes": {
+        "test/good": 18,
+        "test/other": 38,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 39
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "itd",
+      "splits": {
+        "test": 96,
+        "train": 39
+      }
+    },
+    "itd__type3cam1": {
+      "classes": {
+        "test/good": 18,
+        "test/other": 47,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 78
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "itd",
+      "splits": {
+        "synth_base": 4,
+        "test": 105,
+        "train": 78
+      }
+    },
+    "itd__type3cam1__phone": {
+      "classes": {
+        "test/good": 18,
+        "test/other": 47,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 39
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "itd",
+      "splits": {
+        "test": 105,
+        "train": 39
+      }
+    },
+    "itd__type4cam2": {
+      "classes": {
+        "test/good": 18,
+        "test/other": 10,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 78
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "itd",
+      "splits": {
+        "synth_base": 4,
+        "test": 68,
+        "train": 78
+      }
+    },
+    "itd__type4cam2__phone": {
+      "classes": {
+        "test/good": 18,
+        "test/other": 10,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 39
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "itd",
+      "splits": {
+        "test": 68,
+        "train": 39
+      }
+    },
+    "itd__type5cam2": {
+      "classes": {
+        "test/good": 18,
+        "test/other": 80,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 78
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "itd",
+      "splits": {
+        "synth_base": 4,
+        "test": 138,
+        "train": 78
+      }
+    },
+    "itd__type5cam2__phone": {
+      "classes": {
+        "test/good": 18,
+        "test/other": 80,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 39
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "itd",
+      "splits": {
+        "test": 138,
+        "train": 39
+      }
+    },
+    "itd__type6cam2": {
+      "classes": {
+        "test/good": 18,
+        "test/other": 72,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 78
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "itd",
+      "splits": {
+        "synth_base": 4,
+        "test": 130,
+        "train": 78
+      }
+    },
+    "itd__type6cam2__phone": {
+      "classes": {
+        "test/good": 18,
+        "test/other": 72,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 39
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "itd",
+      "splits": {
+        "test": 130,
+        "train": 39
+      }
+    },
+    "itd__type7cam2": {
+      "classes": {
+        "test/good": 15,
+        "test/other": 89,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 62
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "itd",
+      "splits": {
+        "synth_base": 3,
+        "test": 144,
+        "train": 62
+      }
+    },
+    "itd__type7cam2__phone": {
+      "classes": {
+        "test/good": 15,
+        "test/other": 89,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 31
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "itd",
+      "splits": {
+        "test": 144,
+        "train": 31
+      }
+    },
+    "itd__type8cam1": {
+      "classes": {
+        "test/good": 18,
+        "test/other": 67,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 78
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "itd",
+      "splits": {
+        "synth_base": 4,
+        "test": 125,
+        "train": 78
+      }
+    },
+    "itd__type8cam1__phone": {
+      "classes": {
+        "test/good": 18,
+        "test/other": 67,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 39
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "itd",
+      "splits": {
+        "test": 125,
+        "train": 39
+      }
+    },
+    "itd__type9cam2": {
+      "classes": {
+        "test/good": 18,
+        "test/other": 48,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 78
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "itd",
+      "splits": {
+        "synth_base": 4,
+        "test": 106,
+        "train": 78
+      }
+    },
+    "itd__type9cam2__phone": {
+      "classes": {
+        "test/good": 18,
+        "test/other": 48,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 39
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "itd",
+      "splits": {
+        "test": 106,
+        "train": 39
+      }
+    },
+    "mendeley_663j__exp": {
+      "classes": {
+        "test/misweave": 2
+      },
+      "eval_only": true,
+      "phone": false,
+      "source": "mendeley_663j",
+      "splits": {
+        "test": 2
+      }
+    },
+    "mendeley_663j__exp__phone": {
+      "classes": {
+        "test/misweave": 2
+      },
+      "eval_only": true,
+      "phone": true,
+      "source": "mendeley_663j",
+      "splits": {
+        "test": 2
+      }
+    },
+    "mendeley_663j__misc": {
+      "classes": {
+        "test/good": 4,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 20
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "mendeley_663j",
+      "splits": {
+        "synth_base": 1,
+        "test": 44,
+        "train": 20
+      }
+    },
+    "mendeley_663j__misc__phone": {
+      "classes": {
+        "test/good": 4,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 10
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "mendeley_663j",
+      "splits": {
+        "test": 44,
+        "train": 10
+      }
+    },
+    "mendeley_663j__moratuwa": {
+      "classes": {
+        "test/fold_crease": 136,
+        "test/hole": 20
+      },
+      "eval_only": true,
+      "phone": false,
+      "source": "mendeley_663j",
+      "splits": {
+        "test": 156
+      }
+    },
+    "mendeley_663j__moratuwa__phone": {
+      "classes": {
+        "test/fold_crease": 136,
+        "test/hole": 20
+      },
+      "eval_only": true,
+      "phone": true,
+      "source": "mendeley_663j",
+      "splits": {
+        "test": 156
+      }
+    },
+    "mendeley_663j__s1280x720": {
+      "classes": {
+        "test/hole": 67
+      },
+      "eval_only": true,
+      "phone": false,
+      "source": "mendeley_663j",
+      "splits": {
+        "test": 67
+      }
+    },
+    "mendeley_663j__s1280x720__phone": {
+      "classes": {
+        "test/hole": 67
+      },
+      "eval_only": true,
+      "phone": true,
+      "source": "mendeley_663j",
+      "splits": {
+        "test": 67
+      }
+    },
+    "mendeley_663j__s2446x1000": {
+      "classes": {
+        "test/good": 68,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 310
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "mendeley_663j",
+      "splits": {
+        "synth_base": 5,
+        "test": 108,
+        "train": 310
+      }
+    },
+    "mendeley_663j__s2446x1000__phone": {
+      "classes": {
+        "test/good": 68,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 155
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "mendeley_663j",
+      "splits": {
+        "test": 108,
+        "train": 155
+      }
+    },
+    "mendeley_663j__s640x360": {
+      "classes": {
+        "test/hole": 77,
+        "test/misweave": 73
+      },
+      "eval_only": true,
+      "phone": false,
+      "source": "mendeley_663j",
+      "splits": {
+        "test": 150
+      }
+    },
+    "mendeley_663j__s640x360__phone": {
+      "classes": {
+        "test/hole": 77,
+        "test/misweave": 73
+      },
+      "eval_only": true,
+      "phone": true,
+      "source": "mendeley_663j",
+      "splits": {
+        "test": 150
+      }
+    },
+    "msminhas_fabricdefect__all": {
+      "classes": {
+        "test/other": 24
+      },
+      "eval_only": true,
+      "phone": false,
+      "source": "msminhas_fabricdefect",
+      "splits": {
+        "test": 24
+      }
+    },
+    "msminhas_fabricdefect__all__phone": {
+      "classes": {
+        "test/other": 24
+      },
+      "eval_only": true,
+      "phone": true,
+      "source": "msminhas_fabricdefect",
+      "splits": {
+        "test": 24
+      }
+    },
+    "mvtec__carpet": {
+      "classes": {
+        "test/contamination": 36,
+        "test/good": 92,
+        "test/hole": 34,
+        "test/stain": 19,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 422
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "mvtec",
+      "splits": {
+        "synth_base": 5,
+        "test": 221,
+        "train": 422
+      }
+    },
+    "mvtec__carpet__phone": {
+      "classes": {
+        "test/contamination": 36,
+        "test/good": 92,
+        "test/hole": 34,
+        "test/stain": 19,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 211
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "mvtec",
+      "splits": {
+        "test": 221,
+        "train": 211
+      }
+    },
+    "mvtec__grid": {
+      "classes": {
+        "test/broken_yarn": 12,
+        "test/contamination": 22,
+        "test/good": 83,
+        "test/misweave": 12,
+        "test/stain": 11,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 378
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "mvtec",
+      "splits": {
+        "synth_base": 5,
+        "test": 180,
+        "train": 378
+      }
+    },
+    "mvtec__grid__phone": {
+      "classes": {
+        "test/broken_yarn": 12,
+        "test/contamination": 22,
+        "test/good": 83,
+        "test/misweave": 12,
+        "test/stain": 11,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 189
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "mvtec",
+      "splits": {
+        "test": 180,
+        "train": 189
+      }
+    },
+    "raw_fabrid__all": {
+      "classes": {
+        "test/good": 90,
+        "test/other": 202,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 410
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "raw_fabrid",
+      "splits": {
+        "synth_base": 5,
+        "test": 332,
+        "train": 410
+      }
+    },
+    "raw_fabrid__all__phone": {
+      "classes": {
+        "test/good": 90,
+        "test/other": 202,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 205
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "raw_fabrid",
+      "splits": {
+        "test": 332,
+        "train": 205
+      }
+    },
+    "textileclass7__cotton": {
+      "classes": {
+        "test/good": 32,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 140
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "textileclass7",
+      "splits": {
+        "synth_base": 5,
+        "test": 72,
+        "train": 140
+      }
+    },
+    "textileclass7__cotton__phone": {
+      "classes": {
+        "test/good": 32,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 70
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "textileclass7",
+      "splits": {
+        "test": 72,
+        "train": 70
+      }
+    },
+    "textileclass7__cotton_mixed": {
+      "classes": {
+        "test/good": 32,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 140
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "textileclass7",
+      "splits": {
+        "synth_base": 5,
+        "test": 72,
+        "train": 140
+      }
+    },
+    "textileclass7__cotton_mixed__phone": {
+      "classes": {
+        "test/good": 32,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 70
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "textileclass7",
+      "splits": {
+        "test": 72,
+        "train": 70
+      }
+    },
+    "textileclass7__denim": {
+      "classes": {
+        "test/good": 32,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 140
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "textileclass7",
+      "splits": {
+        "synth_base": 5,
+        "test": 72,
+        "train": 140
+      }
+    },
+    "textileclass7__denim__phone": {
+      "classes": {
+        "test/good": 32,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 70
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "textileclass7",
+      "splits": {
+        "test": 72,
+        "train": 70
+      }
+    },
+    "textileclass7__polyester": {
+      "classes": {
+        "test/good": 29,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 128
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "textileclass7",
+      "splits": {
+        "synth_base": 5,
+        "test": 69,
+        "train": 128
+      }
+    },
+    "textileclass7__polyester__phone": {
+      "classes": {
+        "test/good": 29,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 64
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "textileclass7",
+      "splits": {
+        "test": 69,
+        "train": 64
+      }
+    },
+    "textileclass7__silk": {
+      "classes": {
+        "test/good": 31,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 134
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "textileclass7",
+      "splits": {
+        "synth_base": 5,
+        "test": 71,
+        "train": 134
+      }
+    },
+    "textileclass7__silk__phone": {
+      "classes": {
+        "test/good": 31,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 67
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "textileclass7",
+      "splits": {
+        "test": 71,
+        "train": 67
+      }
+    },
+    "textileclass7__viscose": {
+      "classes": {
+        "test/good": 29,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 128
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "textileclass7",
+      "splits": {
+        "synth_base": 5,
+        "test": 69,
+        "train": 128
+      }
+    },
+    "textileclass7__viscose__phone": {
+      "classes": {
+        "test/good": 29,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 64
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "textileclass7",
+      "splits": {
+        "test": 69,
+        "train": 64
+      }
+    },
+    "textileclass7__wool": {
+      "classes": {
+        "test/good": 32,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 140
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "textileclass7",
+      "splits": {
+        "synth_base": 5,
+        "test": 72,
+        "train": 140
+      }
+    },
+    "textileclass7__wool__phone": {
+      "classes": {
+        "test/good": 32,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 70
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "textileclass7",
+      "splits": {
+        "test": 72,
+        "train": 70
+      }
+    },
+    "wfdd__grey_cloth": {
+      "classes": {
+        "test/contamination": 36,
+        "test/fold_crease": 9,
+        "test/good": 93,
+        "test/stain": 14,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 422
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "wfdd",
+      "splits": {
+        "synth_base": 5,
+        "test": 192,
+        "train": 422
+      }
+    },
+    "wfdd__grey_cloth__phone": {
+      "classes": {
+        "test/contamination": 36,
+        "test/fold_crease": 9,
+        "test/good": 93,
+        "test/stain": 14,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 211
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "wfdd",
+      "splits": {
+        "test": 192,
+        "train": 211
+      }
+    },
+    "wfdd__grid_cloth": {
+      "classes": {
+        "test/good": 77,
+        "test/other": 55,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 348
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "wfdd",
+      "splits": {
+        "synth_base": 5,
+        "test": 172,
+        "train": 348
+      }
+    },
+    "wfdd__grid_cloth__phone": {
+      "classes": {
+        "test/good": 77,
+        "test/other": 55,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 174
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "wfdd",
+      "splits": {
+        "test": 172,
+        "train": 174
+      }
+    },
+    "wfdd__pink_flower": {
+      "classes": {
+        "test/good": 91,
+        "test/other": 21,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 416
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "wfdd",
+      "splits": {
+        "synth_base": 5,
+        "test": 152,
+        "train": 416
+      }
+    },
+    "wfdd__pink_flower__phone": {
+      "classes": {
+        "test/good": 91,
+        "test/other": 21,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 208
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "wfdd",
+      "splits": {
+        "test": 152,
+        "train": 208
+      }
+    },
+    "wfdd__yellow_cloth": {
+      "classes": {
+        "test/good": 64,
+        "test/other": 95,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 286
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "wfdd",
+      "splits": {
+        "synth_base": 5,
+        "test": 199,
+        "train": 286
+      }
+    },
+    "wfdd__yellow_cloth__phone": {
+      "classes": {
+        "test/good": 64,
+        "test/other": 95,
+        "test/synth_broken_yarn": 6,
+        "test/synth_contamination": 5,
+        "test/synth_fold_crease": 5,
+        "test/synth_hole": 6,
+        "test/synth_misweave": 6,
+        "test/synth_slub_knot": 6,
+        "test/synth_stain": 6,
+        "train/good": 143
+      },
+      "eval_only": false,
+      "phone": true,
+      "source": "wfdd",
+      "splits": {
+        "test": 199,
+        "train": 143
+      }
+    }
+  },
+  "config": {
+    "dedupe": {
+      "max_hamming": 4,
+      "min_corr": 0.9
+    },
+    "hard_negative_cap": 750,
+    "limit_per_source": 1500,
+    "max_side": 1024,
+    "min_good": 8,
+    "phone_category": true,
+    "phone_copies": 1,
+    "seed": 2026,
+    "source_caps": true,
+    "sources": "wfdd,mvtec,aitex,fabric_stain,itd,raw_fabrid,fabrid,bdfd9,fabricspot,dme,msminhas_fabricdefect,mendeley_663j,annotated_textile_fabric,cottonfabricimagebd,textileclass7,biodegradable_fabrics",
+    "synth_base_max": 5,
+    "synthetic_per_category": 40,
+    "test_fraction": 0.3
+  },
+  "duplicates": {
+    "by_source_pair": {
+      "aitex->aitex": 25,
+      "bdfd9->bdfd9": 71,
+      "biodegradable_fabrics->biodegradable_fabrics": 4,
+      "cottonfabricimagebd->cottonfabricimagebd": 262,
+      "fabric_stain->fabric_stain": 1,
+      "fabricspot->fabricspot": 30,
+      "fabricspot->fabrid": 2,
+      "fabrid->fabrid": 19,
+      "itd->aitex": 1,
+      "itd->itd": 97,
+      "mendeley_663j->aitex": 263,
+      "mendeley_663j->fabric_stain": 356,
+      "mendeley_663j->fabrid": 97,
+      "mendeley_663j->mendeley_663j": 138,
+      "mvtec->mvtec": 8,
+      "textileclass7->textileclass7": 23,
+      "wfdd->wfdd": 189
+    },
+    "exact": 927,
+    "label_conflicts": 146,
+    "near": 386,
+    "removed": 1586
+  },
+  "eval_only": [
+    "bdfd9__all",
+    "mendeley_663j__exp",
+    "mendeley_663j__moratuwa",
+    "mendeley_663j__s1280x720",
+    "mendeley_663j__s640x360",
+    "msminhas_fabricdefect__all"
+  ],
+  "label_fallbacks": {},
+  "label_mapping": {
+    "aitex": {
+      "002": "broken_yarn",
+      "006": "broken_yarn",
+      "010": "broken_yarn",
+      "016": "misweave",
+      "019": "contamination",
+      "022": "broken_yarn",
+      "023": "fold_crease",
+      "025": "slub_knot",
+      "027": "slub_knot",
+      "029": "contamination",
+      "030": "slub_knot",
+      "036": "misweave"
+    },
+    "bdfd9": {
+      "DropStitch": "broken_yarn",
+      "Hole": "hole",
+      "Horizontal LineMark": "misweave",
+      "Knot": "slub_knot",
+      "Oil Spot": "stain",
+      "Setup": "misweave",
+      "Slub": "slub_knot",
+      "Vertical LineMark": "misweave",
+      "Yarn Dust": "contamination"
+    },
+    "dme": {
+      "Stain": "stain",
+      "broken thread": "broken_yarn",
+      "damage": "hole",
+      "holes": "hole"
+    },
+    "fabric_stain": {
+      "stain": "stain"
+    },
+    "fabricspot": {
+      "spot": "stain"
+    },
+    "fabrid": {
+      "Hole Defect": "hole",
+      "Missing Yarn Defect": "broken_yarn"
+    },
+    "itd": {
+      "anomaly": "other"
+    },
+    "mendeley_663j": {
+      "Vertical": "misweave",
+      "hole": "hole",
+      "horizontal": "misweave",
+      "lines": "fold_crease",
+      "stain": "stain"
+    },
+    "msminhas_fabricdefect": {
+      "defect": "other"
+    },
+    "mvtec": {
+      "bent": "misweave",
+      "broken": "broken_yarn",
+      "color": "stain",
+      "cut": "hole",
+      "glue": "stain",
+      "hole": "hole",
+      "metal_contamination": "contamination",
+      "thread": "contamination"
+    },
+    "raw_fabrid": {
+      "defect": "other"
+    },
+    "wfdd": {
+      "contaminated": "contamination",
+      "defect": "other",
+      "flecked": "stain",
+      "line": "fold_crease",
+      "string": "contamination"
+    }
+  },
+  "per_source": {
+    "aitex": {
+      "synth_base": {
+        "good": 28
+      },
+      "test": {
+        "broken_yarn": 93,
+        "contamination": 30,
+        "fold_crease": 5,
+        "good": 119,
+        "misweave": 21,
+        "slub_knot": 18
+      },
+      "train": {
+        "good": 253
+      }
+    },
+    "annotated_textile_fabric": {
+      "synth_base": {
+        "good": 44
+      },
+      "test": {
+        "good": 220
+      },
+      "train": {
+        "good": 486
+      }
+    },
+    "bdfd9": {
+      "test": {
+        "broken_yarn": 116,
+        "contamination": 190,
+        "good": 2,
+        "hole": 82,
+        "misweave": 313,
+        "slub_knot": 228,
+        "stain": 86
+      }
+    },
+    "biodegradable_fabrics": {
+      "synth_base": {
+        "good": 30
+      },
+      "test": {
+        "good": 226
+      },
+      "train": {
+        "good": 490
+      }
+    },
+    "cottonfabricimagebd": {
+      "synth_base": {
+        "good": 28
+      },
+      "test": {
+        "good": 145
+      },
+      "train": {
+        "good": 315
+      }
+    },
+    "dme": {
+      "synth_base": {
+        "good": 1
+      },
+      "test": {
+        "broken_yarn": 20,
+        "good": 5,
+        "hole": 40,
+        "stain": 20
+      },
+      "train": {
+        "good": 11
+      }
+    },
+    "fabric_stain": {
+      "synth_base": {
+        "good": 4
+      },
+      "test": {
+        "good": 20,
+        "stain": 397
+      },
+      "train": {
+        "good": 44
+      }
+    },
+    "fabricspot": {
+      "synth_base": {
+        "good": 2
+      },
+      "test": {
+        "good": 11,
+        "stain": 500
+      },
+      "train": {
+        "good": 23
+      }
+    },
+    "fabrid": {
+      "synth_base": {
+        "good": 5
+      },
+      "test": {
+        "broken_yarn": 168,
+        "good": 221,
+        "hole": 575
+      },
+      "train": {
+        "good": 512
+      }
+    },
+    "itd": {
+      "synth_base": {
+        "good": 39
+      },
+      "test": {
+        "good": 179,
+        "other": 601
+      },
+      "train": {
+        "good": 382
+      }
+    },
+    "mendeley_663j": {
+      "synth_base": {
+        "good": 6
+      },
+      "test": {
+        "fold_crease": 136,
+        "good": 72,
+        "hole": 164,
+        "misweave": 75
+      },
+      "train": {
+        "good": 165
+      }
+    },
+    "msminhas_fabricdefect": {
+      "test": {
+        "other": 24
+      }
+    },
+    "mvtec": {
+      "synth_base": {
+        "good": 10
+      },
+      "test": {
+        "broken_yarn": 12,
+        "contamination": 58,
+        "good": 175,
+        "hole": 34,
+        "misweave": 12,
+        "stain": 30
+      },
+      "train": {
+        "good": 400
+      }
+    },
+    "raw_fabrid": {
+      "synth_base": {
+        "good": 5
+      },
+      "test": {
+        "good": 90,
+        "other": 202
+      },
+      "train": {
+        "good": 205
+      }
+    },
+    "textileclass7": {
+      "synth_base": {
+        "good": 35
+      },
+      "test": {
+        "good": 217
+      },
+      "train": {
+        "good": 475
+      }
+    },
+    "wfdd": {
+      "synth_base": {
+        "good": 20
+      },
+      "test": {
+        "contamination": 36,
+        "fold_crease": 9,
+        "good": 325,
+        "other": 171,
+        "stain": 14
+      },
+      "train": {
+        "good": 736
+      }
+    }
+  },
+  "phone": {
+    "images": 19501,
+    "phone_categories": [
+      "aitex__00__phone",
+      "aitex__01__phone",
+      "aitex__02__phone",
+      "aitex__03__phone",
+      "aitex__04__phone",
+      "aitex__05__phone",
+      "aitex__06__phone",
+      "annotated_textile_fabric__00547_780605__phone",
+      "annotated_textile_fabric__00547_880100__phone",
+      "annotated_textile_fabric__00547_880206__phone",
+      "annotated_textile_fabric__312l_l165__phone",
+      "annotated_textile_fabric__5412q_00_musel__phone",
+      "annotated_textile_fabric__5612a_00_preola__phone",
+      "annotated_textile_fabric__69705__phone",
+      "annotated_textile_fabric__70012_782102__phone",
+      "annotated_textile_fabric__70612_672901__phone",
+      "annotated_textile_fabric__8419_1475__phone",
+      "annotated_textile_fabric__8421_5007__phone",
+      "annotated_textile_fabric__8426_1975__phone",
+      "annotated_textile_fabric__8435_1475__phone",
+      "annotated_textile_fabric__8444_1975__phone",
+      "annotated_textile_fabric__8519__phone",
+      "annotated_textile_fabric__8523_1100__phone",
+      "annotated_textile_fabric__8523_1475__phone",
+      "annotated_textile_fabric__8526_1475__phone",
+      "annotated_textile_fabric__8537_1475__phone",
+      "annotated_textile_fabric__8539_1475__phone",
+      "annotated_textile_fabric__9274_500__phone",
+      "annotated_textile_fabric__aruba__phone",
+      "annotated_textile_fabric__ch_6862_110115__phone",
+      "annotated_textile_fabric__ch_6862_1315__phone",
+      "annotated_textile_fabric__ch_6862_2123__phone",
+      "annotated_textile_fabric__d023_6390__phone",
+      "annotated_textile_fabric__d023_8197__phone",
+      "annotated_textile_fabric__f_25799_hauteur__phone",
+      "annotated_textile_fabric__jaunty_a_68791__phone",
+      "annotated_textile_fabric__lucy_print_la1301__phone",
+      "annotated_textile_fabric__mf_4040__phone",
+      "annotated_textile_fabric__nemesi_print_la1298__phone",
+      "annotated_textile_fabric__paco_joy_twin_la1660__phone",
+      "annotated_textile_fabric__paco_plain_la1302__phone",
+      "annotated_textile_fabric__pne_4040__phone",
+      "annotated_textile_fabric__pse_5070__phone",
+      "annotated_textile_fabric__r149_1297__phone",
+      "annotated_textile_fabric__sharm_a__phone",
+      "annotated_textile_fabric__t353110__phone",
+      "annotated_textile_fabric__tulle_99936__phone",
+      "annotated_textile_fabric__y7201_00257__phone",
+      "annotated_textile_fabric__y7201_00260__phone",
+      "annotated_textile_fabric__y7201_00263__phone",
+      "annotated_textile_fabric__y7202_00258__phone",
+      "bdfd9__all__phone",
+      "biodegradable_fabrics__abaca__phone",
+      "biodegradable_fabrics__cotton__phone",
+      "biodegradable_fabrics__hessian__phone",
+      "biodegradable_fabrics__linen__phone",
+      "biodegradable_fabrics__silk__phone",
+      "biodegradable_fabrics__wool__phone",
+      "cottonfabricimagebd__30cotton__phone",
+      "cottonfabricimagebd__40cotton__phone",
+      "cottonfabricimagebd__50cotton__phone",
+      "cottonfabricimagebd__53cotton__phone",
+      "cottonfabricimagebd__58cotton__phone",
+      "cottonfabricimagebd__60cotton__phone",
+      "cottonfabricimagebd__63cotton__phone",
+      "cottonfabricimagebd__65cotton__phone",
+      "cottonfabricimagebd__66cotton__phone",
+      "cottonfabricimagebd__80cotton__phone",
+      "cottonfabricimagebd__95cotton__phone",
+      "cottonfabricimagebd__98cotton__phone",
+      "cottonfabricimagebd__99cotton__phone",
+      "dme__all__phone",
+      "fabric_stain__s1984x1488__phone",
+      "fabricspot__all__phone",
+      "fabrid__all__phone",
+      "itd__type10cam2__phone",
+      "itd__type1cam1__phone",
+      "itd__type2cam2__phone",
+      "itd__type3cam1__phone",
+      "itd__type4cam2__phone",
+      "itd__type5cam2__phone",
+      "itd__type6cam2__phone",
+      "itd__type7cam2__phone",
+      "itd__type8cam1__phone",
+      "itd__type9cam2__phone",
+      "mendeley_663j__exp__phone",
+      "mendeley_663j__misc__phone",
+      "mendeley_663j__moratuwa__phone",
+      "mendeley_663j__s1280x720__phone",
+      "mendeley_663j__s2446x1000__phone",
+      "mendeley_663j__s640x360__phone",
+      "msminhas_fabricdefect__all__phone",
+      "mvtec__carpet__phone",
+      "mvtec__grid__phone",
+      "raw_fabrid__all__phone",
+      "textileclass7__cotton__phone",
+      "textileclass7__cotton_mixed__phone",
+      "textileclass7__denim__phone",
+      "textileclass7__polyester__phone",
+      "textileclass7__silk__phone",
+      "textileclass7__viscose__phone",
+      "textileclass7__wool__phone",
+      "wfdd__grey_cloth__phone",
+      "wfdd__grid_cloth__phone",
+      "wfdd__pink_flower__phone",
+      "wfdd__yellow_cloth__phone"
+    ],
+    "phone_category_images": 15004,
+    "train_copies": 4497
+  },
+  "skipped": {
+    "blank": 133,
+    "empty_mask_after_crop": 333
+  },
+  "sources": {
+    "aitex": {
+      "academic_ok": true,
+      "after_dedupe": 1370,
+      "capped_good": 803,
+      "citation": "Silvestre-Blanes J., Albero-Albero T., Miralles I., Perez-Llorens R., Moreno J. A Public Fabric Database for Defect Detection Methods and Results. AUTEX Research Journal 19(4), 2019. doi:10.2478/aut-2019-0035",
+      "commercial_ok": false,
+      "defect_cap": null,
+      "downloads": [],
+      "good_cap": 400,
+      "homepage": "https://www.aitex.es/afid/",
+      "id": "aitex",
+      "in_default": true,
+      "kaggle_slug": "nexuswho/aitex-fabric-image-database",
+      "kept": 567,
+      "kind": "defect",
+      "layout": "NODefect_images/<sub>/nnnn_000_ff.png, Defect_images/nnnn_ddd_ff.png, Mask_images/nnnn_ddd_ff_mask.png (+_mask1/_mask2); 4096x256 strips cut into 256x256",
+      "licence": "CC BY-NC-ND 4.0 per Kaggle mirror (CC0 per Dataset Ninja); academic use only",
+      "licence_url": "https://riunet.upv.es/handle/10251/154810",
+      "limited_to": 1500,
+      "loaded": 1395,
+      "mendeley": null,
+      "name": "AITEX Fabric Image Database (AFID)",
+      "notes": "",
+      "priority": 78,
+      "raw_items": 2423,
+      "root": "/tmp/texpilot-raw/aitex",
+      "size_note": "",
+      "status": "indexed",
+      "verified": "defect codes from Table 1 of the AUTEX paper; Defect_images/ and Mask_images/ on the Kaggle file list; folders as already read by training/fault/data.py"
+    },
+    "annotated_textile_fabric": {
+      "academic_ok": true,
+      "after_dedupe": 750,
+      "citation": "Zalutska O. Annotated Textile Fabric Image Dataset. Kaggle, 2026 (olyarnncnn/annotated-textile-fabric-image-dataset).",
+      "commercial_ok": true,
+      "defect_cap": null,
+      "downloads": [],
+      "good_cap": null,
+      "hard_negative_capped_to": 750,
+      "homepage": "https://www.kaggle.com/datasets/olyarnncnn/annotated-textile-fabric-image-dataset",
+      "id": "annotated_textile_fabric",
+      "in_default": true,
+      "kaggle_slug": "olyarnncnn/annotated-textile-fabric-image-dataset",
+      "kept": 750,
+      "kind": "hard_negative",
+      "layout": "FabricsCompositionDataset/FabricsCompositionDataset/<sample>/<sample>.txt + <sample>/{1,2,...}/<timestamp>.jpg; one category per sample, at most 40 photos each",
+      "licence": "CC BY 4.0",
+      "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+      "limited_to": 750,
+      "loaded": 750,
+      "mendeley": null,
+      "name": "Annotated Textile Fabric Image Dataset (clean fabric samples)",
+      "notes": "12 GB Kaggle mount; plain and patterned synthetic/cotton-blend fabrics.",
+      "priority": 36,
+      "raw_items": 1760,
+      "root": "/tmp/texpilot-raw/annotated_textile_fabric/FabricsCompositionDataset/FabricsCompositionDataset",
+      "size_note": "12 GB Kaggle mount",
+      "status": "indexed",
+      "verified": "Kaggle API view (CC BY 4.0, 12,724 images, 44 samples) + first file-list page"
+    },
+    "bdfd9": {
+      "academic_ok": true,
+      "after_dedupe": 1017,
+      "citation": "BDFD9: An annotated image dataset of nine fabric defect types collected in Bangladeshi textile and garment factories. Mendeley Data z49cc7zvfc, v3.",
+      "commercial_ok": true,
+      "defect_cap": null,
+      "downloads": [
+        "https://data.mendeley.com/public-files/datasets/z49cc7zvfc/files/ce1231c0-4ecc-4f60-a45e-41b1ec1e061e/file_downloaded"
+      ],
+      "good_cap": null,
+      "homepage": "https://data.mendeley.com/datasets/z49cc7zvfc",
+      "id": "bdfd9",
+      "in_default": true,
+      "kaggle_slug": null,
+      "kept": 1017,
+      "kind": "defect",
+      "layout": "{train,valid,test}/{images,labels,labels_seg} YOLO (polygons preferred) + yaml",
+      "licence": "CC BY 4.0",
+      "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+      "limited_to": 1088,
+      "loaded": 1088,
+      "mendeley": null,
+      "name": "BDFD9: Bangladesh-centric fabric defect dataset (9 types)",
+      "notes": "Phone photos on factory lines; defect images only (categories are eval-only).",
+      "priority": 58,
+      "raw_items": 1088,
+      "root": "/tmp/texpilot-raw/bdfd9",
+      "size_note": "771 MB zip",
+      "status": "indexed",
+      "verified": "Mendeley public API (folders/<version> + files?folder_id=) listed by the research worker; file GETs not testable from the build container; inner layout from the dataset description"
+    },
+    "biodegradable_fabrics": {
+      "academic_ok": true,
+      "after_dedupe": 746,
+      "citation": "Gutierrez J. Biodegradable Fabrics Dataset. Kaggle (jhamilgutierrez/biodegradable-fabrics-dataset).",
+      "commercial_ok": false,
+      "defect_cap": null,
+      "downloads": [],
+      "good_cap": null,
+      "hard_negative_capped_to": 750,
+      "homepage": "https://www.kaggle.com/datasets/jhamilgutierrez/biodegradable-fabrics-dataset",
+      "id": "biodegradable_fabrics",
+      "in_default": true,
+      "kaggle_slug": "jhamilgutierrez/biodegradable-fabrics-dataset",
+      "kept": 746,
+      "kind": "hard_negative",
+      "layout": "layout not listed: fabric = nearest folder or file name naming a fibre; 2560x1440 USB-camera photos at near/mid/far focus",
+      "licence": "CC BY-NC-SA 4.0",
+      "licence_url": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "limited_to": 750,
+      "loaded": 750,
+      "mendeley": null,
+      "name": "Biodegradable Fabrics Dataset (abaca, hessian, silk, linen, cotton, wool)",
+      "notes": "Non-commercial, share-alike (CC BY-NC-SA 4.0).",
+      "priority": 30,
+      "raw_items": 900,
+      "root": "/tmp/texpilot-raw/biodegradable_fabrics",
+      "size_note": "",
+      "status": "indexed",
+      "verified": "Kaggle API view only (licence, description)"
+    },
+    "cottonfabricimagebd": {
+      "academic_ok": true,
+      "after_dedupe": 488,
+      "citation": "Niloy N.T. et al. CottonFabricImageBD, v2. Mendeley Data 3vc56ddjhw, 2024. doi:10.17632/3vc56ddjhw.2 (Data in Brief, 2024)",
+      "commercial_ok": false,
+      "defect_cap": null,
+      "downloads": [],
+      "good_cap": null,
+      "hard_negative_capped_to": 750,
+      "homepage": "https://data.mendeley.com/datasets/3vc56ddjhw/2",
+      "id": "cottonfabricimagebd",
+      "in_default": true,
+      "kaggle_slug": null,
+      "kept": 488,
+      "kind": "hard_negative",
+      "layout": "Original/<NNcotton>/*.jpg (13 blends x 100, 900x1200 Samsung phone photos); Augmented/ is neither downloaded nor indexed",
+      "licence": "CC BY-NC 3.0",
+      "licence_url": "https://creativecommons.org/licenses/by-nc/3.0/",
+      "limited_to": 750,
+      "loaded": 750,
+      "mendeley": [
+        "3vc56ddjhw",
+        2
+      ],
+      "name": "CottonFabricImageBD (cotton-blend shop fabric photos)",
+      "notes": "Non-commercial (CC BY-NC 3.0).",
+      "priority": 34,
+      "raw_items": 1300,
+      "root": "/tmp/texpilot-raw/cottonfabricimagebd",
+      "size_note": "",
+      "status": "indexed",
+      "verified": "Mendeley public API (folders/<version> + files?folder_id=) listed by the research worker; file GETs not testable from the build container"
+    },
+    "dme": {
+      "academic_ok": true,
+      "after_dedupe": 97,
+      "citation": "20250129_Fabric_defects. Mendeley Data 4fcvnr77sb, v1.",
+      "commercial_ok": true,
+      "defect_cap": null,
+      "downloads": [],
+      "good_cap": null,
+      "homepage": "https://data.mendeley.com/datasets/4fcvnr77sb/1",
+      "id": "dme",
+      "in_default": true,
+      "kaggle_slug": null,
+      "kept": 97,
+      "kind": "defect",
+      "layout": "Dataset/{broken thread, damage, holes, non defective, Stain}/*.jpg (1920x1080)",
+      "licence": "CC BY 4.0",
+      "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+      "limited_to": 97,
+      "loaded": 97,
+      "mendeley": [
+        "4fcvnr77sb",
+        1
+      ],
+      "name": "Fabric defects (NED University, Mendeley 4fcvnr77sb)",
+      "notes": "",
+      "priority": 54,
+      "raw_items": 97,
+      "root": "/tmp/texpilot-raw/dme",
+      "size_note": "",
+      "status": "indexed",
+      "verified": "Mendeley public API (folders/<version> + files?folder_id=) listed by the research worker; file GETs not testable from the build container"
+    },
+    "fabric_stain": {
+      "academic_ok": true,
+      "after_dedupe": 465,
+      "citation": "Pathirana P. Fabric Stain Dataset. Kaggle, 2020 (priemshpathirana/fabric-stain-dataset).",
+      "commercial_ok": true,
+      "defect_cap": null,
+      "downloads": [],
+      "good_cap": null,
+      "homepage": "https://www.kaggle.com/datasets/priemshpathirana/fabric-stain-dataset",
+      "id": "fabric_stain",
+      "in_default": true,
+      "kaggle_slug": "priemshpathirana/fabric-stain-dataset",
+      "kept": 465,
+      "kind": "defect",
+      "layout": "class folders defect_free/ and stain/ (1920x1080 photos); box txt files in annotations/ are ignored",
+      "licence": "CC0 1.0",
+      "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "limited_to": 466,
+      "loaded": 466,
+      "mendeley": null,
+      "name": "Fabric Stain Dataset (Pathirana, Univ. Moratuwa)",
+      "notes": "Also inside mendeley_663j; this original copy wins dedupe.",
+      "priority": 76,
+      "raw_items": 466,
+      "root": "/tmp/texpilot-raw/fabric_stain",
+      "size_note": "",
+      "status": "indexed",
+      "verified": "licence and annotations/{defect_free,stain}/ from the Kaggle API; image folder names not seen (generic tree indexer)"
+    },
+    "fabricspot": {
+      "academic_ok": true,
+      "after_dedupe": 982,
+      "capped_defect": 446,
+      "citation": "FabricSpotDefect: An annotated dataset for identifying spot defects in different fabric types. Mendeley Data 6574nhzm8x, v1 (Data in Brief, 2024).",
+      "commercial_ok": true,
+      "defect_cap": 500,
+      "downloads": [],
+      "good_cap": null,
+      "homepage": "https://data.mendeley.com/datasets/6574nhzm8x/1",
+      "id": "fabricspot",
+      "in_default": true,
+      "kaggle_slug": null,
+      "kept": 536,
+      "kind": "defect",
+      "layout": "FabricSpotDefect/Orginal/{train,valid,test}/ Roboflow COCO (416x416); the Augmented/ folder is skipped (augmented copies would leak)",
+      "licence": "CC BY 4.0",
+      "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+      "limited_to": 1014,
+      "loaded": 1014,
+      "mendeley": [
+        "6574nhzm8x",
+        1
+      ],
+      "name": "FabricSpotDefect",
+      "notes": "Spot/stain boxes only, no defect-free images (eval-only categories). Capped to 500 defects: one class, 416 px Roboflow resizes.",
+      "priority": 56,
+      "raw_items": 1014,
+      "root": "/tmp/texpilot-raw/fabricspot",
+      "size_note": "",
+      "status": "indexed",
+      "verified": "Mendeley public API (folders/<version> + files?folder_id=) listed by the research worker; file GETs not testable from the build container"
+    },
+    "fabrid": {
+      "academic_ok": true,
+      "after_dedupe": 1481,
+      "citation": "Rahman H., Ahmed S., Islam T., Sardar M.S., Mahzabin N., Arifin K.N., Hasan M. FabriD: Fabric Defect Detection Dataset, v5. Mendeley Data, 2026. doi:10.17632/vncdwps24r.5",
+      "commercial_ok": true,
+      "defect_cap": 1200,
+      "downloads": [],
+      "good_cap": null,
+      "homepage": "https://data.mendeley.com/datasets/vncdwps24r",
+      "id": "fabrid",
+      "in_default": true,
+      "kaggle_slug": null,
+      "kept": 1481,
+      "kind": "defect",
+      "layout": "'Fabric Defect Detection & Segmentation (Original Data)'/{Defect Free, Hole Defect, Missing Yarn Defect, Needle Mark Defect, Stain Defect}/*.jpg and a Roboflow YOLO-seg export {train,valid,test}/{images,labels} + data.yaml",
+      "licence": "CC BY 4.0",
+      "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+      "limited_to": 1500,
+      "loaded": 1500,
+      "mendeley": [
+        "vncdwps24r",
+        5
+      ],
+      "name": "FabriD: Fabric Defect Detection Dataset",
+      "notes": "The same photos appear in both folders; dedupe keeps the annotated copy (mask). Defects capped to 1,200 (of about 2,364), spread over classes.",
+      "priority": 60,
+      "raw_items": 5116,
+      "root": "/tmp/texpilot-raw/fabrid",
+      "size_note": "",
+      "status": "indexed",
+      "verified": "Mendeley public API (folders/<version> + files?folder_id=) listed by the research worker; file GETs not testable from the build container; classes, counts and licence from the dataset page"
+    },
+    "itd": {
+      "academic_ok": true,
+      "after_dedupe": 1402,
+      "capped_good": 201,
+      "citation": "Thomine S., Snoussi H. Industrial Textile Dataset (ITD). Hugging Face SimTho/IndustrialTextileDataset.",
+      "commercial_ok": true,
+      "defect_cap": null,
+      "downloads": [
+        "https://huggingface.co/datasets/SimTho/IndustrialTextileDataset/resolve/main/ITD.zip"
+      ],
+      "good_cap": 600,
+      "homepage": "https://huggingface.co/datasets/SimTho/IndustrialTextileDataset",
+      "id": "itd",
+      "in_default": true,
+      "kaggle_slug": null,
+      "kept": 1201,
+      "kind": "defect",
+      "layout": "<typeXcamY>/{train/good,test/good,test/anomaly} for 10 fabrics; no masks",
+      "licence": "MIT",
+      "licence_url": "https://github.com/SimonThomine/IndustrialTextileDataset",
+      "limited_to": 1500,
+      "loaded": 1500,
+      "mendeley": null,
+      "name": "Industrial Textile Dataset (ITD)",
+      "notes": "Defects are unlabelled anomalies (-> other) without masks. 5,028 goods are capped to 600 (60 per fabric) so ITD does not dominate the mix.",
+      "priority": 74,
+      "raw_items": 5532,
+      "root": "/tmp/texpilot-raw/itd/ITD/ITD",
+      "size_note": "",
+      "status": "indexed",
+      "verified": "HF API + README (categories and counts); top folder inside the zip not seen"
+    },
+    "mendeley_663j": {
+      "academic_ok": true,
+      "after_dedupe": 618,
+      "citation": "Saleem S. Fabric Defects Dataset, v3. Mendeley Data, 2024. doi:10.17632/663j22s43c.3",
+      "commercial_ok": false,
+      "defect_cap": null,
+      "downloads": [],
+      "good_cap": 300,
+      "homepage": "https://data.mendeley.com/datasets/663j22s43c/3",
+      "id": "mendeley_663j",
+      "in_default": true,
+      "kaggle_slug": "nexuswho/fabric-defects-dataset",
+      "kept": 618,
+      "kind": "defect",
+      "layout": "'Fabric Defect Dataset'/{defect free, hole, horizontal, lines, stain, Vertical}/; merges AITEX, two Univ. Moratuwa sets and Peng et al.: fabric is guessed per file from its name pattern and size",
+      "licence": "CC BY 4.0 (compilation; one component's licence is unknown)",
+      "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+      "limited_to": 1500,
+      "loaded": 1472,
+      "mendeley": [
+        "663j22s43c",
+        3
+      ],
+      "name": "Fabric Defects Dataset (Saleem, Mendeley 663j22s43c)",
+      "notes": "Re-packages AITEX and the Moratuwa sets (and byte-identical '(1)' copies); dedupe keeps the higher-priority original. Goods capped to 300 after dedupe.",
+      "priority": 40,
+      "raw_items": 4854,
+      "root": "/tmp/texpilot-raw/mendeley_663j",
+      "size_note": "",
+      "status": "indexed",
+      "verified": "Mendeley API folder list and the Kaggle mirror's file list (research worker)"
+    },
+    "msminhas_fabricdefect": {
+      "academic_ok": true,
+      "after_dedupe": 24,
+      "citation": "Minhas M.S., Zelek J. AnoNet: Weakly Supervised Anomaly Detection in Textured Surfaces. arXiv:1911.10608, 2019 (github.com/msminhas93/FabricDefect).",
+      "commercial_ok": true,
+      "defect_cap": null,
+      "downloads": [
+        "https://codeload.github.com/msminhas93/FabricDefect/zip/4407a2986c3669e7b68bff1c84daab0a637e1931"
+      ],
+      "good_cap": null,
+      "homepage": "https://github.com/msminhas93/FabricDefect",
+      "id": "msminhas_fabricdefect",
+      "in_default": true,
+      "kaggle_slug": null,
+      "kept": 24,
+      "kind": "defect",
+      "layout": "FabricDataset/Images/Fabric<N>.jpg (24, 512x512 RGB) + FabricDataset/Masks/Fabric<N>.png (RGBA, white rectangle over the defect)",
+      "licence": "MIT",
+      "licence_url": "https://github.com/msminhas93/FabricDefect/blob/master/LICENSE",
+      "limited_to": 24,
+      "loaded": 24,
+      "mendeley": null,
+      "name": "FabricDefect (AnoNet weakly annotated set)",
+      "notes": "Defects only (eval-only category); masks are coarse boxes, so pixel metrics on it are pessimistic.",
+      "priority": 50,
+      "raw_items": 24,
+      "root": "/tmp/texpilot-raw/msminhas_fabricdefect/FabricDefect/FabricDefect-4407a2986c3669e7b68bff1c84daab0a637e1931/FabricDataset",
+      "size_note": "about 10 MB",
+      "status": "indexed",
+      "verified": "git clone of commit 4407a2986c36 read in the build container (24 images, 24 masks, MIT LICENSE); the codeload zip URL was not fetchable there"
+    },
+    "mvtec": {
+      "academic_ok": true,
+      "after_dedupe": 731,
+      "citation": "Bergmann P., Fauser M., Sattlegger D., Steger C. MVTec AD - A Comprehensive Real-World Dataset for Unsupervised Anomaly Detection. CVPR 2019.",
+      "commercial_ok": false,
+      "defect_cap": null,
+      "downloads": [],
+      "good_cap": null,
+      "homepage": "https://www.mvtec.com/company/research/datasets/mvtec-ad",
+      "id": "mvtec",
+      "in_default": true,
+      "kaggle_slug": "ipythonx/mvtec-ad",
+      "kept": 731,
+      "kind": "defect",
+      "layout": "<root>/{carpet,grid}/{train/good,test/<cls>,ground_truth/<cls>/<stem>_mask.png}",
+      "licence": "CC BY-NC-SA 4.0",
+      "licence_url": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "limited_to": 739,
+      "loaded": 739,
+      "mendeley": null,
+      "name": "MVTec AD (carpet, grid)",
+      "notes": "Non-commercial: the built dataset inherits NC when this source is included. 'grid' is a metal wire mesh, not fabric; kept as a texture category.",
+      "priority": 80,
+      "raw_items": 739,
+      "root": "/tmp/texpilot-raw/mvtec",
+      "size_note": "",
+      "status": "indexed",
+      "verified": "standard MVTec AD layout (as read by training/fault/data.py)"
+    },
+    "raw_fabrid": {
+      "academic_ok": true,
+      "after_dedupe": 709,
+      "capped_good": 207,
+      "citation": "RAW-FABRID: RAW FABRic Image Dataset for defect detection. Mendeley Data db6g85xsyg, v1.",
+      "commercial_ok": true,
+      "defect_cap": null,
+      "downloads": [
+        "https://data.mendeley.com/public-files/datasets/db6g85xsyg/files/93e17d48-b5e6-45f7-9064-be84cc5fb91c/file_downloaded"
+      ],
+      "good_cap": 300,
+      "homepage": "https://data.mendeley.com/datasets/db6g85xsyg",
+      "id": "raw_fabrid",
+      "in_default": true,
+      "kaggle_slug": null,
+      "kept": 502,
+      "kind": "defect",
+      "layout": "images/*.png (1792x1024 grey) + masks/*.png for defective images; the MVTec/ patch folder is ignored (patches of the same images)",
+      "licence": "CC BY 4.0",
+      "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+      "limited_to": 709,
+      "loaded": 709,
+      "mendeley": null,
+      "name": "RAW-FABRID: RAW FABRic Image Dataset",
+      "notes": "",
+      "priority": 72,
+      "raw_items": 709,
+      "root": "/tmp/texpilot-raw/raw_fabrid/RAW_FABRID/RAW_FABRID",
+      "size_note": "4.13 GB zip",
+      "status": "indexed",
+      "verified": "Mendeley public API (folders/<version> + files?folder_id=) listed by the research worker; file GETs not testable from the build container"
+    },
+    "textileclass7": {
+      "academic_ok": true,
+      "after_dedupe": 727,
+      "citation": "TextileClass-7: Dataset for Fabric Material Classification, v2. Mendeley Data m2h53zr39s, 2026. doi:10.17632/m2h53zr39s.2",
+      "commercial_ok": true,
+      "defect_cap": null,
+      "downloads": [
+        "https://data.mendeley.com/public-files/datasets/m2h53zr39s/files/54b04aca-afe9-4a9c-a41a-b8cf331b95fe/file_downloaded"
+      ],
+      "good_cap": null,
+      "hard_negative_capped_to": 750,
+      "homepage": "https://data.mendeley.com/datasets/m2h53zr39s/2",
+      "id": "textileclass7",
+      "in_default": true,
+      "kaggle_slug": null,
+      "kept": 727,
+      "kind": "hard_negative",
+      "layout": "'Fabric Classification.v2.zip': Roboflow classification export, {train,valid,test}/<material>/ or _classes.csv; 7 materials",
+      "licence": "CC BY 4.0",
+      "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+      "limited_to": 750,
+      "loaded": 750,
+      "mendeley": null,
+      "name": "TextileClass-7 (fabric material photos)",
+      "notes": "Real-world photos with wrinkles and backgrounds; not checked for defects.",
+      "priority": 32,
+      "raw_items": 6284,
+      "root": "/tmp/texpilot-raw/textileclass7",
+      "size_note": "61 MB zip",
+      "status": "indexed",
+      "verified": "Mendeley public API (folders/<version> + files?folder_id=) listed by the research worker; file GETs not testable from the build container; inner layout not seen"
+    },
+    "wfdd": {
+      "academic_ok": true,
+      "after_dedupe": 1311,
+      "citation": "Chen Q., Luo H., Lv C., Zhang Z. A Unified Anomaly Synthesis Strategy with Gradient Ascent for Industrial Anomaly Detection and Localization. ECCV 2024.",
+      "commercial_ok": true,
+      "defect_cap": null,
+      "downloads": [],
+      "good_cap": null,
+      "homepage": "https://github.com/cqylunlun/GLASS",
+      "id": "wfdd",
+      "in_default": true,
+      "kaggle_slug": "hodinhtrieu/the-woven-fabric-defect-detection-wfdd",
+      "kept": 1311,
+      "kind": "defect",
+      "layout": "WFDD/<fabric>/{train/good,test/good,test/<cls>,ground_truth/<cls>/<stem>_mask.png} for fabric in grey_cloth, grid_cloth, pink_flower, yellow_cloth",
+      "licence": "MIT",
+      "licence_url": "https://github.com/cqylunlun/GLASS/blob/main/LICENSE",
+      "limited_to": 1500,
+      "loaded": 1500,
+      "mendeley": null,
+      "name": "WFDD (Woven Fabric Defect Detection)",
+      "notes": "pink_flower comes from the Tianchi Cloth Flaw Dataset.",
+      "priority": 90,
+      "raw_items": 4101,
+      "root": "/tmp/texpilot-raw/wfdd/WFDD",
+      "size_note": "",
+      "status": "indexed",
+      "verified": "GLASS README + shell/run-wfdd.sh + datasets/mvtec.py (the MVTec reader is used for WFDD); grey_cloth test folders (contaminated, flecked, line, string) from the team's frozen WFDD split and the Kaggle file list"
+    }
+  },
+  "synthetic": {
+    "categories_without_bases": [
+      "bdfd9__all",
+      "mendeley_663j__exp",
+      "mendeley_663j__moratuwa",
+      "mendeley_663j__s1280x720",
+      "mendeley_663j__s640x360",
+      "msminhas_fabricdefect__all"
+    ],
+    "failed": 0,
+    "per_class": {
+      "broken_yarn": 600,
+      "contamination": 500,
+      "fold_crease": 500,
+      "hole": 600,
+      "misweave": 600,
+      "slub_knot": 600,
+      "stain": 600
+    },
+    "total": 4000
+  },
+  "totals": {
+    "categories": 212,
+    "images": 34505,
+    "masks": 12563,
+    "phone": 19501,
+    "real": 11004,
+    "real_defect": 4480,
+    "real_good": 6524,
+    "synth_base": 257,
+    "synthetic": 4000,
+    "test": 21014,
+    "train": 13491
+  },
+  "version": 1
+}
