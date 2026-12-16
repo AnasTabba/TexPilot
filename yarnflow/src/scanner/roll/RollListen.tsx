@@ -21,7 +21,7 @@ function said(g: Grade, t: T) {
  * the count on this phone otherwise. "Roll 1042, Denim 3/1. Grade B or C, borderline. 12 faults, 4 from Roller 3." */
 export function rollSpeech(roll: Roll, t: T, report: RollReportWire | null): string {
   // Names typed in Latin stay in their own direction inside an Urdu sentence on screen; the voice skips the marks.
-  const iso = (name: string) => `\u2068${name}\u2069`;
+  const iso = (name: string) => `\u2068${name.replace(/ /g, '\u00a0')}\u2069`;
   const no = iso(roll.rollNo), fabric = iso(roll.fabric);
   const parts: string[] = [];
   if (roll.sample) parts.push(t('Sample roll, not a real inspection.', 'نمونے کا رول، اصل جانچ نہیں۔'));
@@ -88,7 +88,7 @@ export function RollListen({ roll, report }: { roll: Roll; report: RollReportWir
 
   function listen() {
     speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text.replace(/[\u2068\u2069]/g, ''));
+    const u = new SpeechSynthesisUtterance(text.replace(/[\u2068\u2069]/g, '').replace(/\u00a0/g, ' '));
     const voice = fallback || language !== 'ur' ? englishVoice(voices) : urduVoice;
     u.lang = voice?.lang ?? (fallback || language !== 'ur' ? 'en-GB' : 'ur-PK');
     try { if (voice) u.voice = voice; } catch { /* lang alone picks the voice */ }
@@ -108,7 +108,7 @@ export function RollListen({ roll, report }: { roll: Roll; report: RollReportWir
             <Volume2 size={18} aria-hidden="true" />{t('Listen', 'سنیں')}
           </button>}
       {fallback && <small id="rl-listen-note" className="rl-listen-note">{t('No Urdu voice on this phone, so it reads in English.', 'اس فون پر اردو آواز نہیں، اس لیے انگریزی میں سنائے گا۔')}</small>}
-      <p className="rl-listen-text" role="status" dir={fallback ? 'ltr' : undefined}>{speaking ? text : ''}</p>
+      <p key={fallback ? 'en' : 'ur'} className="rl-listen-text" role="status" dir={fallback ? 'ltr' : 'auto'}>{speaking ? text : ''}</p>
     </div>
   );
 }
