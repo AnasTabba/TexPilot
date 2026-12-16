@@ -6,6 +6,8 @@ import { ScanProgress, useSlowScanner } from './scan-status';
 import './inspection.css';
 
 export type { ScanResult } from './scanner-client';
+/** Home's read-only tally of the rolls inspected on this phone. */
+export { CUT_PER_FAULT_M, readRollTally, type RollTally } from './roll/roll-tally';
 
 export function AttachScan({ labelText, result, onResult, onBusy }: {
   labelText: string;

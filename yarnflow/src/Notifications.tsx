@@ -11,6 +11,7 @@ import { AttentionWidget, useAttentionQueue } from './AttentionWidget';
 import { MoneyFigures, StockMix, WeekChart } from './home-figures';
 import { HomeGauge, HomeStats } from './home-gauge';
 import { HomeBatches } from './home-batches';
+import { HomeRolls } from './home-rolls';
 import './people-ui.css';
 import './WorkspaceDashboard.css';
 import './home-dashboard.css';
@@ -214,6 +215,7 @@ export function Dashboard({ member, inbox, reload, state, onChanged }: { member:
       <AttentionWidget member={member} onChanged={onChanged} queue={queue} />
       {nothing && <div className="home-clear"><CheckCircle2 size={24} aria-hidden="true" /><p>{t('Nothing needs you right now.', 'اس وقت آپ کے لیے کوئی کام منتظر نہیں۔')}</p></div>}
     </section>
+    <HomeRolls />
     <StockMix state={state} />
     <WeekChart state={state} />
     {moneyRole && <MoneyFigures member={member} />}
