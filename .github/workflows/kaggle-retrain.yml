@@ -115,6 +115,17 @@ jobs:
         if: steps.creds.outputs.configured == 'true' && steps.mode.outputs.mode == 'collect'
         run: python "$HELPER" status
 
+      - name: Progress of the running notebooks (read only)
+        if: steps.creds.outputs.configured == 'true' && steps.mode.outputs.mode == 'collect' && steps.check.outputs.state != 'complete'
+        continue-on-error: true
+        run: |
+          for k in anastabba/texpilot-retrain-v2 anastabba/texpilot-retrain-v2-full; do
+            echo "== $k"
+            kaggle kernels status "$k" 2>&1 | grep -viE 'token|key' || true
+            kaggle kernels logs "$k" 2>&1 | grep -viE 'token|key' | tail -c 5000 || true
+            echo
+          done
+
       - name: Collect outputs
         id: collect
         if: >-
