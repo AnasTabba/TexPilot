@@ -3,32 +3,32 @@
 Read this first. The original author is not available; you are continuing the project on a
 teammate's machine. Work on `main` only. Do not create branches.
 
-## Upgrade branch `claude/fyp-upgrades` (15 to 31 Dec 2026)
+## One branch: `main` (from 16 Dec 2026)
 
-From 15 Dec the product upgrade happens on the branch `claude/fyp-upgrades`, by Anas's choice.
-Commit to `claude/fyp-upgrades`, not `main`. On 16 Dec, with Anas's yes, `main` was moved up to
-this branch and put live, so `main` has the redesign too; newer work lands on the branch first.
+All work goes to `main`; Anas asked on 16 Dec for one branch and automatic deploys. The upgrade
+branches (`claude/fyp-upgrades` and the others) were merged into `main` and deleted. Do not
+create branches; commit small, tested changes straight to `main`.
 
 Where each version runs:
 
 | Link | Serves | Updates when |
 |---|---|---|
-| https://fyp-yarnflow.yarnflow-workspace.workers.dev (and `/scan`) | `claude/fyp-upgrades` | every push that touches `yarnflow/` (workflow `preview.yml`) |
-| https://yarnflow.yarnflow-workspace.workers.dev (and `/scan`) | `main` | only when someone runs the "Deploy live app (main)" workflow (`deploy.yml`) by hand, with Anas's OK |
+| https://yarnflow.yarnflow-workspace.workers.dev (and `/scan`) | `main` | by itself after CI passes on a push to `main` (workflow `deploy.yml`); a red CI never deploys |
+| https://fyp-yarnflow.yarnflow-workspace.workers.dev (and `/scan`) | any branch | only when someone runs `preview.yml` by hand |
 
-Both links share the live D1 database, so the same names and PINs sign in, and a PIN changed
-on the preview is changed on the live app too. The preview runs with `PIN_HASH_UPGRADE=off` so
-it keeps writing PIN hashes the live app can read; remove that flag once live runs the new code. To undo a live
-deploy: `npx wrangler rollback` inside `yarnflow/` (the deploy log lists the version that was
-live before).
+So a push to `main` goes live a few minutes later: run the tests before you push. Both links
+share the live D1 database, so the same names and PINs sign in. Deploys write PIN hashes the
+older app can read (`PIN_HASH_UPGRADE=off`) so a rollback never locks anyone out. To undo a live
+deploy: run the "Roll back live app" workflow (`rollback.yml`) with the version id that the
+deploy log lists as live before, or `npx wrangler rollback <id>` inside `yarnflow/`.
+The scanner itself (Modal) is not deployed by CI; see `scanner/deployment/README.md`.
 The aim: a scanner that works on a factory's own cloth, a much better UI, and a use case a
 factory would pay for. Plan and status: [.orca/FYP_UPGRADE_PLAN.md](.orca/FYP_UPGRADE_PLAN.md).
 
 Get it (teammates and their coding agents):
 
 ```bash
-git fetch origin
-git checkout claude/fyp-upgrades
+git checkout main
 git pull
 ```
 
@@ -42,7 +42,7 @@ Then follow "First run" below. Three things that trip up a fresh machine:
 - The new fault-model tests need torch (`make setup-ml`, or `pip install torch timm` in
   `scanner/.venv`). Without torch they are skipped, not failed.
 
-New on this branch:
+New since 15 Dec:
 
 | What | Where |
 |---|---|

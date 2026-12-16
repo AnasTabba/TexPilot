@@ -1,6 +1,6 @@
 # FYP upgrade plan (15 to 31 Dec 2026)
 
-Branch: `claude/fyp-upgrades`. Nothing here is on `main` until Anas merges it.
+Branch: `main` (one branch since 16 Dec; pushes to `main` deploy the app live after CI).
 Full write-up with sources: the shared Claude Doc "TexPilot: making the FYP a wow".
 
 ## Direction (Anas, 15 Dec)

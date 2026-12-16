@@ -5,10 +5,9 @@ name: Preview (fyp branch)
 # traffic. The preview shares the live D1 database, so the same names and PINs sign in.
 # Needs two repository secrets: CLOUDFLARE_API_TOKEN (template "Edit Cloudflare Workers")
 # and CLOUDFLARE_ACCOUNT_ID. Without them the job stops at the check below and nothing else runs.
+# Since 16 Dec all work goes to main, which deploys live by itself after CI (deploy.yml); this
+# preview now runs only when started by hand, from any branch, to look before merging.
 on:
-  push:
-    branches: [claude/fyp-upgrades]
-    paths: [yarnflow/**, .github/workflows/preview.yml]
   workflow_dispatch:
 
 concurrency:
