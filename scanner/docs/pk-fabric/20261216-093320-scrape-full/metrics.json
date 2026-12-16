@@ -1,0 +1,12 @@
+{
+ "run_id": "20261216-093320-scrape-full",
+ "config": {
+  "branch": "claude/pk-fabric",
+  "commit": "b404180212f766c641af668b1231b3290737b9cc",
+  "mode": "full",
+  "note": "full collection: up to 120 catalogue pages and 7000 photos per shop, one request every 2 s per shop",
+  "run_id": "20261216-093320-scrape-full",
+  "stage": "scrape"
+ },
+ "photos": 32109
+}
