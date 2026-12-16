@@ -46,7 +46,7 @@ image = (
             "TEXPILOT_VISION": "scanner",
             "TEXPILOT_MODEL_BUNDLE": "/app/models/scanner-v8",
             "TEXPILOT_CUSTOM_HEADS": "/app/models/custom",
-            "TEXPILOT_FAULT_MODEL": "/app/models/fault-wfdd-v1",
+            "TEXPILOT_FAULT_MODEL": "/app/models/fault-texpilot-v2",
             "TEXPILOT_GARMENT_DETECTOR": "owlv2",
             "TEXPILOT_OCR_BACKEND": "paddle",
             "TEXPILOT_DEVICE": "cpu",
@@ -62,8 +62,8 @@ image = (
     .add_local_dir(ROOT / "models/custom", "/app/models/custom", copy=True)
     # Whole folder: weights.pt plus Dinomaly/backbones/weights/*.pth (the encoder).
     .add_local_dir(
-        ROOT / "models/fault-wfdd-v1",
-        "/app/models/fault-wfdd-v1",
+        ROOT / "models/fault-texpilot-v2",
+        "/app/models/fault-texpilot-v2",
         copy=True,
         ignore=["**/__pycache__/**"],
     )

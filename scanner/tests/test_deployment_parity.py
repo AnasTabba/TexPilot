@@ -51,7 +51,7 @@ def test_every_served_model_folder_is_in_env_and_image():
 def test_fault_model_copy_keeps_encoder_weights():
     # The DINOv2 encoder (Dinomaly/backbones/weights/*.pth) must ship: no ignore may drop it.
     _, copies = _recipe()
-    (kw,) = [k for src, _, k in copies if src == "models/fault-wfdd-v1"]
+    (kw,) = [k for src, _, k in copies if src == "models/fault-texpilot-v2"]
     ignore = kw.get("ignore", "")
     assert ".pth" not in ignore and "weights" not in ignore and ".pt" not in ignore
 
