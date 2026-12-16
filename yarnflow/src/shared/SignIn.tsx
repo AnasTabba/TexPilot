@@ -66,8 +66,8 @@ function FactoryClock({ workspace }: { workspace: string }) {
   const date = new Intl.DateTimeFormat(locale, { timeZone: 'Asia/Karachi', weekday: 'short', day: 'numeric', month: 'short' }).format(now);
   const time = new Intl.DateTimeFormat(locale, { timeZone: 'Asia/Karachi', hour: '2-digit', minute: '2-digit' }).format(now);
   return <span className="tp-signin-place" aria-label={t('Factory and time', 'فیکٹری اور وقت')}>
-    {workspace && <><bdi>{workspace}</bdi>{t(',', '،')}</>}
-    <span><time dateTime={new Date(now).toISOString()}><bdi dir="ltr">{time}</bdi></time>, {date}</span>
+    {workspace && <span><bdi>{workspace}</bdi>{t(',', '،')}</span>}
+    <span><time dateTime={new Date(now).toISOString()}><bdi dir="ltr">{time}</bdi></time>{t(', ', '، ')}{date}</span>
   </span>;
 }
 
