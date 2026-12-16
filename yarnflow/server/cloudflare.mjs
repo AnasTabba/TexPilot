@@ -14,6 +14,10 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (!url.pathname.startsWith('/api/v1/')) return inventoryApi(request, env);
+    // Same rule as every other save: a scan is sent only from this site's own pages, never from another site
+    // riding on the sign-in cookie (the cookie is SameSite=Strict too; this is the second lock).
+    if (!['GET', 'HEAD'].includes(request.method) && (request.headers.get('Origin') !== url.origin || request.headers.get('Sec-Fetch-Site') === 'cross-site'))
+      return Response.json({ error: 'Open Yarnflow directly before scanning.' }, { status: 403 });
     // Scanning needs no permission, but it does need a signed-in person.
     if (!await signedIn(request, env)) return Response.json({ error: 'Sign in with your name and PIN to scan.' }, { status: 401 });
     if (!env.TEXPILOT_API_URL) return Response.json({ error: 'The TexPilot scanner is not connected to this site yet.' }, { status: 503 });
