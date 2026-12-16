@@ -31,7 +31,7 @@ jobs:
         with:
           name: design-shots-${{ github.sha }}
           path: yarnflow/shots
-        if-no-files-found: warn
+          if-no-files-found: warn
           retention-days: 14
       # Also keep the pictures on the design-shots branch (one folder per commit), readable with git.
       - name: Save to the design-shots branch
