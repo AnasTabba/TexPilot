@@ -1,0 +1,308 @@
+/* TexPilot Warm, polish pass (16 Dec). Loaded last, so it settles the small things across every page:
+   one set of radii and shadows, press states, skeletons, icon weight, calm empty states and Home's lower half.
+   Motion here is transform and opacity only, and all of it stops under prefers-reduced-motion. */
+
+/* ----- One set of radii (cards 24, pills 999, icon squares 16, chips 14) and two shadows (card, float) ----- */
+:root {
+  --r-card: 24px;
+  --r-icon: 16px;
+  --r-chip: 14px;
+  --r-row: 24px;
+  --r-field: 24px;
+  --press-scale: 0.97;
+  --press-fast: 120ms;
+  --card-highlight: inset 0 1px 0 rgba(255, 255, 255, .6);
+}
+
+/* ----- Icons: one stroke weight. Lucide's default 2 reads heavy next to DM Sans; small glyphs keep a little more. ----- */
+svg.lucide { stroke-width: 1.8; }
+svg.lucide[width="14"], svg.lucide[width="15"], svg.lucide[width="16"] { stroke-width: 2.1; }
+.hb-go svg.lucide, .wh-act-go svg.lucide, .ui-row-chevron svg.lucide { stroke-width: 2.4; }
+
+/* ----- Phone dock: the current page's glyph is filled softly and drawn bolder, the others stay light ----- */
+@media (max-width: 900px) {
+  .live-bottom-nav button svg { stroke-width: 1.8; transition: transform var(--press-fast) var(--ease-out); }
+  .live-bottom-nav button.active svg { stroke-width: 2.3; fill: color-mix(in srgb, currentColor 24%, transparent); }
+  .live-bottom-nav button.active::after { content: ""; position: absolute; inset-block-end: 7px; inset-inline-start: calc(50% - 2.5px); width: 5px; height: 5px; border-radius: 50%; background: var(--peach); }
+  .live-bottom-nav button:active:not(:disabled) { opacity: 1; }
+  .live-bottom-nav button:active:not(:disabled) svg { transform: scale(.88); }
+  .yf-dock-scan:active { transform: scale(.92); background: #E88F5C; }
+  /* The floating dock keeps clear of a notch or rounded corner on either side in landscape (safe insets are physical, so left and right, not inline). */
+  .live-bottom-nav { left: calc(12px + var(--safe-left)); right: calc(12px + var(--safe-right)); }
+}
+
+/* ----- Press states: every tappable card and pill gives a little under the finger, then springs back ----- */
+.hb-card, .wh-act, .ui-job-tile, .home-updates, .ui-row-wrap:has(button.ui-row), .ws-card, .yf-supplier-card,
+.bp-pill, .hg-scan, .ws-add, .ws .yf-filter-chip, .button, .ui-action, .live-text-button, .po-chip, .yf-filter-chip {
+  transition-property: transform, background-color, box-shadow, color, border-color;
+  transition-duration: var(--press-fast), 140ms, 180ms, 140ms, 140ms;
+  transition-timing-function: var(--ease-out), ease, ease, ease, ease;
+}
+.hb-card:active, .wh-act:active, .ui-job-tile:active, .home-updates:active { transform: scale(var(--press-scale)); background: #FBFAF8; }
+.ui-row-wrap:has(button.ui-row:active) { transform: scale(.985); background: #FBFAF8; }
+.bp-pill:active:not(:disabled), .hg-scan:active, .ws-add:active, .ui-action:active:not(:disabled), .live-text-button:active:not(:disabled),
+.yf-filter-chip:active, .po-chip:active { transform: scale(var(--press-scale)); filter: brightness(.96); }
+.button:active:not(:disabled):not(.disabled) { transform: scale(var(--press-scale)); filter: brightness(.96); }
+.hs-stats a:active { background: var(--ground); }
+
+/* ----- Skeletons: white cards in the shape of what is coming, a soft cream shimmer, shown only after 150 ms ----- */
+@keyframes pl-shimmer { from { background-position: 150% 0; } to { background-position: -50% 0; } }
+@keyframes pl-show { from { opacity: 0; } to { opacity: 1; } }
+.ui-skeleton-cards { display: grid; gap: 12px; margin-block: 8px; animation: pl-show 200ms ease 150ms both; }
+.ui-skeleton-card { display: grid; grid-template-columns: 46px minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 14px; row-gap: 10px; align-items: center; min-height: 76px; padding: 16px; border-radius: var(--r-card); background: var(--panel); box-shadow: var(--shadow-card); }
+.ui-skeleton-card i { grid-row: 1 / 3; width: 46px; height: 46px; border-radius: var(--r-icon); }
+.ui-skeleton-card b { height: 12px; border-radius: 6px; }
+.ui-skeleton-card b:first-of-type { width: 58%; height: 14px; }
+.ui-skeleton-card b:last-of-type { width: 34%; }
+.ui-skeleton-card i, .ui-skeleton-card b,
+.yf-audit-skeleton span, .home-figure-skeleton span, .ak-skeleton-kpis > span, .ak-skeleton-rows > span, .ui-loading-line {
+  background: linear-gradient(100deg, var(--sunken) 30%, #F8F5F0 50%, var(--sunken) 70%) var(--sunken);
+  background-size: 200% 100%;
+  animation: pl-shimmer 1.4s ease-in-out infinite;
+}
+@media (min-width: 901px) { .ui-skeleton-cards { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); } }
+
+/* ----- Calm empty states: one soft mark, one line, one button. No borders, no second sentence. ----- */
+.ui-empty { gap: 14px; padding: 36px 20px; border: 0; border-radius: var(--r-card); background: var(--panel); box-shadow: var(--shadow-card); }
+.ui-empty p { color: var(--ink-2); font-size: 15.5px; line-height: 1.5; }
+.ui-empty-icon { width: 56px; height: 56px; padding: 15px; border-radius: 50%; background: #FBE6D8; color: var(--peach-ink); }
+.ui-empty .empty-iso { width: min(100%, 168px); opacity: .9; }
+
+/* ===================== Home ===================== */
+/* The entry fade must not hold its end frame: a held animation is what made the lower cards look washed out
+   in full-page captures. Backwards fill runs the same entrance and then lets the element be itself. */
+.wd-home > * { animation-fill-mode: backwards; }
+.wd-home.wh { gap: 24px; }
+.wh > .hs { margin-top: -8px; }
+.wh > .hb { margin-top: 0; }
+/* One accent on Home: a batch on hold is peach-ink like everything else that needs a look, never red. */
+.wh .hb-weight em[data-tone="bad"], .wh .hs-value[data-tone="bad"], .wh .home-figure strong[data-tone="bad"] { color: var(--peach-ink); }
+.wh .hb-weight em[data-tone="bad"] { font-weight: 600; }
+.hb-card, .wh-act, .wh .home-figures:not(.hf-mix) { box-shadow: var(--shadow-card), var(--card-highlight); }
+@media (max-width: 900px) { .wh .home-figures.hf-mix { box-shadow: var(--shadow-card), var(--card-highlight); } }
+.hg-big, .hs-value, .hf-legend b, .hf-week-totals strong, .hb-weight b { font-variant-numeric: tabular-nums; }
+
+/* Sales with nothing invoiced: one quiet line on desktop; on phone the card is not shown at all. */
+.hf-empty { display: flex; align-items: center; gap: 14px; margin: 0; }
+.hf-empty-mark { display: grid; flex: none; place-items: center; width: 46px; height: 46px; border-radius: var(--r-icon); background: var(--ground); color: var(--ink-2); }
+.hf-empty > span:last-child { display: grid; gap: 2px; min-width: 0; }
+.hf-empty strong { font-size: 15.5px; font-weight: 600; }
+.hf-empty small { color: var(--ink-3); font-size: 13px; }
+@media (max-width: 900px) { .live-content[data-page="dashboard"] .hf-sales[data-zero] { display: none; } }
+
+/* Start tiles and "All notifications": warm white cards like the rest of Home, an icon square, the label under it. */
+.wh .wd-start .ui-section-heading h2 { font-size: 19px; font-weight: 600; letter-spacing: -.01em; }
+.wh .wd-jobs ul { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.wh .wd-job.ui-job-tile { gap: 4px; min-height: 140px; padding: 18px; border: 0; border-radius: var(--r-card); background: var(--panel); box-shadow: var(--shadow-card), var(--card-highlight); }
+.wh .wd-job .ui-job-tile-icon { width: 46px; height: 46px; border-radius: var(--r-icon); background: #FBE6D8; color: var(--peach-ink); }
+.wh .wd-job .ui-job-tile-icon svg { width: 22px; height: 22px; }
+.wh .wd-job .ui-job-tile-icon { margin-bottom: auto; }
+.wh .wd-job .ui-job-tile-label { padding-top: 14px; font-size: 15.5px; font-weight: 600; }
+.wh .wd-job .ui-job-tile-hint { max-width: 100%; color: var(--ink-3); font-size: 13px; white-space: normal; overflow: visible; }
+.wh .wd-job::after { content: ""; position: absolute; inset-block-start: 18px; inset-inline-end: 18px; width: 34px; height: 34px; border-radius: 50%; background: var(--ground) no-repeat center / 16px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231E1D1C' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 17 17 7M8 7h9v9'/%3E%3C/svg%3E"); }
+html[dir="rtl"] .wh .wd-job::after { transform: scaleX(-1); }
+.wh .home-updates { gap: 14px; min-height: 76px; padding: 14px 18px 14px 14px; border: 0; border-radius: var(--r-card); background: var(--panel); box-shadow: var(--shadow-card), var(--card-highlight); }
+html[dir="rtl"] .wh .home-updates { padding: 14px 14px 14px 18px; }
+.wh .home-updates > svg:first-child { box-sizing: content-box; width: 22px; height: 22px; padding: 12px; border-radius: var(--r-icon); background: var(--ground); color: var(--ink); }
+.wh .home-updates > svg:last-child { box-sizing: content-box; width: 16px; height: 16px; padding: 9px; border-radius: 50%; background: var(--ground); color: var(--ink); stroke-width: 2.4; }
+.wh .home-updates strong { font-size: 15.5px; }
+.wh .home-updates small { color: var(--ink-3); font-size: 13px; }
+@media (hover: hover) and (pointer: fine) {
+  .wh .wd-job.ui-job-tile:hover, .wh .home-updates:hover { border: 0; background: var(--panel); box-shadow: var(--shadow-float); }
+}
+
+/* Desktop: the lower half reads as one finished band. The three jobs sit under the floor cards, and
+   "All notifications" sits beside them under Sales, at the tiles' height. */
+@media (min-width: 1200px) {
+  .wd-home.wh {
+    grid-template-areas:
+      "gauge stats week"
+      "gauge mix week"
+      "action action action"
+      "floor floor sales"
+      "start start updates";
+  }
+  .wd-home.wh:not([data-sales]) { grid-template-areas: "gauge stats week" "gauge mix week" "action action action" "floor floor floor" "start start updates"; }
+  .wh > .wd-start { margin: 0; }
+  .wh > .home-updates { align-self: stretch; margin-top: 39px; flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: 0; min-height: 140px; padding: 18px; }
+  .wh > .home-updates > svg:first-child { margin-bottom: auto; }
+  .wh > .home-updates > span { flex: 0 0 auto; padding-top: 14px; }
+  html[dir="rtl"] .wh > .home-updates { padding: 18px; }
+  .wh > .home-updates > svg:last-child { position: absolute; inset-block-start: 18px; inset-inline-end: 18px; }
+  .wh > .home-updates { position: relative; }
+  .wh > .hf-sales, .wh > .home-figures:not(.hf-mix, .hf-week) { align-self: stretch; margin-top: 46px; }
+  .wh > .hf-sales[data-zero] { align-self: start; }
+}
+@media (min-width: 901px) {
+  .live-content[data-page="dashboard"] .live-sync { padding-top: 8px; }
+}
+
+/* ----- Phone top bar: gains a soft blur only once the page scrolls under it ----- */
+@media (max-width: 900px) {
+  .live-topbar { -webkit-backdrop-filter: saturate(1.2) blur(14px); backdrop-filter: saturate(1.2) blur(14px); }
+}
+
+/* ===================== Surfaces the first pass did not reach ===================== */
+
+/* ----- Page banners (offline, connection error, saved): a white card with a tinted icon square, no tinted slab,
+   no underlined link. Inline form errors keep their own look. ----- */
+.live-content > :is(.live-error, .live-warning, .live-success) {
+  display: flex; flex-wrap: nowrap; align-items: center; gap: 12px; min-height: 64px; margin: 0 0 16px; padding: 10px 12px 10px 10px;
+  border: 0; border-radius: 20px; background: var(--panel); box-shadow: var(--shadow-card); color: var(--ink); font-size: 14.5px; line-height: 1.4;
+}
+html[dir="rtl"] .live-content > :is(.live-error, .live-warning, .live-success) { padding: 10px 10px 10px 12px; }
+.live-content > :is(.live-error, .live-warning, .live-success) > svg:first-child { box-sizing: content-box; flex: none; width: 20px; height: 20px; padding: 10px; border-radius: 14px; }
+.live-content > .live-error > svg:first-child { background: var(--bad-bg); color: var(--bad); }
+.live-content > .live-warning > svg:first-child { background: #FBE6D8; color: var(--peach-ink); }
+.live-content > .live-success > svg:first-child { background: var(--ok-bg); color: var(--ok); }
+.live-content > :is(.live-error, .live-warning, .live-success) .live-text-button {
+  flex: none; min-height: 44px; margin-inline-start: auto; padding: 0 16px; border-radius: var(--r-pill); background: var(--sunken); color: var(--ink);
+  font-weight: 600; font-size: 14px; text-decoration: none;
+}
+.live-content > .live-success .live-icon-button { flex: none; width: 44px; height: 44px; margin-inline-start: auto; border-radius: 50%; background: var(--ground); color: var(--ink); }
+.live-content > :is(.live-error, .live-warning) + :is(.live-error, .live-warning) { margin-top: -6px; }
+
+/* ----- Toast for a new notice: a floating white card, icon in a peach square, Open as an ink pill ----- */
+.notice-toast { border-radius: var(--r-card); box-shadow: var(--shadow-float), 0 0 0 1px rgba(30, 29, 28, .04); padding: 12px 10px 12px 12px; }
+.notice-toast > svg { box-sizing: content-box; width: 20px; height: 20px; padding: 11px; border-radius: var(--r-icon); background: #FBE6D8; color: var(--peach-ink); }
+.notice-toast-copy strong { font-size: 15px; font-weight: 600; }
+.notice-toast-detail, .notice-toast-copy time { color: var(--ink-3); font-size: 13px; }
+.notice-toast-open { min-height: 44px; padding: 0 18px; }
+.notice-toast-dismiss { width: 44px; height: 44px; background: var(--ground); }
+
+/* ----- Command palette (Ctrl K): a floating white card; results as soft rows with an icon square ----- */
+.yf-palette { border: 0; border-radius: 28px; background: var(--panel); box-shadow: var(--shadow-float), 0 0 0 1px rgba(30, 29, 28, .05); }
+.yf-palette::backdrop { background: color-mix(in srgb, var(--ink) 30%, transparent); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+.yf-palette-field { min-height: 64px; margin: 8px 8px 0; padding: 0 16px; border: 0; border-radius: 20px; background: var(--ground); color: var(--ink-3); }
+.yf-palette-field:focus-within { color: var(--ink); box-shadow: 0 0 0 3px var(--peach-soft); }
+.yf-palette input { font-size: 17px; }
+.yf-palette-list { padding: 8px; }
+.yf-palette-list [role="option"] { min-height: 56px; border-radius: 16px; }
+.yf-palette-list [role="option"] > svg { box-sizing: content-box; flex: none; width: 18px; height: 18px; padding: 9px; border-radius: 12px; background: var(--ground); color: var(--ink); }
+.yf-palette-list [role="option"][aria-selected="true"] { background: var(--ground); box-shadow: none; }
+.yf-palette-list [role="option"][aria-selected="true"] > svg { background: var(--panel); box-shadow: var(--shadow-card); }
+.yf-palette-detail { color: var(--ink-3); font-size: 13px; }
+.yf-palette-hint { border-top: 0; color: var(--ink-3); }
+.yf-search kbd, .yf-palette kbd { border: 0; border-radius: 8px; background: var(--sunken); color: var(--ink-2); font-size: 12.5px; }
+
+/* ----- Batch label scan sheet: a dark camera viewfinder with white corner marks, the code as a soft field ----- */
+.ui-sheet .barcode-panel { padding: 0; border: 0; background: none; box-shadow: none; }
+.barcode-panel .live-panel-heading h2 { font-size: 19px; font-weight: 600; }
+.barcode-panel .live-panel-heading p, .barcode-panel .barcode-code-hint { color: var(--ink-3); font-size: 13.5px; line-height: 1.45; }
+.barcode-panel .barcode-code-form > label { color: var(--ink-2); font-size: 13.5px; font-weight: 600; }
+.barcode-panel .barcode-code-form input { min-height: 52px; padding: 0 16px; border: 0; border-radius: var(--r-icon); background: var(--ground); font-size: 16px; }
+.barcode-panel .barcode-code-form input:focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; background: var(--panel); }
+.barcode-panel .barcode-code-form .button { border-radius: var(--r-pill); }
+.barcode-panel .barcode-view { position: relative; border: 0; border-radius: var(--r-card); background: var(--rail); color: rgba(255, 255, 255, .86); }
+.barcode-panel .barcode-view::before {
+  content: ""; position: absolute; inset: 22px; pointer-events: none; border-radius: 6px;
+  background:
+    linear-gradient(#fff, #fff) top left / 28px 3px, linear-gradient(#fff, #fff) top left / 3px 28px,
+    linear-gradient(#fff, #fff) top right / 28px 3px, linear-gradient(#fff, #fff) top right / 3px 28px,
+    linear-gradient(#fff, #fff) bottom left / 28px 3px, linear-gradient(#fff, #fff) bottom left / 3px 28px,
+    linear-gradient(#fff, #fff) bottom right / 28px 3px, linear-gradient(#fff, #fff) bottom right / 3px 28px;
+  background-repeat: no-repeat; opacity: .9;
+}
+.barcode-panel .barcode-view.is-active::before { opacity: .7; }
+.barcode-panel .barcode-view svg { color: #fff; }
+.barcode-panel .live-actions .button { border-radius: var(--r-pill); }
+.barcode-panel .live-actions > .button:first-child { background: var(--peach); color: var(--ink); }
+@media (max-width: 640px) { .barcode-panel .live-actions > .button:first-child { background: var(--peach); color: var(--ink); } }
+.barcode-panel .live-actions > .live-upload { background: var(--sunken); color: var(--ink); }
+
+/* ----- Inspect an arrival: a soft dialog; fields are filled rounded boxes with small labels, pills at the end ----- */
+.inspect-arrival { border-radius: 28px; box-shadow: var(--shadow-float); }
+.inspect-arrival::backdrop { background: color-mix(in srgb, var(--ink) 38%, transparent); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+.inspect-arrival-form { gap: 22px; padding: 24px 24px 20px; }
+.inspect-arrival-form header h2 { margin: 0 0 4px; font-size: 22px; font-weight: 600; letter-spacing: -.01em; }
+.inspect-arrival-form header p { color: var(--ink-3); font-size: 14px; }
+.inspect-arrival-form header p + p { display: inline-flex; margin-top: 10px; padding: 6px 12px; border-radius: var(--r-pill); background: #FBE6D8; color: var(--peach-ink); font-weight: 600; font-size: 13.5px; }
+.inspect-arrival .live-field > label { color: var(--ink-2); font-size: 13.5px; font-weight: 600; }
+.inspect-arrival :is(input:not([type="checkbox"], [type="radio"], [type="file"]), select, textarea) { min-height: 52px; border: 0; border-radius: var(--r-icon); background: var(--ground); font-size: 16px; }
+.inspect-arrival textarea { padding-block: 14px; }
+.inspect-arrival :is(input, select, textarea):focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; background: var(--panel); }
+.inspect-arrival .inspect-arrival-quantities input.inspect-qty, .inspect-arrival .inspect-arrival-quantities .live-field input { font-size: 22px; font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.inspect-arrival input[type="file"] { padding: 8px; border: 0; border-radius: var(--r-icon); background: var(--ground); color: var(--ink-3); font-size: 14px; }
+.inspect-arrival input[type="file"]::file-selector-button { min-height: 40px; margin-inline-end: 12px; padding: 0 16px; border: 0; border-radius: var(--r-pill); background: var(--panel); box-shadow: var(--shadow-card); color: var(--ink); font: 600 14px var(--font); cursor: pointer; }
+.inspect-arrival-preview { border-radius: var(--r-icon); }
+.inspect-arrival .live-actions { gap: 10px; }
+.inspect-arrival .live-actions .button { border-radius: var(--r-pill); }
+.inspect-arrival .live-actions .button:not(.primary) { background: var(--sunken); }
+@media (max-width: 640px) {
+  .inspect-arrival { border-radius: 0; }
+  .inspect-arrival-form { padding: calc(20px + var(--safe-top)) 20px calc(16px + var(--safe-bottom)); }
+}
+
+/* ----- Purchase order facts (procurement sheet): quiet tiles, shipments as soft cards ----- */
+.pb-sheet .erp-facts { gap: 8px; }
+.pb-sheet .erp-facts > div { padding: 12px 14px; border-radius: var(--r-icon); background: var(--ground); }
+.pb-sheet .erp-facts dt { color: var(--ink-3); font-size: 12.5px; font-weight: 500; }
+.pb-sheet .erp-facts dd { font-size: 15.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.po-specs { color: var(--ink-2); line-height: 1.5; }
+.po-mono { color: var(--ink-2); font-size: 13.5px; }
+.po-block h4 { color: var(--ink); font-size: 15px; }
+.po-ship { margin-top: 8px; padding: 12px 14px; border: 0; border-radius: var(--r-icon); background: var(--ground); }
+.po-ship:first-of-type { padding-top: 12px; }
+.po-ship strong { font-size: 14px; }
+.po-empty { border: 0; border-radius: var(--r-card); box-shadow: var(--shadow-card); }
+
+/* ----- Supplier directory: the filters on one line, each supplier a white card with a round status dot ----- */
+.live-content[data-page="procurement"] .pb-directory { padding: 0; background: none; box-shadow: none; }
+.live-content[data-page="procurement"] .pb-directory > .yf-head { align-items: center; margin-bottom: 14px; }
+.live-content[data-page="procurement"] .pb-directory > .yf-head h2 { font: 600 22px/1.2 var(--font); letter-spacing: -.01em; }
+.live-content[data-page="procurement"] .pb-directory > .yf-head p { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.live-content[data-page="procurement"] .pb-directory .erp-filters { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-bottom: 16px; }
+.live-content[data-page="procurement"] .pb-directory .erp-filters label { gap: 6px; color: var(--ink-3); font-size: 12.5px; font-weight: 600; }
+.live-content[data-page="procurement"] .pb-directory .erp-filters :is(input, select) { min-height: 52px; border: 0; border-radius: 18px; background: var(--panel); box-shadow: var(--shadow-card); font-size: 15.5px; }
+@media (min-width: 760px) { .live-content[data-page="procurement"] .pb-directory .erp-filters { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); } }
+.live-content[data-page="procurement"] .pb-directory .erp-records { display: grid; gap: 12px; }
+@media (min-width: 1100px) { .live-content[data-page="procurement"] .pb-directory .erp-records { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }
+.live-content[data-page="procurement"] .pb-directory .erp-record { display: flex; flex-wrap: wrap; align-content: start; gap: 10px 8px; padding: 16px; border-radius: var(--r-card); box-shadow: var(--shadow-card), var(--card-highlight); }
+.pb-directory .erp-record > :not(.button) { flex: 1 1 100%; min-width: 0; }
+.pb-directory .erp-record-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.pb-directory .pb-record-title { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.pb-directory .pb-chip-icon { display: grid; flex: none; place-items: center; width: 46px; height: 46px; border-radius: var(--r-icon); background: #FBE6D8; color: var(--peach-ink); }
+.pb-directory .pb-chip-icon svg { width: 22px; height: 22px; }
+.live-content[data-page="procurement"] .pb-directory .erp-record h3 { margin: 0; font: 600 16.5px/1.3 var(--font); }
+.live-content[data-page="procurement"] .pb-directory .erp-record :is(p, .live-muted) { margin: 0; color: var(--ink-3); font-size: 13.5px; }
+.pb-directory .erp-status { flex: none; gap: 6px; min-height: 0; padding: 0; background: none; color: var(--ink-2); font-size: 13px; font-weight: 600; }
+.pb-directory .erp-status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--ink-3); }
+.pb-directory .erp-status.is-pending { background: none; color: var(--peach-ink); }
+.pb-directory .erp-status.is-pending::before { background: var(--peach); }
+.pb-directory .erp-status.is-approved { background: none; color: var(--ink-2); }
+.pb-directory .erp-status.is-approved::before { background: #4C9A5A; }
+.pb-directory .erp-status:is(.is-rejected, .is-suspended) { background: none; color: var(--bad); }
+.pb-directory .erp-status:is(.is-rejected, .is-suspended)::before { background: var(--bad); }
+.live-content[data-page="procurement"] .pb-directory .erp-record .live-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 2px 0 0; }
+.live-content[data-page="procurement"] .pb-directory .erp-record .live-actions .button,
+.live-content[data-page="procurement"] .pb-directory .erp-record > .button {
+  flex: 0 1 auto; width: auto; min-height: 44px; margin: 0; padding: 0 14px; border: 0; border-radius: var(--r-pill); background: var(--ground); box-shadow: none; color: var(--ink); font: 500 14px var(--font);
+}
+.live-content[data-page="procurement"] .pb-directory .erp-record > .button { display: inline-flex; flex: 0 0 auto; width: auto; }
+.pb-directory .erp-record .live-actions .button svg, .pb-directory .erp-record > .button svg { width: 16px; height: 16px; }
+.pb-directory .erp-record .live-actions .button { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ----- Help: each question a calm row in one white card, the chevron in a small round well ----- */
+.live-content[data-page="help"] .yf-help { padding: 8px 20px; border-radius: 28px; }
+.live-content[data-page="help"] .yf-help > h2 { padding-top: 14px; font: 600 15px/1.3 var(--font); color: var(--ink-3); }
+.yf-help summary { min-height: 64px; font-size: 16.5px; font-weight: 600; }
+.yf-help summary::after { box-sizing: border-box; width: 32px; height: 32px; border: 0; border-radius: 50%; transform: none;
+  background: var(--ground) no-repeat center / 14px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231E1D1C' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  transition: transform 200ms var(--ease-out), background-color 150ms ease; }
+.yf-help details[open] summary::after { transform: rotate(180deg); background-color: #FBE6D8; }
+.yf-help details p { padding-inline-end: 44px; color: var(--ink-2); font-size: 15px; line-height: 1.6; }
+html[dir="rtl"] .yf-help details p { padding-inline-end: 0; }
+.yf-help details:first-of-type { border-top: 0; }
+
+/* ===================== Reduced motion ===================== */
+@media (prefers-reduced-motion: reduce) {
+  .hb-card, .wh-act, .ui-job-tile, .home-updates, .ui-row-wrap, .ws-card, .bp-pill, .hg-scan, .ws-add, .yf-filter-chip, .button, .ui-action, .live-text-button, .po-chip, .live-bottom-nav button svg, .yf-help summary::after { transition: none; }
+  .hb-card:active, .wh-act:active, .ui-job-tile:active, .home-updates:active, .ui-row-wrap:has(button.ui-row:active),
+  .bp-pill:active, .hg-scan:active, .ws-add:active, .ui-action:active, .live-text-button:active, .yf-filter-chip:active, .po-chip:active, .button:active,
+  .live-bottom-nav button:active svg, .yf-dock-scan:active { transform: none !important; }
+  .ui-skeleton-cards { animation: none; }
+  .ui-skeleton-card i, .ui-skeleton-card b, .yf-audit-skeleton span, .home-figure-skeleton span, .ak-skeleton-kpis > span, .ak-skeleton-rows > span, .ui-loading-line { animation: none; }
+}
+
+/* Batch history: the Reverse pill under an entry is a real control, so it keeps the 44 px target. */
+.bp-move > .button { min-height: 44px; }

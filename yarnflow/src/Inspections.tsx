@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { LoadingCards } from './shared/ui';
 import { Camera, ClipboardCheck, Pencil, Plus, RefreshCw, RotateCcw, Send, Trash2 } from 'lucide-react';
 import { AsyncForm, Field, errorMessage } from './shared/forms';
 import { inventoryRequest as api } from './inventory-client';
@@ -31,7 +32,7 @@ export default function Inspections() {
   const saved = (message: string) => async () => { setOpen(''); setNotice(message); await load(); };
   const drafts = inspections.filter(i => i.status === 'draft'), sent = inspections.filter(i => i.status === 'submitted');
   return <section className="live-panel yf-inspections"><div className="yf-head"><div><h2>{t('Inspections', 'معائنے')}</h2><p>{t('Count what you accept and what you reject, photograph the accepted quantity, describe every rejection, then submit.', 'جو قبول اور جو مسترد کریں اسے گنیں، قبول شدہ مقدار کی تصویر لیں، ہر مسترد مال کی وجہ لکھیں، پھر جمع کریں۔')}</p></div><button className="button" onClick={() => void load()}><RefreshCw size={18} aria-hidden="true" />{t('Refresh', 'تازہ کریں')}</button></div>
-    {error && <p className="live-error" role="alert">{t(error)}</p>}{notice && <p className="live-success" role="status">{notice}</p>}{!lots && !error && <p role="status">{t('Loading lots…', 'لاٹس لوڈ ہو رہی ہیں…')}</p>}
+    {error && <p className="live-error" role="alert">{t(error)}</p>}{notice && <p className="live-success" role="status">{notice}</p>}{!lots && !error && <LoadingCards label={t('Loading lots…', 'لاٹس لوڈ ہو رہی ہیں…')} />}
     <h3 className="live-subheading">{t('Lots to inspect', 'معائنے کی لاٹس')}</h3>
     {lots && !lots.some(l => l.open_milli > 0) && <p className="live-muted">{t('Lots appear here when the purchase manager registers an arrival.', 'خریداری مینیجر کی آمد درج کرنے پر لاٹس یہاں نظر آئیں گی۔')}</p>}
     <div className="erp-records">{lots?.filter(l => l.open_milli > 0).map(l => <article className="erp-record" key={l.id}><h3>{l.reference} · {l.product_name}</h3><p>{l.supplier_name} · {l.order_reference} · {factoryTime(l.arrived_at)}</p><p>{t('Still to inspect:', 'معائنہ باقی:')} {quantity(l.open_milli)} {t('of', 'میں سے')} {quantity(l.quantity_milli)} {l.unit}</p>

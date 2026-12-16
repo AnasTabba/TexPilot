@@ -107,6 +107,22 @@ const JOBS = {
   dispatch: [['Incoming QC', 'آمد کی کوالٹی جانچ', 'incoming-qc', ClipboardList], ['Dispatches', 'ڈسپیچز', 'dispatches', Truck], ['New dispatch', 'نئی ڈسپیچ', 'new-dispatch', Truck]],
 } as const;
 
+/** One quiet line under each Start tile, so a tile says where it leads. */
+const JOB_HINTS: Record<string, [string, string]> = {
+  approvals: ['Requests waiting for your OK', 'آپ کی منظوری کی منتظر درخواستیں'],
+  inventory: ['Materials and their batches', 'مٹیریل اور ان کے بیچ'],
+  reports: ['Supervisor reports', 'سپروائزر رپورٹیں'],
+  reviews: ['Inspection reports to accept', 'قبول کرنے کے لیے معائنہ رپورٹیں'],
+  'incoming-qc': ['Check fabric as it arrives', 'آنے والا کپڑا جانچیں'],
+  lots: ['Batches waiting for inspection', 'معائنے کے منتظر بیچ'],
+  procurement: ['Suppliers, bids and orders', 'سپلائرز، بولیاں اور آرڈر'],
+  buyers: ['Buyers and their accounts', 'خریدار اور ان کے کھاتے'],
+  'buyer-rfqs': ['Price requests from buyers', 'خریداروں کی قیمت کی درخواستیں'],
+  invoices: ['Money to collect', 'وصول کرنے والی رقم'],
+  dispatches: ['Loads leaving the mill', 'مل سے روانہ ہونے والا مال'],
+  'new-dispatch': ['Send approved stock out', 'منظور شدہ اسٹاک روانہ کریں'],
+};
+
 /** Admins only: how many approval requests are pending, from the same list the Approvals screen reads. */
 function usePendingApprovals(enabled: boolean) {
   // settled: the read finished (a failed read leaves count null, and the approval notices stay listed instead).
@@ -202,7 +218,7 @@ export function Dashboard({ member, inbox, reload, state, onChanged }: { member:
     <WeekChart state={state} />
     {moneyRole && <MoneyFigures member={member} />}
     <Section title={t('Start', 'شروع کریں')} className="wd-start">
-      <nav aria-label={t('Main jobs', 'اہم کام')} className="wd-jobs"><ul>{JOBS[member.role].map(([enLabel, urLabel, to, Icon]) => <li key={to}><JobTile className="wd-job" icon={<Icon />} label={t(enLabel, urLabel)} onClick={() => { location.hash = `#/${to}`; }} /></li>)}</ul></nav>
+      <nav aria-label={t('Main jobs', 'اہم کام')} className="wd-jobs"><ul>{JOBS[member.role].map(([enLabel, urLabel, to, Icon]) => <li key={to}><JobTile className="wd-job" icon={<Icon />} label={t(enLabel, urLabel)} hint={JOB_HINTS[to] ? t(...JOB_HINTS[to]) : undefined} onClick={() => { location.hash = `#/${to}`; }} /></li>)}</ul></nav>
     </Section>
     <a className="home-updates" href="#/notifications">
       <Bell size={20} aria-hidden="true" />

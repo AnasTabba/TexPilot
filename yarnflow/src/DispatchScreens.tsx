@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { LoadingCards } from './shared/ui';
 import { ArrowRight, RefreshCw, TriangleAlert } from 'lucide-react';
 import { AsyncForm, Field } from './shared/forms';
 import { useLanguage } from './shared/i18n';
@@ -113,7 +114,7 @@ export function DispatchScreens({ member, section, tab, id, navigate }: Props) {
   const adminIntervention = (value: string) => member.role === 'admin' && value ? { interventionReason: value } : {};
 
   if (!allowed) return <section className="live-panel" role="alert"><h2>{t('Dispatch access required', 'ڈسپیچ کی رسائی درکار ہے')}</h2><p>{t('Ask an admin to open this screen for your role.', 'ایڈمن سے اپنے کردار کے لیے یہ صفحہ کھولنے کو کہیں۔')}</p></section>;
-  if (busy && !stock) return <p role="status">{t('Loading dispatch records…', 'ڈسپیچ ریکارڈ لوڈ ہو رہا ہے…')}</p>;
+  if (busy && !stock) return <LoadingCards label={t('Loading dispatch records…', 'ڈسپیچ ریکارڈ لوڈ ہو رہا ہے…')} />;
   if (!stock) return <section className="live-panel"><p className="live-error" role="alert">{t(error || 'Could not load dispatch records.', 'ڈسپیچ ریکارڈ لوڈ نہیں ہو سکا۔')}</p><button className="button" onClick={() => void load()}><RefreshCw size={18} aria-hidden="true" />{t('Retry', 'دوبارہ کوشش کریں')}</button></section>;
 
   const currentTab = tab || 'all';

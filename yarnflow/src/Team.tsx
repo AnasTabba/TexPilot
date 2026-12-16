@@ -7,7 +7,7 @@ import { when } from './WorkspaceDashboard';
 import { inventoryRequest as api, roleLabel, type Role, type Member, type Permission } from './inventory-client';
 import { translate, useLanguage } from './shared/i18n';
 import { kg, money } from './PortalCommon';
-import { ChoiceTiles, EmptyState, ErrorState, LoadingLines, RowCard, Sheet, StatusTag, Step, Steps, Tabs } from './shared/ui';
+import { ChoiceTiles, EmptyState, ErrorState, LoadingLines, RowCard, Sheet, StatusTag, Step, Steps, Tabs, LoadingCards } from './shared/ui';
 import './people-ui.css';
 
 interface Person { id: string; name: string; role: Role | null; status: 'active' | 'pending' | 'deactivated'; created_at: number; locked: boolean; needsPin?: boolean }
@@ -235,7 +235,7 @@ function Member({ person, self, open, onToggle, onDone, canLimits, factory }: { 
       {showLimits && <section className="yf-sheet-section" aria-label={t('Approval limits', 'منظوری کی حدیں')}>{limitsReady
         ? <><LimitFields draft={limits} onChange={setLimits} factory={factory} disabled={busy} /><div className="live-actions"><button className="button primary" disabled={busy || !factory} onClick={() => void saveLimitsNow()}>{t('Save approval limits', 'منظوری کی حدیں محفوظ کریں')}</button></div></>
         : limitsError ? <p className="live-error" role="alert">{t(limitsError)}<button className="live-text-button" onClick={() => setLimitsAttempt(n => n + 1)}>{t('Retry', 'دوبارہ کوشش کریں')}</button></p>
-        : <p role="status" className="live-muted">{t('Loading approval limits…', 'منظوری کی حدیں لوڈ ہو رہی ہیں…')}</p>}</section>}
+        : <LoadingCards cards={2} label={t('Loading approval limits…', 'منظوری کی حدیں لوڈ ہو رہی ہیں…')} />}</section>}
       <form className="yf-sheet-section" aria-labelledby={`yf-pin-${person.id}`} onSubmit={event => { event.preventDefault(); void act('/erp/admin/users/update', { id: person.id, pin }, [`New PIN set. ${self ? 'Sign in again with it.' : `Tell ${person.name} the new PIN.`}`, `نیا پن مقرر ہو گیا۔ ${self ? 'اس سے دوبارہ سائن اِن کریں۔' : `${person.name} کو نیا پن بتا دیں۔`}`]).then(saved => { if (saved) setPin(''); }); }}>
         <h3 id={`yf-pin-${person.id}`}>{t('PIN', 'پن')}</h3>
         <div className="yf-pin-reset">

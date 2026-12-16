@@ -1,15 +1,25 @@
 import type { ReactNode } from 'react';
-import { RotateCw } from 'lucide-react';
+import { ReceiptText, RotateCw } from 'lucide-react';
 import { useLanguage } from './shared/i18n';
 import { useReportingSummary, ReportingPeriodLabel, type InvoiceMetric, type ReportingPeriod } from './AnalyticsKit';
 import { weight, type Member, type WorkspaceState } from './inventory-client';
 import { dayKey } from './home-gauge';
+import { CountUp } from './count-up';
 
 /** Money as a big number with its currency as a small unit: whole amounts drop the ".00", others keep two decimals. */
 function Money({ minor, currency }: { minor: number; currency: string }) {
+  const { t } = useLanguage();
   const whole = minor % 100 === 0;
-  const amount = new Intl.NumberFormat('en', { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: 2 }).format(minor / 100);
-  return <><span className="hf-unit">{currency}</span> <bdi>{amount}</bdi></>;
+  const rupees = minor / 100;
+  // Rupees read the way a Karachi mill reads them: "4.2 lakh", "1.35 crore"; smaller sums in lakh grouping (99,500).
+  if (currency === 'PKR' && Math.abs(rupees) >= 100000) {
+    const crore = Math.abs(rupees) >= 10000000;
+    const short = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 }).format(rupees / (crore ? 10000000 : 100000));
+    const exact = new Intl.NumberFormat('en-IN', { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: 2 }).format(rupees);
+    return <><span className="hf-unit">Rs</span> <bdi title={`PKR ${exact}`}>{short}</bdi> <span className="hf-unit">{crore ? t('crore', 'کروڑ') : t('lakh', 'لاکھ')}</span><span className="ui-sr-only"> (PKR {exact})</span></>;
+  }
+  const amount = new Intl.NumberFormat(currency === 'PKR' ? 'en-IN' : 'en', { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: 2 }).format(rupees);
+  return <><span className="hf-unit">{currency === 'PKR' ? 'Rs' : currency}</span> <bdi>{amount}</bdi></>;
 }
 
 /** One figure: a quiet label over a big number. */
@@ -44,10 +54,13 @@ function MoneyFigures({ member }: { member: Member }) {
   // No invoices is a real zero in the factory currency. Each currency keeps its own row; money is never combined.
   const rows: InvoiceMetric[] = data.byCurrency.length ? data.byCurrency : [{ currency: data.currency, invoiceCount: 0, invoicedMinor: 0, collectedMinor: 0, outstandingMinor: 0, overdueMinor: 0 }];
   const saved = summary.savedAt && summary.error ? new Intl.DateTimeFormat(language === 'ur' ? 'ur-PK' : 'en-GB', { timeZone: 'Asia/Karachi', timeStyle: 'short' }).format(summary.savedAt) : '';
-  return <section className="home-figures hf-sales" aria-labelledby="home-sales-title">
+  // Nothing invoiced yet: one calm line instead of four big zeros. Phones hide the card altogether (polish.css).
+  const empty = rows.every(row => !row.invoicedMinor && !row.collectedMinor && !row.outstandingMinor && !row.overdueMinor);
+  return <section className="home-figures hf-sales" data-zero={empty || undefined} aria-labelledby="home-sales-title">
     <div className="home-figures-head"><h2 id="home-sales-title">{t('Sales', 'فروخت')}</h2><ShortPeriod period={data.period} /></div>
     {saved && <p className="home-figures-note" role="status">{t(`Could not refresh. Showing the figures from ${saved}.`, `تازہ نہیں ہو سکا۔ ${saved} کے اعداد دکھائے جا رہے ہیں۔`)}</p>}
-    {rows.map(row => <div className="home-figure-row" key={row.currency}>
+    {empty ? <p className="hf-empty"><span className="hf-empty-mark" aria-hidden="true"><ReceiptText size={20} /></span><span><strong>{t('No sales yet', 'ابھی کوئی فروخت نہیں')}</strong><small>{t('Invoices you issue show up here.', 'جاری کی گئی انوائسز یہاں نظر آئیں گی۔')}</small></span></p>
+    : rows.map(row => <div className="home-figure-row" key={row.currency}>
       <Figure label={t('Invoiced', 'انوائس کی گئی')}><Money minor={row.invoicedMinor} currency={row.currency} /></Figure>
       <Figure label={t('Collected', 'وصول شدہ')}><Money minor={row.collectedMinor} currency={row.currency} /></Figure>
       <Figure label={t('Outstanding', 'باقی رقم')}><Money minor={row.outstandingMinor} currency={row.currency} /></Figure>
@@ -78,7 +91,7 @@ function StockMix({ state }: { state: WorkspaceState }) {
     <ul className="hf-legend">{parts.map(p => <li key={p.key}>
       <span className="hf-key" data-stage={p.key} aria-hidden="true" />
       <span className="hf-legend-label">{t(p.en, p.ur)}</span>
-      <b dir="ltr">{weight(p.grams)}<small>kg</small></b>
+      <b dir="ltr"><CountUp id={`home-mix-${p.key}`} value={p.grams} step={1000} format={weight} /><small>kg</small></b>
       <span className="hf-pct" dir="ltr">{pct(p.grams)}%</span>
     </li>)}</ul>
   </section>;
@@ -110,8 +123,8 @@ function WeekChart({ state }: { state: WorkspaceState }) {
   return <section className="home-figures hf-week" aria-labelledby="home-week-title">
     <div className="home-figures-head"><h2 id="home-week-title">{t('Last 7 days', 'پچھلے 7 دن')}</h2></div>
     <div className="hf-week-totals">
-      <div><span className="home-figure-label"><span className="hf-key" data-series="passed" aria-hidden="true" />{t('Passed QC', 'QC پاس')}</span><strong dir="ltr">{weight(passedWeek)}<small>kg</small></strong></div>
-      <div><span className="home-figure-label"><span className="hf-key" data-series="received" aria-hidden="true" />{t('Received', 'وصول')}</span><strong dir="ltr">{weight(receivedWeek)}<small>kg</small></strong></div>
+      <div><span className="home-figure-label"><span className="hf-key" data-series="passed" aria-hidden="true" />{t('Passed QC', 'QC پاس')}</span><strong dir="ltr"><CountUp id="home-week-passed" value={passedWeek} step={1000} format={weight} /><small>kg</small></strong></div>
+      <div><span className="home-figure-label"><span className="hf-key" data-series="received" aria-hidden="true" />{t('Received', 'وصول')}</span><strong dir="ltr"><CountUp id="home-week-received" value={receivedWeek} step={1000} format={weight} /><small>kg</small></strong></div>
     </div>
     <ol className="hf-cols" aria-label={t('Kilograms per day', 'روزانہ کلوگرام')}>
       {days.map((day, i) => <li key={keys[i]} data-today={i === 6 || undefined}>

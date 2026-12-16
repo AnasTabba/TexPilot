@@ -64,7 +64,7 @@
   --accent: #E0864F;
   --peach: #F2A273;
   --peach-soft: #F8CDB1;
-  --peach-ink: #B5652F;
+  --peach-ink: #9E5523; /* 5.5:1 on white, 4.9:1 on the cream ground (was #B5652F, 4.3:1) */
   --seg: #E7E2DB;
   --up: #2F6B3A;
   --up-bg: #E4F0E2;

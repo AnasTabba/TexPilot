@@ -1,6 +1,7 @@
 import { CheckCircle2, ChevronRight, ScanLine, Zap } from 'lucide-react';
 import { useLanguage } from './shared/i18n';
 import { weight, type WorkspaceState } from './inventory-client';
+import { CountUp } from './count-up';
 import './home-gauge.css';
 
 const SEGMENTS = 11;
@@ -46,7 +47,7 @@ export function HomeGauge({ state, greeting }: { state: WorkspaceState; greeting
       <div className="hg-read">
         <Zap className="hg-bolt" size={15} aria-hidden="true" />
         <span className="hg-date">{date}</span>
-        <h2 id="hg-title" className="hg-big" dir="ltr"><bdi>{weight(total)}</bdi><small>kg</small></h2>
+        <h2 id="hg-title" className="hg-big" dir="ltr"><bdi><CountUp id="home-total" value={total} step={1000} format={weight} /></bdi><small>kg</small></h2>
         <span className="hg-sub">{total > 0 ? t(`${percent}% passed QC`, `${percent}٪ QC منظور`) : t('Stock on the floor', 'فلور پر اسٹاک')}</span>
       </div>
     </div>
@@ -71,8 +72,8 @@ export function HomeStats({ state, waiting, waitingCount }: { state: WorkspaceSt
   return <div className="hs">
     <ul className="hs-stats" aria-label={t('Today on the floor', 'آج فلور پر')}>
       {stats.map(stat => <li key={stat.label}><a href={stat.href} aria-label={`${stat.label}: ${stat.value}. ${stat.hint}`}>
-        <span className="hs-label">{stat.label}</span>
-        <b className="hs-value" data-tone={stat.tone || undefined}>{stat.value}</b>
+        <span className="hs-label">{stat.label}</span>{' '}
+        <b className="hs-value" data-tone={stat.tone || undefined}><CountUp id={`home-stat-${stat.href}-${stat.label}`} value={stat.value} /></b>
       </a></li>)}
     </ul>
     {waitingCount > 0

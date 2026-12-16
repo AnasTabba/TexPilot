@@ -11,6 +11,7 @@ import { LanguageProvider } from "./shared/i18n";
 import "./yarnflow.css";
 import "./warm-home.css";
 import "./warm-pages.css";
+import "./polish.css";
 import { applyStoredTheme } from "./AppSettings";
 applyStoredTheme();
 // crypto.randomUUID exists only on HTTPS and localhost; phones testing over the LAN use plain

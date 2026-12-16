@@ -1,4 +1,5 @@
 import { useEffect, useId, useState, type CSSProperties, type FormEvent } from 'react';
+import { LoadingCards } from './shared/ui';
 import { ChevronDown, CircleAlert, CircleCheck, KeyRound, LoaderCircle, Plug, RefreshCw, Save } from 'lucide-react';
 import { InventoryError } from './inventory-client';
 import { portal } from './PortalCommon';
@@ -203,7 +204,7 @@ export function TrackingSettings({ isAdmin, onStatus }: { isAdmin: boolean; onSt
       {!expanded && summary && <span className="trk-muted">{summary}</span>}
       <ChevronDown size={18} aria-hidden="true" className={expanded ? 'is-open' : undefined} />
     </button>
-    {!loaded && !loadError && <p className="live-muted" role="status">{t('Loading connection settings…', 'کنکشن کی ترتیبات لوڈ ہو رہی ہیں…')}</p>}
+    {!loaded && !loadError && <LoadingCards cards={2} label={t('Loading connection settings…', 'کنکشن کی ترتیبات لوڈ ہو رہی ہیں…')} />}
     {expanded && <div className="trk-set-body" id={bodyId}>
       {loadError ? <p className="live-error" role="alert">{errorMessage(loadError, language)}</p> : null}
       {loaded && <>
