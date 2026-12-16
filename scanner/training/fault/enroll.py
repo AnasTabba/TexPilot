@@ -68,13 +68,33 @@ def enroll(
     method: FabricMemory | None = None,
     holdout: int = 4,
     params: dict | None = None,
+    audit: bool = True,
 ) -> dict:
     """Build the memory, calibrate on held-out photos, write ``config.json`` + memory. Returns the
-    config. ``method`` may be passed in (tests use a stub encoder)."""
+    config. ``method`` may be passed in (tests use a stub encoder).
+
+    With ``audit`` (the default), every photo is first checked against the others
+    (``poison/audit.py``): a photo showing something no two other photos show is held back, so one
+    photo of faulty cloth can neither become "normal" in the memory nor lift the threshold. The
+    held-back photos are listed in ``config.json`` for a person to look at."""
     params = dict(params or {})
     t0 = time.perf_counter()
-    mem_idx, cal_idx = split_photos(len(images), holdout)
     net = method or FabricMemory(encoder_file=encoder_file, **params)
+    photos_given = len(images)
+    audit_info = None
+    if audit and len(images) >= MIN_PHOTOS:
+        from training.fault.poison.audit import audit_photos
+
+        res = audit_photos(net, [photo_tiles(im) for im in images])
+        audit_info = res.to_json()
+        kept = res.kept()
+        if len(kept) < MIN_PHOTOS:
+            raise ValueError(
+                f"the audit held back {len(images) - len(kept)} of {len(images)} photos as unlike "
+                "the others; check them and take more photos of good cloth"
+            )
+        images = [images[i] for i in kept]
+    mem_idx, cal_idx = split_photos(len(images), holdout)
     net.fit([t for i in mem_idx for t in photo_tiles(images[i])])
 
     tile_max, medians = [], []
@@ -97,12 +117,14 @@ def enroll(
         "thresholds": {"default": round(thr, 6)},
         "max_map_median": round(MEDIAN_GATE * max(medians), 6),
         "enrolment": {
-            "photos": len(images),
+            "photos": photos_given,
+            "photos_used": len(images),
             "memory_photos": len(mem_idx),
             "calibration_photos": len(cal_idx),
             "calibration_tiles": len(tile_max),
             "far": FAR,
             "margin": MARGIN,
+            "audit": audit_info,
             "seconds": round(time.perf_counter() - t0, 1),
         },
     }
@@ -120,6 +142,11 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--out", required=True, type=Path, help="output folder for the fault model")
     ap.add_argument("--holdout", type=int, default=4, help="every Nth photo calibrates (default 4)")
     ap.add_argument("--rotations", action="store_true", help="add rotated copies to the memory")
+    ap.add_argument(
+        "--no-audit",
+        action="store_true",
+        help="skip the check that holds back photos unlike the others (not recommended)",
+    )
     args = ap.parse_args(argv)
     images = [load_rgb(p) for p in sorted(args.photos)]
     cfg = enroll(
@@ -129,6 +156,7 @@ def main(argv: list[str] | None = None) -> None:
         args.encoder,
         holdout=args.holdout,
         params={"rotations": args.rotations},
+        audit=not args.no_audit,
     )
     print(json.dumps(cfg, indent=2))
 
