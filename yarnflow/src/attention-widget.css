@@ -1,5 +1,5 @@
 /* Needs attention: an open section with clear, reachable row actions. */
-.att-card { display: grid; gap: 14px; align-content: start; min-width: 0; color: var(--ink); animation: att-in 200ms var(--ease-out) backwards; }
+.att-card { display: grid; gap: 14px; align-content: start; min-width: 0; color: var(--ink); }
 .att-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .att-head h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 19px; font-weight: 700; line-height: 1.4; }
 .att-head h2 svg { color: var(--peach-ink); }
@@ -21,7 +21,7 @@
 .att-section h3 { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--ink-2); font-size: 14px; line-height: 1.4; font-weight: 600; }
 .att-tally { min-width: 24px; padding: 1px 8px; border-radius: var(--r-pill); background: var(--peach-soft); color: var(--ink); font-size: 12.5px; font-weight: 600; text-align: center; }
 .att-section ul { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
-.att-row { display: grid; gap: 14px; padding: 14px; border-radius: 24px; background: var(--panel); box-shadow: var(--shadow-card); animation: att-in 200ms var(--ease-out) backwards; animation-delay: var(--d, 0ms); }
+.att-row { display: grid; gap: 14px; padding: 14px; border-radius: 24px; background: var(--panel); box-shadow: var(--shadow-card); animation-delay: var(--d, 0ms); }
 .att-row-top { display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; align-items: center; gap: 12px; }
 .att-tile { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 16px; background: #FBE6D8; color: var(--peach-ink); }
 .att-tile.is-go { background: var(--ground); color: var(--ink); }

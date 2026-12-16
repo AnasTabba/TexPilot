@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { CloudOff, Cog, LoaderCircle, RotateCcw, Ruler, Sparkles, Smartphone } from 'lucide-react';
+import { CloudOff, Cog, LoaderCircle, RotateCcw, Ruler, ScanLine, Smartphone } from 'lucide-react';
 import type { RollDefectWire, RollFinding, RollReportWire } from '../scanner-client';
 import type { MapItem } from './RollMap';
 import { ticks } from './roll-report-pdf';
@@ -20,7 +20,7 @@ export function SourceSwitch({ t, source, onSource }: { t: T; source: Source; on
   return (
     <div className="rl-source" role="group" aria-label={t('Which grade to show', 'کون سا گریڈ دکھائیں')}>
       <button type="button" aria-pressed={source === 'server'} onClick={() => onSource('server')}>
-        <Sparkles size={16} aria-hidden="true" />{t('TexPilot', 'ٹیکس پائلٹ')}
+        <ScanLine size={16} aria-hidden="true" />{t('TexPilot', 'ٹیکس پائلٹ')}
       </button>
       <button type="button" aria-pressed={source === 'phone'} onClick={() => onSource('phone')}>
         <Smartphone size={16} aria-hidden="true" />{t('This phone', 'یہ فون')}
@@ -54,14 +54,14 @@ export function ServerScoreCard({ t, grade, limits }: { t: T; grade: ServerGrade
     <section className="rl-score is-server" data-verdict={g.verdict} aria-label={t('TexPilot grade', 'ٹیکس پائلٹ کا گریڈ')}>
       <div className="rl-score-main">
         <div className="rl-score-figure" aria-live="polite">
-          <p className="rl-score-label">{grade.sampleFrames ? t('Graded by TexPilot · sample', 'ٹیکس پائلٹ کا گریڈ · نمونہ') : t('Graded by TexPilot', 'ٹیکس پائلٹ کا گریڈ')}</p>
+          <p className="rl-score-label">{grade.sampleFrames ? t('Graded by TexPilot, sample', 'ٹیکس پائلٹ کا گریڈ، نمونہ') : t('Graded by TexPilot', 'ٹیکس پائلٹ کا گریڈ')}</p>
           <p className="rl-verdict-word">{verdictWord(g.verdict, t)}</p>
           {waiting ? (
             <p className="rl-score-unit">{t(`${pct(g.coverage)} of the roll photographed. TexPilot grades once 95% is photographed.`, `رول کا ${pct(g.coverage)} تصویر میں۔ 95% ہونے پر ٹیکس پائلٹ گریڈ دیتا ہے۔`)}</p>
           ) : (
             <>
               <p className="rl-verdict-points"><bdi dir="ltr">{span(g.points)}</bdi> {t('points', 'پوائنٹس')}</p>
-              <p className="rl-score-unit"><bdi dir="ltr">{span([lo, hi], 1)}</bdi> {t('/ 100 yd²', '/ 100 مربع گز')} · {t(`${pct(g.coverage)} photographed`, `${pct(g.coverage)} تصویر میں`)}</p>
+              <p className="rl-score-unit"><bdi dir="ltr">{span([lo, hi], 1)}</bdi> {t('/ 100 yd²', '/ 100 مربع گز')}, {t(`${pct(g.coverage)} photographed`, `${pct(g.coverage)} تصویر میں`)}</p>
             </>
           )}
         </div>
@@ -112,7 +112,7 @@ export function CoverageCard({ t, coverage, onGo, state }: { t: T; coverage: Cov
         <small>
           {state === 'grading' && <LoaderCircle size={13} className="spin" aria-hidden="true" />}
           <bdi dir="ltr">{pct(coverage.share)}</bdi> {t('of the roll', 'رول کا')}
-          {todo.length > 0 && <> · {t(`${todo.length} to fill`, `${todo.length} بھرنے ہیں`)}</>}
+          {todo.length > 0 && <>, {t(`${todo.length} to fill`, `${todo.length} بھرنے ہیں`)}</>}
         </small>
       </div>
       <div className="rl-cover-strip" dir="ltr" role="img"
@@ -212,12 +212,12 @@ export function ServerDefectRow({ t, d, number, borderline, onClick, pressed }: 
   const len = d.length_mm.map(v => v / 10) as [number, number];
   const inner = (
     <>
-      <span className="sc-thumb is-hand rl-srv-thumb" aria-hidden="true">{number ?? <Sparkles size={17} />}</span>
+      <span className="sc-thumb is-hand rl-srv-thumb" aria-hidden="true">{number ?? <ScanLine size={17} />}</span>
       <span className="sc-card-text">
         <strong>{serverDefectName(d, t)}</strong>
         <small>
-          {t(`At ${fmtM(defectMetre(d))} m`, `${fmtM(defectMetre(d))} میٹر پر`)} · <bdi dir="ltr">{span(len, 1)} cm</bdi>
-          {d.frames.length > 1 && <> · {t(`seen in ${d.frames.length} photos`, `${d.frames.length} تصاویر میں`)}</>}
+          {t(`At ${fmtM(defectMetre(d))} m`, `${fmtM(defectMetre(d))} میٹر پر`)}, <bdi dir="ltr">{span(len, 1)} cm</bdi>
+          {d.frames.length > 1 && <>, {t(`seen in ${d.frames.length} photos`, `${d.frames.length} تصاویر میں`)}</>}
         </small>
         {borderline && <span className="rl-measure">{t('Measure with a tape', 'فیتے سے ناپیں')}</span>}
       </span>

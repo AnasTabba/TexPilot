@@ -231,14 +231,14 @@ export function findingText(f: RollFinding, t: T, report?: RollReportWire): { ti
       const dia = Math.round(f.roller_diameter_mm ?? period / Math.PI);
       return {
         title: f.machine ? t(`${f.machine} likely`, `غالباً ${f.machine}`) : t(`A roller about ${dia} mm across`, `تقریباً ${dia} ملی میٹر قطر کا رولر`),
-        detail: t(`Repeats every ${period} mm · ${n} faults, ${cm} cm from the left edge`, `ہر ${period} ملی میٹر پر دہرایا · ${n} خرابیاں، بائیں کنارے سے ${cm} سینٹی میٹر`),
+        detail: t(`Repeats every ${period} mm, ${n} faults, ${cm} cm from the left edge`, `ہر ${period} ملی میٹر پر دہرایا، ${n} خرابیاں، بائیں کنارے سے ${cm} سینٹی میٹر`),
         cause: t('A roller marks the cloth once every turn. Check it for damage, a stuck deposit or fibre wound on it.', 'رولر ہر چکر پر کپڑے پر نشان لگاتا ہے۔ اس پر نقص، جمی ہوئی میل یا لپٹا ہوا ریشہ دیکھیں۔'),
       };
     }
     case 'lengthwise_line':
       return {
         title: t('A line along the roll', 'رول کی لمبائی میں لکیر'),
-        detail: t(`${cm} cm from the left edge · ${n} ${n === 1 ? 'fault' : 'faults'}`, `بائیں کنارے سے ${cm} سینٹی میٹر · ${n} خرابیاں`),
+        detail: t(`${cm} cm from the left edge, ${n} ${n === 1 ? 'fault' : 'faults'}`, `بائیں کنارے سے ${cm} سینٹی میٹر، ${n} خرابیاں`),
         cause: t('A warp end: broken, too tight or drawn in wrong, or a reed mark.', 'تانے کا دھاگا: ٹوٹا، زیادہ کسا یا غلط ڈالا ہوا، یا ریڈ کا نشان۔'),
       };
     case 'widthwise_mark':

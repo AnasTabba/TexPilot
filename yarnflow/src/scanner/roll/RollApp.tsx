@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { Camera, Check, ChevronDown, ChevronRight, Cog, LoaderCircle, Plus, ScanQrCode, Sparkles, X } from 'lucide-react';
+import { Camera, Check, ChevronDown, ChevronRight, Cog, LoaderCircle, Plus, ScanQrCode, Images, X } from 'lucide-react';
 import { calibrateCard, ScanError, type CardCalibration } from '../scanner-client';
 import { useLanguage } from '../../shared/i18n';
 import RollSession from './RollSession';
@@ -97,8 +97,8 @@ function RollList({ t, go, language }: { t: T; go: (hash: string) => void; langu
                   <button type="button" className="rl-roll" onClick={() => go(r.status === 'done' ? `#rolls/${r.id}/report` : `#rolls/${r.id}`)}>
                     <span className="rl-roll-photo" style={photo ? { backgroundImage: `url("${photo}")` } : undefined} aria-hidden="true" />
                     <span className="rl-roll-text">
-                      <strong><bdi>{t(`Roll ${r.rollNo}`, `رول ${r.rollNo}`)}</bdi>{r.fabric ? <> · <bdi>{r.fabric}</bdi></> : null}</strong>
-                      <small>{day(r.updatedAt)} · {r.status === 'open' ? t('In progress', 'جاری') : t('Finished', 'مکمل')}{r.lot ? <> · {t('Batch', 'بیچ')} <bdi>{r.lot.code}</bdi></> : null}</small>
+                      <strong><bdi>{t(`Roll ${r.rollNo}`, `رول ${r.rollNo}`)}</bdi>{r.fabric ? <>, <bdi>{r.fabric}</bdi></> : null}</strong>
+                      <small>{day(r.updatedAt)}, {r.status === 'open' ? t('In progress', 'جاری') : t('Finished', 'مکمل')}{r.lot ? <>, {t('Batch', 'بیچ')} <bdi>{r.lot.code}</bdi></> : null}</small>
                       <span className="rl-roll-facts">
                         <span><bdi dir="ltr">{fmtM(r.lengthM)} m</bdi></span>
                         <span>{t(`${s.confirmed.length} defects`, `${s.confirmed.length} خرابیاں`)}</span>
@@ -115,7 +115,7 @@ function RollList({ t, go, language }: { t: T; go: (hash: string) => void; langu
         )}
       <div className="sc-options">
         <button type="button" className="sc-row" onClick={() => go('#rolls/sample')}>
-          <span className="sc-row-icon" aria-hidden="true"><Sparkles size={19} /></span>
+          <span className="sc-row-icon" aria-hidden="true"><Images size={19} /></span>
           <span className="sc-row-text"><strong>{t('Try a sample roll', 'نمونے کا رول آزمائیں')}</strong><small>{t('Four bundled photos. Works without the scanner, marked Sample.', 'چار تیار تصاویر۔ اسکینر کے بغیر چلتا ہے، نمونہ لکھا ہوتا ہے۔')}</small></span>
           <ChevronRight size={20} className="sc-row-chevron sc-flip" aria-hidden="true" />
         </button>
@@ -304,7 +304,7 @@ function RollSetup({ t, inspector, go }: { t: T; inspector: string; go: (hash: s
           <span className="sc-row-icon" aria-hidden="true"><Cog size={19} /></span>
           <span className="sc-row-text">
             <strong>{t('Rollers on the line', 'لائن کے رولر')}</strong>
-            <small>{machineList.length ? machineList.map(m => m.name).join(' · ') : t('Optional. Names a roller when a fault repeats.', 'اختیاری۔ خرابی دہرائے تو رولر کا نام بتاتا ہے۔')}</small>
+            <small>{machineList.length ? machineList.map(m => m.name).join(', ') : t('Optional. Names a roller when a fault repeats.', 'اختیاری۔ خرابی دہرائے تو رولر کا نام بتاتا ہے۔')}</small>
           </span>
           <ChevronDown size={20} className="sc-row-chevron" aria-hidden="true" />
         </summary>

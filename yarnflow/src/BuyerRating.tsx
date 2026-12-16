@@ -46,10 +46,10 @@ export function BuyerRatingHistory({ buyerId, member, onChanged }: { buyerId: st
  return <ul className="buyer-rating-history">{data.ratings.map(r => {
   const voided = r.voided_at !== null, mine = member.admin || r.created_by === member.user_id;
   return <li key={r.id} className={voided ? 'is-voided' : undefined}>
-   <div className="live-muted">{factoryTime(r.created_at)}{r.created_by_name ? ' · ' + r.created_by_name : ''}</div>
+   <div className="live-muted">{factoryTime(r.created_at)}{r.created_by_name ? ', ' + r.created_by_name : ''}</div>
    <div className="buyer-rating-scores">{CRITERIA.map(c => <span key={c.key}>{t(c.en, c.ur)} <strong>{r[c.key]}/5</strong></span>)}</div>
    {r.feedback && <p>{r.feedback}</p>}
-   {voided && <p className="buyer-rating-void">{t('Voided', 'منسوخ')} · {factoryTime(r.voided_at ?? 0)}{r.void_reason ? ` · ${r.void_reason}` : ''}</p>}
+   {voided && <p className="buyer-rating-void">{t('Voided', 'منسوخ')}, {factoryTime(r.voided_at ?? 0)}{r.void_reason ? `, ${r.void_reason}` : ''}</p>}
    {!voided && mine && (voiding === r.id
      ? <VoidRatingForm member={member} ratingId={r.id} onCancel={() => setVoiding('')} onSaved={async () => { setVoiding(''); onChanged?.(); }} />
      : <button className="button" onClick={() => setVoiding(r.id)}>{t('Void rating', 'ریٹنگ منسوخ کریں')}</button>)}

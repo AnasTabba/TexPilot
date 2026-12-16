@@ -61,7 +61,7 @@ export default function ToProduction({ lotId, batch, productName, rawGrams, mode
     <form className="inspect-arrival-form" onSubmit={submit} noValidate>
       <header><h2 id="to-production-title">{finishing ? t('Finish production', 'پیداوار مکمل کریں') : t('Send to production', 'پیداوار کے لیے بھیجیں')}</h2>
         {finishing && <p>{t('Move finished yarn out of work in progress.', 'تیار دھاگہ زیرِ کار اسٹاک سے نکال کر تیار اسٹاک میں ڈالیں۔')}</p>}
-        <p>{productName} · {t('Batch', 'بیچ')} {batch}</p>
+        <p>{productName}, {t('Batch', 'بیچ')} {batch}</p>
         <p>{finishing ? t('Work in progress available:', 'دستیاب زیرِ کار اسٹاک:') : t('Raw stock available:', 'دستیاب خام اسٹاک:')} <strong>{kgText(rawGrams)} kg</strong></p></header>
       <fieldset disabled={busy} className="inspect-arrival-fields" hidden={reviewing}><FormProblems.Provider value={checked ? problems : []}>
         <NumberWithUnit label={finishing ? t('Finished yarn', 'تیار دھاگہ') : t('Raw stock to send', 'بھیجا جانے والا خام اسٹاک')} unit="kg" name="kg" value={kg} onChange={value => edit(() => setKg(value))} min={0.001} max={rawGrams / 1000} step={0.001} required />
@@ -71,7 +71,7 @@ export default function ToProduction({ lotId, batch, productName, rawGrams, mode
         <Field>{t('Note (optional)', 'نوٹ (اختیاری)')}<textarea name="note" rows={2} maxLength={1000} value={note} onChange={e => edit(() => setNote(e.target.value))} /></Field>
         {isAdmin && <ReasonField label={t('Reason for this admin action', 'ایڈمن کارروائی کی وجہ')} value={reason} onChange={value => edit(() => setReason(value))} />}
       </FormProblems.Provider></fieldset>
-      {reviewing && <section className="live-review" aria-label={t('Entry summary', 'اندراج کا خلاصہ')}><h3>{t('Check before sending', 'بھیجنے سے پہلے جانچیں')}</h3><KeyFacts items={[{label:t('Material and batch', 'میٹیریل اور بیچ'),value:`${productName} · ${batch}`},{label:t('Amount', 'مقدار'),value:`${kg} kg`},{label:t('Note', 'نوٹ'),value:note || t('None', 'کوئی نہیں')}]}/></section>}
+      {reviewing && <section className="live-review" aria-label={t('Entry summary', 'اندراج کا خلاصہ')}><h3>{t('Check before sending', 'بھیجنے سے پہلے جانچیں')}</h3><KeyFacts items={[{label:t('Material and batch', 'میٹیریل اور بیچ'),value:`${productName}, ${batch}`},{label:t('Amount', 'مقدار'),value:`${kg} kg`},{label:t('Note', 'نوٹ'),value:note || t('None', 'کوئی نہیں')}]}/></section>}
       {checked && !reviewing && <ProblemList problems={problems} attempt={attempt} />}
       {error && <p className="live-error" role="alert"><TriangleAlert size={20} aria-hidden="true" />{error}</p>}
       <ActionBar primary={{label:busy?t('Sending…','بھیجا جا رہا ہے…'):reviewing?finishing?t('Mark finished','تیار نشان زد کریں'):t('Send to production','پیداوار کے لیے بھیجیں'):t('Review amount','مقدار کا جائزہ لیں'),icon:busy?<LoaderCircle className="live-spinning" size={20} aria-hidden="true"/>:reviewing?finishing?<CheckCircle2 size={20} aria-hidden="true"/>:<Factory size={20} aria-hidden="true"/>:<CheckCheck size={20} aria-hidden="true"/>,onClick:reviewing?()=>{}:review,type:reviewing?'submit':'button',disabled:busy}} secondary={reviewing?{label:t('Edit amount','مقدار بدلیں'),onClick:()=>setReviewing(false),disabled:busy}:{label:t('Cancel','منسوخ کریں'),onClick:()=>dialog.current?.close(),disabled:busy}} />

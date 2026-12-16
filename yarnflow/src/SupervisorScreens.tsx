@@ -142,8 +142,8 @@ export function SupervisorScreens({ section, member, tab = '', itemId = '' }: { 
   }
 
   const thresholdText = (amount: number, threshold: number | null) => threshold === null
-    ? t(`${weight(amount)} kg · no approval threshold configured`, `${weight(amount)} کلوگرام · منظوری کی حد مقرر نہیں`)
-    : t(`${weight(amount)} kg against ${weight(threshold)} kg · ${amount >= threshold ? 'Needs admin approval' : 'Supervisor can decide this'}`, `${weight(amount)} کلوگرام، حد ${weight(threshold)} کلوگرام · ${amount >= threshold ? 'ایڈمن کی منظوری درکار' : 'سپروائزر خود فیصلہ کر سکتے ہیں'}`);
+    ? t(`${weight(amount)} kg, no approval threshold configured`, `${weight(amount)} کلوگرام، منظوری کی حد مقرر نہیں`)
+    : t(`${weight(amount)} kg against ${weight(threshold)} kg, ${amount >= threshold ? 'Needs admin approval' : 'Supervisor can decide this'}`, `${weight(amount)} کلوگرام، حد ${weight(threshold)} کلوگرام، ${amount >= threshold ? 'ایڈمن کی منظوری درکار' : 'سپروائزر خود فیصلہ کر سکتے ہیں'}`);
   const issueTab = tab === 'stock-issues';
   const startCorrection = (report: SavedReport) => {
     setCorrecting(report); setFromDate(dayInFactory(report.period_from)); setToDate(dayInFactory(report.period_to)); setReportNote(report.note); setDraft(null); setFlags({});
@@ -169,9 +169,9 @@ export function SupervisorScreens({ section, member, tab = '', itemId = '' }: { 
 
   // One stock query: the answer form until it is answered, then the answer with a void control.
   const queryCard = (query: StockQuery) => <article className="erp-record" id={query.id}>
-    <h3>{query.product_name}{query.quantity_milli !== null && ` · ${quantity(query.quantity_milli)} kg`}</h3><p>{query.question}</p><p>{query.asked_by_name} · <StatusTag status={query.status} /></p>
+    <h3>{query.product_name}{query.quantity_milli !== null && `, ${quantity(query.quantity_milli)} kg`}</h3><p>{query.question}</p><p>{query.asked_by_name}, <StatusTag status={query.status} /></p>
     {query.status === 'answered' ? <>
-      <p style={query.void_reason ? { textDecoration: 'line-through' } : undefined}>{t('Available', 'دستیاب')}: {weight(query.available_grams || 0)} kg{query.answer ? ` · ${query.answer}` : ''}</p>
+      <p style={query.void_reason ? { textDecoration: 'line-through' } : undefined}>{t('Available', 'دستیاب')}: {weight(query.available_grams || 0)} kg{query.answer ? `, ${query.answer}` : ''}</p>
       {query.void_reason ? <p className="live-error">{t('Voided', 'منسوخ')}: {query.void_reason}</p> : <ReverseControl label={t('Void answer', 'جواب منسوخ کریں')} confirm={t('Void answer', 'جواب منسوخ کریں')} isAdmin={member.role === 'admin'}
         impact={t('The answer is struck through and kept on record. Sales can ask the question again.', 'جواب پر لکیر لگ جائے گی اور ریکارڈ میں رہے گا۔ سیلز دوبارہ سوال کر سکتی ہے۔')}
         run={async ({ id, reason, interventionReason }) => { await portal('/stock/queries/void', { id, queryId: query.id, reason, ...(interventionReason ? { interventionReason } : {}) }); await loadRequests(); setNotice(t('Answer voided. Sales can ask again.', 'جواب منسوخ ہو گیا۔ سیلز دوبارہ پوچھ سکتی ہے۔')); }} />}
@@ -187,9 +187,9 @@ export function SupervisorScreens({ section, member, tab = '', itemId = '' }: { 
     const values = issueDrafts[issue.id] || { correctionKg: '', reason: '' };
     const correction = tryKgToGrams(values.correctionKg, { signed: true }) || 0;
     return <article className="erp-record" id={issue.id}>
-      <h3>{issue.product_name} · {issue.lot_batch} · {t(issue.stage === 'raw' ? 'Raw' : 'Finished', issue.stage === 'raw' ? 'خام مال' : 'تیار مال')}</h3>
-      <p>{t(...pair(kindWords, issue.kind))} · {issue.description}</p>
-      <p>{t('Reported difference', 'درج شدہ فرق')}: {weight(issue.difference_grams)} kg · <StatusTag status={issue.status} /></p>
+      <h3>{issue.product_name}, {issue.lot_batch}, {t(issue.stage === 'raw' ? 'Raw' : 'Finished', issue.stage === 'raw' ? 'خام مال' : 'تیار مال')}</h3>
+      <p>{t(...pair(kindWords, issue.kind))}, {issue.description}</p>
+      <p>{t('Reported difference', 'درج شدہ فرق')}: {weight(issue.difference_grams)} kg, <StatusTag status={issue.status} /></p>
       {issue.decision_reason && <p>{t('Decision reason', 'فیصلے کی وجہ')}: {issue.decision_reason}</p>}
       {issue.status === 'open' && thresholds && <div className="live-muted" aria-label={t('Approval previews', 'منظوری کا پیش نظارہ')}>
         <p>{t('Dispatch issue approval limit', 'ڈسپیچ مسئلے کی منظوری کی حد')}: {thresholdText(issue.difference_grams, thresholds.dispatchStockIssueGrams)}</p>
@@ -224,8 +224,8 @@ export function SupervisorScreens({ section, member, tab = '', itemId = '' }: { 
           {(issueTab ? issues : queries).length === 0 ? <EmptyState emptyIso={issueTab ? 'stock' : 'inbox'} message={issueTab ? t('No stock issues to review.', 'جائزے کے لیے کوئی اسٹاک مسئلہ نہیں۔') : t('No stock queries to answer.', 'جواب دینے کے لیے کوئی اسٹاک درخواست نہیں۔')} /> :
             <div className="yf-request-list">{(issueTab ? issues : queries).map(row => {
               const id = row.id, active = itemId === id;
-              const title = issueTab ? `${(row as StockIssue).product_name} · ${(row as StockIssue).lot_batch}` : (row as StockQuery).product_name;
-              const detail = issueTab ? `${t(...pair(kindWords, (row as StockIssue).kind))} · ${weight((row as StockIssue).difference_grams)} kg` : `${(row as StockQuery).asked_by_name} · ${(row as StockQuery).question}`;
+              const title = issueTab ? `${(row as StockIssue).product_name}, ${(row as StockIssue).lot_batch}` : (row as StockQuery).product_name;
+              const detail = issueTab ? `${t(...pair(kindWords, (row as StockIssue).kind))}, ${weight((row as StockIssue).difference_grams)} kg` : `${(row as StockQuery).asked_by_name}, ${(row as StockQuery).question}`;
               return <div key={id} className={active ? 'yf-request-selected' : ''}><RowCard title={title} detail={detail} leading={issueTab ? <Package aria-hidden="true" /> : <MessageSquare aria-hidden="true" />} status={<StatusTag status={row.status} />} onClick={() => openRequest(active ? '' : id)} />{active && <div className="yf-request-detail">{issueTab ? issueCard(row as StockIssue) : queryCard(row as StockQuery)}</div>}</div>;
             })}</div>}
         </Section>
@@ -237,11 +237,11 @@ export function SupervisorScreens({ section, member, tab = '', itemId = '' }: { 
       <Steps label={t('Daily report', 'روزانہ رپورٹ')}><Step title={t('Choose dates', 'تاریخیں چنیں')} state={reportStep === 0 ? 'current' : 'done'}>{reportStep === 0 && <div className="live-fields"><Field>{t('From', 'سے')}<input type="date" value={fromDate} onChange={event => setFromDate(event.target.value)} required /></Field><Field>{t('To', 'تک')}<input type="date" value={toDate} onChange={event => setToDate(event.target.value)} required /></Field><button className="button" type="button" disabled={busy} onClick={() => void previewReport()}>{t('Check items', 'آئٹمز دیکھیں')}</button></div>}</Step><Step title={t('Review and send', 'جائزہ لیں اور بھیجیں')} state={reportStep === 1 ? 'current' : 'later'}>{reportStep === 1 && <p>{t('Review the items below and send the report.', 'نیچے دی گئی تفصیل دیکھیں اور رپورٹ بھیجیں۔')}</p>}</Step></Steps>
       {correcting && <p className="live-muted">{t('Correcting a voided report.', 'منسوخ شدہ رپورٹ کی درستگی جاری ہے۔')} <button className="live-text-button" type="button" onClick={() => setCorrecting(null)}>{t('Cancel correction', 'درستگی منسوخ کریں')}</button></p>}
       {draft && <form onSubmit={event => void submitReport(event)} aria-label={t('Report snapshot', 'رپورٹ کا خلاصہ')}>
-        <h3 className="live-subheading">{t('Confirmed rejections', 'تصدیق شدہ مسترد مقداریں')} · {draft.confirmedRejections.length}</h3>
+        <h3 className="live-subheading">{t('Confirmed rejections', 'تصدیق شدہ مسترد مقداریں')}, {draft.confirmedRejections.length}</h3>
         {draft.confirmedRejections.map(item => <ReportItem key={item.id} type="inspection" item={item} flag={flags[keyOf('inspection', item.id)]} setFlag={value => setFlags(old => ({ ...old, [keyOf('inspection', item.id)]: value }))} />)}
-        <h3 className="live-subheading">{t('Escalations', 'ایڈمن کو بھیجی گئی')} · {draft.escalations.length}</h3>
+        <h3 className="live-subheading">{t('Escalations', 'ایڈمن کو بھیجی گئی')}, {draft.escalations.length}</h3>
         {draft.escalations.map(item => <ReportItem key={item.id} type="inspection" item={item} flag={flags[keyOf('inspection', item.id)]} setFlag={value => setFlags(old => ({ ...old, [keyOf('inspection', item.id)]: value }))} />)}
-        <h3 className="live-subheading">{t('Inventory adjustments', 'انوینٹری کی درستگیاں')} · {draft.adjustments.length}</h3>
+        <h3 className="live-subheading">{t('Inventory adjustments', 'انوینٹری کی درستگیاں')}, {draft.adjustments.length}</h3>
         {draft.adjustments.map(item => <ReportItem key={item.id} type="adjustment" item={item} flag={flags[keyOf('adjustment', item.id)]} setFlag={value => setFlags(old => ({ ...old, [keyOf('adjustment', item.id)]: value }))} control={reversalControl(item)} />)}
         {!draftCount && <p className="live-muted">{t('There are no report items in this period.', 'اس مدت میں رپورٹ کے لیے کوئی آئٹم نہیں۔')}</p>}
         <Field>{t('Note to admin (optional)', 'ایڈمن کے لیے نوٹ (اختیاری)')}<textarea value={reportNote} onChange={event => setReportNote(event.target.value)} rows={3} maxLength={1000} /></Field>
@@ -264,15 +264,15 @@ function ReportItem({ type, item, flag, setFlag, control }: { type: 'inspection'
   </>;
   if (type === 'inspection') {
     const qc = item as QcItem;
-    return <article className="erp-record"><h4>{qc.product_name} · {qc.lot_reference} · {t('Rejected', 'مسترد')}: {quantity(qc.rejected_milli)} {qc.unit}</h4>
+    return <article className="erp-record"><h4>{qc.product_name}, {qc.lot_reference}, {t('Rejected', 'مسترد')}: {quantity(qc.rejected_milli)} {qc.unit}</h4>
       {qc.rejection_reason && <p>{t('Decision reason', 'فیصلے کی وجہ')}: {qc.rejection_reason}</p>}
-      {qc.issues.map((issue, i) => <p key={`${issue.type}-${i}`}><strong>{issue.type} · {t(issue.severity, severityUr[issue.severity] || issue.severity)}</strong> {issue.description}</p>)}
+      {qc.issues.map((issue, i) => <p key={`${issue.type}-${i}`}><strong>{issue.type}, {t(issue.severity, severityUr[issue.severity] || issue.severity)}</strong> {issue.description}</p>)}
       {qc.photos.map(photo => { const id = typeof photo === 'string' ? photo : photo.id; return <a key={id} href={`/api/erp/qc/photos/${id}`} target="_blank" rel="noreferrer"><img src={`/api/erp/qc/photos/${id}`} alt={t('Inspection photo evidence', 'معائنے کی تصویری شہادت')} width={120} height={120} loading="lazy" /></a>; })}
       {flagControls}
     </article>;
   }
   const adjustment = item as Adjustment;
-  return <article className="erp-record"><h4>{adjustment.product_name} · {adjustment.batch}</h4><p>{t(...pair(kindWords, adjustment.kind))} · {t(stageName[adjustment.stage as 'raw'] || adjustment.stage, stageUr[adjustment.stage] || adjustment.stage)} · {adjustment.delta_grams < 0 ? '−' : '+'}{weight(Math.abs(adjustment.delta_grams))} kg · <StatusTag status={adjustment.status} /></p><p>{adjustment.reason}</p>
+  return <article className="erp-record"><h4>{adjustment.product_name}, {adjustment.batch}</h4><p>{t(...pair(kindWords, adjustment.kind))}, {t(stageName[adjustment.stage as 'raw'] || adjustment.stage, stageUr[adjustment.stage] || adjustment.stage)}, {adjustment.delta_grams < 0 ? '−' : '+'}{weight(Math.abs(adjustment.delta_grams))} kg, <StatusTag status={adjustment.status} /></p><p>{adjustment.reason}</p>
     {control}
     {flagControls}
   </article>;
@@ -283,13 +283,13 @@ function SavedReportView({ report, isAdmin, correcting, onVoid, onCorrect }: { r
   const content = report.content;
   // A voided report stays on record with a line through it, and its reason beside it.
   const struck = report.voided ? { textDecoration: 'line-through' } : undefined;
-  return <article className="erp-record" id={report.id}><h3 style={struck}>{report.created_by_name} · {t('Submitted', 'جمع شدہ')} {dateTime(report.created_at)}</h3>
+  return <article className="erp-record" id={report.id}><h3 style={struck}>{report.created_by_name}, {t('Submitted', 'جمع شدہ')} {dateTime(report.created_at)}</h3>
     {report.supersedes && <p className="live-muted">{t('Corrects an earlier voided report.', 'پہلے منسوخ شدہ رپورٹ کی درستگی۔')}</p>}
     <p style={struck}>{t('Period', 'مدت')}: {dateOnly(report.period_from)} – {dateOnly(report.period_to)}</p>
     {report.note && <p style={struck}>{report.note}</p>}
-    <p style={struck}>{t('Snapshot', 'خلاصہ')}: {content.confirmedRejections.length} {t('confirmed rejections', 'تصدیق شدہ مسترد مقداریں')} · {content.escalations.length} {t('escalations', 'ایڈمن کو بھیجی گئی')} · {content.adjustments.length} {t('adjustments', 'درستگیاں')}</p>
-    {report.flagged.map(item => <p key={`${item.objectType}:${item.objectId}`} style={struck}><strong>{t('Flagged', 'نشان زد')}: </strong>{item.objectType === 'adjustment' ? t('Adjustment', 'درستگی') : t('Inspection', 'معائنہ')} · {item.objectId} · {item.note}</p>)}
-    {report.voided && <p className="live-error">{t('Voided', 'منسوخ')}: {report.voided.reason} · {report.voided.by} · {dateTime(report.voided.at)}</p>}
+    <p style={struck}>{t('Snapshot', 'خلاصہ')}: {content.confirmedRejections.length} {t('confirmed rejections', 'تصدیق شدہ مسترد مقداریں')}, {content.escalations.length} {t('escalations', 'ایڈمن کو بھیجی گئی')}, {content.adjustments.length} {t('adjustments', 'درستگیاں')}</p>
+    {report.flagged.map(item => <p key={`${item.objectType}:${item.objectId}`} style={struck}><strong>{t('Flagged', 'نشان زد')}: </strong>{item.objectType === 'adjustment' ? t('Adjustment', 'درستگی') : t('Inspection', 'معائنہ')}, {item.objectId}, {item.note}</p>)}
+    {report.voided && <p className="live-error">{t('Voided', 'منسوخ')}: {report.voided.reason}, {report.voided.by}, {dateTime(report.voided.at)}</p>}
     {!report.voided && <ReverseControl label={t('Void report', 'رپورٹ منسوخ کریں')} confirm={t('Void report', 'رپورٹ منسوخ کریں')} isAdmin={isAdmin}
       impact={t('The report stays on record, struck through. Its figures are not deleted.', 'رپورٹ ریکارڈ میں رہے گی، لکیر کے ساتھ۔ اس کے اعداد حذف نہیں ہوں گے۔')} run={onVoid} />}
     {report.voided && !correcting && <button className="button" type="button" onClick={onCorrect}>{t('Submit corrected report', 'درست شدہ رپورٹ جمع کریں')}</button>}

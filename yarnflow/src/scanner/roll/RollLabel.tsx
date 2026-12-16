@@ -31,7 +31,7 @@ function Label({ t, roll, grade, qr }: { t: T; roll: Roll; grade: LabelGrade; qr
     <div className="rl-label">
       <img className="rl-label-qr" src={qr} alt="" />
       <div className="rl-label-text">
-        <span className="rl-label-kicker">{roll.sample ? t('TexPilot · SAMPLE', 'ٹیکس پائلٹ · نمونہ') : t('TexPilot roll', 'ٹیکس پائلٹ رول')}</span>
+        <span className="rl-label-kicker">{roll.sample ? t('TexPilot, SAMPLE', 'ٹیکس پائلٹ، نمونہ') : t('TexPilot roll', 'ٹیکس پائلٹ رول')}</span>
         <strong className="rl-label-no"><bdi>{roll.rollNo}</bdi></strong>
         {roll.fabric && <span className="rl-label-fabric"><bdi>{roll.fabric}</bdi></span>}
         {roll.lot && <span className="rl-label-fabric">{t('Batch', 'بیچ')} <bdi>{roll.lot.code}</bdi></span>}

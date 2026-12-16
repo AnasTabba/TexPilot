@@ -65,8 +65,8 @@ export default function DefectCard({ t, defect, number, stop, lengthM, onChange,
           <strong>{dismissed ? t('Not a fault', 'خرابی نہیں') : typeName(defect.type, t)}</strong>
           <small>
             {t(`At ${fmtM(defect.metre)} m`, `${fmtM(defect.metre)} میٹر پر`)}
-            {!dismissed && defect.sizeCm ? <> · <bdi dir="ltr">~{fmtM(defect.sizeCm)} cm</bdi></> : ''}
-            {!dismissed && <> · {defect.source === 'ai' ? t('AI mark', 'اے آئی نشان') : t('By hand', 'ہاتھ سے')}</>}
+            {!dismissed && defect.sizeCm ? <>, <bdi dir="ltr">~{fmtM(defect.sizeCm)} cm</bdi></> : ''}
+            {!dismissed && <>, {defect.source === 'ai' ? t('AI mark', 'اے آئی نشان') : t('By hand', 'ہاتھ سے')}</>}
           </small>
         </span>
         {!dismissed && <span className="sc-card-side"><strong dir="ltr">{defect.points}</strong><small>{t('points', 'پوائنٹس')}</small></span>}
@@ -89,7 +89,7 @@ export default function DefectCard({ t, defect, number, stop, lengthM, onChange,
           <small>
             {hand
               ? t('No photo. Enter where it is and its size.', 'کوئی تصویر نہیں۔ جگہ اور سائز لکھیں۔')
-              : <>{t(`At ${fmtM(defect.metre)} m`, `${fmtM(defect.metre)} میٹر پر`)}{sizeCm ? <> · {t(`about ${fmtM(sizeCm)} cm (estimate)`, `تقریباً ${fmtM(sizeCm)} سینٹی میٹر (اندازہ)`)}</> : null}</>}
+              : <>{t(`At ${fmtM(defect.metre)} m`, `${fmtM(defect.metre)} میٹر پر`)}{sizeCm ? <>, {t(`about ${fmtM(sizeCm)} cm (estimate)`, `تقریباً ${fmtM(sizeCm)} سینٹی میٹر (اندازہ)`)}</> : null}</>}
           </small>
         </span>
         {hand && onRemove && (

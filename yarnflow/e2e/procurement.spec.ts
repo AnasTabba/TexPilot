@@ -108,7 +108,7 @@ test('supplier registers, admin approves, RFQ is bid and awarded, and supplier r
   await page.getByLabel('Why you are acting for this role').fill('Purchase manager not set up yet');
   await page.getByRole('button', { name: 'Review entry', exact: true }).click();
   await page.getByRole('button', { name: 'Register arrival for inspection', exact: true }).click();
-  await expect(page.getByText('ERP-RCV-001 ·').first()).toBeVisible();
+  await expect(page.getByText('ERP-RCV-001,').first()).toBeVisible();
   await expect(page.getByText('Awaiting inspection').first()).toBeVisible();
   // Registering an arrival adds nothing to stock: the inspector's report, then the supervisor, decide that.
   const snapshot = await (await page.request.get('/api/workspace')).json();
@@ -122,7 +122,7 @@ test('supplier registers, admin approves, RFQ is bid and awarded, and supplier r
    await signIn(inspector, 'Qasim');
    await openPage(inspector, /^Inspections/);
    await expect(inspector.getByRole('heading', { level: 1, name: 'Inspections', exact: true })).toBeVisible();
-   await expect(inspector.getByText('ERP-RCV-001 ·').first()).toBeVisible();
+   await expect(inspector.getByText('ERP-RCV-001,').first()).toBeVisible();
    await inspector.getByRole('button', { name: 'Record inspection', exact: true }).click();
    await inspector.getByLabel('Accepted quantity (kg)', { exact: true }).fill('8');
    await inspector.getByLabel('Rejected quantity (kg)', { exact: true }).fill('2');

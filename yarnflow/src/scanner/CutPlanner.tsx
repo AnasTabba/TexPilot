@@ -230,7 +230,7 @@ export default function CutPlanner({ open, onClose, fault, scanId, photo }: Prop
           {verdict?.code === "possible_fault" && fault.reference === "self_relative" && <p className="cut-warning"><AlertTriangle size={18} aria-hidden="true" />{t("Checked against the rest of this cloth. A faint stain or a single missing yarn can be missed.", "اس کپڑے کو اسی کے باقی حصے سے ملا کر جانچا گیا۔ ہلکا داغ یا ایک غائب دھاگا رہ سکتا ہے۔")}</p>}
           <p>{t("Measure every fault from the top left. Correct the estimates and check the entire cloth for missed faults.", "ہر خرابی کو اوپر بائیں کونے سے ناپیں۔ تخمینے درست کریں اور رہ جانے والی خرابیوں کے لیے پورا کپڑا جانچیں۔")}</p>
           {active && editing !== null ? <>
-            <fieldset><legend aria-live="polite">{editing < regions.length ? t(`Suggested area ${editing+1} of ${regions.length}`, `تجویز کردہ حصہ ${editing+1} از ${regions.length}`) : t(`Manual area ${editing+1}`, `خود لگایا نشان ${editing+1}`)} · mm</legend>
+            <fieldset><legend aria-live="polite">{editing < regions.length ? t(`Suggested area ${editing+1} of ${regions.length}`, `تجویز کردہ حصہ ${editing+1} از ${regions.length}`) : t(`Manual area ${editing+1}`, `خود لگایا نشان ${editing+1}`)}, mm</legend>
               {coord("x", t("From left", "بائیں سے"))}{coord("y", t("From top", "اوپر سے"))}
               {coord("width", t("Fault width", "خرابی کی چوڑائی"))}{coord("height", t("Fault length", "خرابی کی لمبائی"))}
             </fieldset>
@@ -242,7 +242,7 @@ export default function CutPlanner({ open, onClose, fault, scanId, photo }: Prop
           </> : <>
             {!regions.length && <p>{t("No suggested areas. Add any faults you find by hand.", "کوئی تجویز کردہ جگہ نہیں۔ جو خرابیاں ملیں ان پر نشان لگائیں۔")}</p>}
             {marks.length > 0 && <ul className="cut-list">{marks.map((m, i) => <li key={i}>
-              <span><bdi>#{i+1}</bdi> · {m.decision === "dismiss" ? t("Dismissed", "رد کیا") :
+              <span><bdi>#{i+1}</bdi>, {m.decision === "dismiss" ? t("Dismissed", "رد کیا") :
                 <>{t("Excluded", "نکالا")} <bdi>{m.area.width} × {m.area.height} mm</bdi></>}</span>
               <button className="live-text-button" onClick={() => edit(i)}>{t("Edit", "تبدیل کریں")}</button>
             </li>)}</ul>}
@@ -256,7 +256,7 @@ export default function CutPlanner({ open, onClose, fault, scanId, photo }: Prop
           </>}
         </>}
         {step === 2 && plan && setup && <>
-          <p className="cut-job"><bdi>{setup.roll}</bdi> · <bdi>{setup.width} × {setup.height} mm</bdi></p>
+          <p className="cut-job"><bdi>{setup.roll}</bdi>, <bdi>{setup.width} × {setup.height} mm</bdi></p>
           <div className="cut-switch" role="group" aria-label={t("Layout", "نقشہ")}>
             {(["fixed", "optimized"] as const).map(key => <button key={key} aria-pressed={choice === key} onClick={() => setChoice(key)}>
               {key === "fixed" ? t("Fixed grid", "مقررہ جال") : t("Shifted strips", "سرکی ہوئی پٹیاں")}<strong>{plan[key].length}</strong>
@@ -265,7 +265,7 @@ export default function CutPlanner({ open, onClose, fault, scanId, photo }: Prop
           <p aria-live="polite">{plan.optimized.length === 0 ? t("No piece fits. Check the measurements or use this remnant for smaller pieces.", "کوئی ٹکڑا نہیں آتا۔ پیمائش جانچیں یا چھوٹے ٹکڑے نکالیں۔") :
             plan.optimized.length === plan.fixed.length ? t("Moving the strips gives no extra pieces.", "پٹیاں سرکانے سے اضافی ٹکڑے نہیں ملتے۔") :
             t(`Moving the strips fits ${plan.optimized.length-plan.fixed.length} more. Both layouts avoid the same marked areas.`, `پٹیاں سرکانے سے ${plan.optimized.length-plan.fixed.length} مزید ٹکڑے آتے ہیں۔ دونوں نقشے انہی نشانات سے بچتے ہیں۔`)}</p>
-          <p>{t("Blank", "ٹکڑا")} <bdi>{setup.pieceWidth} × {setup.pieceHeight} mm</bdi> · {t("Fault gap", "فاصلہ")} <bdi>{setup.clearance} mm</bdi></p>
+          <p>{t("Blank", "ٹکڑا")} <bdi>{setup.pieceWidth} × {setup.pieceHeight} mm</bdi>, {t("Fault gap", "فاصلہ")} <bdi>{setup.clearance} mm</bdi></p>
           <p className="cut-warning"><AlertTriangle size={18} aria-hidden="true" />{t("Check every placement before cutting. Moving a piece can put it over an unmarked fault.", "کٹائی سے پہلے ہر جگہ جانچیں۔ ٹکڑا سرکنے سے چھپی خرابی پر آ سکتا ہے۔")}</p>
           <div className="cut-actions">
             <button className="button primary" disabled={!pieces.length} onClick={() => window.print()}><Printer size={18} />{t("Print layout", "نقشہ پرنٹ کریں")}</button>
@@ -277,7 +277,7 @@ export default function CutPlanner({ open, onClose, fault, scanId, photo }: Prop
       </div>
     </div>
     {step === 2 && !!pieces.length && <section className="cut-table">
-      <h3>{choice === "fixed" ? t("Fixed grid", "مقررہ جال") : t("Shifted strips", "سرکی ہوئی پٹیاں")} · {t(`${pieces.length} pieces`, `${pieces.length} ٹکڑے`)}</h3>
+      <h3>{choice === "fixed" ? t("Fixed grid", "مقررہ جال") : t("Shifted strips", "سرکی ہوئی پٹیاں")}, {t(`${pieces.length} pieces`, `${pieces.length} ٹکڑے`)}</h3>
       <p>{t("Measure each start from the top left of the fabric. All distances in mm. Keep the grain vertical.", "ہر ٹکڑے کی شروعات کپڑے کے اوپر بائیں کونے سے ناپیں۔ تمام فاصلے ملی میٹر میں ہیں۔ تانا عمودی رکھیں۔")}</p>
       <div><table><thead><tr><th>{t("Piece", "ٹکڑا")}</th><th>{t("From left", "بائیں سے")}</th><th>{t("From top", "اوپر سے")}</th></tr></thead>
         <tbody>{pieces.map(({x,y}, i) => <tr key={i}><th scope="row">{i+1}</th><td>{x}</td><td>{y}</td></tr>)}</tbody>

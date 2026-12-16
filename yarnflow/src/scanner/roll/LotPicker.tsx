@@ -76,7 +76,7 @@ export function LotPicker({ t, value, onChange }: { t: T; value: RollLot | null;
         <span className="sc-row-text">
           <strong>{t('Stock batch', 'اسٹاک بیچ')}</strong>
           <small>{value
-            ? <><bdi>{value.code}</bdi>{value.product ? <> · <bdi>{value.product}</bdi></> : null}{value.id ? null : <> · {t('typed by hand', 'ہاتھ سے لکھا')}</>}</>
+            ? <><bdi>{value.code}</bdi>{value.product ? <>, <bdi>{value.product}</bdi></> : null}{value.id ? null : <>, {t('typed by hand', 'ہاتھ سے لکھا')}</>}</>
             : t('Optional. Links this roll to a batch in stock.', 'اختیاری۔ اس رول کو اسٹاک کے کسی بیچ سے جوڑتا ہے۔')}</small>
         </span>
         <ChevronDown size={20} className="sc-row-chevron" aria-hidden="true" />
@@ -119,7 +119,7 @@ export function LotPicker({ t, value, onChange }: { t: T; value: RollLot | null;
                           onClick={() => pick({ id: l.id, code: l.code, ...(l.product ? { product: l.product } : {}) })}>
                           <span className="rl-lot-opt-text">
                             <strong><bdi>{l.code}</bdi></strong>
-                            {(l.product || l.supplier) && <small><bdi>{[l.product, l.supplier].filter(Boolean).join(' · ')}</bdi></small>}
+                            {(l.product || l.supplier) && <small><bdi>{[l.product, l.supplier].filter(Boolean).join(', ')}</bdi></small>}
                           </span>
                           {on && <Check size={18} aria-hidden="true" />}
                         </button>

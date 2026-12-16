@@ -22,7 +22,7 @@ import {
   ScanLine,
   Layers,
   History,
-  Sparkles,
+  Images,
   Shirt,
   ShieldCheck,
   Info,
@@ -73,7 +73,7 @@ function savedFabric(): string | null {
   try { return localStorage.getItem(FABRIC_KEY); } catch { return null; }
 }
 /** "wfdd__grey_cloth" -> "wfdd · grey cloth": the scanner's names, readable. */
-const fabricLabel = (name: string) => name.replace(/__/g, " · ").replace(/[_-]+/g, " ");
+const fabricLabel = (name: string) => name.replace(/__/g, ", ").replace(/[_-]+/g, " ");
 
 /** A sentence with one value set in peach: the template holds "{n}" where the value goes. */
 function rich(text: string, value: string): ReactNode {
@@ -106,7 +106,7 @@ function whereOnPhoto(box: Box, t: T): string {
   ];
   const place = t(...names[row][col]);
   const edge = Math.min(box[0], box[1], 1 - box[2], 1 - box[3]) < 0.06;
-  return edge ? `${place} · ${t("near the edge", "کنارے کے قریب")}` : place;
+  return edge ? `${place}, ${t("near the edge", "کنارے کے قریب")}` : place;
 }
 
 /** A round crop of the photo around one box, square in real pixels (ratio is the photo's width / height). */
@@ -125,7 +125,7 @@ function cropStyle(url: string, box: Box, ratio: number): CSSProperties {
 /** What the scanner does, drawn on a denim close-up: a hole, a thick yarn and a stain, each pinned. */
 function IdleArt({ t }: { t: T }) {
   const pins = [
-    { x: 67.6, y: 28.8, top: 10, name: t("Hole", "سوراخ"), value: "4 mm" },
+    { x: 67.6, y: 28.8, top: 10, name: t("Hole", "سوراخ") },
     { x: 45, y: 70.8, top: 52, name: t("Thick yarn", "موٹا دھاگا") },
     { x: 24.4, y: 89.6, top: 79, name: t("Stain", "داغ") },
   ];
@@ -136,7 +136,7 @@ function IdleArt({ t }: { t: T }) {
       {pins.map((p, i) => (
         <span key={i} className="sc-pin" aria-hidden="true"
           style={{ "--x": `${p.x}%`, "--y": `${p.y}%`, "--t": `${p.top}%`, "--i": i } as CSSProperties}>
-          <b dir="auto">{p.name}{p.value && <small> · <bdi dir="ltr">{p.value}</bdi></small>}</b>
+          <b dir="auto">{p.name}</b>
         </span>
       ))}
     </div>
@@ -534,7 +534,7 @@ export default function Scanner({
   };
   const mixText = (key: string) => key.includes(":") ? mixParts(key) : mixGroup[key] ?? key.replaceAll("_", " ");
   const mixParts = (key: string) =>
-    key.split(",").map((part) => { const [fibre, pct] = part.split(":"); return `${pct}% ${taughtLabel("fibre", fibre)}`; }).join(" · ");
+    key.split(",").map((part) => { const [fibre, pct] = part.split(":"); return `${pct}% ${taughtLabel("fibre", fibre)}`; }).join(", ");
   const taughtLabel = (name: string, label: string) =>
     name === "blend"
       ? ({
@@ -683,9 +683,7 @@ export default function Scanner({
       </div>
 
       <div className="sc-copy">
-        <span className="sc-dots" role="img" aria-label={stepLabel}>
-          {[0, 1, 2].map((i) => <i key={i} data-on={i === step || undefined} />)}
-        </span>
+        <span className="ui-sr-only">{stepLabel}</span>
         <h2>
           {scanning
             ? t("Taking a closer look…", "قریب سے دیکھا جا رہا ہے…")
@@ -697,7 +695,7 @@ export default function Scanner({
                   : t("Ready to check", "جانچ کے لیے تیار")
                 : slot === "label"
                   ? t("Add the care label", "کیئر لیبل شامل کریں")
-                  : t("Every roll, checked by AI", "ہر تھان، اے آئی سے جانچا ہوا")}
+                  : t("TexPilot checks every roll", "ٹیکس پائلٹ ہر تھان جانچتا ہے")}
         </h2>
         <p>
           {scanning
@@ -882,7 +880,7 @@ export default function Scanner({
     })();
     const fabricGuess = topGuess(result.structure, result.candidates.structure);
     const fabricName = fabricGuess ? taughtLabel("structure", fabricGuess[0]) : null;
-    const meta = [t(`Scanned ${time}`, `اسکین ${time}`), fabricName].filter(Boolean).join(" · ");
+    const meta = [t(`Scanned ${time}`, `اسکین ${time}`), fabricName].filter(Boolean).join(", ");
 
     if (noFabric) {
       return (
@@ -918,7 +916,7 @@ export default function Scanner({
       { key: "fabric", title: t("Fabric", "کپڑا"), art: "structure" as const, guess: fabricGuess, name: (l: string) => taughtLabel("structure", l) },
       stated.length
         ? { key: "composition", title: t("Composition (from the label)", "بناوٹ (لیبل سے)"), icon: Blend, guess: result.stated_composition.ocr_confidence === null ? null : ["label", result.stated_composition.ocr_confidence] as [string, number],
-            text: stated.map((f) => `${f.pct}% ${labelFor(f.name)}`).join(" · ") }
+            text: stated.map((f) => `${f.pct}% ${labelFor(f.name)}`).join(", ") }
         : mix
           ? { key: "composition", title: t("Composition", "بناوٹ"), icon: Blend, guess: mix, name: mixText }
           : { key: "composition", title: t("Composition", "بناوٹ"), icon: Blend, guess: null,
@@ -1096,7 +1094,7 @@ export default function Scanner({
                     <span className="sc-thumb" style={cropStyle(surface.url, m.box, photoRatio)} aria-hidden="true"><b>{i + 1}</b></span>
                     <span className="sc-card-text">
                       <strong>{markName(i)}</strong>
-                      <small>{[whereOnPhoto(m.box, t), finder(m)].filter(Boolean).join(" · ")}</small>
+                      <small>{[whereOnPhoto(m.box, t), finder(m)].filter(Boolean).join(", ")}</small>
                     </span>
                     <span className="sc-card-side">
                       <strong dir="ltr">{areaShare(m.box)}</strong>
@@ -1222,7 +1220,7 @@ export default function Scanner({
                 <dl>
                   <div>
                     <dt>{t("Model version", "ماڈل ورژن")}</dt>
-                    <dd>{result.model_version} · {t("Reference set", "حوالہ سیٹ")} {result.kb_version}</dd>
+                    <dd>{result.model_version}, {t("Reference set", "حوالہ سیٹ")} {result.kb_version}</dd>
                   </div>
                   {[
                     ["structure", t("Fabric", "کپڑا"), result.structure, labelFor],
@@ -1233,7 +1231,7 @@ export default function Scanner({
                     return options.length ? (
                       <div key={name as string}>
                         <dt>{title as string}</dt>
-                        <dd>{options.slice(0, 3).map(([l, p]) => `${(nameOf as (l: string) => string)(l)} ${pct(p)}`).join(" · ")}</dd>
+                        <dd>{options.slice(0, 3).map(([l, p]) => `${(nameOf as (l: string) => string)(l)} ${pct(p)}`).join(", ")}</dd>
                       </div>
                     ) : null;
                   })}
@@ -1242,7 +1240,7 @@ export default function Scanner({
                       <dt>{t("Fault model", "خرابی کا ماڈل")}</dt>
                       <dd>{result.fault.model_version}</dd>
                       <dt>{t("Fault score", "خرابی کا اسکور")}</dt>
-                      <dd>{result.fault.score.toFixed(3)} · {t("limit", "حد")} {result.fault.threshold.toFixed(3)}</dd>
+                      <dd>{result.fault.score.toFixed(3)}, {t("limit", "حد")} {result.fault.threshold.toFixed(3)}</dd>
                       {result.fault.reference && (
                         <>
                           <dt>{t("Fault rule", "جانچ کا طریقہ")}</dt>
@@ -1264,15 +1262,15 @@ export default function Scanner({
                   <div>
                     <dt>{t(copy.captureQuality, copy.urdu494)}</dt>
                     <dd>
-                      {t(copy.exposure, copy.urdu495)} {result.capture_quality.exposure || "—"} · {t(copy.framing, copy.urdu496)}{" "}
-                      {result.capture_quality.framing || "—"} · {t(copy.sharpnessScore, copy.urdu497)}{" "}
+                      {t(copy.exposure, copy.urdu495)} {result.capture_quality.exposure || "—"}, {t(copy.framing, copy.urdu496)}{" "}
+                      {result.capture_quality.framing || "—"}, {t(copy.sharpnessScore, copy.urdu497)}{" "}
                       {result.capture_quality.blur === null ? "—" : result.capture_quality.blur.toFixed(1)}
                     </dd>
                   </div>
                   {!!result.flags.length && (
                     <div>
                       <dt>{t("Model notes", "ماڈل کے نوٹس")}</dt>
-                      <dd>{result.flags.filter((flag) => flag.code !== "FAULT_DETECTED").map((flag) => flagText(flag.code, flag.message)).join(" · ") || t("No other notes.", "کوئی اور نوٹس نہیں۔")}</dd>
+                      <dd>{result.flags.filter((flag) => flag.code !== "FAULT_DETECTED").map((flag) => flagText(flag.code, flag.message)).join(", ") || t("No other notes.", "کوئی اور نوٹس نہیں۔")}</dd>
                     </div>
                   )}
                 </dl>
@@ -1310,7 +1308,7 @@ export default function Scanner({
             </button>
             {onSample && (
               <button type="button" className="sc-pill is-pale is-small" onClick={onSample}>
-                <Sparkles size={15} aria-hidden="true" />{t("Try a sample roll", "نمونے کا رول آزمائیں")}
+                <Images size={15} aria-hidden="true" />{t("Try a sample roll", "نمونے کا رول آزمائیں")}
               </button>
             )}
           </span>

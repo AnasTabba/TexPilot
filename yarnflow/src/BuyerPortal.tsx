@@ -57,7 +57,7 @@ export default function BuyerPortal() {
   </header>
    <main className={`erp-portal-main${!identity ? ' is-auth' : ''}`}>
     <div className="live-page-heading"><div><h1>{identity ? identity.buyer.name : t('Buy from our factory', 'ہماری فیکٹری سے خریداری کریں')}</h1>
-      <p>{config?.factory || 'TexPilot'} · {t('Your purchase orders, quotes and invoices', 'آپ کے آرڈرز، کوٹیشنز اور انوائسز')}</p></div>
+      <p>{config?.factory || 'TexPilot'}, {t('Your purchase orders, quotes and invoices', 'آپ کے آرڈرز، کوٹیشنز اور انوائسز')}</p></div>
      {identity && <button className="button" onClick={() => void load()}><RefreshCw size={18} />{t('Refresh', 'تازہ کریں')}</button>}</div>
     {error && <p className="live-error" role="alert"><CircleHelp aria-hidden="true" />{t(error)}<button className="live-text-button" onClick={() => void load()}>{t('Try again', 'دوبارہ کوشش کریں')}</button></p>}
     {notice && <p className="live-success" role="status">{notice}</p>}
@@ -103,11 +103,11 @@ function BuyerWorkspaceView({ state, open, setOpen, saved }: { state: BuyerWorks
   const items: Record<BuyerTab, { id: string; title: string; meta: string; status: React.ReactNode; value?: string; icon: React.ReactNode }[]> = {
     approve: approvable.map(r => {
       const po = state.pos.find(p => p.id === r.buyer_po_id);
-      return { id: r.id, title: `${po?.reference ?? ''} · ${t('Quote', 'کوٹیشن')}`, meta: `${quantity(r.quantity_milli)} ${r.unit}`, value: rate(r.price_minor * r.quantity_milli / 1000, r.currency), icon: <FileText aria-hidden="true" />, status: <StatusTag tone="warn" label={t('Needs approval', 'منظوری درکار')} /> };
+      return { id: r.id, title: `${po?.reference ?? ''}, ${t('Quote', 'کوٹیشن')}`, meta: `${quantity(r.quantity_milli)} ${r.unit}`, value: rate(r.price_minor * r.quantity_milli / 1000, r.currency), icon: <FileText aria-hidden="true" />, status: <StatusTag tone="warn" label={t('Needs approval', 'منظوری درکار')} /> };
     }),
-    orders: state.orders.map(o => ({ id: o.id, title: o.reference, meta: `${quantity(o.terms.quantity_milli)} ${o.terms.unit} · ${factoryTime(o.terms.approved_at)}`, value: rate(o.terms.price_minor * o.terms.quantity_milli / 1000, o.terms.currency), icon: <Truck aria-hidden="true" />, status: buyerStatus(o.status === 'cancelled' ? 'bad' : o.status === 'dispatched' ? 'ok' : 'pending', t({ confirmed: 'Confirmed', partially_dispatched: 'Partly dispatched', dispatched: 'Dispatched', cancelled: 'Cancelled' }[o.status] ?? o.status, { confirmed: 'مستقل', partially_dispatched: 'جزوی روانگی', dispatched: 'روانہ', cancelled: 'منسوخ' }[o.status])) })),
-    purchase: state.pos.map(p => ({ id: p.id, title: p.reference, meta: `${quantity(p.quantity_milli)} ${p.unit} · ${t('Delivery', 'ترسیل')} ${factoryTime(p.requested_delivery_at)}`, value: '', icon: <FileText aria-hidden="true" />, status: buyerStatus(p.status === 'cancelled' ? 'bad' : p.status === 'confirmed' ? 'ok' : 'pending', t({ entered: 'Received', quoted: 'Quoted', confirmed: 'Confirmed', cancelled: 'Cancelled' }[p.status] ?? p.status, { entered: 'موصول', quoted: 'کوٹیشن موصول', confirmed: 'مستقل', cancelled: 'منسوخ' }[p.status])) })),
-    account: state.invoices.map(i => ({ id: i.id, title: i.number, meta: `${t('Balance', 'بقایا')} ${rate(i.outstanding_minor ?? i.total_minor, i.currency)} · ${factoryTime(i.issued_at)}`, value: rate(i.total_minor, i.currency), icon: <FileText aria-hidden="true" />, status: buyerStatus((i.outstanding_minor ?? i.total_minor) === 0 ? 'ok' : 'pending', (i.outstanding_minor ?? i.total_minor) === 0 ? t('Paid', 'ادا شدہ') : t('Due', 'واجب الادا')) })),
+    orders: state.orders.map(o => ({ id: o.id, title: o.reference, meta: `${quantity(o.terms.quantity_milli)} ${o.terms.unit}, ${factoryTime(o.terms.approved_at)}`, value: rate(o.terms.price_minor * o.terms.quantity_milli / 1000, o.terms.currency), icon: <Truck aria-hidden="true" />, status: buyerStatus(o.status === 'cancelled' ? 'bad' : o.status === 'dispatched' ? 'ok' : 'pending', t({ confirmed: 'Confirmed', partially_dispatched: 'Partly dispatched', dispatched: 'Dispatched', cancelled: 'Cancelled' }[o.status] ?? o.status, { confirmed: 'مستقل', partially_dispatched: 'جزوی روانگی', dispatched: 'روانہ', cancelled: 'منسوخ' }[o.status])) })),
+    purchase: state.pos.map(p => ({ id: p.id, title: p.reference, meta: `${quantity(p.quantity_milli)} ${p.unit}, ${t('Delivery', 'ترسیل')} ${factoryTime(p.requested_delivery_at)}`, value: '', icon: <FileText aria-hidden="true" />, status: buyerStatus(p.status === 'cancelled' ? 'bad' : p.status === 'confirmed' ? 'ok' : 'pending', t({ entered: 'Received', quoted: 'Quoted', confirmed: 'Confirmed', cancelled: 'Cancelled' }[p.status] ?? p.status, { entered: 'موصول', quoted: 'کوٹیشن موصول', confirmed: 'مستقل', cancelled: 'منسوخ' }[p.status])) })),
+    account: state.invoices.map(i => ({ id: i.id, title: i.number, meta: `${t('Balance', 'بقایا')} ${rate(i.outstanding_minor ?? i.total_minor, i.currency)}, ${factoryTime(i.issued_at)}`, value: rate(i.total_minor, i.currency), icon: <FileText aria-hidden="true" />, status: buyerStatus((i.outstanding_minor ?? i.total_minor) === 0 ? 'ok' : 'pending', (i.outstanding_minor ?? i.total_minor) === 0 ? t('Paid', 'ادا شدہ') : t('Due', 'واجب الادا')) })),
   };
   const emptyLists: Record<BuyerTab, string> = {
     approve: t('Nothing to approve right now. New quotes from the factory appear here.', 'ابھی منظوری کے لیے کچھ نہیں۔ فیکٹری کے نئے کوٹیشنز یہاں آئیں گے۔'),
@@ -125,11 +125,11 @@ function BuyerWorkspaceView({ state, open, setOpen, saved }: { state: BuyerWorks
     if (!r) return null;
     const po = state.pos.find(p => p.id === r.buyer_po_id);
     return <section className="yf-detail-stack">
-      <div className="yf-detail-head"><div><h2>{po?.reference} · {t('revision', 'ترمیم')} {r.version}</h2>
-        <p>{rate(r.price_minor, r.currency)} / {r.unit} · {t('total', 'کل')} <b>{rate(r.price_minor * r.quantity_milli / 1000, r.currency)}</b></p></div></div>
+      <div className="yf-detail-head"><div><h2>{po?.reference}, {t('revision', 'ترمیم')} {r.version}</h2>
+        <p>{rate(r.price_minor, r.currency)} / {r.unit}, {t('total', 'کل')} <b>{rate(r.price_minor * r.quantity_milli / 1000, r.currency)}</b></p></div></div>
       <StepFlow label={t('Quote steps', 'کوٹیشن کے مراحل')} current={1} steps={[{ icon: 'rfq', label: t('Quoted', 'کوٹیشن') }, { icon: 'approve', label: t('Your approval', 'آپ کی منظوری') }, { icon: 'deliver', label: t('Confirmed order', 'مستقل آرڈر') }]} />
       <p className="erp-multiline">{r.specifications}</p>
-      <p className="live-muted">{quantity(r.quantity_milli)} {r.unit} · {t('promised delivery', 'وعدہ شدہ ترسیل')} {factoryTime(r.requested_delivery_at)} · {t('payment terms', 'ادائیگی کی شرائط')}: {r.payment_terms}</p>
+      <p className="live-muted">{quantity(r.quantity_milli)} {r.unit}, {t('promised delivery', 'وعدہ شدہ ترسیل')} {factoryTime(r.requested_delivery_at)}, {t('payment terms', 'ادائیگی کی شرائط')}: {r.payment_terms}</p>
       {r.note && <p className="live-muted">{t('Note from the factory:', 'فیکٹری کا نوٹ:')} {r.note}</p>}
       {open === 'approve:' + r.id ? <ApproveForm revision={r} onSaved={saved} onCancel={() => setOpen('')} />
         : <div className="live-actions"><button className="button primary" onClick={() => setOpen('approve:' + r.id)}><CheckCircle2 size={18} />{t('Review and approve', 'جائزہ لیں اور منظور کریں')}</button></div>}
@@ -142,25 +142,25 @@ function BuyerWorkspaceView({ state, open, setOpen, saved }: { state: BuyerWorks
     const dispatches = state.dispatches.filter(d => d.sales_order_id === o.id);
     const delivered = dispatches.length > 0 && dispatches.every(d => state.deliveries.some(y => y.dispatch_id === d.id));
     return <section className="yf-detail-stack">
-      <div className="yf-detail-head"><div><h2>{o.reference}</h2><p>{t('Approved', 'منظور')} {factoryTime(o.terms.approved_at)} · {t('revision', 'ترمیم')} {o.terms.revision}</p></div></div>
+      <div className="yf-detail-head"><div><h2>{o.reference}</h2><p>{t('Approved', 'منظور')} {factoryTime(o.terms.approved_at)}, {t('revision', 'ترمیم')} {o.terms.revision}</p></div></div>
       <StepFlow label={t('Order progress', 'آرڈر کی پیش رفت')} current={delivered ? 3 : dispatches.length ? 2 : 1}
         steps={[{ icon: 'approve', label: t('Confirmed', 'مستقل') }, { icon: 'dispatch', label: t('Dispatched', 'روانہ') }, { icon: 'deliver', label: t('Delivered', 'پہنچائی گئی') }]} />
       <p>{quantity(o.terms.quantity_milli)} {o.terms.unit} × {rate(o.terms.price_minor, o.terms.currency)} = <b>{rate(o.terms.price_minor * o.terms.quantity_milli / 1000, o.terms.currency)}</b></p>
-      <p className="live-muted">{t('Payment terms:', 'ادائیگی کی شرائط:')} {o.terms.payment_terms} · {t('requested delivery', 'مطلوبہ ترسیل')} {factoryTime(o.terms.requested_delivery_at)}</p>
+      <p className="live-muted">{t('Payment terms:', 'ادائیگی کی شرائط:')} {o.terms.payment_terms}, {t('requested delivery', 'مطلوبہ ترسیل')} {factoryTime(o.terms.requested_delivery_at)}</p>
       {state.invoices.filter(i => i.sales_order_id === o.id).map(i => <div className="sales-invoice" key={i.id}>
-        <div className="erp-record-head"><div><h3><FileText size={18} /> {i.number}</h3><p>{rate(i.total_minor, i.currency)} · {factoryTime(i.issued_at)}</p></div>
+        <div className="erp-record-head"><div><h3><FileText size={18} /> {i.number}</h3><p>{rate(i.total_minor, i.currency)}, {factoryTime(i.issued_at)}</p></div>
           <PdfDownloadButton build={() => buyerInvoiceDocument(i.id)} /></div>
         <ul className="sales-lines">{(JSON.parse(i.lines_json) as { specifications: string; quantity_milli: number; unit: string; price_minor: number; amount_minor: number }[]).map((l, n) =>
           <li key={n}><span className="erp-multiline">{l.specifications}</span><span>{quantity(l.quantity_milli)} {l.unit} × {rate(l.price_minor, i.currency)} = <b>{rate(l.amount_minor, i.currency)}</b></span></li>)}</ul>
       </div>)}
       {dispatches.map(d => <div className="sales-dispatch" key={d.id}>
-        <strong><Truck size={18} /> {quantity(d.quantity_milli)} {d.unit} · {d.carrier}</strong>
+        <strong><Truck size={18} /> {quantity(d.quantity_milli)} {d.unit}, {d.carrier}</strong>
         <span>{t('Dispatched', 'روانہ')} {factoryTime(d.dispatched_at)}</span>
         {!state.deliveries.some(y => y.dispatch_id === d.id) && (open === `delivery:${d.id}`
           ? <BuyerDeliveryForm dispatch={d} onCancel={() => setOpen('')} onSaved={saved} />
           : <button className="button primary" onClick={() => setOpen(`delivery:${d.id}`)}><CheckCircle2 size={18} />{t('Confirm delivery received', 'ترسیل موصول ہونے کی تصدیق')}</button>)}
         {state.deliveries.filter(y => y.dispatch_id === d.id).map(y => <span key={y.id} className="live-muted">
-          {t('Delivered', 'ترسیل')} {factoryTime(y.delivery_date)}{y.evidence_note ? ' · ' + y.evidence_note : ''}</span>)}
+          {t('Delivered', 'ترسیل')} {factoryTime(y.delivery_date)}{y.evidence_note ? ', ' + y.evidence_note : ''}</span>)}
       </div>)}
     </section>;
   };
@@ -171,7 +171,7 @@ function BuyerWorkspaceView({ state, open, setOpen, saved }: { state: BuyerWorks
     // Entered, then quoted, then confirmed; a cancelled order shows no progress.
     const stage: Record<string, number> = { entered: 0, quoted: 1, confirmed: 3 };
     return <section className="yf-detail-stack">
-      <div className="yf-detail-head"><div><h2>{p.reference}</h2><p>{quantity(p.quantity_milli)} {p.unit} · {t('requested', 'مطلوبہ')} {factoryTime(p.requested_delivery_at)}</p></div></div>
+      <div className="yf-detail-head"><div><h2>{p.reference}</h2><p>{quantity(p.quantity_milli)} {p.unit}, {t('requested', 'مطلوبہ')} {factoryTime(p.requested_delivery_at)}</p></div></div>
       {p.status !== 'cancelled' && <StepFlow label={t('Purchase order steps', 'پرچیز آرڈر کے مراحل')} current={stage[p.status] ?? 0}
         steps={[{ icon: 'po', label: t('Sent', 'بھیجا') }, { icon: 'rfq', label: t('Quoted', 'کوٹیشن') }, { icon: 'deliver', label: t('Confirmed', 'مستقل') }]} />}
       <p className="erp-multiline">{p.specifications}</p>
@@ -241,7 +241,7 @@ function BuyerDeliveryForm({ dispatch, onCancel, onSaved }: { dispatch: SalesDis
 function ApproveForm({ revision, onSaved, onCancel }: { revision: QuoteRevision; onSaved: (message?: string) => Promise<void>; onCancel: () => void }) {
   const { t } = useLanguage(); const [note, setNote] = useState('');
   const total = revision.price_minor * revision.quantity_milli / 1000;
-  return <AsyncForm title={t('Approve this quote revision', 'اس کوٹیشن ترمیم کی منظوری دیں')} detail={`${t('Revision', 'ترمیم')} ${revision.version} · ${rate(total, revision.currency)}`}
+  return <AsyncForm title={t('Approve this quote revision', 'اس کوٹیشن ترمیم کی منظوری دیں')} detail={`${t('Revision', 'ترمیم')} ${revision.version}, ${rate(total, revision.currency)}`}
     submit={t('Approve and confirm the order', 'منظور کریں اور آرڈر مستقل کریں')} onCancel={onCancel}
     note={t('Approval is final and cannot be undone: it confirms the order at these terms and issues one invoice number. Only the newest revision can be approved.', 'منظوری حتمی ہے اور واپس نہیں ہو سکتی: انہی شرائط پر آرڈر مستقل ہو گا اور ایک انوائس نمبر جاری ہو گا۔ صرف تازہ ترین ترمیم منظور ہو سکتی ہے۔')}
     onSubmit={async () => {
@@ -300,7 +300,7 @@ function BuyerRegistration({ onSent }: { onSent: () => void }) {
       if (password !== again) throw Error(t('The passwords do not match.', 'پاس ورڈ ایک جیسے نہیں ہیں۔'));
       await buyerRequest('/register', { company, contactName, email, phone, city, password }); setPassword(''); setAgain(''); onSent();
     }}>
-    <p>{t('Company', 'کمپنی')}: <strong>{company}</strong>{city ? ` · ${city}` : ''}</p><p>{t('Contact', 'رابطہ')}: <strong>{contactName}</strong></p><p dir="ltr">{email} · {phone}</p>
+    <p>{t('Company', 'کمپنی')}: <strong>{company}</strong>{city ? `, ${city}` : ''}</p><p>{t('Contact', 'رابطہ')}: <strong>{contactName}</strong></p><p dir="ltr">{email}, {phone}</p>
     <Field>{t('Choose password (12–128 characters)', 'پاس ورڈ منتخب کریں (۱۲ تا ۱۲۸ حروف)')}<input type="password" autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} minLength={12} maxLength={128} required /></Field>
     <Field>{t('Repeat password', 'پاس ورڈ دوبارہ درج کریں')}<input type="password" autoComplete="new-password" value={again} onChange={e => setAgain(e.target.value)} minLength={12} maxLength={128} required /></Field>
     <button type="button" className="yf-registration-back" onClick={() => setStep(1)}>{t('Back', 'واپس')}</button>

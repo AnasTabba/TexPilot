@@ -1,24 +1,24 @@
 /* Yarnflow Denim: white cards on a quiet ground, denim indigo for navigation and actions,
    and status colours only when a record needs attention. */
 :root {
-  /* TexPilot Warm: cream screens, white cards with soft shadows, near-black ink, and one peach accent
+  /* TexPilot: light grey screens, white cards with soft shadows, near-black ink, and one peach accent
      for progress, the scan button and the current page. Status colours appear only when a record needs attention. */
-  --ground: #F5F2ED;
+  --ground: #F4F4F5;
   --sheet: #FFFFFF;
   --panel: #FFFFFF;
-  --raised: #F7EFE8;
-  --sunken: #EFEAE3;
-  --line: #E6E0D8;
-  --line-strong: #8A837B;
-  --control: #8A837B;
+  --raised: #F1F1F3;
+  --sunken: #EDEDEF;
+  --line: #E4E4E7;
+  --line-strong: #84848C;
+  --control: #84848C;
   --ink: #1E1D1C;
-  --ink-2: #57524C;
-  --ink-3: #6B655E;
+  --ink-2: #52525B;
+  --ink-3: #63636B;
   --rail: #2A2928;
   --rail-ink: #FFFFFF;
   --rail-line: #3D3B39;
-  --rail-muted: #B9B2AA;
-  --rail-soft: #B9B2AA;
+  --rail-muted: #B4B4BC;
+  --rail-soft: #B4B4BC;
   --kraft: #B5652F;
   --ok: #2F6B3A;
   --ok-bg: #E4F0E2;
@@ -31,9 +31,9 @@
   --star: #E0864F;
   --scrim: color-mix(in srgb, var(--ink) 45%, transparent);
   --scrim-strong: color-mix(in srgb, var(--ink) 84%, transparent);
-  --shadow-ink: rgba(80, 56, 36, 0.10);
-  --shadow-card: 0 1px 2px rgba(80, 56, 36, 0.04), 0 8px 24px -12px rgba(80, 56, 36, 0.18);
-  --shadow-float: 0 18px 40px -18px rgba(40, 28, 18, 0.45);
+  --shadow-ink: rgba(17, 17, 20, 0.10);
+  --shadow-card: 0 1px 2px rgba(17, 17, 20, 0.04), 0 8px 24px -12px rgba(17, 17, 20, 0.18);
+  --shadow-float: 0 18px 40px -18px rgba(17, 17, 20, 0.45);
   --rail-hover: color-mix(in srgb, var(--rail-ink) 10%, transparent);
   --ink-hover: #000000;
   --r-sheet: 32px;
@@ -53,19 +53,19 @@
   --font: "DM Sans Variable", "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --on-ink: #FFFFFF;
   --selection: #F8CDB1;
-  --placeholder: #6B655E;
+  --placeholder: #63636B;
   --chip: #FFFFFF;
   --paper: #FFFFFF;
-  --paper-end: #F7EFE8;
-  --sheen: #F7EFE8;
-  --tint: #F7EFE8;
-  --muted: #57524C;
-  --bar: #EFEAE3;
+  --paper-end: #F1F1F3;
+  --sheen: #F1F1F3;
+  --tint: #F1F1F3;
+  --muted: #52525B;
+  --bar: #EDEDEF;
   --accent: #E0864F;
   --peach: #F2A273;
   --peach-soft: #F8CDB1;
-  --peach-ink: #9E5523; /* 5.5:1 on white, 4.9:1 on the cream ground (was #B5652F, 4.3:1) */
-  --seg: #E7E2DB;
+  --peach-ink: #9E5523; /* 5.5:1 on white, 5.0:1 on the grey ground (was #B5652F, 4.3:1) */
+  --seg: #E4E4E7;
   --up: #2F6B3A;
   --up-bg: #E4F0E2;
   --down: #B3261E;
@@ -106,7 +106,7 @@
   cursor: pointer;
   transition: transform 160ms var(--ease-out), background-color 150ms ease, border-color 150ms ease;
 }.button svg { flex: none; transition: transform 160ms var(--ease-out); }.button.primary { background: var(--ink); color: var(--on-ink); }.button:focus-visible, .live-icon-button:focus-visible, .icon-button:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }.button:active:not(:disabled):not(.disabled) { transform: scale(0.97); }.button:disabled, .button.disabled { background: var(--sunken); color: var(--ink-3); opacity: 0.7; cursor: not-allowed; }@media (hover: hover) and (pointer: fine) {
-  .button:hover:not(:disabled):not(.disabled) { background: #E6E0D8; }
+  .button:hover:not(:disabled):not(.disabled) { background: #E4E4E7; }
   .button.primary:hover:not(:disabled) { background: var(--pop-hover); }
   .button.primary:hover:not(:disabled) svg:last-child { transform: translateX(3px); }
 }.button input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }.live-icon-button, .icon-button {
@@ -140,7 +140,7 @@
   width: 100%;
   min-height: 48px;
   padding: 10px 14px;
-  border: 1.5px solid #C9C1B8;
+  border: 1.5px solid #C4C4CA;
   border-radius: var(--r-control);
   background: var(--panel);
   font-size: 16px;
@@ -256,12 +256,7 @@
 .yf-signin-rail p strong { display: block; min-height: 1.5em; margin-bottom: 6px; color: #fff; font-size: 20px; }
 /* The rack fills once, cone by cone: the one moment of the screen. */
 .yf-signin-cones { display: flex; align-self: end; align-items: flex-end; gap: 16px; padding-bottom: 14px; border-bottom: 3px solid var(--kraft); width: max-content; }
-.yf-signin-cones .yf-cone { width: auto; height: clamp(44px, 5.6vw, 84px); animation: yf-enter 560ms var(--ease-out) backwards; }
-.yf-signin-cones .yf-cone:nth-child(2) { animation-delay: 60ms; }
-.yf-signin-cones .yf-cone:nth-child(3) { animation-delay: 120ms; }
-.yf-signin-cones .yf-cone:nth-child(4) { animation-delay: 180ms; }
-.yf-signin-cones .yf-cone:nth-child(5) { animation-delay: 240ms; }
-.yf-signin-cones .yf-cone:nth-child(6) { animation-delay: 300ms; }
+.yf-signin-cones .yf-cone { width: auto; height: clamp(44px, 5.6vw, 84px); }
 .yf-signin-sheet { container: signin / size; display: grid; align-content: safe center; justify-items: center; min-height: 0; overflow-y: auto; padding: calc(clamp(14px, 5dvh, 48px) + var(--safe-top)) calc(24px + var(--safe-right)) calc(clamp(14px, 5dvh, 48px) + var(--safe-bottom)) calc(24px + var(--safe-left)); border-radius: var(--r-sheet) 0 0 var(--r-sheet); background: var(--sheet); }
 .yf-signin-step { display: grid; gap: clamp(6px, 1.6cqh, 12px); width: min(100%, 440px); animation: yf-enter 220ms var(--ease-out) backwards; }
 .yf-signin-step h1 { font-size: clamp(24px, 5cqh, 34px); line-height: 1.4; font-weight: 700; letter-spacing: normal; }

@@ -81,14 +81,14 @@ export function InvoiceGenerator({ member, buyers, products, currency, taxRateBp
     {line?.error && <p className="live-warning">{t('Choose a quantity and rate that give a whole amount in the smallest currency unit.', 'ایسی مقدار اور شرح منتخب کریں جو سب سے چھوٹی کرنسی اکائی میں مکمل رقم دے۔')}</p>}
     {selectedProduct && line && !line.error ? <table className="invoice-preview-table">
       <thead><tr><th>{t('Product', 'مصنوعات')}</th><th className="num">{t('Quantity', 'مقدار')}</th><th className="num">{t('Rate', 'شرح')}</th><th className="num">{t('Amount', 'رقم')}</th></tr></thead>
-      <tbody><tr><td>{selectedProduct.name}{nextType && <small> · {nextType}</small>}{specifications.trim() && <small> · {specifications.trim()}</small>}</td><td className="num" data-label={t('Quantity', 'مقدار')}>{quantity} {unit}</td><td className="num" data-label={t('Rate', 'شرح')}>{money(line.rateMinor, invoiceCurrency)}</td><td className="num" data-label={t('Amount', 'رقم')}>{money(line.subtotal, invoiceCurrency)}</td></tr></tbody>
+      <tbody><tr><td>{selectedProduct.name}{nextType && <small>, {nextType}</small>}{specifications.trim() && <small>, {specifications.trim()}</small>}</td><td className="num" data-label={t('Quantity', 'مقدار')}>{quantity} {unit}</td><td className="num" data-label={t('Rate', 'شرح')}>{money(line.rateMinor, invoiceCurrency)}</td><td className="num" data-label={t('Amount', 'رقم')}>{money(line.subtotal, invoiceCurrency)}</td></tr></tbody>
     </table> : <p className="invoice-preview-empty">{t('Enter a product, quantity and rate to see the invoice.', 'انوائس دیکھنے کے لیے مصنوعات، مقدار اور شرح درج کریں۔')}</p>}
     <dl className="invoice-doc-totals invoice-preview-totals" aria-live="polite">
       <div><dt>{t('Subtotal', 'ذیلی کل')}</dt><dd>{line && !line.error ? money(line.subtotal, invoiceCurrency) : '—'}</dd></div>
       <div><dt>{t(`GST (${taxRateBp / 100}%)`, `جی ایس ٹی (${taxRateBp / 100}%)`)}</dt><dd>{line && !line.error ? money(line.tax, invoiceCurrency) : '—'}</dd></div>
       <div className="is-total"><dt>{t('Total', 'کل')}</dt><dd>{line && !line.error ? money(line.total, invoiceCurrency) : '—'}</dd></div>
     </dl>
-    <p className="invoice-preview-due">{t('Due', 'آخری تاریخ')}: <strong>{due}</strong> · {t(`${days} days credit`, `${days} دن ادھار`)}</p>
+    <p className="invoice-preview-due">{t('Due', 'آخری تاریخ')}: <strong>{due}</strong>, {t(`${days} days credit`, `${days} دن ادھار`)}</p>
   </section>;
 
   return <AsyncForm title={t('New invoice', 'نئی انوائس')} detail={t('Creates a locked invoice for an approved buyer. Numbering and GST follow the sales settings.', 'کسی منظور شدہ خریدار کے لیے مقفل انوائس بناتا ہے۔ نمبر اور جی ایس ٹی سیلز سیٹنگز کے مطابق ہوں گے۔')}
@@ -106,7 +106,7 @@ export function InvoiceGenerator({ member, buyers, products, currency, taxRateBp
     {prefill && <p className="invoice-prefill-note">{t(`Corrected invoice: values start from the voided invoice ${prefill.voidedNumber}. Check each one before issuing.`, `درست شدہ انوائس: قدریں منسوخ انوائس ${prefill.voidedNumber} سے شروع ہوئیں۔ جاری کرنے سے پہلے ہر ایک چیک کریں۔`)}</p>}
     {!approved.length && <p className="live-warning">{t('No approved buyers yet. Approve a buyer before issuing an invoice.', 'ابھی کوئی منظور شدہ خریدار نہیں۔ انوائس جاری کرنے سے پہلے خریدار منظور کریں۔')}</p>}
     <Field>{t('Buyer', 'خریدار')}<select value={buyerId} onChange={event => setBuyerId(event.target.value)} required>{approved.map(buyer => <option key={buyer.id} value={buyer.id}>{buyer.name}</option>)}</select></Field>
-    <Field>{t('Product', 'مصنوعات')}<select value={productId} onChange={event => chooseProduct(event.target.value)} required>{products.map(product => <option key={product.id} value={product.id}>{product.name} · {product.product_type || t('type not set', 'قسم درج نہیں')}</option>)}</select></Field>
+    <Field>{t('Product', 'مصنوعات')}<select value={productId} onChange={event => chooseProduct(event.target.value)} required>{products.map(product => <option key={product.id} value={product.id}>{product.name}, {product.product_type || t('type not set', 'قسم درج نہیں')}</option>)}</select></Field>
     <div className="invoice-form-row">
       <Field>{t('Quantity', 'مقدار')}<input type="number" inputMode="decimal" min={unit === 'kg' ? '0.001' : '1'} step={unit === 'kg' ? '0.001' : '1'} value={quantity} onChange={event => setQuantity(event.target.value)} required /></Field>
       <Field>{t('Unit', 'اکائی')}<select value={unit} onChange={event => setUnit(event.target.value)}><option value="kg">kg</option><option value="metre">{t('metre', 'میٹر')}</option><option value="piece">{t('piece', 'نگ')}</option></select></Field>

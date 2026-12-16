@@ -2,12 +2,12 @@
    the form as white cards with sunken fields, and pills for every action. */
 /* While planning, this bar replaces the app's own top bar: back goes to the scan. */
 .sc-app:has(.cut-planner) > .sc-top { display: none; }
-.cut-top { position: sticky; top: 0; z-index: 20; padding-block: calc(12px + var(--safe-top)) 12px; background: color-mix(in srgb, var(--ground) 88%, transparent); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+.cut-top { position: sticky; top: 0; z-index: 20; padding-block: calc(12px + var(--safe-top)) 12px; background: var(--ground);
   display: grid; grid-template-columns: 46px minmax(0, 1fr); align-items: center; gap: 12px; margin-block: -6px 12px; }
 .cut-top .ui-steps { display: flex; justify-content: center; gap: 6px; margin: 0; padding: 4px; border-radius: 999px; background: var(--seg); list-style: none; justify-self: center; }
 .cut-top .ui-step { position: relative; display: flex; align-items: center; gap: 6px; min-height: 38px; padding: 0 12px 0 6px; border-radius: 999px; color: var(--ink-3); }
 html[dir="rtl"] .cut-top .ui-step { padding: 0 6px 0 12px; }
-.cut-top .ui-step[aria-current="step"] { background: var(--panel); color: var(--ink); box-shadow: 0 1px 3px rgba(40, 28, 18, 0.12); }
+.cut-top .ui-step[aria-current="step"] { background: var(--panel); color: var(--ink); box-shadow: 0 1px 3px rgba(17, 17, 20, 0.12); }
 .cut-top .ui-step-marker { display: grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: 50%; background: var(--ground); color: var(--ink-2); font-size: 12px; font-weight: 700; }
 .cut-top .ui-step-marker svg { width: 14px; height: 14px; }
 .cut-top .ui-step-done .ui-step-marker { background: var(--peach); color: var(--ink); }
@@ -97,7 +97,7 @@ html[dir="rtl"] .cut-top .ui-step { padding: 0 6px 0 12px; }
    sizes is one tap away and is what prints. */
 .cut-view-switch { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--seg); }
 .cut-view-switch button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 999px; background: none; color: var(--ink-2); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out); }
-.cut-view-switch button[aria-pressed="true"] { background: var(--panel); color: var(--ink); box-shadow: 0 1px 3px rgba(40, 28, 18, 0.12); }
+.cut-view-switch button[aria-pressed="true"] { background: var(--panel); color: var(--ink); box-shadow: 0 1px 3px rgba(17, 17, 20, 0.12); }
 .cut-on-photo { overflow: hidden; border-radius: 24px; }
 .cut-on-photo[data-view="plan"], .cut-plan-view[data-view="photo"] { display: none; }
 .cut-plan-view { width: 95%; }

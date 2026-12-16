@@ -196,7 +196,7 @@ export function TrackingSettings({ isAdmin, onStatus }: { isAdmin: boolean; onSt
   const summary = status ? [
     status.configured ? t('Configured', 'ترتیب شدہ') : t('Not configured yet', 'ابھی ترتیب نہیں دی گئی'),
     status.enabled ? t(`auto refresh every ${status.refreshHours} h`, `ہر ${status.refreshHours} گھنٹے خودکار تازہ کاری`) : t('auto refresh off', 'خودکار تازہ کاری بند'),
-  ].join(' · ') : '';
+  ].join(', ') : '';
 
   return <section className="trk-set" aria-label={t('Connection settings', 'کنکشن کی ترتیبات')}>
     <button type="button" className="trk-set-head" aria-expanded={expanded} aria-controls={bodyId} onClick={() => setOpen(!expanded)}>
