@@ -1,5 +1,5 @@
 {
   "mode": "collect",
-  "note": "collect the first smoke run (download was rate-limited)",
+  "note": "collect the first smoke run again (keep what came down if Kaggle rate-limits)",
   "datasets": []
 }

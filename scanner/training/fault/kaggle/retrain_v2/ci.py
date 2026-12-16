@@ -440,7 +440,7 @@ def cmd_collect(a) -> None:
     # The loose model folder (older runs) holds a whole Dinomaly checkout: thousands of files
     # that trip Kaggle's rate limit. New runs ship it as one model/<name>.tar.gz instead.
     pattern = f"^(?!{DATASET_DIR}/|model/[^/]+/Dinomaly/)"
-    for attempt in range(6):
+    for attempt in range(4):
         proc = kaggle("kernels", "output", KERNEL, "-p", str(out), "--file-pattern", pattern)
         text = (proc.stdout or "") + (proc.stderr or "")
         if "429" not in text and "too many requests" not in text.lower():
@@ -449,8 +449,14 @@ def cmd_collect(a) -> None:
         print(f"Kaggle rate limit (429); retrying in {wait} s", flush=True)
         time.sleep(wait)
     else:
-        fail(HELP["ratelimit"])
-    if proc.returncode:
+        if not (out / "metrics.json").is_file():
+            fail(HELP["ratelimit"])
+        print(
+            "::warning title=Kaggle collect::rate-limited before every file came down; "
+            "the report and metrics did, so collecting what is there",
+            flush=True,
+        )
+    if proc.returncode and not (out / "metrics.json").is_file():
         text = (proc.stdout or "") + (proc.stderr or "")
         if "file-pattern" in text or "unrecognized" in text:  # older CLI: take everything
             proc = kaggle("kernels", "output", KERNEL, "-p", str(out))

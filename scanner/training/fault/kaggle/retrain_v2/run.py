@@ -65,7 +65,7 @@ MODEL_NAME = "fault-texpilot-v2"
 TIMM = "timm==1.0.30"
 SEED = 2026
 GIB = 1024**3
-KEEP_DATASET_BELOW = 5 * GIB
+KEEP_DATASET_BELOW = 12 * GIB
 # Measured on a Kaggle T4 with AMP, batch 16 (kaggle/full_a2.py pilot): 1.232 s per iteration,
 # 104 s per 1872 evaluation tiles. Rounded up for the estimates printed before each stage.
 SECONDS_PER_ITER = 1.3
@@ -1304,13 +1304,21 @@ class Pipeline:
             if self.out.is_dir():
                 size = dir_size(self.out)
                 self.metrics.setdefault("dataset", {})["bytes"] = size
-                if size > KEEP_DATASET_BELOW:
-                    for p in self.out.rglob("*"):
-                        if p.is_file() and p.suffix.lower() in (".png", ".jpg", ".jpeg"):
-                            p.unlink()
-                    self.metrics["dataset"]["images_dropped"] = (
-                        f"{size / GIB:.1f} GB is over the 5 GB output limit; manifest kept"
-                    )
+                # Loose images make Kaggle's output listing page through thousands of files and
+                # the download gets rate-limited (429), so ship the set as one tar or drop it.
+                free = shutil.disk_usage(WORK).free
+                if size <= KEEP_DATASET_BELOW and free > size * 1.1:
+                    import tarfile
+
+                    archive = WORK / f"{self.out.name}.tar"
+                    with tarfile.open(archive, "w") as tar:
+                        tar.add(self.out, arcname=self.out.name)
+                    self.metrics["dataset"]["archive"] = archive.name
+                    note = f"packed into {archive.name} ({archive.stat().st_size / GIB:.1f} GB)"
+                else:
+                    note = f"{size / GIB:.1f} GB is over the output limit; manifest kept"
+                shutil.rmtree(self.out, ignore_errors=True)
+                self.metrics["dataset"]["images_dropped"] = note
             self.metrics["headline"] = headline(self.metrics)
             self.metrics["finished_utc"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
             self.save_progress()
