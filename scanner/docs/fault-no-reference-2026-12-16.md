@@ -26,6 +26,11 @@ fabric is unlike its training cloth it switches to judging the photo against its
    they do not count. Each channel is compared with the photo's own fifth-strongest region,
    so a busy print does not raise every score. Runs on CPU in about 0.6 s.
    It runs only when the trained model has no reference, and it can only add boxes.
+   **Since 16 Dec 2026 (evening) its boxes are hints, not faults.** On 11,262 real photos it
+   flagged 22% of clean cloth (`docs/pattern-break-real/2026-12-16/`), so a spot only it found
+   goes to `fault.hints[]` (`found_by: "pattern"`, `hint: true`) and the verdict text adds
+   "Worth a quick look: the weave changes in one spot". It never makes `possible_fault`,
+   `is_fault` or `regions`; only the fault model's own findings do.
 
 ## How well it works (synthetic photos only)
 

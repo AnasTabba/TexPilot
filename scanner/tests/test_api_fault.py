@@ -196,10 +196,30 @@ def test_a_dark_photo_is_sent_back_with_what_to_fix(state):
     assert body["retake_reasons"] == ["The photo is too dark. Take it in brighter light."]
 
 
-def test_pattern_regions_say_who_found_them(state):
-    regions = (FaultRegion((0.1, 0.1, 0.2, 0.2), 3.1, found_by="pattern"),)
+def test_model_regions_say_who_found_them(state):
+    regions = (FaultRegion((0.1, 0.1, 0.2, 0.2), 3.1, found_by="model"),)
     fault = FaultOutput(0.3, True, 0.5, regions, None, "fault-1", None, "self_relative", 3.1, 1.9)
     state["predictor"] = FakePredictor(VisionOutput(None, None, None, fault=fault))
     body = _scan().json()["fault"]
     assert body["verdict"] == "possible_fault"
-    assert body["regions"][0]["found_by"] == "pattern"
+    assert body["regions"][0]["found_by"] == "model" and body["hints"] == []
+
+
+def test_pattern_only_spots_are_hints_and_the_verdict_stays_no_fault(state):
+    hint = FaultRegion((0.1, 0.1, 0.2, 0.2), 3.1, found_by="pattern")
+    fault = FaultOutput(
+        0.3, False, 0.5, (), None, "fault-1", None, "self_relative", 3.1, 1.9, (hint,)
+    )
+    quality = {"blur": 900.0, "exposure": "ok", "framing": "ok"}
+    state["predictor"] = FakePredictor(VisionOutput(None, None, None, fault=fault, quality=quality))
+    res = _scan().json()
+    body = res["fault"]
+    assert body["verdict"] == "no_fault" and body["is_fault"] is False and body["regions"] == []
+    assert body["hints"] == [
+        {"box": [0.1, 0.1, 0.2, 0.2], "score": 3.1, "type": None, "type_confidence": None,
+         "found_by": "pattern", "hint": True}
+    ]  # fmt: skip
+    assert body["verdict_text"] == (
+        "No faults found. Worth a quick look: the weave changes in one spot, marked on the photo."
+    )
+    assert not any(f["code"] == "FAULT_DETECTED" for f in res["flags"])

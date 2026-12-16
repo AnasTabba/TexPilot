@@ -437,9 +437,12 @@ class FaultDetector:
 def add_pattern_check(
     out: FaultOutput, image: np.ndarray, box: tuple[float, float, float, float] | None
 ) -> FaultOutput:
-    """On fabric unlike the trained ones, add the training-free pattern-break check: a spot it
-    finds above its own threshold is a possible fault too, marked ``found_by="pattern"``. The
-    model's own spots are kept. Unchanged when the fault check was skipped or is trained."""
+    """On fabric unlike the trained ones, add the training-free pattern-break check as hints.
+
+    On real photos it flagged 22% of clean cloth (docs/pattern-break-real/2026-12-16), so it
+    never makes a fault on its own: a break above its threshold that no model spot covers is
+    returned in ``hints`` (``found_by="pattern"``), a place worth a quick look. ``is_fault`` and
+    ``regions`` stay the fault model's own. Unchanged when the check was skipped or is trained."""
     from services.vision.pattern_break import pattern_break
 
     if out.skipped_reason is not None or out.reference != "self_relative":
@@ -448,15 +451,15 @@ def add_pattern_check(
     if not pb.usable:
         return replace(out, pattern_threshold=pb.threshold)
     model = tuple(replace(r, found_by=r.found_by or "model") for r in out.regions)
-    extra = tuple(
+    hints = tuple(
         FaultRegion(b.box, b.score, found_by="pattern")
         for b in pb.breaks
         if b.score > pb.threshold and not any(_touch(b.box, r.box) for r in model)
     )
     return replace(
         out,
-        is_fault=out.is_fault or bool(extra) or pb.is_fault,
-        regions=(model + extra)[:MAX_REGIONS],
+        regions=model,
+        hints=hints[:MAX_REGIONS],
         pattern_score=pb.score,
         pattern_threshold=pb.threshold,
     )

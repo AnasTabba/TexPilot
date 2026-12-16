@@ -75,6 +75,8 @@ class FaultRegionModel(BaseModel):
     type_confidence: float | None = None
     # Additive: which check found it, "model" or "pattern" (the training-free pattern check).
     found_by: Literal["model", "pattern"] | None = None
+    # Additive: true on FaultModel.hints, spots worth a quick look that are not faults.
+    hint: bool | None = None
 
 
 class FaultModel(BaseModel):
@@ -102,6 +104,9 @@ class FaultModel(BaseModel):
     # The pattern-break check's strongest break and threshold, when it ran.
     pattern_score: float | None = None
     pattern_threshold: float | None = None
+    # Additive: spots only the pattern check found (found_by "pattern", hint true). Worth a
+    # quick look, never faults: they do not change is_fault, verdict or regions.
+    hints: list[FaultRegionModel] = []
 
 
 class ScanResult(BaseModel):

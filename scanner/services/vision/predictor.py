@@ -58,6 +58,10 @@ class FaultOutput:
     # its strongest break and its threshold; None when it did not run.
     pattern_score: float | None = None
     pattern_threshold: float | None = None
+    # Spots only the pattern check found: hints worth a quick look, never faults on their own
+    # (it flagged 22% of clean real photos, docs/pattern-break-real/2026-12-16). is_fault and
+    # regions are the fault model's alone.
+    hints: tuple[FaultRegion, ...] = ()
 
 
 @dataclass(frozen=True)

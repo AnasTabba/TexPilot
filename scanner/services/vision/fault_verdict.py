@@ -7,7 +7,9 @@ judged the photo into the one answer a person acts on:
   fabric is like the ones the fault model was trained and measured on (``reference:
   "trained"``), ``medium`` when it was judged against the rest of its own photo (unfamiliar
   fabric, knits included). Either way it is an answer, not a shrug.
-- ``possible_fault``: at least one spot stood out; the regions say where.
+- ``possible_fault``: the fault model marked at least one spot; the regions say where. Only
+  the fault model's own findings make it: the pattern check's spots are ``hints``, places worth
+  a quick look, and are mentioned in the text without changing the verdict.
 - ``retake``: the photo itself is the problem (too dark, glare, blurred, cloth too far away),
   and ``retake_reasons`` say exactly what to fix. A clear fault on a poor photo is still
   reported as ``possible_fault``, with the retake reasons alongside.
@@ -42,6 +44,12 @@ CHECKED_BY = {
     "self_relative": "every part of the cloth compared with the rest of the photo",
     "pattern": "a check for spots that break the cloth's repeat",
 }
+
+
+def hint_text(n: int) -> str:
+    """The sentence for the pattern check's hints: worth a look, not a fault."""
+    where = "one spot" if n == 1 else f"{n} spots"
+    return f"Worth a quick look: the weave changes in {where}, marked on the photo."
 
 
 UNFAMILIAR_NOTE = (
@@ -101,6 +109,8 @@ def fault_verdict(fault: FaultOutput | None, quality: dict | None) -> Verdict | 
             (),
             tuple(checked),
         )
+    hints = len(getattr(fault, "hints", ()) or ())
+    also = f" {hint_text(hints)}" if hints else ""
     if fault.is_fault:
         n = len(fault.regions)
         where = "one spot" if n <= 1 else f"{n} spots"
@@ -108,15 +118,15 @@ def fault_verdict(fault: FaultOutput | None, quality: dict | None) -> Verdict | 
             text = f"Possible fault: {where} marked on the photo."
         else:
             text = f"Possible fault: {where} unlike the rest of the cloth, marked on the photo."
-        return Verdict("possible_fault", text, None, reasons, tuple(checked))
+        return Verdict("possible_fault", text + also, None, reasons, tuple(checked))
     if reasons:  # a clean answer from a poor photo is not worth giving
         return Verdict("retake", reasons[0], None, reasons, tuple(checked))
     if fault.reference != "self_relative":  # trained, or an older scanner that does not say
         conf = "high" if fault.reference == "trained" else None
-        return Verdict("no_fault", "No faults found.", conf, (), tuple(checked))
+        return Verdict("no_fault", "No faults found." + also, conf, (), tuple(checked))
     return Verdict(
         "no_fault",
-        "No faults found. Every part of the cloth looks like the rest of it.",
+        "No faults found." + (also or " Every part of the cloth looks like the rest of it."),
         "medium",
         (),
         tuple(checked),

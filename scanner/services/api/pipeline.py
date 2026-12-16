@@ -171,6 +171,10 @@ def _fault(out: FaultOutput | None, quality: dict | None = None) -> FaultModel |
         verdict_note=v.note if v else None,
         pattern_score=out.pattern_score,
         pattern_threshold=out.pattern_threshold,
+        hints=[
+            FaultRegionModel(box=r.box, score=r.score, found_by="pattern", hint=True)
+            for r in out.hints
+        ],
     )
 
 
