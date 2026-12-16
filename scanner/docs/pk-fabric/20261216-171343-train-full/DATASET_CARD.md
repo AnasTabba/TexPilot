@@ -53,7 +53,7 @@ Used only where robots.txt allows product pages and the terms don't forbid it.
 - Used: www.gulahmedshop.com (robots allows products; terms page covers exchanges only)
 - Used: nishatlinen.com (robots allows products; terms have no copying or scraping clause)
 - Used: www.bonanzasatrangi.com (robots allows products; terms have no copying or scraping clause)
-- Used: www.mariab.pk (robots allows products; terms have no copying or scraping clause)
+- Allowed but empty: www.mariab.pk (robots allows products and terms have no copying or scraping clause, but its product feed returned nothing in both runs)
 - Used: www.beechtree.pk (robots allows products; terms page has no such clause)
 - Used: www.edenrobe.com (robots allows products; terms have no copying or scraping clause)
 - Not yet read: www.khaadi.com (Salesforce shop: robots allows product pages, no terms page found)
