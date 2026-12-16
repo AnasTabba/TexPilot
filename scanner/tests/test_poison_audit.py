@@ -19,6 +19,7 @@ from training.fault.poison.study import (
     evaluate_enrolment,
     plan,
     run_category,
+    split_kept,
     split_positions,
     summarise,
 )
@@ -188,3 +189,15 @@ def test_audit_photos_with_stub_encoder(monkeypatch):
     photos[3] = [faulty]
     res = audit_photos(mem, photos, m=2, c=4.0)
     assert res.flagged.tolist() == [i == 3 for i in range(8)]
+
+
+def test_split_kept_holds_calibration_size_after_the_audit():
+    enrol = list(range(12))
+    mem, cal = split_kept(enrol, enrol)
+    assert cal == [3, 7, 11] and len(mem) == 9
+    kept = [r for r in enrol if r != 7]  # a calibration photo was held back
+    mem, cal = split_kept(enrol, kept)
+    assert len(cal) == 3 and 7 not in cal and 8 in cal
+    assert sorted(mem + cal) == kept and not set(mem) & set(cal)
+    mem, cal = split_kept(enrol, [0, 1, 2])  # only three left: two stay in memory
+    assert len(cal) == 1 and len(mem) == 2

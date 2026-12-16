@@ -48,6 +48,33 @@ def split_positions(n: int, holdout: int = HOLDOUT) -> tuple[list[int], list[int
     return [i for i in range(n) if i not in calib], calib
 
 
+def split_kept(enrol: list[int], kept: list[int]) -> tuple[list[int], list[int]]:
+    """(memory, calibration) rows after the audit, with the calibration size held fixed.
+
+    The study scores one tile per photo, so the threshold rests on as many numbers as
+    there are calibration photos. Re-splitting 11 kept photos would leave 2 instead of 3
+    and lower the threshold for reasons that have nothing to do with the audit. So the
+    calibration slots stay where ``enroll.split_photos`` puts them for the full set, and a
+    slot whose photo was held back takes the nearest kept photo instead (later first).
+    Production enrolment scores many tiles per photo, where this does not matter.
+    """
+    if len(kept) == len(enrol):
+        mem_pos, cal_pos = split_positions(len(kept))
+        return [kept[i] for i in mem_pos], [kept[i] for i in cal_pos]
+    _, cal_pos = split_positions(len(enrol))
+    keep = set(kept)
+    cal: list[int] = []
+    for pos in cal_pos:
+        order = sorted(range(len(enrol)), key=lambda i: (abs(i - pos), i < pos))
+        for i in order:
+            r = enrol[i]
+            if r in keep and r not in cal:
+                cal.append(r)
+                break
+    cal = cal[: max(1, len(kept) - 2)]  # always leave at least two photos in memory
+    return [r for r in kept if r not in cal], cal
+
+
 def auroc(neg: np.ndarray, pos: np.ndarray) -> float | None:
     neg, pos = np.asarray(neg, float), np.asarray(pos, float)
     if len(neg) == 0 or len(pos) == 0:
@@ -86,9 +113,7 @@ def evaluate_enrolment(
         if len(kept) < 3:  # enroll.py refuses fewer than 3 photos: the enrolment is stopped
             rec["refused"] = True
             return rec
-    mem_pos, cal_pos = split_positions(len(kept))
-    mem = [kept[i] for i in mem_pos]
-    cal = [kept[i] for i in cal_pos]
+    mem, cal = split_kept(enrol, kept)
     rec["poison_in_memory"] = sum(r in poisoned for r in mem)
     rec["poison_in_calib"] = sum(r in poisoned for r in cal)
     cal_scores = image_scores(cat.S[cal], mem)

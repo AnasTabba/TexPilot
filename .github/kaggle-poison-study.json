@@ -1,1 +1,1 @@
-{"mode": "smoke", "note": "pipeline check of the poisoned-enrolment study"}
+{"mode": "full", "seeds": "5", "note": "full poisoned-enrolment study, calibration size held fixed after the audit"}
