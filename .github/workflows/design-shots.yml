@@ -1,0 +1,31 @@
+name: Design screenshots
+# Builds the app and takes full-page screenshots of the main screens on an in-memory test database,
+# then uploads them as an artifact. Deploys nothing and touches no live data.
+on:
+  push:
+    branches: [claude/ui-declutter]
+    paths: [yarnflow/**, .github/workflows/design-shots.yml]
+  workflow_dispatch:
+
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: yarnflow
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: yarnflow/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npx tsc -b && npx vite build && node scripts/prepare-offline.mjs && node scripts/build-worker.mjs
+      - run: node scripts/design-shots.mjs shots
+      - uses: actions/upload-artifact@v4
+        with:
+          name: design-shots-${{ github.sha }}
+          path: yarnflow/shots
+          retention-days: 14
