@@ -70,5 +70,8 @@ test("A fabric name kept on a roll is checked the scanner's way; anything else i
   assert.equal(cleanFabric(""), null);
   assert.equal(cleanFabric(4), null);
   assert.equal(cleanFabric(undefined), null);
-  assert.equal(fabricLabel("wfdd__grey_cloth"), "wfdd, grey cloth");
+  assert.equal(fabricLabel("wfdd__grey_cloth"), "Grey cloth");
+  assert.equal(fabricLabel("denim-3x1"), "Denim 3/1");
+  assert.equal(fabricLabel("pk-khaddar-plain"), "Khaddar plain");
+  assert.equal(fabricLabel("pk"), "Pk");
 });

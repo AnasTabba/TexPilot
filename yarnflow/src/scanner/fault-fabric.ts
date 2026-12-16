@@ -17,8 +17,16 @@ export function rememberFabric(name: string | null) {
   } catch { /* Keep the choice for this visit. */ }
 }
 
-/** "wfdd__grey_cloth" -> "wfdd, grey cloth": the scanner's names, readable. */
-export const fabricLabel = (name: string) => name.replace(/__/g, ", ").replace(/[_-]+/g, " ");
+/** Dataset tags the scanner puts in front of a fabric name; a worker doesn't need them. */
+const SOURCE_TAG = /^(?:wfdd|pk|mvtec|aitex|tilda|zju|kaggle|texpilot)(?:__|[_-])/i;
+
+/** The scanner's names, readable: "wfdd__grey_cloth" -> "Grey cloth", "denim-3x1" -> "Denim 3/1",
+ * "pk-khaddar-plain" -> "Khaddar plain". The raw name stays in the pill's title. */
+export const fabricLabel = (name: string) => {
+  const words = name.replace(SOURCE_TAG, "").replace(/__/g, ", ").replace(/[_-]+/g, " ")
+    .replace(/(\d)\s*x\s*(\d)/gi, "$1/$2").trim() || name;
+  return words.charAt(0).toUpperCase() + words.slice(1);
+};
 
 /** The fabrics to offer: only when the scanner has two or more, so a choice means something. */
 export function fabricChoices(list: FaultFabrics | null): string[] {
