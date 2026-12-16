@@ -1,0 +1,21 @@
+{
+  "id": "anastabba/texpilot-pattern-break-real",
+  "title": "texpilot-pattern-break-real",
+  "code_file": "run.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": true,
+  "enable_gpu": false,
+  "enable_internet": true,
+  "dataset_sources": [
+    "hodinhtrieu/the-woven-fabric-defect-detection-wfdd",
+    "ipythonx/mvtec-ad",
+    "nexuswho/aitex-fabric-image-database",
+    "priemshpathirana/fabric-stain-dataset",
+    "nexuswho/fabric-defects-dataset",
+    "olyarnncnn/annotated-textile-fabric-image-dataset",
+    "jhamilgutierrez/biodegradable-fabrics-dataset"
+  ],
+  "competition_sources": [],
+  "kernel_sources": []
+}

@@ -1,0 +1,124 @@
+# Measure the no-reference fault check (pattern_break, from claude/scanner-depth) on real fabric
+# photos, in the CPU Kaggle kernel anastabba/texpilot-pattern-break-real (no GPU quota used).
+# Start it by changing .github/kaggle-pattern-break.json on claude/dataset-retrain, e.g.
+#   {"pb_commit": "<sha on claude/scanner-depth>", "limit_per_source": 1500}
+# The kernel builds the real photo set with the retrain-v2 builder, scores every photo and
+# writes pattern_break_real.{md,json} and _rows.csv; this job commits them to
+# scanner/docs/pattern-break-real/<UTC date>/. Needs the same Kaggle secrets as the retrain.
+name: Kaggle pattern-break check on real photos
+
+on:
+  push:
+    branches: [claude/dataset-retrain]
+    paths: [.github/kaggle-pattern-break.json]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: kaggle-pattern-break
+  cancel-in-progress: false
+
+env:
+  BRANCH: claude/dataset-retrain
+  KERNEL: anastabba/texpilot-pattern-break-real
+  KDIR: scanner/training/fault/kaggle/pattern_break_real
+  HELPER: scanner/training/fault/kaggle/retrain_v2/ci.py
+  RUN_CONFIG: .github/kaggle-pattern-break.json
+
+jobs:
+  kaggle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: claude/dataset-retrain
+          fetch-depth: 1
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Kaggle credentials
+        id: creds
+        env:
+          KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
+          KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: python "$HELPER" credentials
+
+      - name: Install the Kaggle CLI
+        run: pip install --quiet "kaggle==2.2.5" six
+
+      - name: Bake settings and push the kernel
+        run: |
+          python - <<'PY'
+          import json, os, pathlib, re
+          kdir = pathlib.Path(os.environ["KDIR"])
+          dst = pathlib.Path(os.environ["RUNNER_TEMP"]) / "kernel"
+          dst.mkdir(parents=True, exist_ok=True)
+          cfg = json.loads(pathlib.Path(os.environ["RUN_CONFIG"]).read_text())
+          keep = {k: str(cfg[k]) for k in ("pb_branch", "pb_commit", "limit_per_source") if k in cfg}
+          keep.update(branch=os.environ["BRANCH"], commit=os.environ["GITHUB_SHA"])
+          for k, v in keep.items():
+              if not re.fullmatch(r"[A-Za-z0-9._/-]{1,80}", v):
+                  raise SystemExit(f"bad value for {k}: {v!r}")
+          code = (kdir / "run.py").read_text()
+          literal = repr(json.dumps(keep, sort_keys=True))
+          code, n = re.subn(r"^BAKED: dict = \{\}.*$",
+                            lambda _: f"BAKED: dict = json.loads({literal})  # baked by CI",
+                            code, flags=re.M)
+          if n != 1:
+              raise SystemExit("run.py must contain exactly one BAKED line")
+          (dst / "run.py").write_text(code)
+          (dst / "kernel-metadata.json").write_text((kdir / "kernel-metadata.json").read_text())
+          print("baked:", keep)
+          PY
+          state=$(kaggle kernels status "$KERNEL" 2>&1 || true)
+          if echo "$state" | grep -qiE 'RUNNING|QUEUED'; then
+            echo "::error::$KERNEL is still running; wait for it before pushing again"; exit 1
+          fi
+          kaggle kernels push -p "$RUNNER_TEMP/kernel" 2>&1 | grep -viE 'token|key'
+
+      - name: Wait for the kernel (polls every 60 s, up to 320 min)
+        id: wait
+        run: |
+          state=unknown
+          for i in $(seq 1 320); do
+            sleep 60
+            out=$(kaggle kernels status "$KERNEL" 2>&1 || true)
+            state=$(echo "$out" | sed -n 's/.*has status "\(KernelWorkerStatus\.\)\{0,1\}\([A-Za-z_]*\)".*/\2/p' | tr 'A-Z' 'a-z')
+            echo "[$i min] ${state:-unknown}"
+            case "$state" in complete|error|cancel_acknowledged) break ;; esac
+          done
+          echo "state=$state" >> "$GITHUB_OUTPUT"
+
+      - name: Collect and commit the results
+        if: steps.wait.outputs.state == 'complete' || steps.wait.outputs.state == 'error'
+        env:
+          STATE: ${{ steps.wait.outputs.state }}
+        run: |
+          out="$RUNNER_TEMP/out"; mkdir -p "$out"
+          for attempt in 1 2 3 4; do
+            kaggle kernels output "$KERNEL" -p "$out" --file-pattern '^pattern_break_real' 2>&1 \
+              | grep -viE 'token|key' && [ -f "$out/pattern_break_real.md" ] && break
+            sleep 30
+          done
+          day=$(date -u +%F)
+          docs="scanner/docs/pattern-break-real/$day"
+          n=2; while [ -e "$docs" ]; do docs="scanner/docs/pattern-break-real/$day-$n"; n=$((n+1)); done
+          mkdir -p "$docs"
+          cp "$out"/pattern_break_real* "$docs"/ 2>/dev/null || true
+          kaggle kernels logs "$KERNEL" 2>/dev/null | tail -c 20000 > "$docs/log-tail.txt" || true
+          echo "Kernel $KERNEL ended with status $STATE." > "$docs/STATE.txt"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$docs"
+          git commit -m "Pattern-break check on real photos: $STATE" -m "From $KERNEL."
+          for attempt in 1 2 3; do
+            git pull --rebase --depth 50 origin "$BRANCH" && git push origin "HEAD:$BRANCH" && break
+            sleep 15
+          done
+          [ "$STATE" = complete ] || { echo "::error::the kernel ended with $STATE; see $docs"; exit 1; }
