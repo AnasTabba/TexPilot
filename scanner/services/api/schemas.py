@@ -38,6 +38,18 @@ class StructureAnswer(BaseModel):
     unknown: bool
 
 
+class FabricTypeAnswer(BaseModel):
+    """The fabric type (khaddar, lawn, karandi ...) from the served fabric-type head.
+    answered=false: the head declined, so label and confidence are null (not sure); candidates
+    are only what it was weighing, for the details view, never the answer."""
+
+    head: str  # which taught head answered, e.g. "local_fabric_pk" or "local_fabric"
+    answered: bool
+    label: str | None = None
+    confidence: float | None = Field(default=None, ge=0.0, le=1.0)
+    candidates: list[tuple[str, float]] = []
+
+
 class GarmentPrediction(BaseModel):
     label: str  # services.vision.garment vocabulary, e.g. "pants"
     confidence: float | None = Field(default=None, ge=0.0, le=1.0)  # None: scoreless detector
@@ -127,6 +139,9 @@ class ScanResult(BaseModel):
     candidates: dict[str, list[tuple[str, float]]] = {}
     # Heads the factory taught itself (e.g. "wash"): null when that head abstained.
     custom: dict[str, HeadPrediction | None] = {}
+    # Additive: the fabric type, with an explicit not-sure (answered=false, label null) when the
+    # fabric-type head declined. Null on older scanners or when no fabric-type head ran.
+    fabric_type: FabricTypeAnswer | None = None
     # What to order, from the label that was read (services.consistency.engine.yarn_advice).
     yarn_advice: list[str] = []
     # How long each model took on this scan, in ms (garment_detector, fibre_model, fabric_model,

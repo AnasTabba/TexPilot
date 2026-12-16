@@ -7,7 +7,11 @@ a 30-second scaledown window. One scan can run at a time. The Yarnflow client al
 120 seconds per request.
 
 The deployment packages scanner-v8, six taught heads in `models/custom`, and the
-Dinomaly fault bundle in `models/fault-texpilot-v2` (fetch it with `make fault-v2`). The image build caches OWLv2 and DINO
+Dinomaly fault bundle in `models/fault-texpilot-v2` (fetch it with `make fault-v2`). When
+`models/pk-fabric-v1` is there (fetch it with `make pk-fabric`), the retrained fabric-type head
+is packaged too and answers the fabric type (`TEXPILOT_FABRIC_TYPE_HEAD`); without the folder,
+or with `TEXPILOT_PK_FABRIC=off` at deploy time, the image is as before and the installed
+`local_fabric` head answers. The image build caches OWLv2 and DINO
 weights and the PaddleOCR assets. PaddleOCR runs in its own Linux virtual environment
 with oneDNN disabled to avoid a Paddle inference error on this CPU image.
 Scan records and photos are stored in the private `texpilot-scanner-scans` Modal Volume.

@@ -80,6 +80,9 @@ class VisionOutput:
     timings_ms: dict[str, float] = field(default_factory=dict)
     # Fabric fault check on the garment crop (services/vision/fault.py). None when not run.
     fault: FaultOutput | None = None
+    # Which ``custom`` head answers the fabric type (services/vision/fabric_type.py); None when
+    # no fabric-type head ran.
+    fabric_type_head: str | None = None
 
 
 @runtime_checkable
@@ -99,6 +102,23 @@ class StubPredictor:
 
     def predict(self, image_bytes: bytes, *, flat_fabric: bool = False) -> VisionOutput:
         return VisionOutput(structure=None, treatment=None, fibre_family=None)
+
+
+def fabric_type_answer(out: VisionOutput) -> dict | None:
+    """The fabric type as {head, answered, label, confidence, candidates}. A head that declined
+    is ``answered: False`` with label and confidence None: not sure, never a forced guess. Its
+    closest classes stay in ``candidates`` for the details view only. None when no fabric-type
+    head ran (an older scanner, the stub, or no Head A features)."""
+    name = out.fabric_type_head
+    if not name or name not in out.custom:
+        return None
+    h = out.custom[name]
+    if h is None:
+        near = [(c, float(p)) for c, p in out.candidates.get(name, [])]
+        return {"head": name, "answered": False, "label": None, "confidence": None,
+                "candidates": near}  # fmt: skip
+    return {"head": name, "answered": True, "label": h.label, "confidence": h.confidence,
+            "candidates": [(c, float(p)) for c, p in h.topk[:3]]}  # fmt: skip
 
 
 def structure_answer(out: VisionOutput) -> dict | None:

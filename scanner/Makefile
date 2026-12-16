@@ -35,7 +35,7 @@ api: ## Run the API at http://127.0.0.1:8000 (docs at /docs)
 # Trained models are gitignored; they live on the team Drive (TexPilot-data/scanner-models).
 MODELS_URL ?= https://drive.google.com/drive/folders/1YOY4hRylEaxD8dpRfGTt134gvJMxfv4J
 
-models: $(VENV) ## Download the trained models (~2.9 GB with fault v2) into models/
+models: $(VENV) ## Download the trained models (~2.9 GB with fault v2, plus the fabric-type head) into models/
 	$(PIP) install -q gdown
 	rm -rf models/.download
 	$(VENV)/bin/gdown --folder "$(MODELS_URL)" -O models/.download
@@ -43,6 +43,7 @@ models: $(VENV) ## Download the trained models (~2.9 GB with fault v2) into mode
 	cat models/.download/scanner-models.tar.part-* | tar -xf -
 	rm -rf models/.download
 	$(MAKE) fault-v2
+	$(MAKE) pk-fabric || echo "Fabric-type head not fetched: the scanner answers with local_fabric. Retry: make pk-fabric"
 
 # Retrained fault model v2 (every-photo run 20261216-101238-full, report in
 # docs/retrain-v2/2026-12-16-full-3). Published as a GitHub release asset of this repo.
@@ -58,6 +59,33 @@ fault-v2: $(VENV) ## Download the retrained fault model v2 (~550 MB) into models
 	rm -rf models/.fault-v2
 	$(PY) -m training.fault.export --check models/fault-texpilot-v2
 
+# Retrained fabric-type head (khaddar, lawn, karandi ... 15 classes; Kaggle run
+# 20261216-171343-train-full, report in docs/pk-fabric/20261216-171343-train-full). A linear head
+# on the served scanner-v8 Head A encoder, so it needs no other weights. The
+# publish-pk-fabric workflow (.github/workflows/publish-pk-fabric.yml) copies it from its Actions
+# artifact to this release asset and prints the SHA-256 in its log and summary.
+PK_FABRIC_URL ?= https://github.com/AnasTabba/TexPilot/releases/download/pk-fabric-2026-12-16-full/pk-fabric-v1-20261216-171343-train-full.tar.gz
+# >>> FILL IN from the publish-pk-fabric workflow's summary once it has run. While empty, the
+# download is not verified (the target prints its hash to compare by hand).
+PK_FABRIC_SHA256 ?=
+# Served when the folder is there (api-scanner and the Modal recipe); otherwise local_fabric.
+PK_FABRIC_DIR := models/pk-fabric-v1
+
+pk-fabric: $(VENV) ## Download the retrained fabric-type head (<1 MB) into models/pk-fabric-v1
+	mkdir -p models/.pk-fabric
+	curl -fL -o models/.pk-fabric/pk-fabric.tar.gz "$(PK_FABRIC_URL)"
+	@echo "SHA-256 of the download:"
+	@(sha256sum models/.pk-fabric/pk-fabric.tar.gz 2>/dev/null || shasum -a 256 models/.pk-fabric/pk-fabric.tar.gz)
+	@if [ -n "$(PK_FABRIC_SHA256)" ]; then \
+	  echo "$(PK_FABRIC_SHA256)  models/.pk-fabric/pk-fabric.tar.gz" | (sha256sum -c - 2>/dev/null || shasum -a 256 -c -); \
+	else \
+	  echo "PK_FABRIC_SHA256 is not set in the Makefile yet: compare the hash above with the workflow's summary."; \
+	fi
+	rm -rf $(PK_FABRIC_DIR)
+	tar -xzf models/.pk-fabric/pk-fabric.tar.gz -C models
+	rm -rf models/.pk-fabric
+	$(PY) -m services.vision.fabric_type --check $(PK_FABRIC_DIR) $(if $(wildcard models/scanner-v8/bundle.json),--bundle models/scanner-v8,)
+
 # Apple Vision OCR exists only on macOS; elsewhere the scanner runs without label OCR.
 OCR ?= $(if $(filter Darwin,$(shell uname -s)),apple,none)
 
@@ -69,11 +97,15 @@ OCR ?= $(if $(filter Darwin,$(shell uname -s)),apple,none)
 FAULT_MODEL ?= models/fault-texpilot-v2
 # Optional: a memory bank (memory/<fabric>.npz) or thresholds key of that folder for every scan.
 FAULT_FABRIC ?=
+# Fabric-type head folder: the retrained one when `make pk-fabric` has fetched it, else empty
+# (local_fabric from models/custom answers). Turn it off with FABRIC_TYPE_HEAD=
+FABRIC_TYPE_HEAD ?= $(if $(wildcard $(PK_FABRIC_DIR)/*/head.json),$(PK_FABRIC_DIR),)
 
 api-scanner: ## The real scanner on this machine, reachable from phones on the same wifi
 # served by default: TEXPILOT_FAULT_MODEL=models/fault-texpilot-v2 (the FAULT_MODEL default above)
 	TEXPILOT_VISION=scanner TEXPILOT_GARMENT_DETECTOR=owlv2 TEXPILOT_OCR_BACKEND=$(OCR) \
 	TEXPILOT_FAULT_MODEL=$(FAULT_MODEL) TEXPILOT_FAULT_FABRIC=$(FAULT_FABRIC) \
+	TEXPILOT_FABRIC_TYPE_HEAD=$(FABRIC_TYPE_HEAD) \
 	$(VENV)/bin/uvicorn services.api.main:app --host 0.0.0.0 --port 8000
 
 check-model: ## Check a fault model folder without torch (FAULT_MODEL=..., default the served one)
@@ -85,7 +117,7 @@ check-data: ## Smoke-test TextileNet availability (spec risk #2)
 clean:
 	rm -rf $(VENV) .pytest_cache .ruff_cache **/__pycache__
 
-.PHONY: help setup setup-ml setup-paddle models fault-v2 test lint fmt api api-scanner check-model check-data clean
+.PHONY: help setup setup-ml setup-paddle models fault-v2 pk-fabric test lint fmt api api-scanner check-model check-data clean
 
 PADDLE_VENV := .venv-paddle
 

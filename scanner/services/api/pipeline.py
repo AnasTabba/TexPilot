@@ -13,6 +13,7 @@ import uuid
 from services.api.schemas import (
     CaptureQuality,
     CompositionSource,
+    FabricTypeAnswer,
     FaultModel,
     FaultRegionModel,
     FiberComponent,
@@ -33,6 +34,7 @@ from services.vision.predictor import (
     Note,
     Predictor,
     VisionOutput,
+    fabric_type_answer,
     structure_answer,
 )
 
@@ -348,6 +350,7 @@ def run_scan(
         capture_quality=CaptureQuality(**vision.quality) if vision.quality else CaptureQuality(),
         candidates=vision.candidates,
         custom={name: _head(out) for name, out in vision.custom.items()},
+        fabric_type=FabricTypeAnswer(**ft) if (ft := fabric_type_answer(vision)) else None,
         yarn_advice=yarn_advice(composition),
         timings_ms=timings,
         flags=[

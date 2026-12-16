@@ -34,7 +34,7 @@ Per group F1: nylon 0.84, acrylic 0.82, cotton 0.82, linen 0.74, polyester 0.72,
 cotton/polyester 0.67, viscose 0.39. Evidence: `runs/kaggle/mix_groups/refit_linen/mix_groups_results.json`.
 Shop labels were not hand-checked, and these are catalogue photos, not phone photos.
 
-## Fabric type on Pakistani shop photos (candidate `local_fabric_pk`, 16 Dec 2026, not installed)
+## Fabric type on Pakistani shop photos (`local_fabric_pk`, 16 Dec 2026, served from `models/pk-fabric-v1`)
 
 Catalogue photos from 5 Pakistani shops (32,109 photos, 41,329 shirt weave crops, 15 classes),
 labels from each listing's shirt fabric, split by product (70/15/15). Test: 895 products never
@@ -50,6 +50,11 @@ On test products whose fabric the installed head also knows: installed 0.421 / 4
 62.7%. The installed head's own 0.625 came from an older shop split and is not on these photos.
 Weak classes: dobby 0.24, viscose 0.42, linen 0.42. Shop labels were not hand-checked; catalogue
 photos, not phone photos. Evidence: `scanner/docs/pk-fabric/20261216-171343-train-full/`.
+
+Served when `make pk-fabric` has fetched `models/pk-fabric-v1` (`TEXPILOT_FABRIC_TYPE_HEAD`;
+services/vision/fabric_type.py), else `local_fabric` answers as before. The scan API reports it
+as `fabric_type`; on the 85% of products where the head declines, `answered` is false and the
+label is null (not sure), never a forced guess.
 
 ## Fault check (served `models/fault-wfdd-v1`)
 

@@ -47,7 +47,8 @@ def test_no_fault_model_gives_the_old_response_plus_a_null_fault(state):
     assert body["fault"] is None
     assert "FAULT_DETECTED" not in {f["code"] for f in body["flags"]}
     assert body["flat_fabric"] is False
-    assert set(body) == PRE_CHANGE_KEYS | {"fault", "flat_fabric"}
+    assert set(body) == PRE_CHANGE_KEYS | {"fault", "flat_fabric", "fabric_type"}
+    assert body["fabric_type"] is None  # additive: null where no fabric-type head ran
 
 
 def test_a_stub_predictor_fault_is_reported_with_a_medium_flag(state):

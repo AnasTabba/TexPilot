@@ -16,6 +16,12 @@ ROOT = Path(__file__).resolve().parents[1]
 APP_NAME = os.environ.get("TEXPILOT_MODAL_APP", "texpilot-scanner")
 app = modal.App(APP_NAME)
 scan_store = modal.Volume.from_name(f"{APP_NAME}-scans", create_if_missing=True)
+# The retrained fabric-type head (`make pk-fabric` fetches models/pk-fabric-v1). Served when the
+# folder is there; without it, or with TEXPILOT_PK_FABRIC=off, the image is built as before and
+# the installed local_fabric head in models/custom answers the fabric type.
+PK_FABRIC = (ROOT / "models/pk-fabric-v1").is_dir() and os.environ.get(
+    "TEXPILOT_PK_FABRIC", "on"
+).lower() not in ("off", "0", "no")
 
 
 def warm_models():
@@ -28,6 +34,9 @@ def warm_models():
     assert predictor.heads.version == 8 and "stub" not in version
     # Misconfiguration must be loud: a build without the fault model fails here.
     assert getattr(predictor, "fault", None) is not None and "+fault=" in version
+    # A shipped fabric-type folder must load (taught on the served Head A encoder), not be skipped.
+    if os.environ.get("TEXPILOT_FABRIC_TYPE_HEAD"):
+        assert predictor.heads.fabric_type_source is not None, "fabric-type head did not load"
     if hasattr(ocr, "close"):
         ocr.close()
 
@@ -82,6 +91,13 @@ image = (
         copy=True,
         ignore=["**/__pycache__/**"],
     )
+)
+if PK_FABRIC:
+    image = image.add_local_dir(
+        ROOT / "models/pk-fabric-v1", "/app/models/pk-fabric-v1", copy=True
+    ).env({"TEXPILOT_FABRIC_TYPE_HEAD": "/app/models/pk-fabric-v1"})
+image = (
+    image
     # PaddleOCR's OpenCV wheel imports libGL even for headless inference.
     .apt_install("libgl1")
     .run_function(warm_models, cpu=2, memory=12288, timeout=1200)

@@ -84,3 +84,27 @@ def test_third_party_imports_of_fault_model_are_pinned():
         "opencv-python-headless",
     ]
     assert [p for p in needed if p not in pins] == []
+
+
+def test_the_fabric_type_folder_is_served_the_same_way_and_only_when_present():
+    # Makefile: api-scanner passes the folder `make pk-fabric` fetches, when it is there.
+    text = (SCANNER / "Makefile").read_text()
+    assert "PK_FABRIC_DIR := models/pk-fabric-v1" in text
+    recipe = text.split("api-scanner:", 1)[1].split("\n\n", 1)[0]
+    assert "TEXPILOT_FABRIC_TYPE_HEAD=$(FABRIC_TYPE_HEAD)" in recipe
+    assert "FABRIC_TYPE_HEAD ?= $(if $(wildcard $(PK_FABRIC_DIR)/*/head.json)" in text
+    # Modal: the same folder, copied and named in the env, and only when it exists locally,
+    # so a deploy without `make pk-fabric` still builds (local_fabric answers).
+    env, copies = _recipe()
+    assert env["TEXPILOT_FABRIC_TYPE_HEAD"] == "/app/models/pk-fabric-v1"
+    assert ("models/pk-fabric-v1", "/app/models/pk-fabric-v1") in [(s, d) for s, d, _ in copies]
+    source = RECIPE.read_text()
+    assert '(ROOT / "models/pk-fabric-v1").is_dir()' in source and "if PK_FABRIC:" in source
+    # Every other folder is copied unconditionally, before the fabric-type branch.
+    assert source.index("if PK_FABRIC:") > source.index('ROOT / "models/fault-texpilot-v2"')
+
+
+def test_models_target_fetches_both_retrained_models():
+    text = (SCANNER / "Makefile").read_text()
+    models = text.split("\nmodels:", 1)[1].split("\n\n", 1)[0]
+    assert "$(MAKE) fault-v2" in models and "$(MAKE) pk-fabric" in models
