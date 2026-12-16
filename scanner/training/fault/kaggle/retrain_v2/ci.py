@@ -503,7 +503,7 @@ def main(argv=None) -> None:
     p = sub.add_parser("bake")
     p.add_argument("--dst", required=True)
     p.add_argument("--config", default=".github/kaggle-run.json")
-    p.add_argument("--mode", required=True, choices=("smoke", "full"))
+    p.add_argument("--mode", required=True, choices=("smoke", "full", "memory"))
     p.add_argument("--branch", required=True)
     p.add_argument("--commit", default="")
     p = sub.add_parser("push")
