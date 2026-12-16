@@ -29,7 +29,7 @@ import numpy as np
 #: Defaults chosen on MVTec AD textures (development set) by ``kaggle/poison_study``; see
 #: ``docs/POISONED_ENROLMENT.md`` for the numbers on held-out WFDD.
 DEFAULT_M = 2
-DEFAULT_C = 4.0
+DEFAULT_C = 3.0  # chosen on MVTec AD textures in the 2026-12-16 full study
 #: The robust spread never counts as less than this share of the median, so a set of nearly
 #: identical photos does not flag ordinary variation.
 REL_FLOOR = 0.05
