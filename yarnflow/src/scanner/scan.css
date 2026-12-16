@@ -13,7 +13,7 @@
 .sc-pill svg { flex: none; }
 .sc-pill.is-ink { background: var(--ink); color: var(--on-ink); }
 .sc-pill.is-pale { background: var(--seg); color: var(--ink); }
-.sc-pill.is-small { min-height: 40px; padding: 0 14px; font-size: 14px; }
+.sc-pill.is-small { min-height: 44px; padding: 0 16px; font-size: 14px; }
 .sc-pill.is-wide { flex: 1 1 100%; }
 .sc-pill:active:not(:disabled):not(.is-disabled) { transform: scale(0.97); }
 .sc-pill:disabled, .sc-pill.is-disabled { opacity: 0.42; cursor: not-allowed; }
@@ -31,7 +31,7 @@
   transition: transform var(--motion-fast) var(--ease-out);
 }
 .sc-icon:active { transform: scale(0.95); }
-.sc-icon.is-small { width: 40px; height: 40px; border-radius: 14px; box-shadow: none; background: var(--ground); }
+.sc-icon.is-small { width: 44px; height: 44px; border-radius: 14px; box-shadow: none; background: var(--ground); }
 html[dir="rtl"] .sc-flip { transform: scaleX(-1); }
 
 .sc-hint { margin: 10px 0 0; color: var(--ink-3); font-size: 14px; text-align: center; }
@@ -114,7 +114,7 @@ html[dir="rtl"] .sc-switch:checked::before { transform: translateX(-20px); }
   margin-bottom: 12px; padding: 3px; border-radius: var(--r-pill); background: var(--seg);
 }
 .sc-slots button {
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 0 12px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 12px;
   border: 0; border-radius: var(--r-pill); background: none; color: var(--ink-2); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
 }
 .sc-slots button[aria-pressed="true"] { background: var(--panel); color: var(--ink); box-shadow: 0 1px 3px rgba(40, 28, 18, 0.12); }
@@ -346,9 +346,10 @@ button.sc-card[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--peach), var(--
   .sc-pill { padding-inline: 16px; font-size: 15px; }
   .sc-tiles dd { font-size: 22px; }
 }
-/* Short phones: keep both pills above the fold. */
+/* Short phones: keep both pills above the fold. The photo shrinks with the small viewport height (svh, so a
+   browser toolbar never pushes the pills down), down to a 200 px floor that still shows the pinned faults. */
 @media (max-width: 640px) and (max-height: 760px) {
-  .sc-capture > .sc-hero { justify-self: center; width: min(100%, calc((100dvh - 340px) * 780 / 880)); min-width: 240px; }
+  .sc-capture > .sc-hero { justify-self: center; width: min(100%, max(200px, calc((100svh - 350px) * 780 / 880))); }
   .sc-copy { margin-top: 16px; }
   .sc-copy h2 { font-size: 26px; }
 }

@@ -96,7 +96,7 @@ html[dir="rtl"] .cut-top .ui-step { padding: 0 6px 0 12px; }
    Pieces appear one after another (opacity and scale, 160 ms each); off under reduced motion. The plan with
    sizes is one tap away and is what prints. */
 .cut-view-switch { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--seg); }
-.cut-view-switch button { min-height: 40px; padding: 0 16px; border: 0; border-radius: 999px; background: none; color: var(--ink-2); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out); }
+.cut-view-switch button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 999px; background: none; color: var(--ink-2); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out); }
 .cut-view-switch button[aria-pressed="true"] { background: var(--panel); color: var(--ink); box-shadow: 0 1px 3px rgba(40, 28, 18, 0.12); }
 .cut-on-photo { overflow: hidden; border-radius: 24px; }
 .cut-on-photo[data-view="plan"], .cut-plan-view[data-view="photo"] { display: none; }

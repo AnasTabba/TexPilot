@@ -26,7 +26,7 @@
 html[dir="rtl"] .sc-modes[data-mode="yarn"] .sc-modes-thumb { transform: translateX(-100%); }
 .sc-modes button {
   position: relative; z-index: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  min-width: 0; min-height: 40px; padding: 0 10px; border: 0; border-radius: var(--r-pill); background: none;
+  min-width: 0; min-height: 44px; padding: 0 10px; border: 0; border-radius: var(--r-pill); background: none;
   color: var(--ink-3); font: inherit; font-size: 14px; font-weight: 600; white-space: nowrap; cursor: pointer;
   transition: color 180ms var(--ease-out);
 }
@@ -49,7 +49,7 @@ html[dir="rtl"] .sc-menu { transform-origin: top left; }
 html[dir="rtl"] .sc-menu-row { padding: 0 12px 0 4px; }
 .sc-menu-row > span, .sc-menu-item { display: inline-flex; align-items: center; gap: 12px; font-size: 15px; font-weight: 500; }
 .sc-menu-row .yf-language-globe { display: none; }
-.sc-menu-row .yf-language button { min-width: 48px; min-height: 40px; }
+.sc-menu-row .yf-language button { min-width: 48px; min-height: 44px; }
 .sc-menu-item {
   width: 100%; min-height: 48px; padding: 0 12px; border: 0; border-radius: 14px; background: none; color: var(--ink);
   font: inherit; font-size: 15px; font-weight: 500; text-align: start; cursor: pointer;
