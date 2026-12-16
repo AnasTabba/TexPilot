@@ -1,0 +1,300 @@
+WARNING: fabric_stain/fabric_stain__s1984x1488__phone: 397 defect image(s) had no mask; excluded from pixel metrics
+WARNING: itd/itd__type10cam2: 64 defect image(s) had no mask; excluded from pixel metrics
+WARNING: itd/itd__type10cam2__phone: 64 defect image(s) had no mask; excluded from pixel metrics
+WARNING: itd/itd__type1cam1: 86 defect image(s) had no mask; excluded from pixel metrics
+WARNING: itd/itd__type1cam1__phone: 86 defect image(s) had no mask; excluded from pixel metrics
+WARNING: itd/itd__type2cam2: 38 defect image(s) had no mask; excluded from pixel metrics
+WARNING: itd/itd__type2cam2__phone: 38 defect image(s) had no mask; excluded from pixel metrics
+WARNING: itd/itd__type3cam1: 47 defect image(s) had no mask; excluded from pixel metrics
+WARNING: itd/itd__type3cam1__phone: 47 defect image(s) had no mask; excluded from pixel metrics
+WARNING: itd/itd__type4cam2: 10 defect image(s) had no mask; excluded from pixel metrics
+WARNING: itd/itd__type4cam2__phone: 10 defect image(s) had no mask; excluded from pixel metrics
+WARNING: itd/itd__type5cam2: 80 defect image(s) had no mask; excluded from pixel metrics
+WARNING: itd/itd__type5cam2__phone: 80 defect image(s) had no mask; excluded from pixel metrics
+WARNING: itd/itd__type6cam2: 72 defect image(s) had no mask; excluded from pixel metrics
+WARNING: itd/itd__type6cam2__phone: 72 defect image(s) had no mask; excluded from pixel metrics
+WARNING: itd/itd__type7cam2: 112 defect image(s) had no mask; excluded from pixel metrics
+WARNING: itd/itd__type7cam2__phone: 112 defect image(s) had no mask; excluded from pixel metrics
+WARNING: itd/itd__type8cam1: 67 defect image(s) had no mask; excluded from pixel metrics
+WARNING: itd/itd__type8cam1__phone: 67 defect image(s) had no mask; excluded from pixel metrics
+WARNING: itd/itd__type9cam2: 48 defect image(s) had no mask; excluded from pixel metrics
+WARNING: itd/itd__type9cam2__phone: 48 defect image(s) had no mask; excluded from pixel metrics
+WARNING: raw_fabrid/raw_fabrid__all__phone: 2 defect image(s) had no mask; excluded from pixel metrics
+WARNING: wfdd/wfdd__yellow_cloth__phone: 1 defect image(s) had no mask; excluded from pixel metrics
+RESULT {"eval": "dinomaly_v2__real", "group": "all", "categories": 54, "n_good": 3380, "n_defect": 4692, "defect_f1": 0.6769, "auroc": 0.9077, "pixel_auroc": 0.9175, "false_alarms_per_1000": 53.7637, "macro_f1_two_class_pooled": 0.7101}
+RESULT {"eval": "dinomaly_v2__real", "group": "source:aitex", "categories": 14, "n_good": 238, "n_defect": 334, "defect_f1": 0.4349, "auroc": 0.8666, "pixel_auroc": 0.9191, "false_alarms_per_1000": 25.2101, "macro_f1_two_class_pooled": 0.4868}
+RESULT {"eval": "dinomaly_v2__real", "group": "not_phone", "categories": 27, "n_good": 1690, "n_defect": 2346, "defect_f1": 0.7047, "auroc": 0.9376, "pixel_auroc": 0.9364, "false_alarms_per_1000": 41.7382, "macro_f1_two_class_pooled": 0.7494}
+RESULT {"eval": "dinomaly_v2__real", "group": "phone", "categories": 27, "n_good": 1690, "n_defect": 2346, "defect_f1": 0.6491, "auroc": 0.8778, "pixel_auroc": 0.8985, "false_alarms_per_1000": 65.7893, "macro_f1_two_class_pooled": 0.6697}
+RESULT {"eval": "dinomaly_v2__real", "group": "source:dme", "categories": 2, "n_good": 10, "n_defect": 160, "defect_f1": 0.8722, "auroc": 0.8194, "pixel_auroc": null, "false_alarms_per_1000": 400.0, "macro_f1_two_class_pooled": 0.5589}
+RESULT {"eval": "dinomaly_v2__real", "group": "source:fabric_stain", "categories": 2, "n_good": 40, "n_defect": 794, "defect_f1": 0.3838, "auroc": 0.8051, "pixel_auroc": null, "false_alarms_per_1000": 0.0, "macro_f1_two_class_pooled": 0.2659}
+RESULT {"eval": "dinomaly_v2__real", "group": "source:fabricspot", "categories": 2, "n_good": 22, "n_defect": 1000, "defect_f1": 0.5414, "auroc": 0.6168, "pixel_auroc": 0.605, "false_alarms_per_1000": 318.1818, "macro_f1_two_class_pooled": 0.2934}
+RESULT {"eval": "dinomaly_v2__real", "group": "source:itd", "categories": 20, "n_good": 360, "n_defect": 1248, "defect_f1": 0.8888, "auroc": 0.9845, "pixel_auroc": null, "false_alarms_per_1000": 19.4444, "macro_f1_two_class_pooled": 0.8248}
+RESULT {"eval": "dinomaly_v2__real", "group": "source:mvtec", "categories": 4, "n_good": 350, "n_defect": 292, "defect_f1": 0.7501, "auroc": 0.9573, "pixel_auroc": 0.9774, "false_alarms_per_1000": 95.6325, "macro_f1_two_class_pooled": 0.8395}
+RESULT {"eval": "dinomaly_v2__real", "group": "source:raw_fabrid", "categories": 2, "n_good": 180, "n_defect": 404, "defect_f1": 0.7401, "auroc": 0.8885, "pixel_auroc": 0.9496, "false_alarms_per_1000": 61.1111, "macro_f1_two_class_pooled": 0.7183}
+RESULT {"eval": "dinomaly_v2__real", "group": "source:wfdd", "categories": 8, "n_good": 2180, "n_defect": 460, "defect_f1": 0.5766, "auroc": 0.8881, "pixel_auroc": 0.9548, "false_alarms_per_1000": 27.537, "macro_f1_two_class_pooled": 0.7625}
+RESULT {"eval": "dinomaly_v2__synthetic", "group": "all", "categories": 196, "n_good": 5176, "n_defect": 7840, "defect_f1": 0.7063, "auroc": 0.8493, "pixel_auroc": 0.8911, "false_alarms_per_1000": 149.5934, "macro_f1_two_class_pooled": 0.7463}
+RESULT {"eval": "dinomaly_v2__synthetic", "group": "source:aitex", "categories": 14, "n_good": 238, "n_defect": 560, "defect_f1": 0.5582, "auroc": 0.9197, "pixel_auroc": 0.9572, "false_alarms_per_1000": 25.2101, "macro_f1_two_class_pooled": 0.6001}
+RESULT {"eval": "dinomaly_v2__synthetic", "group": "not_phone", "categories": 98, "n_good": 2588, "n_defect": 3920, "defect_f1": 0.7725, "auroc": 0.8984, "pixel_auroc": 0.9218, "false_alarms_per_1000": 140.181, "macro_f1_two_class_pooled": 0.7982}
+RESULT {"eval": "dinomaly_v2__synthetic", "group": "phone", "categories": 98, "n_good": 2588, "n_defect": 3920, "defect_f1": 0.64, "auroc": 0.8001, "pixel_auroc": 0.8605, "false_alarms_per_1000": 159.0057, "macro_f1_two_class_pooled": 0.6933}
+RESULT {"eval": "dinomaly_v2__synthetic", "group": "source:annotated_textile_fabric", "categories": 88, "n_good": 440, "n_defect": 3520, "defect_f1": 0.7821, "auroc": 0.819, "pixel_auroc": 0.8757, "false_alarms_per_1000": 238.6364, "macro_f1_two_class_pooled": 0.5839}
+RESULT {"eval": "dinomaly_v2__synthetic", "group": "source:biodegradable_fabrics", "categories": 12, "n_good": 452, "n_defect": 480, "defect_f1": 0.6192, "auroc": 0.8511, "pixel_auroc": 0.9306, "false_alarms_per_1000": 50.8041, "macro_f1_two_class_pooled": 0.7045}
+RESULT {"eval": "dinomaly_v2__synthetic", "group": "source:cottonfabricimagebd", "categories": 26, "n_good": 290, "n_defect": 1040, "defect_f1": 0.7047, "auroc": 0.9085, "pixel_auroc": 0.8785, "false_alarms_per_1000": 121.5326, "macro_f1_two_class_pooled": 0.6574}
+RESULT {"eval": "dinomaly_v2__synthetic", "group": "source:dme", "categories": 2, "n_good": 10, "n_defect": 80, "defect_f1": 0.9434, "auroc": 0.8775, "pixel_auroc": 0.8914, "false_alarms_per_1000": 400.0, "macro_f1_two_class_pooled": 0.7574}
+RESULT {"eval": "dinomaly_v2__synthetic", "group": "source:fabric_stain", "categories": 2, "n_good": 40, "n_defect": 80, "defect_f1": 0.4762, "auroc": 0.8606, "pixel_auroc": 0.9139, "false_alarms_per_1000": 0.0, "macro_f1_two_class_pooled": 0.5623}
+RESULT {"eval": "dinomaly_v2__synthetic", "group": "source:fabricspot", "categories": 2, "n_good": 22, "n_defect": 80, "defect_f1": 0.672, "auroc": 0.6835, "pixel_auroc": 0.6813, "false_alarms_per_1000": 318.1818, "macro_f1_two_class_pooled": 0.5414}
+RESULT {"eval": "dinomaly_v2__synthetic", "group": "source:itd", "categories": 20, "n_good": 360, "n_defect": 800, "defect_f1": 0.8424, "auroc": 0.9565, "pixel_auroc": 0.9646, "false_alarms_per_1000": 19.4444, "macro_f1_two_class_pooled": 0.8114}
+RESULT {"eval": "dinomaly_v2__synthetic", "group": "source:mendeley_663j", "categories": 2, "n_good": 180, "n_defect": 80, "defect_f1": 0.7509, "auroc": 0.9277, "pixel_auroc": 0.9715, "false_alarms_per_1000": 66.6667, "macro_f1_two_class_pooled": 0.83}
+RESULT {"eval": "dinomaly_v2__synthetic", "group": "source:mvtec", "categories": 4, "n_good": 350, "n_defect": 160, "defect_f1": 0.7631, "auroc": 0.9458, "pixel_auroc": 0.9444, "false_alarms_per_1000": 95.6325, "macro_f1_two_class_pooled": 0.8349}
+RESULT {"eval": "dinomaly_v2__synthetic", "group": "source:raw_fabrid", "categories": 2, "n_good": 180, "n_defect": 80, "defect_f1": 0.7804, "auroc": 0.9229, "pixel_auroc": 0.9738, "false_alarms_per_1000": 61.1111, "macro_f1_two_class_pooled": 0.8553}
+RESULT {"eval": "dinomaly_v2__synthetic", "group": "source:textileclass7", "categories": 14, "n_good": 434, "n_defect": 560, "defect_f1": 0.2364, "auroc": 0.6409, "pixel_auroc": 0.7691, "false_alarms_per_1000": 108.1589, "macro_f1_two_class_pooled": 0.4428}
+RESULT {"eval": "dinomaly_v2__synthetic", "group": "source:wfdd", "categories": 8, "n_good": 2180, "n_defect": 320, "defect_f1": 0.6978, "auroc": 0.9051, "pixel_auroc": 0.9364, "false_alarms_per_1000": 27.537, "macro_f1_two_class_pooled": 0.8349}
+WARNING: skipping bdfd9/bdfd9__all: no train or no calib samples
+WARNING: skipping bdfd9/bdfd9__all__phone: no train or no calib samples
+WARNING: skipping mendeley_663j/mendeley_663j__exp: no train or no calib samples
+WARNING: skipping mendeley_663j/mendeley_663j__exp__phone: no train or no calib samples
+WARNING: skipping mendeley_663j/mendeley_663j__moratuwa: no train or no calib samples
+WARNING: skipping mendeley_663j/mendeley_663j__moratuwa__phone: no train or no calib samples
+WARNING: skipping mendeley_663j/mendeley_663j__s1280x720: no train or no calib samples
+WARNING: skipping mendeley_663j/mendeley_663j__s1280x720__phone: no train or no calib samples
+WARNING: skipping mendeley_663j/mendeley_663j__s640x360: no train or no calib samples
+WARNING: skipping mendeley_663j/mendeley_663j__s640x360__phone: no train or no calib samples
+WARNING: skipping msminhas_fabricdefect/msminhas_fabricdefect__all: no train or no calib samples
+WARNING: skipping msminhas_fabricdefect/msminhas_fabricdefect__all__phone: no train or no calib samples
+WARNING: fabrid/fabrid__all: 501 defect image(s) had no mask; excluded from pixel metrics
+WARNING: fabrid/fabrid__all__phone: 501 defect image(s) had no mask; excluded from pixel metrics
+RESULT {"eval": "dinomaly_v2__held_out_real", "group": "all", "categories": 2, "n_good": 516, "n_defect": 2400, "defect_f1": 0.055, "auroc": 0.5766, "pixel_auroc": 0.7109, "false_alarms_per_1000": 17.4419, "macro_f1_two_class_pooled": 0.1794}
+RESULT {"eval": "dinomaly_v2__held_out_real", "group": "source:fabrid", "categories": 2, "n_good": 516, "n_defect": 2400, "defect_f1": 0.055, "auroc": 0.5766, "pixel_auroc": 0.7109, "false_alarms_per_1000": 17.4419, "macro_f1_two_class_pooled": 0.1794}
+RESULT {"eval": "dinomaly_v2__held_out_real", "group": "not_phone", "categories": 1, "n_good": 258, "n_defect": 1200, "defect_f1": 0.1066, "auroc": 0.5782, "pixel_auroc": 0.7087, "false_alarms_per_1000": 31.0078, "macro_f1_two_class_pooled": 0.2057}
+RESULT {"eval": "dinomaly_v2__held_out_real", "group": "held_out", "categories": 2, "n_good": 516, "n_defect": 2400, "defect_f1": 0.055, "auroc": 0.5766, "pixel_auroc": 0.7109, "false_alarms_per_1000": 17.4419, "macro_f1_two_class_pooled": 0.1794}
+RESULT {"eval": "dinomaly_v2__held_out_real", "group": "phone", "categories": 1, "n_good": 258, "n_defect": 1200, "defect_f1": 0.0033, "auroc": 0.575, "pixel_auroc": 0.7132, "false_alarms_per_1000": 3.876, "macro_f1_two_class_pooled": 0.1517}
+dinomaly_v2 served view: 8720 photos (12 eval-only fabrics), ~52 min at most
+RESULT {"eval": "dinomaly_v2__clean", "group": "all", "photos": 5696, "false_alarms_default": 257, "false_alarm_rate_default": 0.0451, "photos_with_own_threshold": 5692, "false_alarm_rate_own_threshold": 0.0569, "check_by_eye": 5, "check_by_eye_rate": 0.0009, "served_false_alarm_rate": 0.0442}
+RESULT {"eval": "dinomaly_v2__clean", "group": "kind:defect", "photos": 4080, "false_alarms_default": 163, "false_alarm_rate_default": 0.04, "photos_with_own_threshold": 4076, "false_alarm_rate_own_threshold": 0.028, "check_by_eye": 5, "check_by_eye_rate": 0.0012, "served_false_alarm_rate": 0.0387}
+RESULT {"eval": "dinomaly_v2__clean", "group": "kind:hard_negative", "photos": 1616, "false_alarms_default": 94, "false_alarm_rate_default": 0.0582, "photos_with_own_threshold": 1616, "false_alarm_rate_own_threshold": 0.13, "check_by_eye": 0, "check_by_eye_rate": 0.0, "served_false_alarm_rate": 0.0582}
+RESULT {"eval": "dinomaly_v2__clean", "group": "held_out", "photos": 516, "false_alarms_default": 133, "false_alarm_rate_default": 0.2578, "photos_with_own_threshold": 516, "false_alarm_rate_own_threshold": 0.0058, "check_by_eye": 5, "check_by_eye_rate": 0.0097, "served_false_alarm_rate": 0.2481}
+RESULT {"eval": "dinomaly_v2__clean", "group": "unseen_fabric", "photos": 520, "false_alarms_default": 134, "false_alarm_rate_default": 0.2577, "photos_with_own_threshold": 516, "false_alarm_rate_own_threshold": 0.0058, "check_by_eye": 5, "check_by_eye_rate": 0.0096, "served_false_alarm_rate": 0.2481}
+RESULT {"eval": "dinomaly_v2__clean", "group": "not_phone", "photos": 2848, "false_alarms_default": 170, "false_alarm_rate_default": 0.0597, "photos_with_own_threshold": 2846, "false_alarm_rate_own_threshold": 0.0478, "check_by_eye": 4, "check_by_eye_rate": 0.0014, "served_false_alarm_rate": 0.0583}
+RESULT {"eval": "dinomaly_v2__clean", "group": "phone", "photos": 2848, "false_alarms_default": 87, "false_alarm_rate_default": 0.0305, "photos_with_own_threshold": 2846, "false_alarm_rate_own_threshold": 0.0661, "check_by_eye": 1, "check_by_eye_rate": 0.0004, "served_false_alarm_rate": 0.0302}
+RESULT {"eval": "dinomaly_v2__eval_only", "categories": 12, "n_good": 4, "n_defect": 3024, "defect_f1": 0.4091, "auroc": 0.5558, "pixel_auroc": null, "false_alarms_per_1000": 250.0, "macro_f1_two_class_pooled": 0.1942}
+
+=== export (16:14:57 UTC) ===
+RESULT {"stage": "export", "valid": true, "bytes": 610769618}
+
+=== export_memory (16:14:58 UTC) ===
+SKIP memory banks: no factory photos attached (texpilot-factory)
+
+=== evaluate_memory (16:14:58 UTC) ===
+SKIP memory_k1: needs ~334 min, too little time left
+SKIP memory_k4: needs ~334 min, too little time left
+SKIP memory_k16: needs ~334 min, too little time left
+
+=== baseline_wfdd_only (16:14:58 UTC) ===
+TRAIN_PLAN {"model": "dinomaly_wfdd_only", "train_photos": 2281, "train_photos_used": 2281, "train_tiles": 9124, "categories": 4, "iters": 10000, "estimated_fit_minutes": 108.3}
+DDP scratch dir: /tmp
+RESULT {"model": "dinomaly_wfdd_only", "train_photos": 2281, "train_photos_used": 2281, "train_tiles": 9124, "categories": 4, "iters": 10000, "estimated_fit_minutes": 108.3, "gpus": 2, "fit_minutes": 101.2, "training_provenance": {"world_size": 2, "global_batch_size": 16, "local_batch_size": 8, "optimizer_steps": 10000, "attempts": 10000, "skipped_updates": 0, "seed": 2026, "rank_dropout_seeds": [2026, 2027], "global_hard_mining": true}, "gpu_peak_gib": 1.11}
+WARNING: wfdd/wfdd__yellow_cloth__phone: 1 defect image(s) had no mask; excluded from pixel metrics
+RESULT {"eval": "dinomaly_wfdd_only__real", "group": "all", "categories": 8, "n_good": 2180, "n_defect": 460, "defect_f1": 0.3715, "auroc": 0.8987, "pixel_auroc": 0.9667, "false_alarms_per_1000": 16.5331, "macro_f1_two_class_pooled": 0.6466}
+RESULT {"eval": "dinomaly_wfdd_only__real", "group": "source:wfdd", "categories": 8, "n_good": 2180, "n_defect": 460, "defect_f1": 0.3715, "auroc": 0.8987, "pixel_auroc": 0.9667, "false_alarms_per_1000": 16.5331, "macro_f1_two_class_pooled": 0.6466}
+RESULT {"eval": "dinomaly_wfdd_only__real", "group": "not_phone", "categories": 4, "n_good": 1090, "n_defect": 230, "defect_f1": 0.4147, "auroc": 0.9845, "pixel_auroc": 0.9965, "false_alarms_per_1000": 0.0, "macro_f1_two_class_pooled": 0.6648}
+RESULT {"eval": "dinomaly_wfdd_only__real", "group": "phone", "categories": 4, "n_good": 1090, "n_defect": 230, "defect_f1": 0.3282, "auroc": 0.813, "pixel_auroc": 0.9369, "false_alarms_per_1000": 33.0662, "macro_f1_two_class_pooled": 0.629}
+dinomaly_wfdd_only served view: 8720 photos (12 eval-only fabrics), ~52 min at most
+RESULT {"eval": "dinomaly_wfdd_only__clean", "group": "all", "photos": 5696, "false_alarms_default": 1700, "false_alarm_rate_default": 0.2985, "photos_with_own_threshold": 1090, "false_alarm_rate_own_threshold": 0.0, "check_by_eye": 674, "check_by_eye_rate": 0.1183, "served_false_alarm_rate": 0.181}
+RESULT {"eval": "dinomaly_wfdd_only__clean", "group": "kind:defect", "photos": 4080, "false_alarms_default": 674, "false_alarm_rate_default": 0.1652, "photos_with_own_threshold": 1090, "false_alarm_rate_own_threshold": 0.0, "check_by_eye": 316, "check_by_eye_rate": 0.0775, "served_false_alarm_rate": 0.0882}
+RESULT {"eval": "dinomaly_wfdd_only__clean", "group": "kind:hard_negative", "photos": 1616, "false_alarms_default": 1026, "false_alarm_rate_default": 0.6349, "photos_with_own_threshold": 0, "false_alarm_rate_own_threshold": null, "check_by_eye": 358, "check_by_eye_rate": 0.2215, "served_false_alarm_rate": 0.4152}
+RESULT {"eval": "dinomaly_wfdd_only__clean", "group": "held_out", "photos": 516, "false_alarms_default": 330, "false_alarm_rate_default": 0.6395, "photos_with_own_threshold": 0, "false_alarm_rate_own_threshold": null, "check_by_eye": 44, "check_by_eye_rate": 0.0853, "served_false_alarm_rate": 0.5581}
+RESULT {"eval": "dinomaly_wfdd_only__clean", "group": "unseen_fabric", "photos": 4606, "false_alarms_default": 1700, "false_alarm_rate_default": 0.3691, "photos_with_own_threshold": 0, "false_alarm_rate_own_threshold": null, "check_by_eye": 674, "check_by_eye_rate": 0.1463, "served_false_alarm_rate": 0.2238}
+RESULT {"eval": "dinomaly_wfdd_only__clean", "group": "not_phone", "photos": 2848, "false_alarms_default": 954, "false_alarm_rate_default": 0.335, "photos_with_own_threshold": 1090, "false_alarm_rate_own_threshold": 0.0, "check_by_eye": 457, "check_by_eye_rate": 0.1605, "served_false_alarm_rate": 0.1759}
+RESULT {"eval": "dinomaly_wfdd_only__clean", "group": "phone", "photos": 2848, "false_alarms_default": 746, "false_alarm_rate_default": 0.2619, "photos_with_own_threshold": 0, "false_alarm_rate_own_threshold": null, "check_by_eye": 217, "check_by_eye_rate": 0.0762, "served_false_alarm_rate": 0.1861}
+RESULT {"eval": "dinomaly_wfdd_only__eval_only", "categories": 12, "n_good": 4, "n_defect": 3024, "defect_f1": 0.7564, "auroc": 0.5606, "pixel_auroc": null, "false_alarms_per_1000": 500.0, "macro_f1_two_class_pooled": 0.3487}
+
+=== report (18:35:44 UTC) ===
+# Fault model v2 retrain: 20261216-101238-full
+
+Kernel `anastabba/texpilot-retrain-v2-full`, mode **full**, branch `claude/dataset-retrain`, commit `cffbcfac42864051314016b5b788bd7eee26e2f1`. Started 2026-12-16T10:12:38+00:00, 504.7 min. GPU: Tesla T4.
+
+Note: full v2 run with every photo (no per-source limit), JPEG under /tmp, 1 phone copy, disk guard; both T4s (DDP) with a one-GPU fallback. Runs beside the capped run in texpilot-retrain-v2.
+
+## Headline
+
+Defect F1 and AUROC are means over fabrics at each fabric's calibrated threshold (bench.py); clean photos go through the scanner's own tiling: a false alarm is a clean photo scored over the exported default threshold, and 'check by eye' is a photo whose map median is over the unfamiliar-fabric gate, where the scanner gives up on the trained threshold (the served v1 did that for 121 of 125 real uploads).
+
+| Model | Defects scored | Defect F1 | Macro F1 (2-class) | AUROC | Clean photos | False alarms (default thr.) | Check by eye |
+|---|---|---:|---:|---:|---|---:|---:|
+| v2 | real, all trained fabrics | 0.677 | 0.710 | 0.908 | all fabrics (5696) | 4.5 % | 0.1 % |
+| v2 | real, held-out sources | 0.055 | 0.179 | 0.577 | held-out sources (516) | 25.8 % | 1.0 % |
+| v2 | real, WFDD | 0.577 | 0.762 | 0.888 | WFDD (2180) | 1.0 % | 0.0 % |
+| WFDD-only baseline | real, WFDD | 0.371 | 0.647 | 0.899 | WFDD (2180) | 1.4 % | 0.4 % |
+| WFDD-only baseline | - | - | - | - | all fabrics (5696) | 29.8 % | 11.8 % |
+| v1 served (reference) | WFDD original test split, 444 photos | - | 0.871 | - | real phone uploads (125) | - | 96.8 % |
+
+## Dataset
+
+210 fabrics from 16 sources (aitex, annotated_textile_fabric, bdfd9, biodegradable_fabrics, cottonfabricimagebd, dme, fabric_stain, fabricspot, fabrid, itd, mendeley_663j, msminhas_fabricdefect, mvtec, raw_fabrid, textileclass7, wfdd). Train 15724, calib 3482, test good 5696, real defects 10116, synthetic defects 7920. Built in 48.1 min. Full counts: stats.json and DATASET_CARD.md.
+Images not kept as output: packed into texpilot-fabric-v1.tar (9.2 GB).
+
+## Training: fault-texpilot-v2
+
+3333 of 14119 good photos (24000 tiles, 196 fabrics), 10000 iterations, 103.1 min, GPU peak 0.55 GiB.
+
+## Training: dinomaly_wfdd_only
+
+2281 of 2281 good photos (9124 tiles, 4 fabrics), 10000 iterations, 101.2 min, GPU peak 1.11 GiB.
+
+## Results
+
+Threshold per fabric at 0.5 % false alarms on held-out good photos (bench.py). Defect F1, AUROC and false alarms are means over fabrics; two-class macro F1 is pooled over photos (the measure of the served model's 0.871). __real has no synthetic defects, __synthetic only synthetic ones, __real_plus_synthetic both (no AUROC: it cannot be pooled from rows). __eval_only: fabrics with no train or calib photos, which bench skips, scored with the scanner's tiling at the exported default threshold (a defect is found when the photo's largest tile score is over it). Groups: all, source:<id>, phone / not_phone, held_out.
+
+| Evaluation | Group | Fabrics | Good | Defect | Defect F1 | AUROC | False alarms /1000 | Macro F1 (2-class) |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| dinomaly_v2__real | all | 54 | 3380 | 4692 | 0.677 | 0.908 | 53.764 | 0.710 |
+| dinomaly_v2__real | source:aitex | 14 | 238 | 334 | 0.435 | 0.867 | 25.210 | 0.487 |
+| dinomaly_v2__real | not_phone | 27 | 1690 | 2346 | 0.705 | 0.938 | 41.738 | 0.749 |
+| dinomaly_v2__real | phone | 27 | 1690 | 2346 | 0.649 | 0.878 | 65.789 | 0.670 |
+| dinomaly_v2__real | source:dme | 2 | 10 | 160 | 0.872 | 0.819 | 400.000 | 0.559 |
+| dinomaly_v2__real | source:fabric_stain | 2 | 40 | 794 | 0.384 | 0.805 | 0.000 | 0.266 |
+| dinomaly_v2__real | source:fabricspot | 2 | 22 | 1000 | 0.541 | 0.617 | 318.182 | 0.293 |
+| dinomaly_v2__real | source:itd | 20 | 360 | 1248 | 0.889 | 0.985 | 19.444 | 0.825 |
+| dinomaly_v2__real | source:mvtec | 4 | 350 | 292 | 0.750 | 0.957 | 95.632 | 0.840 |
+| dinomaly_v2__real | source:raw_fabrid | 2 | 180 | 404 | 0.740 | 0.888 | 61.111 | 0.718 |
+| dinomaly_v2__real | source:wfdd | 8 | 2180 | 460 | 0.577 | 0.888 | 27.537 | 0.762 |
+| dinomaly_v2__synthetic | all | 196 | 5176 | 7840 | 0.706 | 0.849 | 149.593 | 0.746 |
+| dinomaly_v2__synthetic | source:aitex | 14 | 238 | 560 | 0.558 | 0.920 | 25.210 | 0.600 |
+| dinomaly_v2__synthetic | not_phone | 98 | 2588 | 3920 | 0.772 | 0.898 | 140.181 | 0.798 |
+| dinomaly_v2__synthetic | phone | 98 | 2588 | 3920 | 0.640 | 0.800 | 159.006 | 0.693 |
+| dinomaly_v2__synthetic | source:annotated_textile_fabric | 88 | 440 | 3520 | 0.782 | 0.819 | 238.636 | 0.584 |
+| dinomaly_v2__synthetic | source:biodegradable_fabrics | 12 | 452 | 480 | 0.619 | 0.851 | 50.804 | 0.705 |
+| dinomaly_v2__synthetic | source:cottonfabricimagebd | 26 | 290 | 1040 | 0.705 | 0.908 | 121.533 | 0.657 |
+| dinomaly_v2__synthetic | source:dme | 2 | 10 | 80 | 0.943 | 0.877 | 400.000 | 0.757 |
+| dinomaly_v2__synthetic | source:fabric_stain | 2 | 40 | 80 | 0.476 | 0.861 | 0.000 | 0.562 |
+| dinomaly_v2__synthetic | source:fabricspot | 2 | 22 | 80 | 0.672 | 0.683 | 318.182 | 0.541 |
+| dinomaly_v2__synthetic | source:itd | 20 | 360 | 800 | 0.842 | 0.957 | 19.444 | 0.811 |
+| dinomaly_v2__synthetic | source:mendeley_663j | 2 | 180 | 80 | 0.751 | 0.928 | 66.667 | 0.830 |
+| dinomaly_v2__synthetic | source:mvtec | 4 | 350 | 160 | 0.763 | 0.946 | 95.632 | 0.835 |
+| dinomaly_v2__synthetic | source:raw_fabrid | 2 | 180 | 80 | 0.780 | 0.923 | 61.111 | 0.855 |
+| dinomaly_v2__synthetic | source:textileclass7 | 14 | 434 | 560 | 0.236 | 0.641 | 108.159 | 0.443 |
+| dinomaly_v2__synthetic | source:wfdd | 8 | 2180 | 320 | 0.698 | 0.905 | 27.537 | 0.835 |
+| dinomaly_v2__held_out_real | all | 2 | 516 | 2400 | 0.055 | 0.577 | 17.442 | 0.179 |
+| dinomaly_v2__held_out_real | source:fabrid | 2 | 516 | 2400 | 0.055 | 0.577 | 17.442 | 0.179 |
+| dinomaly_v2__held_out_real | not_phone | 1 | 258 | 1200 | 0.107 | 0.578 | 31.008 | 0.206 |
+| dinomaly_v2__held_out_real | held_out | 2 | 516 | 2400 | 0.055 | 0.577 | 17.442 | 0.179 |
+| dinomaly_v2__held_out_real | phone | 1 | 258 | 1200 | 0.003 | 0.575 | 3.876 | 0.152 |
+| dinomaly_v2__real_plus_synthetic | all | 196 | 5176 | 12532 | 0.703 | - | 149.593 | 0.683 |
+| dinomaly_v2__real_plus_synthetic | source:aitex | 14 | 238 | 894 | 0.511 | - | 25.210 | 0.482 |
+| dinomaly_v2__real_plus_synthetic | not_phone | 98 | 2588 | 6266 | 0.763 | - | 140.181 | 0.733 |
+| dinomaly_v2__real_plus_synthetic | phone | 98 | 2588 | 6266 | 0.642 | - | 159.006 | 0.632 |
+| dinomaly_v2__real_plus_synthetic | source:annotated_textile_fabric | 88 | 440 | 3520 | 0.782 | - | 238.636 | 0.584 |
+| dinomaly_v2__real_plus_synthetic | source:biodegradable_fabrics | 12 | 452 | 480 | 0.619 | - | 50.804 | 0.705 |
+| dinomaly_v2__real_plus_synthetic | source:cottonfabricimagebd | 26 | 290 | 1040 | 0.705 | - | 121.533 | 0.657 |
+| dinomaly_v2__real_plus_synthetic | source:dme | 2 | 10 | 240 | 0.905 | - | 400.000 | 0.564 |
+| dinomaly_v2__real_plus_synthetic | source:fabric_stain | 2 | 40 | 874 | 0.393 | - | 0.000 | 0.267 |
+| dinomaly_v2__real_plus_synthetic | source:fabricspot | 2 | 22 | 1080 | 0.555 | - | 318.182 | 0.299 |
+| dinomaly_v2__real_plus_synthetic | source:itd | 20 | 360 | 2048 | 0.879 | - | 19.444 | 0.750 |
+| dinomaly_v2__real_plus_synthetic | source:mendeley_663j | 2 | 180 | 80 | 0.751 | - | 66.667 | 0.830 |
+| dinomaly_v2__real_plus_synthetic | source:mvtec | 4 | 350 | 452 | 0.800 | - | 95.632 | 0.826 |
+| dinomaly_v2__real_plus_synthetic | source:raw_fabrid | 2 | 180 | 484 | 0.758 | - | 61.111 | 0.714 |
+| dinomaly_v2__real_plus_synthetic | source:textileclass7 | 14 | 434 | 560 | 0.236 | - | 108.159 | 0.443 |
+| dinomaly_v2__real_plus_synthetic | source:wfdd | 8 | 2180 | 780 | 0.649 | - | 27.537 | 0.789 |
+| dinomaly_v2__eval_only | all | 12 | 4 | 3024 | 0.409 | 0.556 | 250.000 | 0.194 |
+| dinomaly_v2__eval_only | source:bdfd9 | 2 | 4 | 2030 | 0.311 | 0.556 | 250.000 | 0.159 |
+| dinomaly_v2__eval_only | not_phone | 6 | 2 | 1512 | 0.499 | 0.587 | 0.000 | 0.225 |
+| dinomaly_v2__eval_only | phone | 6 | 2 | 1512 | 0.319 | 0.525 | 500.000 | 0.161 |
+| dinomaly_v2__eval_only | source:mendeley_663j | 8 | 0 | 946 | 0.497 | - | - | 0.265 |
+| dinomaly_v2__eval_only | source:msminhas_fabricdefect | 2 | 0 | 48 | 0.154 | - | - | 0.077 |
+| dinomaly_wfdd_only__real | all | 8 | 2180 | 460 | 0.371 | 0.899 | 16.533 | 0.647 |
+| dinomaly_wfdd_only__real | source:wfdd | 8 | 2180 | 460 | 0.371 | 0.899 | 16.533 | 0.647 |
+| dinomaly_wfdd_only__real | not_phone | 4 | 1090 | 230 | 0.415 | 0.985 | 0.000 | 0.665 |
+| dinomaly_wfdd_only__real | phone | 4 | 1090 | 230 | 0.328 | 0.813 | 33.066 | 0.629 |
+| dinomaly_wfdd_only__eval_only | all | 12 | 4 | 3024 | 0.756 | 0.561 | 500.000 | 0.349 |
+| dinomaly_wfdd_only__eval_only | source:bdfd9 | 2 | 4 | 2030 | 0.596 | 0.561 | 500.000 | 0.301 |
+| dinomaly_wfdd_only__eval_only | not_phone | 6 | 2 | 1512 | 0.789 | 0.576 | 500.000 | 0.371 |
+| dinomaly_wfdd_only__eval_only | phone | 6 | 2 | 1512 | 0.724 | 0.545 | 500.000 | 0.325 |
+| dinomaly_wfdd_only__eval_only | source:mendeley_663j | 8 | 0 | 946 | 0.914 | - | - | 0.437 |
+| dinomaly_wfdd_only__eval_only | source:msminhas_fabricdefect | 2 | 0 | 48 | 0.286 | - | - | 0.143 |
+
+## Clean fabric false alarms and 'check by eye'
+
+Every clean test photo (test/good) scored as the scanner scores a scan (export.served_map). Columns: share over the exported default threshold; share over the fabric's own calibrated threshold, for fabrics with calib photos; share whose map median is over max_map_median, where the scanner falls back to its self-relative rule and shows 'check by eye' (served v1: 121 of 125 real uploads); share the scanner would actually call a fault. kind:hard_negative is clean, patterned or unfamiliar fabric; held_out / unseen_fabric were never trained on.
+
+### dinomaly_v2: default threshold 0.133, gate (max_map_median) 0.107
+
+| Group | Clean photos | False alarms, default thr. | Own-fabric thr. (photos) | Check by eye | Scanner verdict false alarms |
+|---|---:|---:|---:|---:|---:|
+| all | 5696 | 4.5 % | 5.7 % (5692) | **0.1 %** (5) | 4.4 % |
+| kind:defect | 4080 | 4.0 % | 2.8 % (4076) | **0.1 %** (5) | 3.9 % |
+| kind:hard_negative | 1616 | 5.8 % | 13.0 % (1616) | **0.0 %** (0) | 5.8 % |
+| held_out | 516 | 25.8 % | 0.6 % (516) | **1.0 %** (5) | 24.8 % |
+| unseen_fabric | 520 | 25.8 % | 0.6 % (516) | **1.0 %** (5) | 24.8 % |
+| not_phone | 2848 | 6.0 % | 4.8 % (2846) | **0.1 %** (4) | 5.8 % |
+| phone | 2848 | 3.0 % | 6.6 % (2846) | **0.0 %** (1) | 3.0 % |
+| source:aitex | 238 | 0.0 % | 2.5 % (238) | **0.0 %** (0) | 0.0 % |
+| source:annotated_textile_fabric | 440 | 0.4 % | 24.3 % (440) | **0.0 %** (0) | 0.4 % |
+| source:bdfd9 | 4 | 25.0 % | - (0) | **0.0 %** (0) | 25.0 % |
+| source:biodegradable_fabrics | 452 | 2.6 % | 5.1 % (452) | **0.0 %** (0) | 2.6 % |
+| source:cottonfabricimagebd | 290 | 0.7 % | 11.7 % (290) | **0.0 %** (0) | 0.7 % |
+| source:dme | 10 | 0.0 % | 40.0 % (10) | **0.0 %** (0) | 0.0 % |
+| source:fabric_stain | 40 | 0.0 % | 2.5 % (40) | **0.0 %** (0) | 0.0 % |
+| source:fabricspot | 22 | 13.6 % | 27.3 % (22) | **0.0 %** (0) | 13.6 % |
+| source:fabrid | 516 | 25.8 % | 0.6 % (516) | **1.0 %** (5) | 24.8 % |
+| source:itd | 360 | 0.0 % | 1.9 % (360) | **0.0 %** (0) | 0.0 % |
+| source:mendeley_663j | 180 | 2.2 % | 3.9 % (180) | **0.0 %** (0) | 2.2 % |
+| source:mvtec | 350 | 0.3 % | 3.7 % (350) | **0.0 %** (0) | 0.3 % |
+| source:raw_fabrid | 180 | 0.0 % | 10.0 % (180) | **0.0 %** (0) | 0.0 % |
+| source:textileclass7 | 434 | 18.0 % | 10.6 % (434) | **0.0 %** (0) | 18.0 % |
+| source:wfdd | 2180 | 1.0 % | 2.2 % (2180) | **0.0 %** (0) | 1.0 % |
+
+### dinomaly_wfdd_only: default threshold 0.241, gate (max_map_median) 0.198
+
+| Group | Clean photos | False alarms, default thr. | Own-fabric thr. (photos) | Check by eye | Scanner verdict false alarms |
+|---|---:|---:|---:|---:|---:|
+| all | 5696 | 29.8 % | 0.0 % (1090) | **11.8 %** (674) | 18.1 % |
+| kind:defect | 4080 | 16.5 % | 0.0 % (1090) | **7.8 %** (316) | 8.8 % |
+| kind:hard_negative | 1616 | 63.5 % | - (0) | **22.1 %** (358) | 41.5 % |
+| held_out | 516 | 63.9 % | - (0) | **8.5 %** (44) | 55.8 % |
+| unseen_fabric | 4606 | 36.9 % | - (0) | **14.6 %** (674) | 22.4 % |
+| not_phone | 2848 | 33.5 % | 0.0 % (1090) | **16.1 %** (457) | 17.6 % |
+| phone | 2848 | 26.2 % | - (0) | **7.6 %** (217) | 18.6 % |
+| source:aitex | 238 | 0.8 % | - (0) | **0.4 %** (1) | 0.4 % |
+| source:annotated_textile_fabric | 440 | 88.2 % | - (0) | **30.9 %** (136) | 57.3 % |
+| source:bdfd9 | 4 | 50.0 % | - (0) | **0.0 %** (0) | 50.0 % |
+| source:biodegradable_fabrics | 452 | 36.3 % | - (0) | **15.7 %** (71) | 20.6 % |
+| source:cottonfabricimagebd | 290 | 49.3 % | - (0) | **26.9 %** (78) | 22.4 % |
+| source:dme | 10 | 40.0 % | - (0) | **0.0 %** (0) | 40.0 % |
+| source:fabric_stain | 40 | 0.0 % | - (0) | **0.0 %** (0) | 0.0 % |
+| source:fabricspot | 22 | 45.5 % | - (0) | **4.5 %** (1) | 40.9 % |
+| source:fabrid | 516 | 63.9 % | - (0) | **8.5 %** (44) | 55.8 % |
+| source:itd | 360 | 0.6 % | - (0) | **0.0 %** (0) | 0.6 % |
+| source:mendeley_663j | 180 | 2.8 % | - (0) | **0.0 %** (0) | 2.8 % |
+| source:mvtec | 350 | 82.6 % | - (0) | **74.9 %** (262) | 7.7 % |
+| source:raw_fabrid | 180 | 0.0 % | - (0) | **0.0 %** (0) | 0.0 % |
+| source:textileclass7 | 434 | 76.3 % | - (0) | **16.8 %** (73) | 60.1 % |
+| source:wfdd | 2180 | 1.4 % | 0.0 % (1090) | **0.4 %** (8) | 1.0 % |
+
+Reference: fault-wfdd-v1 (served) on the WFDD original test split, 444 photos: macro F1 0.871 (pooled over photos, fixed threshold; v2 numbers use the rebuilt split and per-fabric calibration, so compare with the WFDD-only baseline below when it ran).
+
+Like for like on the rebuilt WFDD test photos (two-class macro F1): v2 0.810 clean / 0.718 phone-style; the served recipe retrained on WFDD only 0.665 clean / 0.629 phone-style.
+
+## Exported model
+
+`model/fault-texpilot-v2` (611 MB), default threshold 0.1330 (0.5 % false alarms on 12858 calibration tiles of 3299 good photos, tiled as the scanner does), unfamiliar-fabric gate 0.1066, memory banks none, validation passed.
+
+## Skipped
+
+- source factory: not found under /tmp/texpilot-raw; upload texpilot-factory
+- memory banks: no factory photos attached (texpilot-factory)
+- memory_k1: needs ~334 min, too little time left
+- memory_k4: needs ~334 min, too little time left
+- memory_k16: needs ~334 min, too little time left
+
+## Stages
+
+| Stage | Status | Minutes |
+|---|---|---:|
+| setup | ok | 0.32 |
+| build | ok | 81.96 |
+| train | ok | 103.28 |
+| evaluate | ok | 176.77 |
+| export | ok | 0.02 |
+| export_memory | ok | 0.0 |
+| evaluate_memory | ok | 0.0 |
+| baseline_wfdd_only | ok | 140.77 |
+
