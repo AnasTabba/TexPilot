@@ -16,7 +16,7 @@ const CREAM: [number, number, number] = [245, 242, 237];
 const LINE: [number, number, number] = [230, 224, 216];
 
 /** Plain Latin text for Helvetica: anything it cannot draw becomes "?" rather than garbage. */
-const latin = (s: string) => s.normalize('NFC').replace(/[^\x20-\x7E -ÿ]/g, '?');
+const latin = (s: string) => s.normalize('NFC').replace(/[\u2013\u2014]/g, '-').replace(/[\u2018\u2019]/g, "'").replace(/[^\x20-\x7E -ÿ]/g, '?');
 
 export function reportFileName(roll: Roll) {
   const safe = roll.rollNo.replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '') || 'roll';
@@ -92,13 +92,15 @@ export async function buildRollPdf(roll: Roll, now = Date.now()): Promise<jsPDF>
     font(9); color(INK3); text(roll.sample ? 'Graded by TexPilot (sample)' : 'Graded by TexPilot', sx, top + 26);
     font(26, 'bold'); color(server.verdict === 'BORDERLINE' ? PEACH_INK : server.verdict === 'FAIL' ? [179, 38, 30] : INK);
     text(verdictEn[server.verdict], sx, top + 52);
-    font(11, 'bold'); color(INK); text(`${span(server.points)} points   ${span(server.points_per_100, 1)} / 100 yd²`, sx, top + 72);
+    // Two lines, so the range never runs under the grade disc.
+    font(11, 'bold'); color(INK); text(`${span(server.points)} points`, sx, top + 70);
+    font(10, 'bold'); text(`${span(server.points_per_100, 1)} points / 100 yd²`, sx, top + 83);
     font(9); color(INK2);
-    text(`Photographed ${pct(server.coverage)} of the roll`, sx, top + 88);
-    text(`Pass up to ${fmtM(server.acceptance_points)} / 100 yd² (buyer's limit C)`, sx, top + 100);
+    text(`Photographed ${pct(server.coverage)} of the roll`, sx, top + 97);
+    text(`Pass up to ${fmtM(server.acceptance_points)} / 100 yd² (buyer's limit C)`, sx, top + 109);
     color(INK3);
-    text(`Buyer's limit: A up to ${fmtM(roll.limits.a)}, B up to ${fmtM(roll.limits.b)}, C up to ${fmtM(roll.limits.c)}`, sx, top + 122);
-    text(`On this phone (inspector): ${GRADE_EN[s.grade]}, ${fmt(s.per100yd2)} / 100 yd², ${s.points} pts`, sx, top + 136);
+    text(`Buyer's limit: A up to ${fmtM(roll.limits.a)}, B up to ${fmtM(roll.limits.b)}, C up to ${fmtM(roll.limits.c)}`, sx, top + 126);
+    text(`On this phone (inspector): ${GRADE_EN[s.grade]}, ${fmt(s.per100yd2)} / 100 yd², ${s.points} pts`, sx, top + 139);
   } else {
     // Grade disc.
     const gx = R - 64, gy = top + 54;
