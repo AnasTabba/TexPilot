@@ -220,8 +220,8 @@ def cmd_mode(a) -> None:
     else:
         mode = str(cfg.get("mode", "smoke"))
     mode = mode.strip().lower()
-    if mode not in ("smoke", "full", "collect", "check"):
-        fail(f"mode must be smoke, full, collect or check, got {mode!r} (from {a.config})")
+    if mode not in ("smoke", "full", "memory", "collect", "check"):
+        fail(f"mode must be smoke, full, memory, collect or check, got {mode!r} (from {a.config})")
     output(mode=mode)
 
 

@@ -129,6 +129,25 @@ MODE_DEFAULTS = {
         "gpus": 2,
         "clean_eval_max": 0,
     },
+    # FabricMemory at k = 1, 4, 16 alone, no training: real photos of a few sources, 1,500 per
+    # source like the capped full run, so FabriD (held out) is the same set that run scored v2 on.
+    "memory": {
+        "iters": 0,
+        "synth_per_category": 0,
+        "phone_copies": 0,
+        "max_side": 1024,
+        "image_format": "jpg",
+        "limit_per_source": 1500,
+        "hard_negative_cap": 750,
+        "download_max_mb": 0,
+        "memory_shots": "1,4,16",
+        "baseline": "off",
+        "max_train_tiles": 0,
+        "budget_hours": 3.5,
+        "gpus": 1,
+        "clean_eval_max": 0,
+        "sources": "fabrid,wfdd,aitex,fabricspot",
+    },
 }
 
 
@@ -174,7 +193,7 @@ def load_config(env=None, baked=None) -> Config:
 
     mode = str(get("mode", "smoke")).lower()
     if mode not in MODE_DEFAULTS:
-        raise ValueError(f"MODE must be smoke or full, got {mode!r}")
+        raise ValueError(f"MODE must be smoke, full or memory, got {mode!r}")
     d = MODE_DEFAULTS[mode]
 
     def ints(text):
@@ -190,7 +209,7 @@ def load_config(env=None, baked=None) -> Config:
         mode=mode,
         branch=str(get("branch", "claude/dataset-retrain")),
         commit=str(get("commit", "")),
-        sources=str(get("sources", "default")),
+        sources=str(get("sources", d.get("sources", "default"))),
         iters=int(get("iters", d["iters"])),
         synth_per_category=int(get("synth_per_category", d["synth_per_category"])),
         phone_copies=int(get("phone_copies", d["phone_copies"])),
@@ -1160,9 +1179,11 @@ class Pipeline:
                     self.skip(f"memory_k{k}", f"needs ~{est / 60:.0f} min, too little time left")
                     continue
                 for view, keep in (("real", is_real), ("synthetic", is_synthetic)):
+                    samples = few_shot(eval_view(self.samples, keep, trim_train=False), k)
+                    if not any(s.split == "test" and s.label == 1 for s in samples):
+                        continue  # e.g. no synthetic defects in memory mode
                     method = FabricMemory(rotations=True)
                     method.name = f"memory_k{k}"
-                    samples = few_shot(eval_view(self.samples, keep, trim_train=False), k)
                     self.bench(method, samples, f"memory_k{k}__{view}", "per_category")
                     del method
                     free_gpu()
@@ -1416,6 +1437,9 @@ class Pipeline:
             self.build()
             if not torch_available():
                 self.skip("train, evaluate, export", "torch is not installed here")
+                return
+            if self.cfg.mode == "memory":  # few-shot memory alone: nothing to train or export
+                self.evaluate_memory()
                 return
             self.train()
             steps = (

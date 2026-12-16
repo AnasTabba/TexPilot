@@ -15,7 +15,7 @@ name: Kaggle retrain (fault model v2)
 
 on:
   push:
-    branches: [claude/dataset-retrain]
+    branches: [claude/dataset-retrain, claude/fault-overnight]
     paths: [.github/kaggle-run.json]
   workflow_dispatch:
     inputs:
@@ -36,7 +36,9 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  BRANCH: claude/dataset-retrain
+  # A push runs (and commits back to) its own branch; the schedule and a dispatch never touch
+  # main, which deploys live.
+  BRANCH: ${{ github.event_name == 'push' && github.ref_name || 'claude/dataset-retrain' }}
   KERNEL: anastabba/texpilot-retrain-v2
   HELPER: scanner/training/fault/kaggle/retrain_v2/ci.py
   RUN_CONFIG: .github/kaggle-run.json
@@ -92,7 +94,7 @@ jobs:
         id: push
         if: >-
           steps.creds.outputs.configured == 'true' &&
-          (steps.mode.outputs.mode == 'smoke' || steps.mode.outputs.mode == 'full')
+          (steps.mode.outputs.mode == 'smoke' || steps.mode.outputs.mode == 'full' || steps.mode.outputs.mode == 'memory')
         env:
           MODE: ${{ steps.mode.outputs.mode }}
         run: |

@@ -1,1 +1,1 @@
-{"mode":"collect","kernel":"texpilot-retrain-v2-full","note":"12:30 AM check: collect the every-photo run if done, else show its status","datasets":[]}
+{"mode":"check","note":"overnight: read the weekly GPU quota before a memory-only run","datasets":[]}
