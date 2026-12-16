@@ -99,7 +99,8 @@ async function expectPagesFit(page: Page, language: Language) {
   await expect(page.locator('[data-page="batch"]')).toBeVisible();
   await expectNoHorizontalOverflow(page, `${prefix} batch detail`);
   await page.goto('/scan');
-  await expect(page.locator('.scanner-page')).toBeVisible();
+  // The scanner was rebuilt with new class names; its h1 (Scan fabric / کپڑا اسکین کریں) shows it has rendered.
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await expectNoHorizontalOverflow(page, `${prefix} Scan`);
   await page.goto('/');
   await openPage(page, '#/admin-activity', language === 'ur' ? 'سرگرمیاں' : 'Activity');
@@ -146,7 +147,8 @@ test('measured controls reach 44 × 44 at 390 px, including the save notice', as
 
   await expectTarget(page.locator('.live-topbar .live-icon-button').first(), 'top bar notifications');
   await expectTarget(page.locator('.live-bottom-nav button').first(), 'bottom navigation');
-  await expectTarget(page.locator('.wd-job').first(), 'Home start tile');
+  // Home's Start tiles are desktop-only now; on a phone the dock's raised Scan button is Home's main action.
+  await expectTarget(page.locator('.yf-dock-scan'), 'dock Scan button');
   await expectScreenTargets(page, 'Home');
 
   await openPage(page, '#/inventory', 'Stock');
@@ -180,7 +182,8 @@ test('measured controls reach 44 × 44 at 390 px, including the save notice', as
   await expectScreenTargets(page, 'Notifications');
 
   await page.goto('/scan');
-  await expect(page.locator('.scanner-page')).toBeVisible();
+  // The scanner was rebuilt with new class names; its h1 (Scan fabric / کپڑا اسکین کریں) shows it has rendered.
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await expectScreenTargets(page, 'Scan');
 });
 
@@ -214,21 +217,36 @@ test.describe('safe-area tokens', () => {
     await page.getByRole('button', { name: new RegExp('^Anas\\b') }).click();
     await page.getByLabel('4-digit PIN').fill('2468');
     await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible();
-    const shell = await page.evaluate(() => {
+    // The phone shell's own padding is a design choice; what this protects is that each physical inset moves
+    // the matching edge by exactly its size. So read the shell with zero insets and again with the insets back.
+    const readShell = () => page.evaluate(() => {
       const read = (selector: string) => {
         const style = getComputedStyle(document.querySelector(selector)!);
         return { top: parseFloat(style.paddingTop), right: parseFloat(style.paddingRight), bottom: parseFloat(style.paddingBottom), left: parseFloat(style.paddingLeft) };
       };
+      // The dock floats above the page, so its offsets from the viewport edges, not its padding, must clear the insets.
+      // Computed offsets, like the padding above, are not skewed by a desktop browser's classic scrollbar.
+      const dockStyle = getComputedStyle(document.querySelector('.live-bottom-nav')!);
+      const dock = { left: parseFloat(dockStyle.left), right: parseFloat(dockStyle.right), bottom: parseFloat(dockStyle.bottom) };
       const tokens = ['--safe-top', '--safe-right', '--safe-bottom', '--safe-left', '--motion-fast', '--motion-standard']
         .map(name => [name, getComputedStyle(document.documentElement).getPropertyValue(name).trim()]);
-      return { topbar: read('.live-topbar'), content: read('.live-content'), nav: read('.live-bottom-nav'), tokens, dir: document.documentElement.dir };
+      return { topbar: read('.live-topbar'), content: read('.live-content'), dock, tokens, dir: document.documentElement.dir };
     });
+    const setInsets = (insets: Record<string, string>) => page.evaluate(values => {
+      for (const [name, value] of Object.entries(values)) document.documentElement.style.setProperty(name, value);
+    }, insets);
+    await setInsets({ '--safe-top': '0px', '--safe-right': '0px', '--safe-bottom': '0px', '--safe-left': '0px' });
+    await nextFrame(page);
+    const bare = await readShell();
+    await setInsets({ '--safe-top': '17px', '--safe-right': '11px', '--safe-bottom': '13px', '--safe-left': '19px' });
+    await nextFrame(page);
+    const shell = await readShell();
+    const moved = (after: Record<string, number>, before: Record<string, number>) => Object.fromEntries(Object.keys(after).map(side => [side, Math.round(after[side] - before[side])]));
     expect(shell.dir).toBe('ltr');
-    expect(shell.topbar).toEqual({ top: 17, right: 23, bottom: 0, left: 37 });
-    expect(shell.content).toEqual({ top: 26, right: 29, bottom: 120, left: 37 });
-    expect(shell.nav.right).toBeCloseTo(21, 0);
-    expect(shell.nav.bottom).toBeCloseTo(6 + 13, 0);
-    expect(shell.nav.left).toBeCloseTo(29, 0);
+    expect(moved(shell.topbar, bare.topbar)).toEqual({ top: 17, right: 11, bottom: 0, left: 19 });
+    // The top bar already takes the top inset, so the page below it does not add it again.
+    expect(moved(shell.content, bare.content)).toEqual({ top: 0, right: 11, bottom: 13, left: 19 });
+    expect(moved(shell.dock, bare.dock)).toEqual({ left: 19, right: 11, bottom: 13 });
     for (const [name, value] of shell.tokens) expect(value, `${name} is defined`).not.toBe('');
     expect(shell.tokens.find(([name]) => name === '--motion-fast')![1]).toMatch(/^100ms$|^\.?1s$/);
     expect(shell.tokens.find(([name]) => name === '--motion-standard')![1]).toMatch(/^180ms$|^\.?18s$/);
@@ -259,22 +277,24 @@ test.describe('safe-area tokens', () => {
     await expect(page.getByRole('heading', { name: homeHeading('ur'), exact: true })).toBeVisible();
     const shell = await page.evaluate(() => {
       const content = getComputedStyle(document.querySelector('.live-content')!);
-      const nav = getComputedStyle(document.querySelector('.live-bottom-nav')!);
+      // The floating dock is measured by its offsets from the viewport edges: in landscape it must clear the notch
+      // side and the home indicator. Computed offsets are not skewed by a desktop browser's classic scrollbar.
+      const dock = getComputedStyle(document.querySelector('.live-bottom-nav')!);
       return {
         dir: document.documentElement.dir,
         contentLeft: parseFloat(content.paddingLeft),
         contentRight: parseFloat(content.paddingRight),
-        navLeft: parseFloat(nav.paddingLeft),
-        navRight: parseFloat(nav.paddingRight),
-        navBottom: parseFloat(nav.paddingBottom),
+        dockLeft: parseFloat(dock.left),
+        dockRight: parseFloat(dock.right),
+        dockBottom: parseFloat(dock.bottom),
       };
     });
     expect(shell.dir).toBe('rtl');
     expect(shell.contentLeft).toBeCloseTo(18 + 47, 0);
     expect(shell.contentRight).toBeCloseTo(18 + 21, 0);
-    expect(shell.navLeft).toBeCloseTo(10 + 47, 0);
-    expect(shell.navRight).toBeCloseTo(10 + 21, 0);
-    expect(shell.navBottom).toBeCloseTo(6 + 21, 0);
+    expect(shell.dockLeft).toBeCloseTo(12 + 47, 0);
+    expect(shell.dockRight).toBeCloseTo(12 + 21, 0);
+    expect(shell.dockBottom).toBeCloseTo(10 + 21, 0);
     await expectNoHorizontalOverflow(page, 'Urdu landscape safe-area shell');
 
     await page.locator('.live-bottom-nav button').last().click();

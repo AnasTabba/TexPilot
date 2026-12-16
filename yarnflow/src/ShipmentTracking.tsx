@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { LoadingCards } from './shared/ui';
 import { Check, ChevronDown, CircleAlert, CircleDot, RefreshCw, Ship } from 'lucide-react';
 import { InventoryError, type Member } from './inventory-client';
 import { portal } from './PortalCommon';
@@ -157,7 +158,7 @@ export function ShipmentTracking({ member, focusId = '', onMissing }: { member?:
     <TrackingSettings isAdmin={member?.admin === true} onStatus={status => setData(prev => prev && { ...prev, tracking: status })} />
     {data && !data.tracking.configured && <p className="trk-banner" role="status">{t('Tracking is off. Ask an admin to add the tracking key.', 'ٹریکنگ بند ہے۔ ایڈمن سے ٹریکنگ کی چابی درج کرنے کو کہیں۔')}</p>}
     {loadError && <p className="live-error" role="alert">{t('Shipments could not load.', 'شپمنٹس لوڈ نہیں ہو سکیں۔')} {loadError} <button type="button" className="trk-btn" onClick={retry}><RefreshCw size={16} aria-hidden="true" />{t('Retry', 'دوبارہ کوشش کریں')}</button></p>}
-    {!data && !loadError && <p className="live-muted" role="status">{t('Loading shipments…', 'شپمنٹس لوڈ ہو رہی ہیں…')}</p>}
+    {!data && !loadError && <LoadingCards label={t('Loading shipments…', 'شپمنٹس لوڈ ہو رہی ہیں…')} />}
     {data && data.shipments.length > 0 && <div className="trk-filters live-segments" role="group" aria-label={t('Filter shipments', 'شپمنٹس فلٹر کریں')}>
       {FILTERS.map(f => <button type="button" key={f.id} aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>{t(f.en, f.ur)}</button>)}
     </div>}

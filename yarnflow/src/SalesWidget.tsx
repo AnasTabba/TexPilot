@@ -19,7 +19,7 @@ type Data = { invoices: (SalesOverview['invoices'][number] & { paid_minor: numbe
 export type SalesState = { kind: 'loading' } | { kind: 'ready'; data: Data } | { kind: 'error' };
 
 export const money = (minor: number, currency: string) =>
-  new Intl.NumberFormat('en-PK', { style: 'currency', currency, maximumFractionDigits: 0 }).format(minor / 100);
+  new Intl.NumberFormat(currency === 'PKR' ? 'en-IN' : 'en-PK', { style: 'currency', currency, maximumFractionDigits: 0 }).format(minor / 100);
 
 function periodName(range: Range, t: (en: string, ur: string) => string) {
   const names: Record<Range, [string, string]> = {

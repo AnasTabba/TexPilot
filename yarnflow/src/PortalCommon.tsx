@@ -15,7 +15,8 @@ export function useResource<T>(path: string) {
   return { data, error, loading, reload };
 }
 
-export const money = (minor: number, currency = 'PKR') => `${currency} ${new Intl.NumberFormat('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(minor / 100)}`;
+// Rupees use lakh grouping (12,34,567.00); other currencies keep thousands.
+export const money = (minor: number, currency = 'PKR') => `${currency} ${new Intl.NumberFormat(currency === 'PKR' ? 'en-IN' : 'en', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(minor / 100)}`;
 export const kg = (grams: number) => `${new Intl.NumberFormat('en', { maximumFractionDigits: 3 }).format(grams / 1000)} kg`;
 
 export function ReasonField({ label, value, onChange, required = true }: { label: string; value: string; onChange: (value: string) => void; required?: boolean }) {

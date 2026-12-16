@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Languages, Moon, Sun, Laptop } from 'lucide-react';
 import { useLanguage } from './shared/i18n';
-import { ChoiceTiles, Section } from './shared/ui';
+import { ChoiceTiles } from './shared/ui';
 
 /** Per-device app preferences. 'system' follows the device's light or dark setting. */
 export type Theme = 'light' | 'dark' | 'system';
@@ -51,12 +51,14 @@ export default function AppSettings() {
   const { t, language, setLanguage } = useLanguage();
   const [theme, setTheme] = useState<Theme>(readTheme);
   const choose = (next: Theme) => { setTheme(next); saveTheme(next); };
-  return <div className="yf-app-settings">
-    <Section title={t('Appearance', 'ظاہری شکل')}>
+  return <div className="yf-app-settings pf">
+    <section className="pf-card" aria-label={t('Appearance', 'ظاہری شکل')}>
+      <h2>{t('Appearance', 'ظاہری شکل')}</h2>
       <ChoiceTiles label={t('Choose appearance', 'ظاہری شکل منتخب کریں')} value={theme} onChange={v => choose(v as Theme)} options={options.map(([value,label,urdu],i) => ({value,title:t(label,urdu),icon:[<Sun/>,<Moon/>,<Laptop/>][i]}))} />
-    </Section>
-    <Section title={t('Language', 'زبان')}>
+    </section>
+    <section className="pf-card" aria-label={t('Language', 'زبان')}>
+      <h2>{t('Language', 'زبان')}</h2>
       <ChoiceTiles label={t('Choose a language', 'زبان منتخب کریں')} value={language} onChange={v => setLanguage(v as 'en'|'ur')} options={[{value:'en',title:'English',icon:<Languages/>},{value:'ur',title:'اردو',icon:<Languages/>}]} />
-    </Section>
+    </section>
   </div>;
 }

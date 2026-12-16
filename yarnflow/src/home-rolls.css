@@ -1,0 +1,74 @@
+/* Home: "Caught before cutting" (home-rolls.tsx). Same card language as the figure cards: white, rounded, quiet head,
+   big numbers. Phone: after the work waiting, before the floor figures. Desktop: a full-width strip under the rest. */
+.wh > .hr { order: 4; }
+@media (min-width: 901px) { .wh > .hr { grid-column: 1 / -1; } }
+
+.hr-card { display: grid; gap: 14px; align-content: start; min-width: 0; padding: 20px; border-radius: 26px; background: var(--panel); box-shadow: var(--shadow-card), var(--card-highlight, 0 0 0 transparent); }
+.hr-figures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 18px; margin: 0; }
+.hr-figures > div { display: grid; gap: 4px; min-width: 0; }
+.hr-figures dt { color: var(--ink-3); font-size: 12.5px; font-weight: 500; line-height: 1.35; }
+.hr-figures dd { margin: 0; color: var(--ink); font-size: 26px; font-weight: 600; letter-spacing: -.025em; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.hr-figures dd small { margin-inline-start: 3px; color: var(--ink-3); font-size: 13px; font-weight: 500; letter-spacing: 0; }
+html[dir="rtl"] .hr-figures dd { text-align: right; }
+/* Peach marks the one figure that matters: the cloth caught. */
+.hr-flagged dt { display: inline-flex; align-items: center; gap: 6px; }
+.hr-flagged dt::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--peach); }
+.hr-flagged dd { color: var(--peach-ink); }
+
+.hr-value { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin: 0; padding: 12px 14px; border-radius: 16px; background: var(--ground); }
+.hr-value > span { color: var(--ink-2); font-size: 13.5px; }
+.hr-value strong { color: var(--ink); font-size: 19px; font-weight: 600; letter-spacing: -.015em; font-variant-numeric: tabular-nums; }
+.hr-unit { color: var(--ink-3); font-size: 13px; font-weight: 500; }
+
+.hr-how { min-width: 0; border-top: 1px solid var(--line); }
+.hr-how summary { display: flex; align-items: center; gap: 8px; min-height: 44px; color: var(--ink-2); font-size: 14px; font-weight: 500; list-style: none; cursor: pointer; border-radius: 10px; }
+.hr-how summary::-webkit-details-marker { display: none; }
+.hr-how summary svg { flex: none; color: var(--ink-3); }
+.hr-how summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.hr-how[open] summary { color: var(--ink); }
+.hr-how p { margin: 0 0 4px; color: var(--ink-2); font-size: 13.5px; line-height: 1.55; }
+.hr-how p + p { margin-top: 8px; }
+.hr-how p.hr-formula { display: grid; gap: 2px; padding: 10px 12px; border-radius: 12px; background: var(--ground); color: var(--ink); font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.hr-formula > span { color: var(--ink-3); font-size: 12.5px; font-weight: 500; }
+.hr-formula bdi { text-align: start; }
+html[dir="rtl"] .hr-formula bdi { text-align: right; }
+
+.hr-link { display: inline-flex; align-items: center; justify-self: start; min-height: 44px; padding: 0; border: 0; background: none; color: var(--peach-ink); font: 500 14px/1.3 var(--font); text-align: start; cursor: pointer; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); text-underline-offset: 3px; }
+.hr-link:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 6px; }
+.hr-price { display: grid; gap: 6px; }
+.hr-price label { color: var(--ink-2); font-size: 13.5px; font-weight: 500; }
+.hr-price-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.hr-price input { flex: 1 1 120px; min-width: 0; height: 46px; padding: 0 14px; border: 0; border-radius: 14px; background: var(--ground); color: var(--ink); font: 500 16px/1 var(--font); font-variant-numeric: tabular-nums; }
+.hr-price input:focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; }
+.hr-price input[aria-invalid="true"] { box-shadow: inset 0 0 0 2px var(--peach-ink); }
+.hr-pill { flex: none; min-height: 46px; padding: 0 18px; border: 0; border-radius: var(--r-pill, 999px); background: var(--seg, var(--sunken)); color: var(--ink); font: 600 14.5px/1 var(--font); cursor: pointer; }
+.hr-pill.is-ink { background: var(--ink); color: var(--on-ink); }
+.hr-pill:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.hr-error { color: var(--peach-ink); font-size: 13px; }
+
+/* No real rolls yet: one calm row that opens a new roll. */
+.hr-empty { display: flex; align-items: center; gap: 14px; min-height: 76px; padding: 14px 18px 14px 14px; border-radius: var(--r-card, 24px); background: var(--panel); box-shadow: var(--shadow-card); color: var(--ink); text-decoration: none; }
+html[dir="rtl"] .hr-empty { padding: 14px 14px 14px 18px; }
+.hr-empty-tile { display: grid; flex: none; place-items: center; width: 46px; height: 46px; border-radius: 16px; background: var(--peach-soft); color: var(--peach-ink); }
+.hr-empty-text { display: grid; flex: 1 1 auto; gap: 2px; min-width: 0; }
+.hr-empty-text strong { font-size: 15.5px; font-weight: 600; }
+.hr-empty-text small { color: var(--ink-3); font-size: 13px; }
+.hr-empty > svg { flex: none; color: var(--ink-3); }
+.hr-empty:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.hr-empty:active { transform: scale(.985); }
+html[dir="rtl"] .hr-flip { transform: scaleX(-1); }
+
+.hr-side { display: grid; gap: 6px; min-width: 0; }
+.hr-side:empty { display: none; }
+@media (min-width: 901px) {
+  .hr-card { grid-template-columns: minmax(0, 1fr) minmax(260px, 340px); grid-template-areas: "head head" "figs side" "how how"; column-gap: 40px; padding: 24px 28px; }
+  .hr-card > .home-figures-head { grid-area: head; }
+  .hr-figures { grid-area: figs; grid-template-columns: repeat(4, minmax(0, 1fr)); align-self: center; }
+  .hr-figures dd { font-size: 32px; }
+  .hr-side { grid-area: side; align-self: center; }
+  .hr-how { grid-area: how; }
+  .hr-how p { max-width: 680px; }
+  .hr-how p.hr-formula { justify-self: start; width: max-content; max-width: 100%; }
+  .hr-empty { max-width: 560px; }
+}
+@media (prefers-reduced-motion: reduce) { .hr-empty:active { transform: none; } }

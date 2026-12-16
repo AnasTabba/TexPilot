@@ -48,9 +48,9 @@ export async function signOutAs(page: Page, name = 'Anas') {
   } else await page.getByRole('button', { name: `Sign out ${name}` }).click();
 }
 
-/** Run the scan again on the same photo. After a result the phone layout hides the capture panel behind "New scan". */
+/** Run the scan again on the same photo. A result replaces the capture screen; "New scan" brings it back with the photo kept. */
 export async function analyzeAgain(page: Page) {
-  const analyze = page.getByRole('button', { name: 'Analyze material', exact: true });
-  if (!(await analyze.isVisible())) await page.getByRole('button', { name: 'New scan' }).click();
-  await analyze.click();
+  const check = page.getByRole('button', { name: 'Check fabric', exact: true });
+  if (!(await check.isVisible())) await page.getByRole('button', { name: 'New scan' }).click();
+  await check.click();
 }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { LoadingCards } from './shared/ui';
 import { ArrowUpRight, Ban, Check, CheckCheck, CircleX, RefreshCw, RotateCcw, TriangleAlert } from 'lucide-react';
 import { AsyncForm, Field, errorMessage } from './shared/forms';
 import { SectionTabs } from './PortalCommon';
@@ -45,7 +46,7 @@ export default function Review() {
   </AsyncForm>;
   return <section className="live-panel yf-review"><div className="yf-head"><div><h2>{t('Inspection review', 'معائنے کا جائزہ')}</h2><p>{t('Accept the quantity the inspector approved, and decide what happens to every rejected quantity.', 'انسپکٹر کی قبول کردہ مقدار منظور کریں اور ہر مسترد مقدار کا فیصلہ کریں۔')}</p></div>
     <button className="button" onClick={() => void load()}><RefreshCw size={18} aria-hidden="true" />{t('Refresh', 'تازہ کریں')}</button></div>
-    {error && <p className="live-error" role="alert"><TriangleAlert size={18} aria-hidden="true" />{t(error)}</p>}{notice && <p className="live-success" role="status">{notice}</p>}{!reports && !error && <p role="status">{t('Loading…', 'لوڈ ہو رہا ہے…')}</p>}
+    {error && <p className="live-error" role="alert"><TriangleAlert size={18} aria-hidden="true" />{t(error)}</p>}{notice && <p className="live-success" role="status">{notice}</p>}{!reports && !error && <LoadingCards label={t('Loading…', 'لوڈ ہو رہا ہے…')} />}
     <h3 className="live-subheading">{t('Reports to accept', 'قبولیت کی رپورٹس')}</h3>
     {reports && !reports.length && <p className="live-muted">{t('No inspection reports are waiting.', 'کوئی معائنہ رپورٹ منتظر نہیں۔')}</p>}
     <div className="erp-records">{reports?.map(i => <article className="erp-record" key={i.id}><h3>{i.lot_reference} · {i.product_name}</h3><p>{t('Accepted by the inspector', 'انسپکٹر نے قبول کیا')}: <strong>{quantity(i.accepted_milli)} {i.unit}</strong></p>{evidence({ ...i, issues: [] })}
@@ -54,7 +55,7 @@ export default function Review() {
     <h3 className="live-subheading">{view === 'pending' ? t('Rejections to decide', 'مسترد مقداروں کے فیصلے') : view === 'escalated' ? t('Escalated to admin', 'ایڈمن کو بھیجی گئی مسترد مقداریں') : t('Decided', 'فیصلہ شدہ')}</h3>
     <SectionTabs tabs={[{ id: 'pending', en: 'To decide', ur: 'فیصلہ باقی' }, { id: 'escalated', en: 'Escalated to admin', ur: 'ایڈمن کو بھیجی گئی' }, { id: 'decided', en: 'Decided', ur: 'فیصلہ شدہ' }]} value={view} onChange={id => setView(id as 'pending' | 'escalated' | 'decided')} />
     {view === 'decided' && <>
-      {!decided && !error && <p role="status">{t('Loading…', 'لوڈ ہو رہا ہے…')}</p>}
+      {!decided && !error && <LoadingCards cards={2} label={t('Loading…', 'لوڈ ہو رہا ہے…')} />}
       {decided && !decided.length && <p className="live-muted">{t('No decisions to undo.', 'واپس لینے کے لیے کوئی فیصلہ نہیں۔')}</p>}
       <div className="erp-records">{decided?.map(({ kind, item }) => <article className="erp-record" key={`${kind}-${item.id}`}><h3>{item.lot_reference} · {item.product_name}</h3>
         <p>{kind === 'accepted' ? t('Accepted', 'قبول') : kind === 'returned' ? t('Returned for re-inspection', 'دوبارہ معائنے کے لیے واپس') : t('Rejection dismissed', 'مسترد کرنا خارج')}: <strong>{quantity(kind === 'dismissed' ? item.rejected_milli : item.accepted_milli)} {item.unit}</strong></p>
@@ -66,7 +67,7 @@ export default function Review() {
       </article>)}</div>
     </>}
     {view === 'escalated' && <>
-      {!escalated && !error && <p role="status">{t('Loading…', 'لوڈ ہو رہا ہے…')}</p>}
+      {!escalated && !error && <LoadingCards cards={2} label={t('Loading…', 'لوڈ ہو رہا ہے…')} />}
       {escalated && !escalated.length && <p className="live-muted">{t('No rejections are waiting for the admin.', 'ایڈمن کے فیصلے کے منتظر کوئی مسترد مقدار نہیں۔')}</p>}
       <div className="erp-records">{escalated?.map(i => <article className="erp-record" key={i.id}><h3>{i.lot_reference} · {i.product_name}</h3><p>{t('Rejected', 'مسترد')}: <strong>{quantity(i.rejected_milli)} {i.unit}</strong> · {t('claim if confirmed', 'تصدیق پر دعویٰ')} {rate(i.claim_minor ?? 0, currency)}</p>{evidence({ ...i, photos: i.photos.filter(p => p.issue_id) })}
         <p className="live-muted">{t('Waiting for the admin decision.', 'ایڈمن کے فیصلے کا انتظار ہے۔')}</p></article>)}</div>

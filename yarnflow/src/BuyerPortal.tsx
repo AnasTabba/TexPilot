@@ -51,13 +51,13 @@ export default function BuyerPortal() {
   const saved = async (message?: string) => { setOpen(''); setNotice(message ?? t('Saved.', 'محفوظ ہو گیا۔')); await load(); };
   const signOut = async () => { try { await buyerRequest('/logout', {}); setIdentity(null); setState(null); setNotice(''); } catch (e) { setError(errorMessage(e)); } };
   return <div className="erp-portal yf-buyer"><header className="erp-portal-header">
-    <a href="#/overview" className="live-brand"><Cone size={28} hue="#2f6fd6" />yarnflow</a>
+    <a href="#/overview" className="live-brand"><Cone size={28} hue="#2f6fd6" />TexPilot</a>
     <span>{t('Buyer portal', 'خریدار پورٹل')}</span><LanguageSelect />
     {identity && <button className="button" onClick={signOut}><LogOut size={18} />{t('Sign out', 'سائن آؤٹ')}</button>}
   </header>
    <main className={`erp-portal-main${!identity ? ' is-auth' : ''}`}>
     <div className="live-page-heading"><div><h1>{identity ? identity.buyer.name : t('Buy from our factory', 'ہماری فیکٹری سے خریداری کریں')}</h1>
-      <p>{config?.factory || 'Yarnflow'} · {t('Your purchase orders, quotes and invoices', 'آپ کے آرڈرز، کوٹیشنز اور انوائسز')}</p></div>
+      <p>{config?.factory || 'TexPilot'} · {t('Your purchase orders, quotes and invoices', 'آپ کے آرڈرز، کوٹیشنز اور انوائسز')}</p></div>
      {identity && <button className="button" onClick={() => void load()}><RefreshCw size={18} />{t('Refresh', 'تازہ کریں')}</button>}</div>
     {error && <p className="live-error" role="alert"><CircleHelp aria-hidden="true" />{t(error)}<button className="live-text-button" onClick={() => void load()}>{t('Try again', 'دوبارہ کوشش کریں')}</button></p>}
     {notice && <p className="live-success" role="status">{notice}</p>}

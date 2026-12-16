@@ -1,14 +1,11 @@
 import { copy } from "../shared/ui-copy";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import {
   Camera,
-  ScanLine,
   Upload,
-  Settings2,
   Check,
   RefreshCw,
   X,
-  ImagePlus,
   WifiOff,
   AlertTriangle,
   LoaderCircle,
@@ -19,9 +16,13 @@ import {
   Blend,
   Paintbrush,
   Ruler,
-  Shirt,
-  Layers,
   Scissors,
+  ChevronRight,
+  ChevronDown,
+  ScanLine,
+  Layers,
+  History,
+  Sparkles,
 } from "lucide-react";
 import {
   analyzeMaterial,
@@ -40,22 +41,104 @@ import { faultHeadline } from "./scan-fault-text";
 import ScannerArtwork from "./ScannerArtwork";
 import CutPlanner from "./CutPlanner";
 import FaultView from "./FaultView";
-import { ActionBar, Steps, Step, StatusTag, Confidence } from "../shared/ui";
+import { useLanguage } from "../shared/i18n";
 import { ScanProgress, useSlowScanner } from "./scan-status";
+import heroPhoto from "./assets/fabric-hero.webp";
 import "./scan.css";
 type T = (en: string, ur?: string) => string;
 type Photo = {
   file: File;
   url: string;
 };
+type Box = [number, number, number, number];
+
+/** A sentence with one value set in peach: the template holds "{n}" where the value goes. */
+function rich(text: string, value: string): ReactNode {
+  const [before, after = ""] = text.split("{n}");
+  return <>{before}<em><bdi>{value}</bdi></em>{after}</>;
+}
+
+/** Share of the photo outside every marked box, sampled on a 100 × 100 grid so overlaps count once. */
+function clearShare(boxes: Box[]): number {
+  if (!boxes.length) return 1;
+  let marked = 0;
+  for (let i = 0; i < 100; i++) {
+    for (let j = 0; j < 100; j++) {
+      const x = (i + 0.5) / 100, y = (j + 0.5) / 100;
+      if (boxes.some(b => x >= b[0] && x < b[2] && y >= b[1] && y < b[3])) marked++;
+    }
+  }
+  return 1 - marked / 10000;
+}
+
+/** Where a box sits on the photo, in the words a cutter uses. */
+function whereOnPhoto(box: Box, t: T): string {
+  const cx = (box[0] + box[2]) / 2, cy = (box[1] + box[3]) / 2;
+  const row = cy < 1 / 3 ? 0 : cy > 2 / 3 ? 2 : 1;
+  const col = cx < 1 / 3 ? 0 : cx > 2 / 3 ? 2 : 1;
+  const names: [string, string][][] = [
+    [["Top left", "اوپر بائیں"], ["Top", "اوپر"], ["Top right", "اوپر دائیں"]],
+    [["Left", "بائیں"], ["Centre", "درمیان"], ["Right", "دائیں"]],
+    [["Bottom left", "نیچے بائیں"], ["Bottom", "نیچے"], ["Bottom right", "نیچے دائیں"]],
+  ];
+  const place = t(...names[row][col]);
+  const edge = Math.min(box[0], box[1], 1 - box[2], 1 - box[3]) < 0.06;
+  return edge ? `${place} · ${t("near the edge", "کنارے کے قریب")}` : place;
+}
+
+/** A round crop of the photo around one box, square in real pixels (ratio is the photo's width / height). */
+function cropStyle(url: string, box: Box, ratio: number): CSSProperties {
+  const side = Math.min(Math.max((box[2] - box[0]) * ratio, box[3] - box[1]) * 2.2, Math.min(ratio, 1));
+  const w = Math.max(side / ratio, 0.04), h = Math.max(side, 0.04);
+  const left = Math.min(Math.max((box[0] + box[2]) / 2 - w / 2, 0), 1 - w);
+  const top = Math.min(Math.max((box[1] + box[3]) / 2 - h / 2, 0), 1 - h);
+  return {
+    backgroundImage: `url("${url}")`,
+    backgroundSize: `${100 / w}% ${100 / h}%`,
+    backgroundPosition: `${w >= 1 ? 50 : (left / (1 - w)) * 100}% ${h >= 1 ? 50 : (top / (1 - h)) * 100}%`,
+  };
+}
+
+/** What the scanner does, drawn on a denim close-up: a hole, a thick yarn and a stain, each pinned. */
+function IdleArt({ t }: { t: T }) {
+  const pins = [
+    { x: 67.6, y: 28.8, top: 10, name: t("Hole", "سوراخ"), value: "4 mm" },
+    { x: 45, y: 70.8, top: 52, name: t("Thick yarn", "موٹا دھاگا") },
+    { x: 24.4, y: 89.6, top: 79, name: t("Stain", "داغ") },
+  ];
+  return (
+    <div className="sc-art" dir="ltr" role="img"
+      aria-label={t("Example: a denim photo with a hole, a thick yarn and a stain marked", "مثال: ڈینم کی تصویر جس پر سوراخ، موٹا دھاگا اور داغ نشان زد ہیں")}>
+      <img src={heroPhoto} alt="" width={780} height={880} decoding="async" />
+      {pins.map((p, i) => (
+        <span key={i} className="sc-pin" aria-hidden="true"
+          style={{ "--x": `${p.x}%`, "--y": `${p.y}%`, "--t": `${p.top}%`, "--i": i } as CSSProperties}>
+          <b dir="auto">{p.name}{p.value && <small> · <bdi dir="ltr">{p.value}</bdi></small>}</b>
+        </span>
+      ))}
+    </div>
+  );
+}
+
 export default function Scanner({
   t,
   onMeasure,
+  serverRequest = 0,
+  onRoll,
+  onRolls,
+  onSample,
 }: {
   t: T;
   /** Opens the Yarn spec scan (printed card + weight), which measures the exact count. */
   onMeasure?: () => void;
+  /** Increments when the top bar's menu asks for the scanner server card. */
+  serverRequest?: number;
+  /** Roll inspection: start a roll, open the rolls kept on this phone, or open the bundled sample roll. */
+  onRoll?: () => void;
+  onRolls?: () => void;
+  onSample?: () => void;
 }) {
+  const { language } = useLanguage();
   const [endpoint, setEndpoint] = useState(() => {
     try {
       return (
@@ -434,513 +517,490 @@ export default function Scanner({
     };
     return Object.hasOwn(known, code) ? known[code] : message;
   };
-  return (
-    <>
-    {surface && result && fullCheck &&
-      <CutPlanner key={result.scan_id} open={planning} photo={surface} scanId={result.scan_id}
-        fault={fullCheck} onClose={() => {
-          setPlanning(false);
-          requestAnimationFrame(() => planButton.current?.focus());
-        }} />}
-    <div hidden={planning} className={`scanner-page scanner-stage-${scanning ? "analysing" : result ? "result" : "photo"}`}>
-      <div className="scan-topline">
-        <span className={`scan-model-badge ${info ? "is-on" : ""}`}>
-          {!info && !connecting && <WifiOff size={20} aria-hidden="true" />}
-          {connecting
-            ? <ScanProgress slow={slowConnection} opening />
-            : info
-              ? <StatusTag tone="ok" label={t("Scanner connected", "اسکینر منسلک ہے")} />
-              : t("Scanner offline", "اسکینر آف لائن ہے")}
-        </span>
-        <button
-          className="live-icon-button"
-          disabled={scanning}
-          aria-label={t(copy.modelConnection, copy.urdu438)}
-          title={t(copy.modelConnection, copy.urdu438)}
-          onClick={() => setConfigOpen(!configOpen)}
-        >
-          <Settings2 size={18} aria-hidden="true" />
-        </button>
-      </div>
-      {configOpen && (
-        <section className="scan-connect panel">
-          <div className="scan-connect-heading">
-            <span className="feature-icon">
-              <PlugZap size={23} />
-            </span>
-            <div>
-              <h2>{t(copy.connectYourTexpilotModel, copy.urdu439)}</h2>
-              <p>{t(copy.connectTheModelServerUsedByYour, copy.urdu440)}</p>
-            </div>
-          </div>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              void checkConnection(draftUrl, true);
-            }}
-          >
-            <label htmlFor="scan-endpoint">
-              {t(copy.texpilotServerUrl, copy.url2)}
-            </label>
-            <div className="scan-url-row">
-              <input
-                id="scan-endpoint"
-                type="url"
-                required
-                dir="ltr"
-                placeholder={copy.httpsScannerYourfactoryCom}
-                value={draftUrl}
-                onChange={(e) => {
-                  setDraftUrl(e.target.value);
-                  setConnectionError("");
-                }}
-                disabled={connecting || scanning}
-              />
-              <button
-                className="button primary"
-                type="submit"
-                disabled={connecting || scanning}
-              >
-                {connecting ? (
-                  <LoaderCircle size={17} className="spin" />
-                ) : (
-                  <PlugZap size={17} />
-                )}{" "}
-                {connecting
-                  ? t(copy.connecting, copy.urdu441)
-                  : t(copy.connectModel, copy.urdu442)}
-              </button>
-            </div>
-          </form>
-          <p className="scan-connect-note">
-            {t(copy.theServerUrlIsSavedOnThis, copy.url3)}
-          </p>
-          {connectionError && (
-            <div className="error-banner" role="alert">
-              <AlertTriangle size={18} />
-              {connectionError}
-            </div>
-          )}
-        </section>
-      )}
-      {!online && (
-        <div className="info-banner" role="status">
-          <WifiOff size={19} />
-          {msg(new ScanError("offline"))}
+  // The fault row that is lit on the photo, and the photo's shape for the round crops.
+  const [activeMark, setActiveMark] = useState<number | null>(null);
+  const [photoRatio, setPhotoRatio] = useState(1);
+  useEffect(() => {
+    if (!surface) return;
+    const image = new Image();
+    image.onload = () => { if (mounted.current) setPhotoRatio(image.naturalWidth / Math.max(1, image.naturalHeight)); };
+    image.src = surface.url;
+  }, [surface]);
+  useEffect(() => { setActiveMark(null); }, [result]);
+  useEffect(() => {
+    if (serverRequest) setConfigOpen(true);
+  }, [serverRequest]);
+
+  const stage = scanning ? "scanning" : result ? "result" : camera || activePhoto ? "photo" : "idle";
+  const canAnalyze = !!surface && !!info && online && !connecting && !camera;
+  const stepLabel = t(`Step ${step + 1} of 3`, `مرحلہ ${step + 1} از 3`);
+
+  const fileInput = (label: string) => (
+    <label className={`sc-pill is-pale sc-file${scanning ? " is-disabled" : ""}`}>
+      <Upload size={18} aria-hidden="true" />
+      {label}
+      <input
+        type="file"
+        accept="image/jpeg,image/png,image/webp,image/gif,image/bmp"
+        disabled={scanning}
+        aria-label={t(copy.uploadMaterialPhoto, copy.urdu469)}
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (file) choosePhoto(file);
+          e.target.value = "";
+        }}
+      />
+    </label>
+  );
+
+  const notice = (text: string, extra?: ReactNode) => (
+    <div className="sc-note" role="alert">
+      <AlertTriangle size={18} aria-hidden="true" />
+      <span>{text}{extra}</span>
+    </div>
+  );
+
+  // ---- Before the result: one photo, one sentence, two pills ----
+  const captureView = (
+    <div className="sc-capture">
+      {(slot === "label" || label) && !scanning && (
+        <div className="sc-slots" role="group" aria-label={t(copy.photoToCapture, copy.urdu446)}>
+          {(["surface", "label"] as const).map((s) => (
+            <button key={s} type="button" aria-pressed={slot === s} disabled={scanning}
+              onClick={() => { stopCamera(); setSlot(s); }}>
+              {(s === "surface" ? surface : label) && <Check size={14} aria-hidden="true" />}
+              {s === "surface" ? t("Fabric photo", "کپڑے کی تصویر") : t(copy.careLabel, copy.urdu449)}
+            </button>
+          ))}
         </div>
       )}
-      {online && !configOpen && connectionError && (
-        <div className="error-banner" role="alert">
-          <AlertTriangle size={18} />
-          {connectionError}
-          <button className="text-button" onClick={() => void checkConnection(endpoint, false)}>
-            {t("Retry connection", "رابطے کی دوبارہ کوشش کریں")}
+      <div
+        className={`sc-hero${activePhoto && !camera ? " has-photo" : ""}${camera ? " has-camera" : ""}`}
+        data-full-frame={flatFabric && slot === "surface"}
+        aria-busy={scanning}
+      >
+        {camera ? (
+          <video ref={video} autoPlay playsInline muted aria-label={t(copy.liveCameraPreview, copy.urdu451)} />
+        ) : activePhoto ? (
+          <img
+            src={activePhoto.url}
+            title={activePhoto.file.name}
+            alt={t(
+              slot === "surface" ? copy.selectedFabricPhoto : copy.selectedCareLabelPhoto,
+              slot === "surface" ? copy.urdu452 : copy.urdu453,
+            )}
+          />
+        ) : slot === "surface" ? (
+          <IdleArt t={t} />
+        ) : (
+          <div className="sc-hero-empty">
+            <Tag size={30} strokeWidth={1.6} aria-hidden="true" />
+            <p>{t("A sharp photo of the printed care label", "پرنٹ شدہ کیئر لیبل کی صاف تصویر")}</p>
+          </div>
+        )}
+        {(camera || activePhoto) && (
+          <span className="sc-corners" aria-hidden="true"><i /><i /><i /><i /></span>
+        )}
+        {(camera || activePhoto) && !scanning && (
+          <span className="sc-hero-chip">
+            <i aria-hidden="true" />
+            {camera ? t(copy.cameraLive, copy.urdu459) : t(copy.readyToAnalyze, copy.urdu460)}
+          </span>
+        )}
+        {activePhoto && !camera && !scanning && (
+          <button type="button" className="sc-hero-x" onClick={removePhoto}
+            aria-label={t(copy.removeSelectedPhoto, copy.urdu470)} title={t("Remove", "ہٹائیں")}>
+            <X size={18} aria-hidden="true" />
           </button>
+        )}
+        {scanning && (
+          /* The cloth is checked in tiles: a line sweeps the photo and each tile lights as it passes. */
+          <div className="sc-sweep" aria-hidden="true">
+            {Array.from({ length: 24 }, (_, i) => <i key={i} style={{ "--row": Math.floor(i / 6) } as CSSProperties} />)}
+            <b />
+          </div>
+        )}
+        {scanning && (
+          <div className="sc-scanning" role="status">
+            {/* A loom at work: warp threads lift in turn while the weft shuttles across. */}
+            <span className="sc-loom" aria-hidden="true"><i /><i /><i /><i /><i /><i /><b /></span>
+            <span>{t("Checking the cloth", "کپڑا جانچا جا رہا ہے")}</span>
+          </div>
+        )}
+      </div>
+
+      <div className="sc-copy">
+        <span className="sc-dots" role="img" aria-label={stepLabel}>
+          {[0, 1, 2].map((i) => <i key={i} data-on={i === step || undefined} />)}
+        </span>
+        <h2>
+          {scanning
+            ? t("Taking a closer look…", "قریب سے دیکھا جا رہا ہے…")
+            : camera
+              ? t("Fill the frame with cloth", "فریم کو کپڑے سے بھر دیں")
+              : activePhoto
+                ? slot === "label"
+                  ? t("Label added", "لیبل شامل ہو گیا")
+                  : t("Ready to check", "جانچ کے لیے تیار")
+                : slot === "label"
+                  ? t("Add the care label", "کیئر لیبل شامل کریں")
+                  : t("Every roll, checked by AI", "ہر تھان، اے آئی سے جانچا ہوا")}
+        </h2>
+        <p>
+          {scanning
+            ? slowScan
+              ? t("Analysis is still running. Keep this page open.", "تجزیہ ابھی جاری ہے۔ یہ صفحہ کھلا رکھیں۔")
+              : t(copy.detectingFabricStructureAndCheckingTheLabel, copy.urdu462)
+            : camera
+              ? t("Hold the phone flat over the fabric, in good light.", "فون کو کپڑے کے اوپر سیدھا رکھیں، اچھی روشنی میں۔")
+              : activePhoto
+                ? slot === "label"
+                  ? t("TexPilot will compare the fabric with this label.", "ٹیکس پائلٹ کپڑے کا اس لیبل سے موازنہ کرے گا۔")
+                  : flatFabric
+                    ? t("The whole photo is checked, so you can plan cuts after.", "پوری تصویر جانچی جائے گی، پھر آپ کٹائی کا منصوبہ بنا سکتے ہیں۔")
+                    : t("TexPilot marks holes, stains and loose yarn, and names the fabric.", "ٹیکس پائلٹ سوراخ، داغ اور ڈھیلے دھاگے نشان زد کرتا ہے اور کپڑا پہچانتا ہے۔")
+                : slot === "label"
+                  ? t("A clear label photo lets TexPilot check the fabric against it.", "لیبل کی صاف تصویر سے ٹیکس پائلٹ کپڑے کو اس سے ملا کر جانچتا ہے۔")
+                  : t("Point the camera at the cloth. TexPilot marks every hole, stain and loose yarn.", "کیمرا کپڑے پر رکھیں۔ ٹیکس پائلٹ ہر سوراخ، داغ اور ڈھیلا دھاگا نشان زد کرتا ہے۔")}
+        </p>
+      </div>
+
+      <div className="sc-actions">
+        {scanning ? (
+          <button type="button" className="sc-pill is-pale is-wide" onClick={() => scanRequest.current?.abort()}>
+            <X size={18} aria-hidden="true" />{t(copy.cancelAnalysis, copy.urdu476)}
+          </button>
+        ) : camera ? (
+          <>
+            <button type="button" className="sc-pill is-ink" onClick={capture}>
+              <Camera size={19} aria-hidden="true" />{t(copy.capturePhoto, copy.urdu464)}
+            </button>
+            {previewPaused && (
+              <button type="button" className="sc-pill is-pale"
+                onClick={() => video.current?.play().then(() => setPreviewPaused(false)).catch(() => setCameraError(previewBlocked))}>
+                <Camera size={19} aria-hidden="true" />{t("Start camera preview", "کیمرا پیش نظارہ شروع کریں")}
+              </button>
+            )}
+            <button type="button" className="sc-pill is-pale" onClick={stopCamera}>
+              <StopCircle size={18} aria-hidden="true" />{t(copy.stopCamera, copy.urdu463)}
+            </button>
+          </>
+        ) : activePhoto ? (
+          <>
+            <button type="button" className="sc-pill is-ink" onClick={analyze} disabled={!canAnalyze}>
+              <ScanLine size={19} aria-hidden="true" />{t("Check fabric", "کپڑا جانچیں")}
+            </button>
+            <button type="button" className="sc-pill is-pale" onClick={openCamera} disabled={openingCamera}>
+              {openingCamera ? <LoaderCircle className="spin" size={18} aria-hidden="true" /> : <RefreshCw size={18} aria-hidden="true" />}
+              {openingCamera ? t(copy.openingCamera, copy.urdu465) : t("Retake", "دوبارہ تصویر لیں")}
+            </button>
+          </>
+        ) : (
+          <>
+            <button type="button" className="sc-pill is-ink" onClick={openCamera} disabled={openingCamera}>
+              {openingCamera ? <LoaderCircle className="spin" size={18} aria-hidden="true" /> : <Camera size={19} aria-hidden="true" />}
+              {openingCamera ? t(copy.openingCamera, copy.urdu465) : t("Take photo", "تصویر لیں")}
+            </button>
+            {fileInput(t("Choose photo", "تصویر منتخب کریں"))}
+          </>
+        )}
+        <input
+          ref={nativeCamera}
+          type="file"
+          accept="image/jpeg,image/png,image/webp,image/gif,image/bmp"
+          capture="environment"
+          hidden
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (file) choosePhoto(file);
+            e.target.value = "";
+          }}
+        />
+      </div>
+      {activePhoto && !camera && !scanning && analyzeHint && <p className="sc-hint">{analyzeHint}</p>}
+      {cameraError && notice(cameraError)}
+      {error && notice(error, surface && (
+        <small>{t("Your photo is still here. Check it again when you are ready.", "آپ کی تصویر موجود ہے۔ تیار ہوں تو دوبارہ جانچیں۔")}</small>
+      ))}
+
+      {!scanning && (
+        <div className="sc-options">
+          {slot === "surface" && !activePhoto && !camera && onRoll && (
+            <button type="button" className="sc-row is-roll" onClick={onRoll}>
+              <span className="sc-row-icon" aria-hidden="true"><Layers size={19} /></span>
+              <span className="sc-row-text">
+                <strong>{t("Inspect a roll", "رول جانچیں")}</strong>
+                <small>{t("Photo by photo along the roll: 4-point score and an A/B/C grade", "رول کے ساتھ تصویر بہ تصویر: 4 پوائنٹ اسکور اور A/B/C گریڈ")}</small>
+              </span>
+              <ChevronRight size={20} className="sc-row-chevron sc-flip" aria-hidden="true" />
+            </button>
+          )}
+          {slot === "surface" && !activePhoto && !camera && onRolls && (
+            <button type="button" className="sc-row" onClick={onRolls}>
+              <span className="sc-row-icon" aria-hidden="true"><History size={19} /></span>
+              <span className="sc-row-text">
+                <strong>{t("Rolls on this phone", "اس فون پر رول")}</strong>
+                <small>{t("Grades and reports, kept offline", "گریڈ اور رپورٹس، آف لائن محفوظ")}</small>
+              </span>
+              <ChevronRight size={20} className="sc-row-chevron sc-flip" aria-hidden="true" />
+            </button>
+          )}
+          {slot === "surface" && (
+            <label className="sc-row sc-switch-row">
+              <span className="sc-row-icon" aria-hidden="true"><Scissors size={19} /></span>
+              <span className="sc-row-text">
+                <strong id="sc-flat-name">{t("Flat fabric for cutting", "کٹائی کے لیے ہموار کپڑا")}</strong>
+                <small id="sc-flat-note">{flatFabric
+                  ? t("Fill the frame with one flat rectangle, grain running top to bottom. The fault check will cover the full photo.", "پورے فریم میں کپڑے کا ایک ہموار مستطیل حصہ رکھیں، تانے کا رخ اوپر سے نیچے ہو۔ پوری تصویر جانچی جائے گی۔")
+                  : t("Check the whole photo, then plan cuts", "پوری تصویر جانچیں، پھر کٹائی کا منصوبہ")}</small>
+              </span>
+              {/* Named by the title alone, so the name stays the same when the switch flips; the note describes it. */}
+              <input type="checkbox" role="switch" className="sc-switch" checked={flatFabric}
+                aria-labelledby="sc-flat-name" aria-describedby="sc-flat-note"
+                onChange={(e) => setFlatFabric(e.target.checked)} />
+            </label>
+          )}
+          <details className="sc-row-details">
+            <summary className="sc-row">
+              <span className="sc-row-icon" aria-hidden="true"><Tag size={19} /></span>
+              <span className="sc-row-text">
+                <strong>{t("Add care label", "کیئر لیبل شامل کریں")}</strong>
+                <small>{label || labelText.trim() ? t(copy.added, copy.urdu448) : t(copy.optional, copy.urdu450)}</small>
+              </span>
+              <ChevronDown size={20} className="sc-row-chevron" aria-hidden="true" />
+            </summary>
+            <div className="sc-row-body">
+              <button className="sc-pill is-pale" type="button" disabled={scanning}
+                onClick={() => { stopCamera(); setSlot("label"); window.scrollTo({ top: 0, behavior: "smooth" }); }}>
+                <Camera size={18} aria-hidden="true" />{label ? t("Change label photo", "لیبل کی تصویر بدلیں") : t("Add label photo", "لیبل کی تصویر شامل کریں")}
+              </button>
+              <label className="sc-field">
+                {t(copy.compositionPrintedOnTheCareLabel, copy.urdu473)}
+                <textarea
+                  value={labelText}
+                  onChange={(e) => { setLabelText(e.target.value); setResult(null); }}
+                  maxLength={2000}
+                  rows={2}
+                  disabled={scanning}
+                  placeholder={copy.label60Cotton40Polyester}
+                />
+              </label>
+              <p className="sc-hint">{t(copy.typedCompositionTakesPriorityOverTheLabel, copy.urdu474)}</p>
+            </div>
+          </details>
         </div>
       )}
-      {/* Where the scan is: photo, optional care label, analysis, answer. */}
-      <Steps className="scan-stepper" label={t("Scan steps", "اسکین کے مراحل")}>
-        <Step title={t("Photo", "تصویر")} state={step > 0 ? "done" : "current"} />
-        <Step title={t("Analysing", "تجزیہ جاری ہے")} state={step === 1 ? "current" : step > 1 ? "done" : "later"} />
-        <Step title={t("Result", "نتیجہ")} state={step === 2 ? "done" : "later"} />
-      </Steps>
-      <div className="scanner-grid">
-        <section className="scan-capture-panel panel">
-          <div className="panel-heading">
-            <div>
-              <h2>{t(copy.aCloserLookAtYourMaterial, copy.urdu444)}</h2>
-              <p>{t(copy.captureTheFabricOrGarmentInGood, copy.urdu445)}</p>
-            </div>
-          </div>
-          <div
-            className={`scan-photo-tabs${slot === "label" || label ? " is-shown" : ""}`}
-            role="group"
-            aria-label={t(copy.photoToCapture, copy.urdu446)}
-          >
-            <button
-              disabled={scanning}
-              aria-pressed={slot === "surface"}
-              className={slot === "surface" ? "active" : ""}
-              onClick={() => {
-                stopCamera();
-                setSlot("surface");
-              }}
-            >
-              <span className="scan-tab-number">
-                {surface ? <Check size={14} /> : "1"}
-              </span>
-              {t(copy.fabricGarment, copy.urdu447)}
-              {surface && (
-                <span className="scan-photo-attached">
-                  {t(copy.added, copy.urdu448)}
-                </span>
-              )}
-            </button>
-            <button
-              disabled={scanning}
-              aria-pressed={slot === "label"}
-              className={slot === "label" ? "active" : ""}
-              onClick={() => {
-                stopCamera();
-                setSlot("label");
-              }}
-            >
-              <span className="scan-tab-number">
-                {label ? <Check size={14} /> : "2"}
-              </span>
-              {t(copy.careLabel, copy.urdu449)}
-              <span className="scan-photo-attached">
-                {label
-                  ? t(copy.added, copy.urdu448)
-                  : t(copy.optional, copy.urdu450)}
-              </span>
+      {info && !scanning && (
+        <p className="sc-ready"><i aria-hidden="true" />{t("Scanner connected", "اسکینر منسلک ہے")}</p>
+      )}
+    </div>
+  );
+
+  // ---- The result: one sentence, the photo, a few numbers, the marks ----
+  const resultView = (() => {
+    if (!result) return null;
+    const time = (() => {
+      const d = new Date(result.timestamp);
+      return Number.isFinite(d.getTime())
+        ? d.toLocaleTimeString(language === "ur" ? "ur-PK" : "en-GB", { hour: "2-digit", minute: "2-digit" })
+        : "";
+    })();
+    const fabricGuess = topGuess(result.structure, result.candidates.structure);
+    const fabricName = fabricGuess ? taughtLabel("structure", fabricGuess[0]) : null;
+    const meta = [t(`Scanned ${time}`, `اسکین ${time}`), fabricName].filter(Boolean).join(" · ");
+
+    if (noFabric) {
+      return (
+        <div className="sc-result is-empty">
+          <header className="sc-result-head">
+            <p className="sc-meta">{meta}</p>
+            <h2 ref={resultHeading} tabIndex={-1}>{t("No fabric found.", "تصویر میں کپڑا نہیں ملا۔")}</h2>
+            <p>{t("Photograph a garment or a close-up of the fabric.", "کسی لباس کی یا کپڑے کی قریب سے تصویر لیں۔")}</p>
+          </header>
+          {surface && <figure className="sc-result-media sc-seen"><img src={surface.url} alt={t("The photo that was analysed", "جس تصویر کا تجزیہ ہوا")} /></figure>}
+          <div className="sc-actions sc-result-actions">
+            <button className="sc-pill is-ink" type="button" onClick={removePhoto}>
+              <RefreshCw size={18} aria-hidden="true" />{t("New scan", "نیا اسکین")}
             </button>
           </div>
-          <div
-            className={`scan-viewfinder ${activePhoto && !camera ? "has-photo" : ""} ${scanning ? "analyzing" : ""}`}
-            data-full-frame={flatFabric && slot === "surface"}
-            aria-busy={scanning}
-          >
-            {camera ? (
-              <video
-                ref={video}
-                autoPlay
-                playsInline
-                muted
-                aria-label={t(copy.liveCameraPreview, copy.urdu451)}
-              />
-            ) : activePhoto ? (
-              <img
-                src={activePhoto.url}
-                alt={t(
-                  slot === "surface"
-                    ? copy.selectedFabricPhoto
-                    : copy.selectedCareLabelPhoto,
-                  slot === "surface" ? copy.urdu452 : copy.urdu453,
-                )}
-              />
-            ) : (
-              <div className="scan-camera-empty">
-                <span>
-                  <Camera size={32} strokeWidth={1.75} />
-                </span>
-                <p>{t("Hold the phone flat over the fabric, in good light", "فون کو کپڑے کے اوپر سیدھا رکھیں، اچھی روشنی میں")}</p>
-              </div>
-            )}
-            <div className="scan-corner tl" />
-            <div className="scan-corner tr" />
-            <div className="scan-corner bl" />
-            <div className="scan-corner br" />
-            {(camera || activePhoto) && (
-              <span className="scan-live-label">
-                <span />
-                {camera
-                  ? t(copy.cameraLive, copy.urdu459)
-                  : t(copy.readyToAnalyze, copy.urdu460)}
-              </span>
-            )}
-            {scanning && (
-              /* The cloth is checked in tiles: a line sweeps the photo and each tile lights as it passes. */
-              <div className="scan-sweep" aria-hidden="true">
-                {Array.from({ length: 24 }, (_, i) => <i key={i} style={{ "--row": Math.floor(i / 6) } as CSSProperties} />)}
-                <b />
-              </div>
-            )}
-            {scanning && (
-              <div className="scan-progress-overlay" role="status">
-                {/* A loom at work: warp threads lift in turn while the weft shuttles across. */}
-                <span className="weave-loader" aria-hidden="true">
-                  <i /><i /><i /><i /><i /><i /><b />
-                </span>
-                <strong>
-                  {t(copy.texpilotIsTakingACloserLook, copy.urdu461)}
-                </strong>
-                <span>
-                  {t(
-                    copy.detectingFabricStructureAndCheckingTheLabel,
-                    copy.urdu462,
-                  )}
-                </span>
-                {slowScan && <span>{t("Analysis is still running. Keep this page open.", "تجزیہ ابھی جاری ہے۔ یہ صفحہ کھلا رکھیں۔")}</span>}
-              </div>
-            )}
-          </div>
-          <div className="scan-camera-controls">
-            {camera ? (
-              <>
-                {previewPaused && (
-                  <button
-                    className="button"
-                    onClick={() =>
-                      video.current
-                        ?.play()
-                        .then(() => setPreviewPaused(false))
-                        .catch(() => setCameraError(previewBlocked))
-                    }
-                  >
-                    <Camera size={19} />
-                    {t("Start camera preview", "کیمرا پیش نظارہ شروع کریں")}
-                  </button>
-                )}
-                <button className="button" onClick={stopCamera}>
-                  <StopCircle size={18} />
-                  {t(copy.stopCamera, copy.urdu463)}
-                </button>
-                <button className="button primary" onClick={capture}>
-                  <Camera size={19} />
-                  {t(copy.capturePhoto, copy.urdu464)}
-                </button>
-              </>
-            ) : (
-              <>
-                <button
-                  className="button"
-                  onClick={openCamera}
-                  disabled={openingCamera || scanning}
-                >
-                  {openingCamera ? (
-                    <LoaderCircle className="spin" size={18} />
-                  ) : (
-                    <Camera size={19} />
-                  )}{" "}
-                  {openingCamera
-                    ? t(copy.openingCamera, copy.urdu465)
-                    : activePhoto
-                      ? t("Retake", "دوبارہ تصویر لیں")
-                      : t("Take photo", "تصویر لیں")}
-                </button>
-                <input
-                  ref={nativeCamera}
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp,image/gif,image/bmp"
-                  capture="environment"
-                  hidden
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file) choosePhoto(file);
-                    e.target.value = "";
-                  }}
-                />
-                <label
-                  className={`button scan-upload-button ${scanning ? "disabled" : ""}`}
-                >
-                  <Upload size={18} />
-                  {t("Choose photo", "تصویر منتخب کریں")}
-                  <input
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp,image/gif,image/bmp"
-                    disabled={scanning}
-                    aria-label={t(copy.uploadMaterialPhoto, copy.urdu469)}
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      if (file) choosePhoto(file);
-                      e.target.value = "";
-                    }}
-                  />
-                </label>
-              </>
-            )}
-          </div>
-          {cameraError && (
-            <div className="error-banner" role="alert">
-              <AlertTriangle size={18} />
-              {cameraError}
-            </div>
+        </div>
+      );
+    }
+
+    // Every row shows the model's top answer with its confidence, never "not sure".
+    const garment: [string, number | null] | null =
+      topGuess(result.custom.garment_type, result.candidates.garment_type) ??
+      (result.garment ? [result.garment.label, result.garment.confidence] : null);
+    const stated = result.stated_composition.fibers;
+    // Composition from the photo only when the taught "mix" head clears its own threshold. Below it the
+    // head's top guess is not shown: a photo alone made polyester tees read "100% cotton, 96%".
+    const mix = result.custom.mix ? [result.custom.mix.label, result.custom.mix.confidence] as [string, number] : null;
+    const rows = [
+      { key: "fabric", title: t("Fabric", "کپڑا"), art: "structure" as const, guess: fabricGuess, name: (l: string) => taughtLabel("structure", l) },
+      stated.length
+        ? { key: "composition", title: t("Composition (from the label)", "بناوٹ (لیبل سے)"), icon: Blend, guess: result.stated_composition.ocr_confidence === null ? null : ["label", result.stated_composition.ocr_confidence] as [string, number],
+            text: stated.map((f) => `${f.pct}% ${labelFor(f.name)}`).join(" · ") }
+        : mix
+          ? { key: "composition", title: t("Composition", "بناوٹ"), icon: Blend, guess: mix, name: mixText }
+          : { key: "composition", title: t("Composition", "بناوٹ"), icon: Blend, guess: null,
+              text: t("Can't tell from the photo. Scan the care label.", "تصویر سے معلوم نہیں ہو سکتا۔ کیئر لیبل اسکین کریں۔") },
+      { key: "finish", title: t("Finish", "فنش"), icon: Paintbrush, guess: topGuess(result.custom.finish, result.candidates.finish), name: (l: string) => taughtLabel("finish", l) },
+    ];
+    const sure = (p: number | null) => p === null
+      ? <span className="sc-card-side"><small>{t("No answer", "جواب نہیں")}</small></span>
+      : <span className="sc-card-side" data-level={p >= 0.8 ? "high" : p >= 0.5 ? "mid" : "low"}>
+          <strong dir="ltr">{pct(p)}</strong><small>{t("sure", "یقین")}</small>
+        </span>;
+
+    // Fault first: on the factory floor it is the news. A skipped check (garment too small) shows nothing.
+    const h = faultHeadline(result.fault);
+    const fault = h && result.fault && !(flatFabric && !fullCheck) ? result.fault : null;
+    const marks = fault ? [...(fault.regions ?? [])].sort((a, b) => b.score - a.score) : [];
+    const tone = fault ? (fullCheck || h?.tone === "check" ? "check" : h!.tone) : null;
+    const clear = Math.round(clearShare(marks.map((m) => m.box)) * 100);
+    const n = marks.length;
+
+    let headline: ReactNode;
+    let sub: string | null = null;
+    if (fault && h) {
+      if (h.tone === "check") {
+        headline = n
+          ? rich(t(n === 1 ? "{n} unusual area. Check it by eye." : "{n} unusual areas. Check them by eye.", "{n} غیر معمولی حصے۔ آنکھ سے جانچیں۔"), String(n))
+          : rich(t("{n} for this fabric. Check it by eye.", "{n}۔ آنکھ سے جانچیں۔"), t("No trained reference", "کوئی تربیت یافتہ نمونہ نہیں"));
+        sub = t(h.en, h.ur);
+      } else if (fault.is_fault) {
+        headline = n
+          ? <>{t(n === 1 ? `1 possible fault.` : `${n} possible faults.`, `${n} ممکنہ خرابیاں۔`)}{" "}
+              {fullCheck
+                ? rich(t(n === 1 ? "Cut around it, keep {n}." : "Cut around them, keep {n}.", "ان سے بچ کر کاٹیں، {n} بچائیں۔"), `${clear}%`)
+                : rich(t("{n} of the cloth is clear.", "کپڑے کا {n} حصہ صاف ہے۔"), `${clear}%`)}</>
+          : rich(t("{n}. Look at the marked area.", "{n}۔ نشان زد حصہ دیکھیں۔"), t("Possible fault", "ممکنہ خرابی"));
+      } else {
+        headline = rich(t("No faults found. {n} clear.", "کوئی خرابی نہیں ملی۔ {n} صاف۔"), "100%");
+        if (fullCheck) sub = t("No areas marked. Check the whole piece for missed faults.", "کوئی نشان نہیں ملا۔ رہ جانے والی خرابیوں کے لیے پورا کپڑا جانچیں۔");
+      }
+    } else if (fabricGuess && fabricName) {
+      headline = rich(t(`${fabricName}, {n} sure.`, `${fabricName}، {n} یقین۔`), pct(fabricGuess[1]));
+    } else {
+      headline = t("The scan is done.", "اسکین مکمل ہو گیا۔");
+    }
+
+    const markName = (i: number) => fault?.reference === "self_relative"
+      ? t(`Unusual area ${i + 1}`, `غیر معمولی حصہ ${i + 1}`)
+      : t(`Possible fault ${i + 1}`, `ممکنہ خرابی ${i + 1}`);
+    const advice = fullCheck
+      ? t("Cut around", "بچ کر کاٹیں")
+      : fault?.reference === "self_relative"
+        ? t("Check by eye", "آنکھ سے جانچیں")
+        : t("Look closely", "غور سے دیکھیں");
+    const areaShare = (b: Box) => {
+      const p = (b[2] - b[0]) * (b[3] - b[1]) * 100;
+      return p < 1 ? "<1%" : `${Math.round(p)}%`;
+    };
+
+    const seen = surface && (
+      <figure className="sc-seen">
+        <img src={surface.url} alt={t("The photo that was analysed", "جس تصویر کا تجزیہ ہوا")} />
+        {result.garment && (
+          <span className="sc-seen-box" style={{
+            left: `${result.garment.box[0] * 100}%`,
+            top: `${result.garment.box[1] * 100}%`,
+            width: `${(result.garment.box[2] - result.garment.box[0]) * 100}%`,
+            height: `${(result.garment.box[3] - result.garment.box[1]) * 100}%`,
+          }}>
+            <b>{labelFor(result.garment.label)}{result.garment.confidence !== null && ` ${pct(result.garment.confidence)}`}</b>
+          </span>
+        )}
+      </figure>
+    );
+
+    return (
+      <div className="sc-result">
+        <header className="sc-result-head">
+          <p className="sc-meta">{meta}</p>
+          <h2 ref={resultHeading} tabIndex={-1}>{headline}</h2>
+          {sub && <p>{sub}</p>}
+        </header>
+
+        <div className="sc-result-media">
+          {flatFabric && !fullCheck &&
+            notice(t("Full fabric check unavailable. Check the cloth by hand.", "پورے کپڑے کی جانچ دستیاب نہیں۔ خود کپڑا جانچیں۔"))}
+          {fault && tone ? (
+            <FaultView
+              t={t}
+              photoUrl={surface?.url}
+              heatmapB64={fault.heatmap_png_b64}
+              regions={fault.regions}
+              tone={tone}
+              active={activeMark}
+              onActive={setActiveMark}
+            />
+          ) : seen}
+        </div>
+
+        <div className="sc-result-body">
+          {fault && (
+            <dl className="sc-tiles">
+              <div><dt>{fault.reference === "self_relative" ? t("Unusual", "غیر معمولی") : t("Faults", "خرابیاں")}</dt><dd>{n}</dd></div>
+              <div><dt>{t("Clear", "صاف")}</dt><dd dir="ltr">{clear}%</dd></div>
+              {fabricName
+                ? <div><dt>{t("Fabric", "کپڑا")}</dt><dd className="is-word">{fabricName}</dd></div>
+                : <div><dt>{t("Score", "اسکور")}</dt><dd dir="ltr">{fault.score.toFixed(2)}</dd></div>}
+            </dl>
           )}
-          <div className="scan-photo-meta">
-            {activePhoto && <span>
-              <ImagePlus size={14} />
-              {activePhoto ? (
-                <bdi>
-                  {activePhoto.file.name}
-                  {copy.urdu21}{" "}
-                  {(activePhoto.file.size / 1024 / 1024).toFixed(1)}
-                  {copy.mb}
-                </bdi>
-              ) : null}
-            </span>}
-            {activePhoto && !camera && (
-              <button
-                className="text-button"
-                disabled={scanning}
-                onClick={removePhoto}
-                aria-label={t(copy.removeSelectedPhoto, copy.urdu470)}
-              >
-                <X size={16} aria-hidden="true" />
-                {t("Remove", "ہٹائیں")}
-              </button>
-            )}
-          </div>
-          {slot === "surface" && !scanning && <label className="scan-cut-tip">
-            <input type="checkbox" checked={flatFabric} onChange={e => setFlatFabric(e.target.checked)} />
-            <span>{t("Flat fabric for cutting", "کٹائی کے لیے ہموار کپڑا")}
-              {flatFabric && <small>{t("Fill the frame with one flat rectangle, grain running top to bottom. The fault check will cover the full photo.", "پورے فریم میں کپڑے کا ایک ہموار مستطیل حصہ رکھیں، تانے کا رخ اوپر سے نیچے ہو۔ پوری تصویر جانچی جائے گی۔")}</small>}
-            </span>
-          </label>}
-          <details className="scan-manual-label">
-            <summary>
-              <Tag size={16} />
-              {t("Add care label", "کیئر لیبل شامل کریں")}
-              <span>{t(copy.optional, copy.urdu450)}</span>
-            </summary>
-            <button className="button scan-label-photo-button" type="button" disabled={scanning} onClick={() => { stopCamera(); setSlot("label"); }}>
-              <Camera size={18} aria-hidden="true" />{t("Add label photo", "لیبل کی تصویر شامل کریں")}
-            </button>
-            <label>
-              {t(copy.compositionPrintedOnTheCareLabel, copy.urdu473)}
-              <textarea
-                value={labelText}
-                onChange={(e) => {
-                  setLabelText(e.target.value);
-                  setResult(null);
-                }}
-                maxLength={2000}
-                rows={2}
-                disabled={scanning}
-                placeholder={copy.label60Cotton40Polyester}
-              />
-            </label>
-            <p>
-              {t(copy.typedCompositionTakesPriorityOverTheLabel, copy.urdu474)}
-            </p>
-          </details>
-          {error && (
-            <div className="error-banner" role="alert">
-              <AlertTriangle size={18} />
-              {error}
-              {surface && (
-                <small className="scan-retry-note">
-                  {t("Your photo is still here. Analyze again when you are ready.", "آپ کی تصویر موجود ہے۔ تیار ہوں تو دوبارہ تجزیہ کریں۔")}
-                </small>
-              )}
-            </div>
-          )}
-          <div className="scan-analyze-row">
-            {scanning ? (
-              <button
-                className="button"
-                onClick={() => scanRequest.current?.abort()}
-              >
-                <X size={16} />
-                {t(copy.cancelAnalysis, copy.urdu476)}
-              </button>
-            ) : (
-              <ActionBar primary={{
-                label: t("Analyze material", "کپڑے کا تجزیہ کریں"),
-                onClick: analyze,
-                disabled: !surface || !info || !online || connecting || camera,
-                icon: <ScanLine size={19} aria-hidden="true" />,
-              }} />
-            )}
-          </div>
-          {analyzeHint && <p className="scan-analysis-hint">{analyzeHint}</p>}
-        </section>
-        <aside className="scan-results-column">
-          <section
-            className={`scan-results panel ${result ? "has-result" : ""}`}
-          >
-            <div className="panel-heading">
-              <div>
-                <h2 ref={noFabric ? null : resultHeading} tabIndex={-1}>
-                  {t("Result", "نتیجہ")}
-                </h2>
-                <p>{t(copy.evidenceFirstAConfidentNextStep, copy.urdu480)}</p>
-              </div>
-            </div>
-            {noFabric ? (
-              <>
-                <div className="scan-verdict flag">
-                  <AlertTriangle size={24} aria-hidden="true" />
-                  <div>
-                    <h3 ref={resultHeading} tabIndex={-1}>{t("No fabric found", "تصویر میں کپڑا نہیں ملا")}</h3>
-                    <p>{t("Photograph a garment or a close-up of the fabric.", "کسی لباس کی یا کپڑے کی قریب سے تصویر لیں۔")}</p>
-                  </div>
-                </div>
-                <div className="scan-actions">
-                  <button className="button primary" type="button" onClick={removePhoto}>
-                    <RefreshCw size={20} aria-hidden="true" />{t("New scan", "نیا اسکین")}
+
+          {n > 0 && surface && (
+            <ul className="sc-cards" aria-label={t("Marked areas", "نشان زد حصے")}>
+              {marks.map((m, i) => (
+                <li key={i}>
+                  <button type="button" className="sc-card" aria-pressed={activeMark === i}
+                    onClick={() => setActiveMark(activeMark === i ? null : i)}>
+                    <span className="sc-thumb" style={cropStyle(surface.url, m.box, photoRatio)} aria-hidden="true"><b>{i + 1}</b></span>
+                    <span className="sc-card-text">
+                      <strong>{markName(i)}</strong>
+                      <small>{whereOnPhoto(m.box, t)}</small>
+                    </span>
+                    <span className="sc-card-side">
+                      <strong dir="ltr">{areaShare(m.box)}</strong>
+                      <small className="is-peach">{advice}</small>
+                    </span>
                   </button>
-                </div>
-              </>
-            ) : result ? (() => {
-              // Every row shows the model's top answer with its confidence (colour-coded), never "not sure".
-              const garment: [string, number | null] | null =
-                topGuess(result.custom.garment_type, result.candidates.garment_type) ??
-                (result.garment ? [result.garment.label, result.garment.confidence] : null);
-              const stated = result.stated_composition.fibers;
-              // Composition from the photo only when the taught "mix" head clears its own threshold. Below it the
-              // head's top guess is not shown: a photo alone made polyester tees read "100% cotton, 96%".
-              const mix = result.custom.mix ? [result.custom.mix.label, result.custom.mix.confidence] as [string, number] : null;
-              const rows = [
-                { key: "fabric", title: t("Fabric", "کپڑا"), art: "structure" as const, guess: topGuess(result.structure, result.candidates.structure), name: (l: string) => taughtLabel("structure", l) },
-                stated.length
-                  ? { key: "composition", title: t("Composition (from the label)", "بناوٹ (لیبل سے)"), icon: Blend, guess: result.stated_composition.ocr_confidence === null ? null : ["label", result.stated_composition.ocr_confidence] as [string, number],
-                      text: stated.map((f) => `${f.pct}% ${labelFor(f.name)}`).join(" · ") }
-                  : mix
-                    ? { key: "composition", title: t("Composition", "بناوٹ"), icon: Blend, guess: mix, name: mixText }
-                    : { key: "composition", title: t("Composition", "بناوٹ"), icon: Blend, guess: null,
-                        text: t("Can't tell from the photo. Scan the care label.", "تصویر سے معلوم نہیں ہو سکتا۔ کیئر لیبل اسکین کریں۔") },
-                { key: "finish", title: t("Finish", "فنش"), icon: Paintbrush, guess: topGuess(result.custom.finish, result.candidates.finish), name: (l: string) => taughtLabel("finish", l) },
-              ];
-              const confidence = (p: number | null) => p === null ? null : <>
-                <Confidence value={p} className="scan-kit-confidence" />
-                <b className="scan-pct" aria-hidden="true">{pct(p)}</b>
-              </>;
-              return (
-              <>
-                {flatFabric && !fullCheck &&
-                  <p className="error-banner" role="alert">{t("Full fabric check unavailable. Check the cloth by hand.", "پورے کپڑے کی جانچ دستیاب نہیں۔ خود کپڑا جانچیں۔")}</p>}
-                {/* Fault first: on the factory floor it is the news. Shown only when the fault check ran: a skipped check (garment too small) shows nothing. */}
-                {(() => {
-                  const h = faultHeadline(result.fault);
-                  if (!h || !result.fault || (flatFabric && !fullCheck)) return null;
-                  return (
-                  <div className={`scan-fault ${fullCheck || h.tone === "check" ? "flag check" : h.tone}`}>
-                    <strong>{fullCheck && h.tone === "pass"
-                      ? t("No areas marked. Check the whole piece for missed faults.", "کوئی نشان نہیں ملا۔ رہ جانے والی خرابیوں کے لیے پورا کپڑا جانچیں۔")
-                      : t(h.en, h.ur)}</strong>
-                    <FaultView
-                      t={t}
-                      photoUrl={surface?.url}
-                      heatmapB64={result.fault.heatmap_png_b64}
-                      regions={result.fault.regions}
-                      tone={fullCheck || h.tone === "check" ? "check" : h.tone}
-                    />
-                    {surface && fullCheck && <button type="button" className="button primary scan-cut-button" ref={planButton} onClick={() => setPlanning(true)}>
-                      <Scissors size={18} aria-hidden="true" />{t("Plan cuts around faults", "خرابیوں سے بچ کر کٹائی کریں")}
-                    </button>}
-                  </div>
-                  );
-                })()}
-                {!flatFabric && <ul className="scan-rows">
-                  <li className="scan-garment-hero">
-                    <ScannerArtwork kind="garment" label={garment?.[0]} />
-                    <div>
-                      <span>{t("Garment", "لباس")}</span>
-                      <h3>{garment ? taughtLabel("garment_type", garment[0]) : t("No answer", "جواب نہیں")}</h3>
-                    </div>
-                    {confidence(garment?.[1] ?? null)}
-                  </li>
-                  {rows.map((r) =>
-                      <li key={r.key}>
-                        {r.art && r.guess ? (
-                          <ScannerArtwork kind={r.art} label={r.guess[0]} />
-                        ) : (
-                          <span className="scan-row-icon">{r.icon && <r.icon size={24} aria-hidden="true" />}</span>
-                        )}
-                        <div>
-                          <span>{r.title}</span>
-                          <strong>{r.guess && r.name ? r.name(r.guess[0]) : r.text || t("No answer returned", "جواب نہیں ملا")}</strong>
-                        </div>
-                        {r.guess ? confidence(r.guess[1]) : <span className="scan-confidence-word">{t("No answer", "جواب نہیں")}</span>}
-                      </li>
-                  )}
-                </ul>}
-                <div className={`scan-verdict ${result.verdict.toLowerCase()}`}>
-                  <span className="scan-verdict-icon">
-                    <ScannerArtwork kind="verdict" label={result.verdict} />
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {!flatFabric && (
+            <ul className="sc-cards" aria-label={t("What the fabric is", "کپڑا کیا ہے")}>
+              <li>
+                <div className="sc-card">
+                  <span className="sc-thumb is-art" aria-hidden="true"><ScannerArtwork kind="garment" label={garment?.[0]} /></span>
+                  <span className="sc-card-text">
+                    <small>{t("Garment", "لباس")}</small>
+                    <strong>{garment ? taughtLabel("garment_type", garment[0]) : t("No answer", "جواب نہیں")}</strong>
                   </span>
-                  <div>
+                  {sure(garment?.[1] ?? null)}
+                </div>
+              </li>
+              {rows.map((r) => (
+                <li key={r.key}>
+                  <div className="sc-card">
+                    <span className="sc-thumb is-art" aria-hidden="true">
+                      {r.art && r.guess ? <ScannerArtwork kind={r.art} label={r.guess[0]} /> : r.icon && <r.icon size={22} />}
+                    </span>
+                    <span className="sc-card-text">
+                      <small>{r.title}</small>
+                      <strong>{r.guess && r.name ? r.name(r.guess[0]) : r.text || t("No answer returned", "جواب نہیں ملا")}</strong>
+                    </span>
+                    {sure(r.guess ? r.guess[1] : null)}
+                  </div>
+                </li>
+              ))}
+              <li>
+                <div className={`sc-card sc-verdict is-${result.verdict.toLowerCase()}`}>
+                  <span className="sc-thumb is-art" aria-hidden="true"><ScannerArtwork kind="verdict" label={result.verdict} /></span>
+                  <span className="sc-card-text">
+                    <small>{t(copy.careLabel, copy.urdu449)}</small>
                     <strong>
                       {result.verdict === "PASS"
                         ? t("The fabric matches the care label.", "کپڑا کیئر لیبل سے میل کھاتا ہے۔")
@@ -951,127 +1011,190 @@ export default function Scanner({
                             ? t("No care label was read, so the label was not checked.", "کیئر لیبل نہیں پڑھا گیا، اس لیے لیبل کی جانچ نہیں ہوئی۔")
                             : t("There is not enough evidence to judge the label.", "لیبل کے بارے میں فیصلہ کرنے کے لیے شواہد کافی نہیں۔")}
                     </strong>
-                    {/* The fault box above already says it; FAULT_DETECTED would repeat it. */}
-                  </div>
+                  </span>
                 </div>
-                <div className="scan-actions">
-                  <button className={fullCheck ? "button" : "button primary"} type="button" onClick={() => { setResult(null); setSlot("surface"); setError(""); }}>
-                    <RefreshCw size={18} aria-hidden="true" />{t("New scan", "نیا اسکین")}
-                  </button>
-                  {onMeasure && (
-                    <button className="button" onClick={onMeasure}>
-                      <Ruler size={20} aria-hidden="true" />
-                      {t("Measure yarn count", "یارن کاؤنٹ ناپیں")}
-                    </button>
-                  )}
-                  <button className="button" onClick={download}>
-                    <Download size={20} aria-hidden="true" />
-                    {t("Download result", "نتیجہ ڈاؤن لوڈ کریں")}
-                  </button>
-                </div>
-                <details className="scan-details">
-                  <summary>{t("Details", "تفصیل")}</summary>
-                  {surface && (
-                    <figure className="scan-seen">
-                      <img src={surface.url} alt={t("The photo that was analysed", "جس تصویر کا تجزیہ ہوا")} />
-                      {result.garment && (
-                        <span
-                          className="scan-seen-box"
-                          style={{
-                            left: `${result.garment.box[0] * 100}%`,
-                            top: `${result.garment.box[1] * 100}%`,
-                            width: `${(result.garment.box[2] - result.garment.box[0]) * 100}%`,
-                            height: `${(result.garment.box[3] - result.garment.box[1]) * 100}%`,
-                          }}
-                        >
-                          <b>
-                            {labelFor(result.garment.label)}
-                            {result.garment.confidence !== null && ` ${pct(result.garment.confidence)}`}
-                          </b>
-                        </span>
-                      )}
-                    </figure>
-                  )}
-                  <dl>
-                    <div>
-                      <dt>{t("Model version", "ماڈل ورژن")}</dt>
-                      <dd>{result.model_version} · {t("Reference set", "حوالہ سیٹ")} {result.kb_version}</dd>
-                    </div>
-                    {[
-                      ["structure", t("Fabric", "کپڑا"), result.structure, labelFor],
-                      ["fibre_family", t("Fibre", "ریشہ"), result.fibre_family, fibreName],
-                      ...Object.entries(result.custom).map(([name, head]) => [name, taughtLabel("x", name), head, name === "mix" ? mixText : (l: string) => taughtLabel(name, l)] as const),
-                    ].map(([name, title, head, nameOf]) => {
-                      const options = (head as HeadPrediction | null)?.topk ?? result.candidates[name as string] ?? [];
-                      return options.length ? (
-                        <div key={name as string}>
-                          <dt>{title as string}</dt>
-                          <dd>{options.slice(0, 3).map(([l, p]) => `${(nameOf as (l: string) => string)(l)} ${pct(p)}`).join(" · ")}</dd>
-                        </div>
-                      ) : null;
-                    })}
-                    {result.fault && !result.fault.skipped_reason && (
-                      <div>
-                        <dt>{t("Fault model", "خرابی کا ماڈل")}</dt>
-                        <dd>{result.fault.model_version}</dd>
-                        <dt>{t("Fault score", "خرابی کا اسکور")}</dt>
-                        <dd>
-                          {result.fault.score.toFixed(3)} · {t("limit", "حد")} {result.fault.threshold.toFixed(3)}
-                        </dd>
-                        {result.fault.reference && (
-                          <>
-                            <dt>{t("Fault rule", "جانچ کا طریقہ")}</dt>
-                            <dd>
-                              {result.fault.reference === "trained"
-                                ? t("Fixed limit (trained fabrics)", "مقررہ حد (سیکھے ہوئے کپڑے)")
-                                : t("This photo's own level", "اسی تصویر کی اپنی سطح")}
-                            </dd>
-                          </>
-                        )}
-                      </div>
-                    )}
-                    {result.timings_ms?.total !== undefined && (
-                      <div>
-                        <dt>{t("Time", "وقت")}</dt>
-                        <dd>{(result.timings_ms.total / 1000).toFixed(2)} s</dd>
-                      </div>
-                    )}
-                    <div>
-                      <dt>{t(copy.captureQuality, copy.urdu494)}</dt>
-                      <dd>
-                        {t(copy.exposure, copy.urdu495)} {result.capture_quality.exposure || "—"} · {t(copy.framing, copy.urdu496)}{" "}
-                        {result.capture_quality.framing || "—"} · {t(copy.sharpnessScore, copy.urdu497)}{" "}
-                        {result.capture_quality.blur === null ? "—" : result.capture_quality.blur.toFixed(1)}
-                      </dd>
-                    </div>
-                    {!!result.flags.length && (
-                      <div>
-                        <dt>{t("Model notes", "ماڈل کے نوٹس")}</dt>
-                        <dd>{result.flags.filter((flag) => flag.code !== "FAULT_DETECTED").map((flag) => flagText(flag.code, flag.message)).join(" · ") || t("No other notes.", "کوئی اور نوٹس نہیں۔")}</dd>
-                      </div>
-                    )}
-                  </dl>
-                </details>
+              </li>
+            </ul>
+          )}
+
+          <div className="sc-actions sc-result-actions">
+            {fullCheck && surface ? (
+              <>
+                <button className="sc-pill is-pale" type="button" onClick={() => { setResult(null); setSlot("surface"); setError(""); }}>
+                  <RefreshCw size={18} aria-hidden="true" />{t("New scan", "نیا اسکین")}
+                </button>
+                <button type="button" className="sc-pill is-ink" ref={planButton} onClick={() => setPlanning(true)}>
+                  <Scissors size={18} aria-hidden="true" />{t("Plan cuts", "کٹائی کا منصوبہ")}
+                </button>
               </>
-              );
-            })() : (
-              <div className="scan-empty-results">
-                <h3>
-                  {scanning
-                    ? t(copy.findingTheFinerDetails, copy.urdu502)
-                    : t("Your answer appears here", "آپ کا جواب یہاں آئے گا")}
-                </h3>
-                <p>{t("Garment, fabric, composition and finish, each with how sure the model is.", "لباس، کپڑا، بناوٹ اور فنش، ہر ایک کے ساتھ ماڈل کا یقین۔")}</p>
-                <ul className="scan-rows" aria-hidden="true">
-                  {([["Garment", Shirt], ["Fabric", Layers], ["Composition", Blend], ["Finish", Paintbrush]] as const).map(([title, Icon]) => (
-                    <li key={title}><span className="scan-row-icon"><Icon size={24} /></span><div><span>{title}</span><strong>—</strong></div></li>
-                  ))}
-                </ul>
-              </div>
+            ) : (
+              <>
+                {onMeasure && (
+                  <button className="sc-pill is-pale" type="button" onClick={onMeasure}>
+                    <Ruler size={18} aria-hidden="true" />{t("Yarn count", "یارن کاؤنٹ")}
+                  </button>
+                )}
+                <button className="sc-pill is-ink" type="button" onClick={() => { setResult(null); setSlot("surface"); setError(""); }}>
+                  <RefreshCw size={18} aria-hidden="true" />{t("New scan", "نیا اسکین")}
+                </button>
+              </>
             )}
-          </section>
-        </aside>
+          </div>
+
+          <div className="sc-options">
+            {fullCheck && onMeasure && (
+              <button type="button" className="sc-row" onClick={onMeasure}>
+                <span className="sc-row-icon" aria-hidden="true"><Ruler size={19} /></span>
+                <span className="sc-row-text"><strong>{t("Measure yarn count", "یارن کاؤنٹ ناپیں")}</strong></span>
+                <ChevronRight size={20} className="sc-row-chevron sc-flip" aria-hidden="true" />
+              </button>
+            )}
+            <button type="button" className="sc-row" onClick={download}>
+              <span className="sc-row-icon" aria-hidden="true"><Download size={19} /></span>
+              <span className="sc-row-text"><strong>{t("Download result", "نتیجہ ڈاؤن لوڈ کریں")}</strong></span>
+              <ChevronRight size={20} className="sc-row-chevron sc-flip" aria-hidden="true" />
+            </button>
+            <details className="sc-row-details">
+              <summary className="sc-row">
+                <span className="sc-row-icon" aria-hidden="true"><ScanLine size={19} /></span>
+                <span className="sc-row-text"><strong>{t("Details", "تفصیل")}</strong><small>{t("Model, scores and photo quality", "ماڈل، اسکور اور تصویر کا معیار")}</small></span>
+                <ChevronDown size={20} className="sc-row-chevron" aria-hidden="true" />
+              </summary>
+              <div className="sc-row-body sc-details">
+                {fault && seen}
+                <dl>
+                  <div>
+                    <dt>{t("Model version", "ماڈل ورژن")}</dt>
+                    <dd>{result.model_version} · {t("Reference set", "حوالہ سیٹ")} {result.kb_version}</dd>
+                  </div>
+                  {[
+                    ["structure", t("Fabric", "کپڑا"), result.structure, labelFor],
+                    ["fibre_family", t("Fibre", "ریشہ"), result.fibre_family, fibreName],
+                    ...Object.entries(result.custom).map(([name, head]) => [name, taughtLabel("x", name), head, name === "mix" ? mixText : (l: string) => taughtLabel(name, l)] as const),
+                  ].map(([name, title, head, nameOf]) => {
+                    const options = (head as HeadPrediction | null)?.topk ?? result.candidates[name as string] ?? [];
+                    return options.length ? (
+                      <div key={name as string}>
+                        <dt>{title as string}</dt>
+                        <dd>{options.slice(0, 3).map(([l, p]) => `${(nameOf as (l: string) => string)(l)} ${pct(p)}`).join(" · ")}</dd>
+                      </div>
+                    ) : null;
+                  })}
+                  {result.fault && !result.fault.skipped_reason && (
+                    <div>
+                      <dt>{t("Fault model", "خرابی کا ماڈل")}</dt>
+                      <dd>{result.fault.model_version}</dd>
+                      <dt>{t("Fault score", "خرابی کا اسکور")}</dt>
+                      <dd>{result.fault.score.toFixed(3)} · {t("limit", "حد")} {result.fault.threshold.toFixed(3)}</dd>
+                      {result.fault.reference && (
+                        <>
+                          <dt>{t("Fault rule", "جانچ کا طریقہ")}</dt>
+                          <dd>
+                            {result.fault.reference === "trained"
+                              ? t("Fixed limit (trained fabrics)", "مقررہ حد (سیکھے ہوئے کپڑے)")
+                              : t("This photo's own level", "اسی تصویر کی اپنی سطح")}
+                          </dd>
+                        </>
+                      )}
+                    </div>
+                  )}
+                  {result.timings_ms?.total !== undefined && (
+                    <div>
+                      <dt>{t("Time", "وقت")}</dt>
+                      <dd>{(result.timings_ms.total / 1000).toFixed(2)} s</dd>
+                    </div>
+                  )}
+                  <div>
+                    <dt>{t(copy.captureQuality, copy.urdu494)}</dt>
+                    <dd>
+                      {t(copy.exposure, copy.urdu495)} {result.capture_quality.exposure || "—"} · {t(copy.framing, copy.urdu496)}{" "}
+                      {result.capture_quality.framing || "—"} · {t(copy.sharpnessScore, copy.urdu497)}{" "}
+                      {result.capture_quality.blur === null ? "—" : result.capture_quality.blur.toFixed(1)}
+                    </dd>
+                  </div>
+                  {!!result.flags.length && (
+                    <div>
+                      <dt>{t("Model notes", "ماڈل کے نوٹس")}</dt>
+                      <dd>{result.flags.filter((flag) => flag.code !== "FAULT_DETECTED").map((flag) => flagText(flag.code, flag.message)).join(" · ") || t("No other notes.", "کوئی اور نوٹس نہیں۔")}</dd>
+                    </div>
+                  )}
+                </dl>
+              </div>
+            </details>
+          </div>
+        </div>
       </div>
+    );
+  })();
+
+  return (
+    <>
+    {surface && result && fullCheck &&
+      <CutPlanner key={result.scan_id} open={planning} photo={surface} scanId={result.scan_id}
+        fault={fullCheck} onClose={() => {
+          setPlanning(false);
+          requestAnimationFrame(() => planButton.current?.focus());
+        }} />}
+    <div hidden={planning} className={`sc-scanner sc-stage-${stage}`}>
+      {/* Calm status: only when the scanner is not ready. */}
+      {connecting && <div className="sc-status"><ScanProgress slow={slowConnection} opening /></div>}
+      {!online && (
+        <p className="sc-status" role="status">
+          <WifiOff size={17} aria-hidden="true" />{msg(new ScanError("offline"))}
+        </p>
+      )}
+      {online && !configOpen && !connecting && connectionError && (
+        <div className="sc-status is-off" role="alert">
+          <WifiOff size={17} aria-hidden="true" />
+          <span><strong>{t("Scanner offline", "اسکینر آف لائن ہے")}</strong><small>{connectionError}</small></span>
+          <span className="sc-status-actions">
+            <button type="button" className="sc-pill is-ink is-small" onClick={() => void checkConnection(endpoint, false)}>
+              <RefreshCw size={15} aria-hidden="true" />{t("Retry", "دوبارہ")}
+            </button>
+            {onSample && (
+              <button type="button" className="sc-pill is-pale is-small" onClick={onSample}>
+                <Sparkles size={15} aria-hidden="true" />{t("Try a sample roll", "نمونے کا رول آزمائیں")}
+              </button>
+            )}
+          </span>
+        </div>
+      )}
+      {configOpen && (
+        <section className="sc-server" aria-labelledby="sc-server-title">
+          <div className="sc-server-head">
+            <span className="sc-row-icon" aria-hidden="true"><PlugZap size={19} /></span>
+            <div>
+              <h2 id="sc-server-title">{t(copy.connectYourTexpilotModel, copy.urdu439)}</h2>
+              <p>{t(copy.connectTheModelServerUsedByYour, copy.urdu440)}</p>
+            </div>
+            <button type="button" className="sc-icon is-small" aria-label={t("Close", "بند کریں")} onClick={() => setConfigOpen(false)}>
+              <X size={18} aria-hidden="true" />
+            </button>
+          </div>
+          <form onSubmit={(e) => { e.preventDefault(); void checkConnection(draftUrl, true); }}>
+            <label className="sc-field" htmlFor="scan-endpoint">{t(copy.texpilotServerUrl, copy.url2)}</label>
+            <div className="sc-url-row">
+              <input
+                id="scan-endpoint"
+                type="url"
+                required
+                dir="ltr"
+                placeholder={copy.httpsScannerYourfactoryCom}
+                value={draftUrl}
+                onChange={(e) => { setDraftUrl(e.target.value); setConnectionError(""); }}
+                disabled={connecting || scanning}
+              />
+              <button className="sc-pill is-ink" type="submit" disabled={connecting || scanning}>
+                {connecting ? <LoaderCircle size={17} className="spin" aria-hidden="true" /> : <PlugZap size={17} aria-hidden="true" />}
+                {connecting ? t(copy.connecting, copy.urdu441) : t(copy.connectModel, copy.urdu442)}
+              </button>
+            </div>
+          </form>
+          <p className="sc-hint">{t(copy.theServerUrlIsSavedOnThis, copy.url3)}</p>
+          {connectionError && notice(connectionError)}
+        </section>
+      )}
+      {stage === "result" ? resultView : captureView}
     </div>
     </>
   );

@@ -1,9 +1,10 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { ArrowLeft, ChevronRight, Delete, LockKeyhole, LoaderCircle, RefreshCw, TriangleAlert } from 'lucide-react';
+import { ArrowLeft, Delete, LockKeyhole, LoaderCircle, RefreshCw, TriangleAlert } from 'lucide-react';
 import { errorMessage } from './forms';
 import { InventoryError, inventoryRequest as api, roleLabel, type Role } from './session';
 import { useLanguage } from './i18n';
 import './auth.css';
+import heroImage from './assets/signin-denim.jpg';
 
 export function Avatar({ name, large = false }: { name: string; large?: boolean }) {
   return <span className={`yf-avatar${large ? ' is-large' : ''}`} aria-hidden="true">{name.trim().charAt(0).toUpperCase()}</span>;
@@ -22,48 +23,53 @@ export default function SignIn({ onSignedIn, sessionEnded = false, scanner = fal
     api<{ workspace: string; people: { name: string; role: Role }[] }>('/auth/people').then(setList).catch(error => setLoadError(errorMessage(error)));
   }, [retry]);
   const back = () => setStep({ at: 'people' });
-  return <main className={scanner ? "yf-signin texpilot-signin" : "yf-signin"}>
-    <header className="yf-signin-rail">
-      <span className="live-brand">{scanner ? "TexPilot" : "yarnflow"}</span>
-      <div className="yf-signin-languages" role="group" aria-label={t('Language', 'زبان')} dir="ltr">
-        <button type="button" aria-pressed={language === 'en'} onClick={() => setLanguage('en')}>English</button>
-        <button type="button" aria-pressed={language === 'ur'} onClick={() => setLanguage('ur')}>اردو</button>
+  return <main className="tp-signin" data-step={step.at} data-app={scanner ? 'scanner' : 'workspace'}>
+    <header className="tp-signin-bar yf-signin-rail">
+      <span className="tp-wordmark" dir="ltr"><span className="tp-wordmark-dot" aria-hidden="true" />TexPilot</span>
+      <div className="tp-lang yf-signin-languages" role="group" aria-label={t('Language', 'زبان')} dir="ltr">
+        <button type="button" aria-pressed={language === 'en'} onClick={() => setLanguage('en')}>EN</button>
+        <button type="button" aria-pressed={language === 'ur'} onClick={() => setLanguage('ur')} lang="ur">اردو</button>
       </div>
-      {!scanner && <FactoryClock workspace={list?.workspace ?? ''} />}
     </header>
-    <section className="yf-signin-sheet">
-      {step.at === 'people' && <div className="yf-signin-step" key="people">
+    <figure className="tp-signin-hero" aria-hidden="true">
+      <img src={heroImage} alt="" width={780} height={1040} />
+      <span className="tp-hero-pin"><b>{t('Hole', 'سوراخ')}</b> <bdi dir="ltr">4 mm</bdi></span>
+      <figcaption>
+        <strong>{scanner ? t('Every roll, checked.', 'ہر رول کی جانچ۔') : t('Yarn in. Fabric out.', 'دھاگا اندر، کپڑا باہر۔')}</strong>
+        {!scanner && <FactoryClock workspace={list?.workspace ?? ''} />}
+      </figcaption>
+    </figure>
+    <section className="tp-signin-panel yf-signin-sheet">
+      {step.at === 'people' && <div className="tp-signin-step yf-signin-step" key="people">
         <h1>{t('Who are you?', 'آپ کون ہیں؟')}</h1>
-        <p className="yf-signin-welcome">{scanner
-          ? t('Choose your name and enter your Yarnflow PIN.', 'اپنا نام منتخب کریں اور یارن فلو پن درج کریں۔')
-          : t('Choose your name to get started.', 'شروع کرنے کے لیے اپنا نام منتخب کریں۔')}</p>
-        {sessionEnded && <p className="live-warning" role="status">{t('Your session ended. Sign in again to continue.', 'آپ کا سیشن ختم ہو گیا۔ جاری رکھنے کے لیے دوبارہ سائن اِن کریں۔')}</p>}
-        {loadError && <p className="live-error" role="alert"><TriangleAlert size={20} aria-hidden="true" />{t(loadError)}<button className="live-text-button" onClick={() => setRetry(n => n + 1)}><RefreshCw size={16} aria-hidden="true" />{t('Retry', 'دوبارہ کوشش کریں')}</button></p>}
-        {!list && !loadError && <p role="status" className="live-muted">{t('Loading names…', 'نام لوڈ ہو رہے ہیں…')}</p>}
-        {list?.people.length === 0 && <p role="status" className="live-muted">{t("Ask your admin to set up a PIN account.", "پن اکاؤنٹ بنانے کے لیے اپنے ایڈمن سے کہیں۔")}</p>}
-        {!!list?.people.length && <ul className="yf-people">{list.people.map(({ name, role }) => <li key={name}><button className="yf-person" onClick={() => setStep({ at: 'pin', name })}><Avatar name={name} /><span><strong>{name}</strong><small>{t(...roleLabel[role])}</small></span><ChevronRight size={20} aria-hidden="true" /></button></li>)}</ul>}
+        <p className="tp-signin-lead">{scanner ? t('Tap your name, then your PIN.', 'اپنا نام منتخب کریں، پھر اپنا پن۔') : t('Tap your name to start.', 'شروع کرنے کے لیے اپنا نام منتخب کریں۔')}</p>
+        {sessionEnded && <p className="tp-signin-note" role="status"><LockKeyhole size={18} aria-hidden="true" />{t('Your session ended. Sign in again to continue.', 'آپ کا سیشن ختم ہو گیا۔ جاری رکھنے کے لیے دوبارہ سائن اِن کریں۔')}</p>}
+        {loadError && <p className="tp-signin-note is-bad" role="alert"><TriangleAlert size={18} aria-hidden="true" />{t(loadError)}<button type="button" className="tp-pill-link" onClick={() => setRetry(n => n + 1)}><RefreshCw size={16} aria-hidden="true" />{t('Retry', 'دوبارہ کوشش کریں')}</button></p>}
+        {!list && !loadError && <ul className="tp-people is-loading" aria-hidden="true">{[0, 1, 2, 3, 4, 5].map(i => <li key={i}><span className="tp-person" /></li>)}</ul>}
+        {!list && !loadError && <p role="status" className="tp-sr">{t('Loading names…', 'نام لوڈ ہو رہے ہیں…')}</p>}
+        {list?.people.length === 0 && <p role="status" className="tp-signin-note">{t("Ask your admin to set up a PIN account.", "پن اکاؤنٹ بنانے کے لیے اپنے ایڈمن سے کہیں۔")}</p>}
+        {!!list?.people.length && <ul className="tp-people yf-people">{list.people.map(({ name, role }, index) => <li key={name} style={{ animationDelay: `${Math.min(index, 8) * 30}ms` }}><button type="button" className="tp-person yf-person" onClick={() => setStep({ at: 'pin', name })}><span className="tp-face" data-tone={index % 4} aria-hidden="true">{name.trim().charAt(0).toUpperCase()}</span><strong>{name}</strong><small>{t(...roleLabel[role])}</small></button></li>)}</ul>}
       </div>}
-      {step.at === 'pin' && <PinPad key={step.name} name={step.name} onBack={back} onSignedIn={onSignedIn} />}
+      {step.at === 'pin' && <PinPad key={step.name} name={step.name} role={list?.people.find(p => p.name === step.name)?.role} onBack={back} onSignedIn={onSignedIn} />}
     </section>
   </main>;
 }
 
-/** The rail's panel: which factory this is, today's date and the time there. Display only; the name is shown as stored. */
+/** Which factory this is and the time there, as one quiet line. Display only; the name is shown as stored. */
 function FactoryClock({ workspace }: { workspace: string }) {
   const { t, language } = useLanguage();
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), 15000); return () => window.clearInterval(timer); }, []);
   const locale = language === 'ur' ? 'ur-PK-u-nu-latn' : 'en-GB';
-  const date = new Intl.DateTimeFormat(locale, { timeZone: 'Asia/Karachi', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(now);
+  const date = new Intl.DateTimeFormat(locale, { timeZone: 'Asia/Karachi', weekday: 'short', day: 'numeric', month: 'short' }).format(now);
   const time = new Intl.DateTimeFormat(locale, { timeZone: 'Asia/Karachi', hour: '2-digit', minute: '2-digit' }).format(now);
-  return <section className="yf-signin-place" aria-label={t('Factory and time', 'فیکٹری اور وقت')}>
-    {workspace && <p className="yf-signin-factory"><bdi>{workspace}</bdi></p>}
-    <p className="yf-signin-time"><time dateTime={new Date(now).toISOString()}><bdi dir="ltr">{time}</bdi></time></p>
-    <p className="yf-signin-date">{date} · {t('Pakistan time', 'پاکستانی وقت')}</p>
-  </section>;
+  return <span className="tp-signin-place" aria-label={t('Factory and time', 'فیکٹری اور وقت')}>
+    {workspace && <><bdi>{workspace}</bdi><span aria-hidden="true">·</span></>}
+    <span><time dateTime={new Date(now).toISOString()}><bdi dir="ltr">{time}</bdi></time> · {date}</span>
+  </span>;
 }
 
-function PinPad({ name, onBack, onSignedIn }: { name: string; onBack: () => void; onSignedIn: () => Promise<void> }) {
+function PinPad({ name, role, onBack, onSignedIn }: { name: string; role?: Role; onBack: () => void; onSignedIn: () => Promise<void> }) {
   const { t } = useLanguage();
   const [pin, setPin] = useState(''); const [busy, setBusy] = useState(false);
   const [error, setError] = useState(''); const [shake, setShake] = useState(false);
@@ -87,21 +93,25 @@ function PinPad({ name, onBack, onSignedIn }: { name: string; onBack: () => void
     return minutes ? t(`Too many wrong PINs. Try again in ${minutes} min.`, `بہت زیادہ غلط پن درج ہوئے۔ ${minutes} منٹ بعد دوبارہ کوشش کریں۔`) : t(text);
   };
   const state = busy ? 'busy' : locked ? 'locked' : error ? 'error' : undefined;
-  return <form className="yf-signin-step yf-pin" data-state={state} onSubmit={event => { event.preventDefault(); void type(pin); }}>
-    <button type="button" className="live-text-button yf-signin-back" onClick={onBack}><ArrowLeft size={18} aria-hidden="true" />{t(`Not ${name}?`, `آپ ${name} نہیں ہیں؟`)}</button>
-    <div className="yf-pin-person"><Avatar name={name} large /><h1>{name}</h1></div>
-    <p className="yf-pin-next">{t('Enter your 4-digit PIN.', 'اپنا چار ہندسوں کا پن درج کریں۔')}</p>
-    <label className="yf-pin-dots" data-shake={shake || undefined} onAnimationEnd={() => setShake(false)}>
+  return <form className="tp-signin-step yf-signin-step tp-pin" data-state={state} onSubmit={event => { event.preventDefault(); void type(pin); }}>
+    <button type="button" className="tp-back yf-signin-back" onClick={onBack}><ArrowLeft size={18} aria-hidden="true" />{t(`Not ${name}?`, `آپ ${name} نہیں ہیں؟`)}</button>
+    <div className="tp-pin-person">
+      <span className="tp-face is-large" aria-hidden="true">{locked ? <LockKeyhole size={30} /> : name.trim().charAt(0).toUpperCase()}</span>
+      <h1>{name}</h1>
+      {role && <p>{t(...roleLabel[role])}</p>}
+    </div>
+    <label className="tp-dots yf-pin-dots" data-shake={shake || undefined} onAnimationEnd={() => setShake(false)}>
       <span className="control-label">{t('4-digit PIN', 'چار ہندسوں کا پن')}</span>
-      <input ref={input} className="yf-pin-input" {...pinInput} required={false} value={pin} onChange={event => void type(event.target.value)} disabled={busy || locked} aria-invalid={!!error} aria-describedby={error ? errorId : undefined} />
+      <input ref={input} className="tp-pin-input" {...pinInput} required={false} value={pin} onChange={event => void type(event.target.value)} disabled={busy || locked} aria-invalid={!!error} aria-describedby={error ? errorId : undefined} />
       {[0, 1, 2, 3].map(i => <span key={i} className={i < pin.length ? 'filled' : ''} />)}
     </label>
-    <p className="yf-pin-status" data-state={state} role={error ? 'alert' : 'status'} id={errorId}>
+    <p className="tp-pin-status" data-state={state} role={error ? 'alert' : 'status'} id={errorId}>
       {busy ? <><LoaderCircle className="live-spinning" size={18} aria-hidden="true" />{t('Signing in…', 'سائن اِن ہو رہا ہے…')}</>
-        : locked ? <><LockKeyhole size={18} aria-hidden="true" />{lockMessage(error)}<button type="button" className="live-text-button" onClick={() => { setLocked(false); setError(''); }}><RefreshCw size={16} aria-hidden="true" />{t('Try again', 'دوبارہ کوشش کریں')}</button></>
-        : error && <><TriangleAlert size={18} aria-hidden="true" />{t(error)}</>}
+        : locked ? <><span>{lockMessage(error)}</span><button type="button" className="tp-pill-link" onClick={() => { setLocked(false); setError(''); }}><RefreshCw size={16} aria-hidden="true" />{t('Try again', 'دوبارہ کوشش کریں')}</button></>
+        : error ? <><TriangleAlert size={18} aria-hidden="true" />{t(error)}</>
+        : t('Enter your PIN', 'اپنا پن درج کریں')}
     </p>
-    <div className="yf-keypad" dir="ltr">{['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'delete'].map(key => key === ''
+    <div className="tp-keypad yf-keypad" dir="ltr">{['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'delete'].map(key => key === ''
       ? <span key="gap" />
       : <button type="button" key={key} className={key === 'delete' ? 'is-delete' : undefined} disabled={busy || locked} aria-label={key === 'delete' ? t('Delete last digit', 'آخری ہندسہ مٹائیں') : undefined} onClick={() => key === 'delete' ? setPin(old => old.slice(0, -1)) : void type(pin + key)}>{key === 'delete' ? <Delete size={26} aria-hidden="true" /> : key}</button>)}</div>
   </form>;

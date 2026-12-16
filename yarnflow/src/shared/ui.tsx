@@ -12,8 +12,8 @@ export function Section({ title, action, children, className = '' }: { title: st
 }
 
 /** Use for a tappable list item. Example: `<RowCard title="Cotton" detail="12 kg" onClick={open} />`. */
-export function RowCard({ title, detail, leading, status, value, onClick, action, className = '' }: { title: string; detail: string; leading?: ReactNode; status?: ReactNode; value?: ReactNode; onClick?: () => void; action?: ReactNode; className?: string }) {
-  const content = <><span className="ui-row-leading">{leading}</span><span className="ui-row-copy"><strong>{title}</strong><span>{detail}</span></span>{status && <span className="ui-row-status">{status}</span>}{value != null && <span className="ui-row-value">{value}</span>}{onClick && <span className="ui-row-chevron" aria-hidden="true"><ChevronRight /></span>}</>;
+export function RowCard({ title, titleContext, detail, leading, status, value, onClick, action, className = '' }: { title: string; /** Said before the title to screen readers only, when the visible title leans on the card around it ("Batch" before LOT-1024). */ titleContext?: string; detail: string; leading?: ReactNode; status?: ReactNode; value?: ReactNode; onClick?: () => void; action?: ReactNode; className?: string }) {
+  const content = <><span className="ui-row-leading">{leading}</span><span className="ui-row-copy"><strong>{titleContext && <span className="ui-sr-only">{titleContext} </span>}{title}</strong><span>{detail}</span></span>{status && <span className="ui-row-status">{status}</span>}{value != null && <span className="ui-row-value">{value}</span>}{onClick && <span className="ui-row-chevron" aria-hidden="true"><ChevronRight /></span>}</>;
   return <div className={`ui-row-wrap ${className}`}>{onClick ? <button type="button" className="ui-row" onClick={onClick}>{content}</button> : <div className="ui-row">{content}</div>}{action && <span className="ui-row-action">{action}</span>}</div>;
 }
 
@@ -94,6 +94,12 @@ export function EmptyState({ message, icon: Icon, emptyIso, action, className = 
 export function LoadingLines({ lines = 3, className = '' }: { lines?: number; className?: string }) {
   const count = Math.min(8, Math.max(1, Math.floor(lines)));
   return <div className={`ui-loading ${className}`} aria-busy="true" aria-label="Loading"><span className="ui-sr-only">Loading</span>{Array.from({ length: count }, (_, i) => <span key={i} className="ui-loading-line" style={{ '--ui-line-index': i } as React.CSSProperties} />)}</div>;
+}
+
+/** Use in place of "Loading…" text: white cards in the shape of the list that is coming, with a soft shimmer.
+ * The label is for screen readers. Example: `<LoadingCards label={t('Loading orders…')} />`. */
+export function LoadingCards({ label, cards = 3, className = '' }: { label: string; cards?: number; className?: string }) {
+  return <div className={`ui-skeleton-cards ${className}`} role="status" aria-label={label}><span className="ui-sr-only">{label}</span>{Array.from({ length: Math.min(6, Math.max(1, cards)) }, (_, i) => <span key={i} className="ui-skeleton-card" aria-hidden="true"><i /><b /><b /></span>)}</div>;
 }
 
 /** Use to show a recoverable error. Example: `<ErrorState reason={t('Could not load stock.')} onRetry={load} />`. */

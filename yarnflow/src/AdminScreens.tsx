@@ -7,7 +7,7 @@ import { inventoryRequest as api, type Member, type WorkspaceState } from './inv
 import { InterventionField, ReasonField, SectionTabs, StatusTag, kg, money, portal } from './PortalCommon';
 import { Correction } from './CorrectionForm';
 import { when } from './WorkspaceDashboard';
-import { ActionBar, EmptyState, KeyFacts, RowCard, Sheet, Step, Steps, Tabs } from './shared/ui';
+import { ActionBar, EmptyState, KeyFacts, RowCard, Sheet, Step, Steps, Tabs, LoadingCards } from './shared/ui';
 import { AUDIT_KINDS, NO_AUDIT_FILTER, auditDestination, auditFilterFromHash, auditFilterToHash, auditQueries, mergeAuditPages, auditReason, auditSentence, isSystemActor, type AuditEvent, type AuditFilter, type AuditPage } from './audit-text';
 import './admin-screens.css';
 import './approvals-ui.css';
@@ -60,7 +60,7 @@ function RetryError({ error, reload }: { error: string; reload: () => void }) {
 function Loaded<T>({ res, children }: { res: { value: T | null; error: string; reload: () => void }; children: (value: T) => ReactNode }) {
   const { t } = useLanguage();
   if (res.error) return <RetryError error={res.error} reload={res.reload} />;
-  if (res.value === null) return <p className="live-muted" role="status">{t('Loading…', 'لوڈ ہو رہا ہے…')}</p>;
+  if (res.value === null) return <LoadingCards label={t('Loading…', 'لوڈ ہو رہا ہے…')} />;
   return <>{children(res.value)}</>;
 }
 
@@ -74,7 +74,7 @@ export default function AdminScreens({ member, section, tab, id, navigate }: Pro
   return <div className="yf-admin">
     {['approvals', 'claims', 'thresholds'].includes(section) && settings.error && <RetryError error={settings.error} reload={settings.reload} />}
     {section === 'approvals' && <Approvals member={member} currency={currency} id={id} />}
-    {section === 'thresholds' && <section className="yf-factory-limits"><h2>{t('Factory default limits', 'فیکٹری کی بنیادی حدیں')}</h2><p className="live-muted">{t('Used for anyone who has no approval limit of their own. Set a supervisor’s own limits by opening them above.', 'ان سب کے لیے جن کی اپنی منظوری کی حد نہیں۔ کسی سپروائزر کی اپنی حدیں اوپر ان کو کھول کر مقرر کریں۔')}</p><Thresholds currency={currency} /></section>}
+    {section === 'thresholds' && <details className="yf-factory-limits ad-fold"><summary><span><strong>{t('Factory default limits', 'فیکٹری کی بنیادی حدیں')}</strong><small>{t('Used for anyone who has no approval limit of their own. Set a supervisor’s own limits by opening them above.', 'ان سب کے لیے جن کی اپنی منظوری کی حد نہیں۔ کسی سپروائزر کی اپنی حدیں اوپر ان کو کھول کر مقرر کریں۔')}</small></span></summary><Thresholds currency={currency} /></details>}
     {section === 'claims' && <Claims member={member} id={id} currency={currency} navigate={navigate} />}
     {section === 'admin-activity' && <>
       <SectionTabs tabs={[{ id: 'monitor', en: 'Monitor', ur: 'نگرانی' }, { id: 'audit', en: 'Audit log', ur: 'آڈٹ لاگ' }]} value={activeTab} onChange={v => navigate('admin-activity', v)} />
@@ -186,16 +186,14 @@ export function Thresholds({ currency }: { currency: string }) {
       const row = (loaded.thresholds || []).find(x => x.type === type);
       const history = (loaded.history || []).filter(h => h.type === type);
       const show = (value: number, cur: string | null) => (isAmount(type) ? money(value, cur || currency) : kg(value));
-      return <section className="yf-section" key={type}>
-        <h2>{t(...thresholdName[type])}</h2>
-        <div className="live-actions">
-          <Field>{isAmount(type) ? t('Amount', 'رقم') : t('Weight (kg)', 'وزن (کلوگرام)')}<input aria-label={t(...thresholdName[type])} inputMode="decimal" value={values[type] ?? ''} onChange={e => setValues(v => ({ ...v, [type]: e.target.value }))} placeholder={t('Not configured', 'ترتیب نہیں دی گئی')} /></Field>
-          <button className="button primary" onClick={() => void save(type)}><Save size={18} aria-hidden="true" />{t('Save', 'محفوظ کریں')}</button>
+      return <section className="yf-section ad-limit" key={type}>
+        <h2 className="ui-sr-only">{t(...thresholdName[type])}</h2>
+        <div className="ad-limit-row">
+          <Field>{t(...thresholdName[type])}{isAmount(type) ? '' : ' (kg)'}<input aria-label={t(...thresholdName[type])} inputMode="decimal" value={values[type] ?? ''} onChange={e => setValues(v => ({ ...v, [type]: e.target.value }))} placeholder={t('Not configured', 'ترتیب نہیں دی گئی')} /></Field>
+          <button className="button primary ad-save" onClick={() => void save(type)}><Save size={18} aria-hidden="true" />{t('Save', 'محفوظ کریں')}</button>
         </div>
         {row ? <p className="live-muted">{t('Last changed by', 'آخری تبدیلی')}: {row.updated_by_name} · {when.format(row.updated_at, language)}</p> : <p className="live-muted">{t('Not set', 'مقرر نہیں')}</p>}
-        <h3>{t('Change history', 'تبدیلی کی تاریخ')}</h3>
-        {history.length ? <ul className="yf-facts">{history.map((h, i) => <li key={`${h.changed_at}-${i}`}><span>{h.changed_by_name} · {when.format(h.changed_at, language)}</span><strong>{h.old_value === null ? '—' : show(h.old_value, h.old_currency)} → {show(h.new_value, h.new_currency)}</strong></li>)}</ul>
-          : <p className="live-empty">{t('No changes recorded yet.', 'ابھی کوئی تبدیلی درج نہیں ہوئی۔')}</p>}
+        {history.length > 0 && <details className="ad-history"><summary>{t('Change history', 'تبدیلی کی تاریخ')} · {history.length}</summary><ul className="yf-facts">{history.map((h, i) => <li key={`${h.changed_at}-${i}`}><span>{h.changed_by_name} · {when.format(h.changed_at, language)}</span><strong>{h.old_value === null ? '—' : show(h.old_value, h.old_currency)} → {show(h.new_value, h.new_currency)}</strong></li>)}</ul></details>}
       </section>;
     })}</>}</Loaded>
     {error && <p role="alert" className="live-error">{t(error)}</p>}
@@ -206,7 +204,7 @@ export function InvoiceSettings({ settings, loadError, reload }: { settings: Set
   const { t } = useLanguage();
   const [draft, setDraft] = useState<Settings | null>(null), [creditText, setCreditText] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false), [step, setStep] = useState(1);
   useEffect(() => { if (settings) { setDraft({ ...settings }); setCreditText(settings.credit_alert_days.join(', ')); } }, [settings]);
-  if (!draft) return loadError ? <RetryError error={loadError} reload={reload} /> : <p className="live-muted" role="status">{t('Loading settings…', 'ترتیبات لوڈ ہو رہی ہیں…')}</p>;
+  if (!draft) return loadError ? <RetryError error={loadError} reload={reload} /> : <LoadingCards cards={2} label={t('Loading settings…', 'ترتیبات لوڈ ہو رہی ہیں…')} />;
   async function save(event: FormEvent) {
     event.preventDefault();
     if (step === 1) { setStep(2); return; }
@@ -395,14 +393,14 @@ function ReportsEmpty() {
   ];
   return <div className="yf-reports-empty">
     <EmptyState emptyIso="inbox" message={t('No supervisor reports yet.', 'ابھی کوئی سپروائزر رپورٹ نہیں۔')} />
-    <div className="yf-reports-how">
-      <h3>{t('How a report gets here', 'رپورٹ یہاں کیسے آتی ہے')}</h3>
+    <details className="yf-reports-how qc-how">
+      <summary>{t('How a report gets here', 'رپورٹ یہاں کیسے آتی ہے')}</summary>
       <ol>
         <li>{t('A supervisor opens Report, chooses the dates and checks the items.', 'سپروائزر رپورٹ کھولتا ہے، تاریخیں چنتا ہے اور آئٹمز دیکھتا ہے۔')}</li>
         <li>{t('The report gathers that period’s confirmed rejections, items sent to admins and stock corrections. The supervisor can flag items and add a note for you.', 'رپورٹ میں اس مدت کے تصدیق شدہ مسترد مال، ایڈمن کو بھیجے گئے معاملات اور اسٹاک کی درستگیاں شامل ہوتی ہیں۔ سپروائزر آئٹمز پر نشان لگا کر آپ کے لیے نوٹ لکھ سکتا ہے۔')}</li>
         <li>{t('When they send it, it appears here and stays on record.', 'بھیجنے پر یہ یہاں نظر آتی ہے اور ریکارڈ میں رہتی ہے۔')}</li>
       </ol>
-    </div>
+    </details>
     <nav aria-label={t('Where to look meanwhile', 'اس دوران کہاں دیکھیں')}><ul className="yf-reports-links">{links.map(([href, en, ur, icon]) => <li key={href}><a href={href}>{icon}<span>{t(en, ur)}</span><ChevronRight className="yf-flip" aria-hidden="true" /></a></li>)}</ul></nav>
   </div>;
 }

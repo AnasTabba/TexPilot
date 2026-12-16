@@ -37,17 +37,23 @@ test('cut planning requires a full-frame scan and physical review even with no m
   await signIn(page);
   await page.goto('/scan');
   await page.getByLabel('Upload material photo').setInputFiles(photo);
-  await page.getByRole('checkbox', { name: /Flat fabric/ }).check();
-  await expect(page.locator('.scan-viewfinder img')).toHaveCSS('object-fit', 'contain');
+  // Flat fabric is a switch row now; the whole photo shows (contain), so every edge is checked.
+  const flat = page.getByRole('switch', { name: /Flat fabric/ });
+  await flat.check();
+  // Its name stays put when it flips; the changing note is its description.
+  await expect(flat).toHaveAccessibleName('Flat fabric for cutting');
+  await expect(flat).toHaveAccessibleDescription(/Fill the frame with one flat rectangle/);
+  await expect(page.locator('.sc-hero img')).toHaveCSS('object-fit', 'contain');
   const button = (name: string) => page.getByRole('button', { name, exact: true });
-  await button('Analyze material').click();
+  await button('Check fabric').click();
   await expect(page.getByText(/Full fabric check unavailable/)).toBeVisible();
-  await expect(button('Plan cuts around faults')).toHaveCount(0);
+  await expect(button('Plan cuts')).toHaveCount(0);
   result = { ...result, flat_fabric: true };
   await button('New scan').click();
-  await button('Analyze material').click();
-  await expect(page.getByText(/No areas marked/)).toBeVisible();
-  await button('Plan cuts around faults').click();
+  await button('Check fabric').click();
+  // The result sentence says nothing was marked and asks for a check of the whole piece.
+  await expect(page.locator('.sc-result-head')).toContainText('No areas marked');
+  await button('Plan cuts').click();
   for (const [name, value] of Object.entries({ roll: 'R-2', width: '100', height: '200',
     pieceWidth: '120', pieceHeight: '80', clearance: '4' }))
     await page.locator(`input[name="${name}"]`).fill(value);
@@ -71,11 +77,11 @@ test('review every mark, add a miss and export the chosen layout without changin
   await page.goto('/scan');
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   await page.getByLabel('Upload material photo').setInputFiles(photo);
-  await page.getByRole('checkbox', { name: /Flat fabric/ }).check();
+  await page.getByRole('switch', { name: /Flat fabric/ }).check();
   const request = page.waitForRequest('**/api/v1/scan');
-  await button('Analyze material').click();
+  await button('Check fabric').click();
   expect((await request).postData()).toContain('name="flat_fabric"');
-  await button('Plan cuts around faults').click();
+  await button('Plan cuts').click();
   for (const [name, value] of Object.entries({ 'Roll or remnant ID': 'R-12', 'Fabric width': '500',
     'Fabric length': '500', 'Piece width': '200', 'Piece length': '200', 'Extra gap around each fault (mm)': '0' }))
     await page.getByLabel(name, { exact: true }).fill(value);
@@ -134,13 +140,16 @@ test('sign in on TexPilot, share the session with Factory, scan and sign out', a
   await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible();
   await page.goto('/scan');
   await page.getByLabel('Upload material photo').setInputFiles(photo);
-  await page.getByRole('button', { name: 'Analyze material' }).click();
-  await expect(page.locator('.scan-rows')).toContainText('Denim');
+  const answers = page.getByRole('list', { name: 'What the fabric is' });
+  await page.getByRole('button', { name: 'Check fabric', exact: true }).click();
+  await expect(answers).toContainText('Denim');
   result = abstention;
   await page.getByRole('button', { name: 'New scan', exact: true }).click();
-  await page.getByRole('button', { name: 'Analyze material' }).click();
+  await page.getByRole('button', { name: 'Check fabric', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'No fabric found' })).toBeVisible();
-  await expect(page.locator('.scan-rows')).toHaveCount(0);
+  await expect(answers).toHaveCount(0);
+  // Sign out sits in the top bar's more menu.
+  await page.getByRole('button', { name: /^More\b/ }).click();
   await page.getByRole('button', { name: 'Sign out', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Who are you?' })).toBeVisible();
   expect((await page.request.get('/api/auth/session')).status()).toBe(401);
