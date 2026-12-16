@@ -5,13 +5,17 @@ Run from scanner/: modal deploy deployment/modal_scanner.py
 Only serving source and the selected model bundles are uploaded, never the ledger.
 """
 
+import os
 from pathlib import Path
 
 import modal
 
 ROOT = Path(__file__).resolve().parents[1]
-app = modal.App("texpilot-scanner")
-scan_store = modal.Volume.from_name("texpilot-scanner-scans", create_if_missing=True)
+# TEXPILOT_MODAL_APP=texpilot-scanner-preview deploys a separate app (own URL, own scan volume),
+# so a branch can be tried without replacing the live scanner.
+APP_NAME = os.environ.get("TEXPILOT_MODAL_APP", "texpilot-scanner")
+app = modal.App(APP_NAME)
+scan_store = modal.Volume.from_name(f"{APP_NAME}-scans", create_if_missing=True)
 
 
 def warm_models():
@@ -141,7 +145,7 @@ class Scanner:
         _state["ocr"] = _LazyOcr()
 
     # The label keeps the URL the Yarnflow Worker already uses.
-    @modal.asgi_app(label="texpilot-scanner-scanner", requires_proxy_auth=True)
+    @modal.asgi_app(label=f"{APP_NAME}-scanner", requires_proxy_auth=True)
     def serve(self):
         from services.api.main import app as api
 

@@ -58,6 +58,26 @@ uvx --python 3.12 --from modal==1.6.4 modal deploy deployment/modal_scanner.py \
 and function names retains the URL, proxy authentication and Volume. Keep the URL
 and token in the Worker secrets.
 
+## Preview scanner (try a branch without touching the live one)
+
+Set `TEXPILOT_MODAL_APP` to deploy a second, separate app. It gets its own URL (label
+`<app>-scanner`) and its own scan Volume (`<app>-scans`); the live `texpilot-scanner` app is
+not touched. It runs on the same Modal account, so it costs the same as the live scanner while
+it is warm, and nothing while idle (scale to zero).
+
+```sh
+cd scanner
+TEXPILOT_MODAL_APP=texpilot-scanner-preview \
+  uvx --python 3.12 --from modal==1.6.4 modal deploy deployment/modal_scanner.py \
+  --profile anastabba --env main
+```
+
+Then set the GitHub repository variable `PREVIEW_SCANNER_URL` (Settings > Secrets and
+variables > Actions > Variables) to the https address `modal deploy` prints, and rerun the
+"Preview (fyp branch)" workflow. Only the preview link then scans with it; the live app keeps
+the live scanner. The proxy-auth token is per Modal workspace, so the Worker's existing token
+works for both. Delete the variable to point the preview back at the live scanner.
+
 ## Cold start (memory snapshot)
 
 The scanner is an `@app.cls` with `enable_memory_snapshot=True`. `@modal.enter(snap=True)`

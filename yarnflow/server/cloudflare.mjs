@@ -12,6 +12,9 @@ import { trackingScheduled } from './tracking.mjs';
 
 export default {
   async fetch(request, env) {
+    // A preview build can talk to its own scanner (PREVIEW_SCANNER_URL, an https address set only on
+    // the preview upload), so a scanner built from a branch is tried without touching the live one.
+    if (env.PREVIEW_SCANNER_URL?.startsWith('https://')) env = { ...env, TEXPILOT_API_URL: env.PREVIEW_SCANNER_URL };
     const url = new URL(request.url);
     if (!url.pathname.startsWith('/api/v1/')) return inventoryApi(request, env);
     // Same rule as every other save: a scan is sent only from this site's own pages, never from another site
