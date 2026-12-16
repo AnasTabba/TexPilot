@@ -73,6 +73,8 @@ class FaultRegionModel(BaseModel):
     score: float
     type: str | None = None  # defect type once the naming classifier is wired in
     type_confidence: float | None = None
+    # Additive: which check found it, "model" or "pattern" (the training-free pattern check).
+    found_by: Literal["model", "pattern"] | None = None
 
 
 class FaultModel(BaseModel):
@@ -87,6 +89,19 @@ class FaultModel(BaseModel):
     skipped_reason: str | None = None
     # Which rule judged the photo; None on older scanners or when the check was skipped.
     reference: Literal["trained", "self_relative"] | None = None
+    # Additive: the answer in plain words (services/vision/fault_verdict.py). no_fault: usable
+    # photo, nothing stood out; possible_fault: see regions; retake: the photo is the problem,
+    # retake_reasons say what to fix; not_checked: the check could not run.
+    verdict: Literal["no_fault", "possible_fault", "retake", "not_checked"] | None = None
+    verdict_text: str | None = None
+    # no_fault only: high on a fabric like the trained ones, medium when judged within the photo.
+    confidence: Literal["high", "medium", "low"] | None = None
+    retake_reasons: list[str] = []
+    checked_by: list[str] = []
+    verdict_note: str | None = None  # what the answer can miss, when that matters
+    # The pattern-break check's strongest break and threshold, when it ran.
+    pattern_score: float | None = None
+    pattern_threshold: float | None = None
 
 
 class ScanResult(BaseModel):

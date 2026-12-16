@@ -331,3 +331,52 @@ def test_a_fault_stage_without_the_keyword_still_works_when_none_is_named():
         _jpeg(), flat_fabric=True
     )
     assert out.fault.model_version == "old" and fault.calls == 1
+
+
+# --- Per-scan fabric and the plain verdict together (the depth merge) ---------------------------
+
+
+class _NoGarments:
+    default_min_score = 0.3
+
+    def detect(self, image):
+        return []
+
+
+class _Heads:
+    def predict(self, views, **_):
+        return VisionOutput(None, None, None)
+
+
+class _SelfRelativeFault:
+    """Stands in for the fault model on a fabric unlike its training cloth: no spots of its own."""
+
+    def __init__(self):
+        self.fabrics = []
+
+    def fabric_names(self):
+        return ["denim-3x1"]
+
+    def detect(self, image, box, fabric=None):
+        self.fabrics.append(fabric)
+        version = f"fault-1+fabric={fabric}"
+        return FaultOutput(0.3, False, 0.5, (), None, version, None, "self_relative")
+
+
+def test_a_named_fabric_scan_still_gets_the_pattern_check_and_a_plain_verdict(state):
+    from PIL import Image
+
+    from services.vision.scanner import ScannerPredictor
+    from tests.fault_bench import make_photo
+
+    fault = _SelfRelativeFault()
+    state["predictor"] = ScannerPredictor(_NoGarments(), None, None, _Heads(), fault=fault)
+    buf = io.BytesIO()
+    Image.fromarray(make_photo("jersey_tshirt", 1000, None, size=(1200, 900))[0]).save(buf, "JPEG")
+    body = _scan(buf.getvalue(), fault_fabric="denim-3x1").json()
+    assert fault.fabrics == ["denim-3x1"]
+    f = body["fault"]
+    assert f["model_version"] == "fault-1+fabric=denim-3x1"
+    assert (f["verdict"], f["confidence"], f["is_fault"]) == ("no_fault", "medium", False)
+    assert f["pattern_score"] is not None and f["pattern_threshold"] is not None
+    assert "eye" not in json.dumps(body).lower()

@@ -40,6 +40,8 @@ class FaultRegion:
     score: float
     type: str | None = None  # defect type once the naming classifier is wired in
     type_confidence: float | None = None
+    # Which check found it: "model" (the fault model's map) or "pattern" (pattern_break.py).
+    found_by: str | None = None
 
 
 @dataclass(frozen=True)
@@ -52,6 +54,10 @@ class FaultOutput:
     model_version: str
     skipped_reason: str | None = None
     reference: str | None = None  # "trained" | "self_relative"; None when the check did not run
+    # The pattern-break check (services/vision/pattern_break.py), run on unfamiliar fabric:
+    # its strongest break and its threshold; None when it did not run.
+    pattern_score: float | None = None
+    pattern_threshold: float | None = None
 
 
 @dataclass(frozen=True)

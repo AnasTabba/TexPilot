@@ -126,6 +126,15 @@ class ScannerPredictor:
                 notes, "fault detector", lambda: self.fault.detect(image, box, **pick)
             )
             timings["fault_model"] = round(1000 * (time.perf_counter() - t), 1)
+            if fault is not None and fault.reference == "self_relative":
+                from services.vision.fault import add_pattern_check
+
+                t = time.perf_counter()
+                checked = self._try(
+                    notes, "pattern check", lambda: add_pattern_check(fault, image, box)
+                )
+                fault = checked or fault
+                timings["pattern_check"] = round(1000 * (time.perf_counter() - t), 1)
         try:
             quality = capture_quality(image, garment.box if garment else None)
         except Exception:  # noqa: BLE001 -- a quality number must never cost the scan

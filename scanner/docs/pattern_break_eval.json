@@ -1,0 +1,61 @@
+{
+ "source": "synthetic (tests/fault_bench.py)",
+ "seeds": [
+  1000,
+  1040
+ ],
+ "threshold": 1.9,
+ "false_alarms_on_clean": {
+  "n": 400,
+  "count": 32,
+  "rate": 0.08
+ },
+ "caught_with_box_on_defect": {
+  "n": 400,
+  "count": 137,
+  "rate": 0.3425
+ },
+ "caught_by_defect": {
+  "broken_yarn": {
+   "n": 43,
+   "count": 0,
+   "rate": 0.0
+  },
+  "color_spot": {
+   "n": 66,
+   "count": 52,
+   "rate": 0.7879
+  },
+  "dropped_stitch_ladder": {
+   "n": 15,
+   "count": 5,
+   "rate": 0.3333
+  },
+  "hole": {
+   "n": 71,
+   "count": 62,
+   "rate": 0.8732
+  },
+  "needle_line": {
+   "n": 18,
+   "count": 0,
+   "rate": 0.0
+  },
+  "slub_thick_place": {
+   "n": 50,
+   "count": 1,
+   "rate": 0.02
+  },
+  "snag_pull": {
+   "n": 66,
+   "count": 13,
+   "rate": 0.197
+  },
+  "stain": {
+   "n": 71,
+   "count": 4,
+   "rate": 0.0563
+  }
+ },
+ "mean_seconds": 0.596
+}
