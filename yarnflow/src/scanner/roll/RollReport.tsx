@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Download, LoaderCircle, Pencil, Share2, Trash2 } from 'lucide-react';
+import { Download, LoaderCircle, Pencil, QrCode, Share2, Trash2 } from 'lucide-react';
 import type { RollFinding } from '../scanner-client';
 import RollMap, { defectItems } from './RollMap';
 import { RollListen } from './RollListen';
+import { RollLabelBox, type LabelGrade } from './RollLabel';
 import { cropStyle, typeName } from './DefectCard';
 import { GradeDisc, gradeWord, limitsText, SamplePill, SubHeader } from './roll-parts';
 import type { Roll } from './roll-store';
@@ -30,6 +31,7 @@ export default function RollReport({ t, roll, go, save, onDelete }: { t: T; roll
   const [status, setStatus] = useState('');
   const [active, setActive] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [labelOpen, setLabelOpen] = useState(false);
 
   // Build the PDF ahead of the tap: the share sheet needs the tap's user activation.
   useEffect(() => {
@@ -50,6 +52,12 @@ export default function RollReport({ t, roll, go, save, onDelete }: { t: T; roll
   }
 
   const stopOf = (id?: string) => roll.stops.find(x => x.id === id);
+  // The label carries the grade the report shows: TexPilot's range when that is on screen, the phone's count otherwise.
+  const labelGrade: LabelGrade = source === 'server' && g && letters
+    ? g.verdict === 'INSUFFICIENT_COVERAGE'
+      ? { grade: '—', note: t('Not graded yet', 'ابھی گریڈ نہیں'), per100: span(g.points_per_100, 1) }
+      : { grade: letters[0] === letters[1] ? gradeWord(letters[0], t) : `${gradeWord(letters[0], t)}/${gradeWord(letters[1], t)}`, note: g.verdict === 'PASS' ? '' : verdictWord(g.verdict, t), per100: span(g.points_per_100, 1) }
+    : { grade: gradeWord(s.grade, t), note: '', per100: fmt(s.per100yd2) };
   const time = karachiDateTime(roll.finishedAt ?? roll.updatedAt);
   return (
     <div className="rl-report">
@@ -180,7 +188,12 @@ export default function RollReport({ t, roll, go, save, onDelete }: { t: T; roll
             : t('Points confirmed by the inspector. AI marks are suggestions.', 'پوائنٹس کی تصدیق انسپکٹر نے کی۔ اے آئی کے نشان صرف تجاویز ہیں۔')}{' '}
             {t('The PDF is in English.', 'پی ڈی ایف انگریزی میں ہے۔')}</p>
 
+          {labelOpen && <RollLabelBox t={t} roll={roll} grade={labelGrade} onClose={() => setLabelOpen(false)} />}
           <div className="sc-options">
+            {!labelOpen && <button type="button" className="sc-row rl-label-open" onClick={() => setLabelOpen(true)}>
+              <span className="sc-row-icon" aria-hidden="true"><QrCode size={19} /></span>
+              <span className="sc-row-text"><strong>{t('Print roll label', 'رول لیبل پرنٹ کریں')}</strong><small>{t('QR, grade and score, to stick on the roll', 'QR، گریڈ اور اسکور، رول پر لگانے کے لیے')}</small></span>
+            </button>}
             <button type="button" className="sc-row" onClick={() => go(`#rolls/${roll.id}`)}>
               <span className="sc-row-icon" aria-hidden="true"><Pencil size={19} /></span>
               <span className="sc-row-text"><strong>{roll.status === 'open' ? t('Back to inspecting', 'جانچ پر واپس') : t('Open the roll', 'رول کھولیں')}</strong><small>{t(`${roll.stops.length} photos`, `${roll.stops.length} تصاویر`)}</small></span>

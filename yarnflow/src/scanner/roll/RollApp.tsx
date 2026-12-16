@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { Camera, Check, ChevronDown, ChevronRight, Cog, LoaderCircle, Plus, Sparkles, X } from 'lucide-react';
+import { Camera, Check, ChevronDown, ChevronRight, Cog, LoaderCircle, Plus, ScanQrCode, Sparkles, X } from 'lucide-react';
 import { calibrateCard, ScanError, type CardCalibration } from '../scanner-client';
 import { useLanguage } from '../../shared/i18n';
 import RollSession from './RollSession';
 import RollReport from './RollReport';
+import { RollLabelScan } from './RollLabel';
 import { GradeDisc, limitsText, SamplePill, SubHeader } from './roll-parts';
 import { validLimits, type GradeLimits } from './roll-score';
 import { deleteRoll, getRoll, listRolls, newId, rememberLimits, rememberMachines, saveRoll, savedLimits, savedMachines, type Machine, type Roll, type RollScale } from './roll-store';
@@ -70,11 +71,16 @@ export default function RollApp({ route, inspector }: { route: string; inspector
 
 function RollList({ t, go, language }: { t: T; go: (hash: string) => void; language: string }) {
   const [rolls, setRolls] = useState<Roll[] | null>(null);
+  const [scanning, setScanning] = useState(false);
   useEffect(() => { void listRolls().then(setRolls); }, []);
   const day = (time: number) => new Intl.DateTimeFormat(language === 'ur' ? 'ur-PK' : 'en-GB', { timeZone: 'Asia/Karachi', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(time);
   return (
     <div className="rl-list">
-      <SubHeader t={t} back={() => go('')} backLabel={t('Back to the scanner', 'اسکینر پر واپس')} title={t('Rolls', 'رول')} />
+      <SubHeader t={t} back={() => go('')} backLabel={t('Back to the scanner', 'اسکینر پر واپس')} title={t('Rolls', 'رول')}
+        end={<button type="button" className="sc-icon rl-scan-btn" aria-pressed={scanning} onClick={() => setScanning(v => !v)} aria-label={t('Scan roll label', 'رول لیبل اسکین کریں')}>
+          <ScanQrCode size={21} aria-hidden="true" />
+        </button>} />
+      {scanning && <RollLabelScan t={t} onClose={() => setScanning(false)} onOpen={r => go(r.status === 'done' ? `#rolls/${r.id}/report` : `#rolls/${r.id}`)} />}
       <button type="button" className="sc-pill is-ink rl-new" onClick={() => go('#rolls/new')}>
         <Plus size={19} aria-hidden="true" />{t('Inspect a roll', 'رول جانچیں')}
       </button>

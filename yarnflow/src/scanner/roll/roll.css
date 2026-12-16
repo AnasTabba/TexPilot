@@ -486,3 +486,39 @@ html[dir="rtl"] .sc-status.is-off:has(.sc-status-actions) { padding: 12px 16px 1
 .rl-listen-text { flex: 1 1 100%; margin: 0; color: var(--ink-2); font-size: 14px; line-height: 1.5; }
 .rl-listen-text:empty { display: none; }
 
+/* Roll label (RollLabel.tsx): a 70 x 40 mm sticker, previewed on the report and printed alone. */
+.rl-label-box .rl-card-head { align-items: center; }
+.rl-label-box .rl-card-head h3, .rl-scan .rl-card-head h3 { font-size: 17px; font-weight: 600; }
+.rl-label-preview { display: grid; place-items: center; padding: 22px 12px; border-radius: 18px; background: var(--ground); overflow-x: auto; }
+.rl-label { display: flex; align-items: center; gap: 3mm; box-sizing: border-box; width: 70mm; height: 40mm; padding: 3mm; border: 0.3mm solid #1E1D1C; border-radius: 2mm; background: #fff; color: #1E1D1C; font-family: var(--font); overflow: hidden; }
+.rl-label-preview .rl-label { box-shadow: 0 1px 2px rgba(80, 56, 36, .08), 0 6px 18px rgba(80, 56, 36, .08); }
+.rl-label-qr { flex: none; width: 31mm; height: 31mm; image-rendering: pixelated; }
+.rl-label-text { display: grid; align-content: center; gap: 0.6mm; min-width: 0; line-height: 1.1; }
+.rl-label-kicker { font-size: 6.5pt; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: #5f5a55; white-space: nowrap; }
+.rl-label-no { overflow: hidden; font-size: 14pt; font-weight: 700; letter-spacing: -.01em; text-overflow: ellipsis; white-space: nowrap; }
+.rl-label-fabric { overflow: hidden; font-size: 8pt; text-overflow: ellipsis; white-space: nowrap; }
+.rl-label-grade { display: flex; align-items: baseline; gap: 1.5mm; margin-top: 0.8mm; }
+.rl-label-grade b { font-size: 16pt; font-weight: 700; letter-spacing: -.02em; }
+.rl-label-grade em { font-size: 7.5pt; font-style: normal; font-weight: 600; }
+.rl-label-small { font-size: 7pt; color: #3d3935; white-space: nowrap; }
+.rl-print-sheet { display: none; }
+@media print {
+  @page { size: auto; margin: 10mm; }
+  body:has(> .rl-print-sheet) > :not(.rl-print-sheet) { display: none !important; }
+  body:has(> .rl-print-sheet) { background: #fff !important; }
+  .rl-print-sheet { display: block; }
+  .rl-print-sheet .rl-label { -webkit-print-color-adjust: exact; print-color-adjust: exact; break-inside: avoid; }
+}
+
+/* Scan roll label (roll list). */
+.rl-scan-btn[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); }
+.rl-scan .rl-card-head { align-items: center; }
+.rl-scan-view { position: relative; display: grid; place-items: center; aspect-ratio: 4 / 3; overflow: hidden; border-radius: 20px; background: var(--rail); color: rgba(255, 255, 255, .72); }
+.rl-scan-view video { width: 100%; height: 100%; object-fit: cover; }
+.rl-scan-view > p { display: grid; justify-items: center; gap: 8px; margin: 0; font-size: 14px; }
+.rl-scan-frame { position: absolute; inset: 50% auto auto 50%; width: 58%; aspect-ratio: 1; border: 3px solid var(--peach); border-radius: 22px; transform: translate(-50%, -50%); box-shadow: 0 0 0 999px rgba(30, 29, 28, .28); }
+.rl-scan-status { position: absolute; inset: auto 12px 12px; padding: 6px 12px; border-radius: 999px; background: rgba(30, 29, 28, .7); color: #fff; font-size: 13px; text-align: center; }
+.rl-scan-problem { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 10px 14px; border-radius: 16px; background: var(--peach-soft); color: var(--ink); font-size: 14px; line-height: 1.45; }
+.rl-scan-problem svg { flex: none; margin-top: 2px; color: var(--peach-ink); }
+.rl-scan .sc-actions > .sc-pill { flex: 1 1 0; }
+@media (min-width: 980px) { .rl-scan-view { aspect-ratio: 16 / 9; } .rl-scan-frame { width: 34%; } }
