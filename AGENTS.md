@@ -5,8 +5,20 @@ teammate's machine. Work on `main` only. Do not create branches.
 
 ## Upgrade branch `claude/fyp-upgrades` (15 to 31 Dec 2026)
 
-From 15 Dec the product upgrade happens on the branch `claude/fyp-upgrades`, by Anas's choice,
-until he merges it into `main`. On this branch, commit to `claude/fyp-upgrades`, not `main`.
+From 15 Dec the product upgrade happens on the branch `claude/fyp-upgrades`, by Anas's choice.
+Commit to `claude/fyp-upgrades`, not `main`. On 16 Dec, with Anas's yes, `main` was moved up to
+this branch and put live, so `main` has the redesign too; newer work lands on the branch first.
+
+Where each version runs:
+
+| Link | Serves | Updates when |
+|---|---|---|
+| https://fyp-yarnflow.yarnflow-workspace.workers.dev (and `/scan`) | `claude/fyp-upgrades` | every push that touches `yarnflow/` (workflow `preview.yml`) |
+| https://yarnflow.yarnflow-workspace.workers.dev (and `/scan`) | `main` | only when someone runs the "Deploy live app (main)" workflow (`deploy.yml`) by hand, with Anas's OK |
+
+Both links share the live D1 database, so the same names and PINs sign in. To undo a live
+deploy: `npx wrangler rollback` inside `yarnflow/` (the deploy log lists the version that was
+live before).
 The aim: a scanner that works on a factory's own cloth, a much better UI, and a use case a
 factory would pay for. Plan and status: [.orca/FYP_UPGRADE_PLAN.md](.orca/FYP_UPGRADE_PLAN.md).
 
@@ -39,6 +51,11 @@ New on this branch:
 | Scan screen: photo stays in view while analysing, with a tile sweep | `yarnflow/src/scanner/Scanner.tsx`, `scan.css` |
 | Scan result: faults first, boxed and numbered on the photo, Photo / Heat map switch | `yarnflow/src/scanner/FaultView.tsx`, `fault-view.css` |
 | Cut layout drawn on the photo, with a switch to the plan with sizes (print uses the plan) | `yarnflow/src/scanner/CutPlanner.tsx`, `cut-planner.css` |
+| Roll inspection: 4-point grade, coverage strip, machine findings, PDF report (`/scan#rolls`) | `yarnflow/src/scanner/roll/` |
+| Roll extras: QR roll label, "Scan roll label", spoken summary (Listen) | `RollLabel.tsx`, `RollListen.tsx` in `scanner/roll/` |
+| Link a roll to a stock batch; the batch page lists its rolls (rolls stay on the phone) | `scanner/roll/LotPicker.tsx`, `src/lot-rolls.tsx` |
+| Home "Caught before cutting" card (counts this phone's rolls) | `yarnflow/src/home-rolls.tsx` |
+| Roll grading service (server side) | `POST /api/v1/roll/grade`, `/roll/calibrate` in `scanner/` |
 | Daily UI log and before/after screens | `.orca/FYP_UPGRADE_PLAN.md` (UI log), `.orca/ui/<date>/` |
 
 Enrol a fabric (needs the DINOv2 ViT-B/14 reg4 encoder file that a `selfref` fault folder uses):
