@@ -5,7 +5,8 @@ import one from '../assets/sample-roll-1.webp';
 import two from '../assets/sample-roll-2.webp';
 import three from '../assets/sample-roll-3.webp';
 import four from '../assets/sample-roll-4.webp';
-import type { Box } from './roll-store';
+import type { RollReportWire } from '../scanner-client';
+import type { Box, ServerGrade } from './roll-store';
 
 export type SampleShot = { photo: string; metre: number; regions: { box: Box; score: number }[] };
 
@@ -33,3 +34,15 @@ export const SAMPLE_ROLL = {
 };
 
 export const SAMPLE_MODEL = 'sample-results (not a model)';
+
+/** The sample roll's machines, so its finding names one. */
+export const SAMPLE_MACHINES = [{ name: 'Roller 3', circumferenceMm: 314 }, { name: 'Calender roll 2', circumferenceMm: 471 }];
+
+/** TexPilot's grade after each sample photo, made in advance with the real grader (scanner/services/inspection,
+ * roll-inspection-2) on a made-up run: the whole 50 m photographed edge to edge at 46 stops by a rig, one photo
+ * blurred and one missed; the four sample photos are the stops with the clearest marks. Loaded only for the sample. */
+export async function sampleGrade(step: number): Promise<ServerGrade> {
+  const all = (await import('./sample-grades.json')).default as unknown as { frames: [string, number, number, boolean][]; report: RollReportWire }[];
+  const one = all[Math.max(0, Math.min(all.length - 1, step - 1))];
+  return { key: `sample-${step}`, report: one.report, at: Date.now(), sampleFrames: one.frames };
+}

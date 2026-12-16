@@ -1,21 +1,18 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { Camera, Check, FileText, Minus, Pencil, Plus, ScanLine, Upload, WifiOff, X } from 'lucide-react';
-import { analyzeMaterial, normalizeEndpoint, noFabricFound, ScanError, validateImage } from '../scanner-client';
+import { Camera, Check, FileText, Hourglass, Minus, Pencil, Plus, RotateCcw, ScanLine, Upload, WifiOff, X } from 'lucide-react';
+import { analyzeMaterial, calibrateWeave, noFabricFound, ScanError, scanTimedOut, validateImage, type RollFinding } from '../scanner-client';
 import FaultView from '../FaultView';
 import DefectCard, { cropStyle, suggest } from './DefectCard';
-import RollMap from './RollMap';
+import RollMap, { defectItems } from './RollMap';
 import { ScoreCard, SamplePill, SubHeader } from './roll-parts';
 import { boxLengthCm } from './roll-score';
 import { newId, thumbnail, type Defect, type Roll, type Stop } from './roll-store';
 import { fmtM, summarize, TYPE_EN, TYPE_UR } from './roll-summary';
-import { SAMPLE_MODEL, SAMPLE_SHOTS } from './sample-roll';
+import { SAMPLE_MODEL, SAMPLE_SHOTS, sampleGrade } from './sample-roll';
+import { coverageOf, findingText, frameOf, useServerGrade, withScanner } from './roll-grade';
+import { CoverageCard, FindingCards, GradeNote, ServerDefectRow, ServerScoreCard, serverItems, SourceSwitch, type Source } from './roll-grade-parts';
 
 type T = (en: string, ur?: string) => string;
-
-function scannerEndpoint() {
-  try { return localStorage.getItem('yf-scanner-endpoint') || import.meta.env.VITE_SCANNER_API_URL || location.origin; }
-  catch { return import.meta.env.VITE_SCANNER_API_URL || location.origin; }
-}
 
 /** The next photo's metre: the last one plus a step. The inspector changes it to match the machine's counter. */
 const STEP_M = 10;
@@ -44,7 +41,16 @@ export default function RollSession({ t, roll, save, go, onSample }: {
   const request = useRef<AbortController | null>(null);
   const camera = useRef<HTMLInputElement>(null);
   const latest = useRef<HTMLElement>(null);
+  /** A scan that ran out of time: the photo is kept so the same spot can be tried again with one tap. */
+  const [unsure, setUnsure] = useState<{ file: File; metre: number; preview: string } | null>(null);
+  const [chosen, setChosen] = useState<Source | null>(null);
+  const [finding, setFinding] = useState<RollFinding | null>(null);
+  const { current: graded, state: gradeState, retry: regrade } = useServerGrade(roll, save);
+  const coverage = useMemo(() => coverageOf(roll, graded), [roll, graded]);
+  const serverReady = !!graded && graded.report.grade.verdict !== 'INSUFFICIENT_COVERAGE';
+  const source: Source = graded ? (chosen ?? (serverReady ? 'server' : 'phone')) : 'phone';
   useEffect(() => () => request.current?.abort(), []);
+  useEffect(() => () => { if (unsure) URL.revokeObjectURL(unsure.preview); }, [unsure]);
   useEffect(() => { setMetre(String(nextMetre(roll))); }, [roll.stops.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const metreNumber = Number(metre);
@@ -52,47 +58,53 @@ export default function RollSession({ t, roll, save, go, onSample }: {
   const sampleLeft = roll.sample ? SAMPLE_SHOTS.length - roll.stops.length : 0;
   const open = roll.status === 'open';
 
-  function addStop(stop: Stop) {
+  function addStop(stop: Stop, extra: Partial<Roll> = {}) {
+    // The photo's own width on the cloth when the card or the weave gave it; else the roll's estimate.
+    const acrossCm = frameOf(roll, stop).mm[0] / 10;
     const defects: Defect[] = stop.regions.map((r, i) => {
-      const sizeCm = Math.round(boxLengthCm(r.box, roll.fieldCm, stop.ratio) * 10) / 10;
+      const sizeCm = Math.round(boxLengthCm(r.box, acrossCm, stop.ratio) * 10) / 10;
       return { id: newId(), stopId: stop.id, region: i, metre: stop.metre, type: null, points: null, suggested: suggest(sizeCm, null), sizeCm, source: 'ai', status: 'open' };
     });
-    save({ ...roll, stops: [...roll.stops, stop], defects: [...roll.defects, ...defects], updatedAt: Date.now() });
+    save({ ...roll, ...extra, stops: [...roll.stops, stop], defects: [...roll.defects, ...defects], updatedAt: Date.now() });
     requestAnimationFrame(() => latest.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   }
 
-  async function scanFile(file: File) {
-    if (!metreOk || scanning) return;
-    setError(null); setNote('');
+  async function scanFile(file: File, at = metreNumber) {
+    if (!(at >= 0 && at <= roll.lengthM) || scanning) return;
+    setError(null); setNote(''); setUnsure(null);
     try { validateImage(file); } catch { setError({ text: t('Use a JPEG, PNG or WebP photo under 10 MB.', '10 ایم بی سے چھوٹی JPEG، PNG یا WebP تصویر استعمال کریں۔'), offline: false }); return; }
     const preview = URL.createObjectURL(file);
     setScanning(preview);
     const controller = new AbortController();
     request.current = controller;
+    const keepForRetry = () => setUnsure({ file, metre: at, preview: URL.createObjectURL(file) });
     try {
       const thumb = await thumbnail(file);
-      const secure = location.protocol === 'https:';
-      let endpoint = normalizeEndpoint(scannerEndpoint(), secure);
-      let result;
-      try {
-        result = await analyzeMaterial(endpoint, file, null, '', controller.signal, true);
-      } catch (e) {
-        // A saved address goes stale when the host changes wifi; this page's own server is the usual model host.
-        if (e instanceof ScanError && e.code === 'unreachable' && endpoint !== location.origin) {
-          endpoint = location.origin;
-          result = await analyzeMaterial(endpoint, file, null, '', controller.signal, true);
-        } else throw e;
-      }
+      const scale = roll.scale;
+      // Thread counts from the spec sheet: each photo measures its own scale while it is being scanned.
+      const weave = scale?.mode === 'weave'
+        ? withScanner(endpoint => calibrateWeave(endpoint, file, { ends: scale.endsPerInch, picks: scale.picksPerInch }, controller.signal)).catch(() => null)
+        : Promise.resolve(null);
+      const result = await withScanner(endpoint => analyzeMaterial(endpoint, file, null, '', controller.signal, true));
       if (controller.signal.aborted) return;
+      if (scanTimedOut(result)) { keepForRetry(); return; }
+      const woven = await weave;
       const fault = result.fault && !result.fault.skipped_reason ? result.fault : null;
       if (noFabricFound(result)) setNote(t('No fabric found in that photo. Add defects by hand if you see any.', 'اس تصویر میں کپڑا نہیں ملا۔ کوئی خرابی دیکھیں تو ہاتھ سے شامل کریں۔'));
       else if (!fault) setNote(t('The fault check did not run on this photo. Add defects by hand if you see any.', 'اس تصویر پر خرابی کی جانچ نہیں ہوئی۔ کوئی خرابی دیکھیں تو ہاتھ سے شامل کریں۔'));
+      else if (scale?.mode === 'weave' && !woven) setNote(t('The threads could not be counted in this photo, so its size is the estimate.', 'اس تصویر میں دھاگے نہیں گنے جا سکے، اس لیے اس کا سائز اندازہ ہے۔'));
       const regions = [...(fault?.regions ?? [])].sort((a, b) => b.score - a.score);
-      addStop({ id: newId(), metre: metreNumber, photo: thumb.url, ratio: thumb.ratio, regions, scanId: result.scan_id, at: Date.now(), modelVersion: fault?.model_version ?? result.model_version });
+      addStop({
+        id: newId(), metre: at, photo: thumb.url, ratio: thumb.ratio, regions, scanId: result.scan_id, at: Date.now(),
+        modelVersion: fault?.model_version ?? result.model_version, faultChecked: !!fault, reference: fault?.reference ?? null,
+        ...(woven ? { frameMm: woven.frame_mm, relUncertainty: woven.rel_uncertainty, scaleSource: 'weave' as const } : {}),
+      });
     } catch (e) {
       if (controller.signal.aborted) return;
       const code = e instanceof ScanError ? e.code : 'server';
-      const offline = ['unreachable', 'offline', 'timeout', 'server', 'stub', 'response', 'insecure', 'endpoint'].includes(code);
+      // A scan that ran past the app's own limit is a "not sure" too: the photo stays for another try.
+      if (code === 'timeout') { keepForRetry(); return; }
+      const offline = ['unreachable', 'offline', 'server', 'stub', 'response', 'insecure', 'endpoint'].includes(code);
       setError({
         text: offline
           ? t('The scanner could not be reached. Add defects by hand, or try the sample roll.', 'اسکینر سے رابطہ نہیں ہو سکا۔ خرابیاں ہاتھ سے شامل کریں یا نمونے کا رول آزمائیں۔')
@@ -114,9 +126,10 @@ export default function RollSession({ t, roll, save, go, onSample }: {
     const controller = new AbortController();
     request.current = controller;
     try {
-      const [thumb] = await Promise.all([thumbnail(shot.photo), new Promise(r => setTimeout(r, 1600))]);
+      const step = roll.stops.length + 1;
+      const [thumb, graded] = await Promise.all([thumbnail(shot.photo), sampleGrade(step), new Promise(r => setTimeout(r, 1600))]);
       if (controller.signal.aborted) return;
-      addStop({ id: newId(), metre: metreNumber, photo: thumb.url, ratio: thumb.ratio, regions: shot.regions, scanId: `sample-${roll.stops.length + 1}`, at: Date.now(), modelVersion: SAMPLE_MODEL });
+      addStop({ id: newId(), metre: metreNumber, photo: thumb.url, ratio: thumb.ratio, regions: shot.regions, scanId: `sample-${step}`, at: Date.now(), modelVersion: SAMPLE_MODEL, faultChecked: true, reference: 'trained' }, { graded });
     } finally {
       if (request.current === controller) { request.current = null; setScanning(null); }
     }
@@ -159,26 +172,54 @@ export default function RollSession({ t, roll, save, go, onSample }: {
 
       <div className="rl-session-grid">
         <div className="rl-side">
-          <ScoreCard t={t} s={s} limits={roll.limits} lengthM={roll.lengthM} open={open} />
+          {graded && <SourceSwitch t={t} source={source} onSource={v => { setChosen(v); setActive(null); setFinding(null); }} />}
+          {source === 'server' && graded
+            ? <ServerScoreCard t={t} grade={graded} limits={roll.limits} />
+            : <ScoreCard t={t} s={s} limits={roll.limits} lengthM={roll.lengthM} open={open} />}
+          {source === 'phone' && <GradeNote t={t} state={gradeState} grade={graded} retry={regrade} />}
+          {(roll.stops.length > 0 || graded) && (
+            <CoverageCard t={t} coverage={coverage} state={gradeState}
+              onGo={open && !roll.sample ? m => { setMetre(String(m)); requestAnimationFrame(() => document.getElementById('rl-metre-input')?.focus()); } : undefined} />
+          )}
           <section className="rl-card rl-map-card" aria-labelledby="rl-map-title">
-            <div className="rl-card-head">
-              <h3 id="rl-map-title">{t('Along the roll', 'رول کے ساتھ ساتھ')}</h3>
-              <small>{t(`${s.confirmed.length} confirmed`, `${s.confirmed.length} تصدیق شدہ`)}{openCount ? ` · ${t(`${openCount} to check`, `${openCount} جانچنے ہیں`)}` : ''}</small>
-            </div>
-            <RollMap t={t} lengthM={roll.lengthM} defects={s.confirmed} active={active} onActive={setActive} photoMetres={roll.stops.map(x => x.metre)} />
-            {activeDefect ? (
-              <button type="button" className="rl-map-detail" onClick={() => document.getElementById(`df-${activeDefect.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>
-                {activeStop && activeDefect.region !== undefined && activeStop.regions[activeDefect.region]
-                  ? <span className="sc-thumb" style={cropStyle(activeStop.photo, activeStop.regions[activeDefect.region].box, activeStop.ratio)} aria-hidden="true" />
-                  : <span className="sc-thumb is-hand" aria-hidden="true"><Pencil size={18} /></span>}
-                <span className="sc-card-text">
-                  <strong>{activeDefect.type ? t(TYPE_EN[activeDefect.type], TYPE_UR[activeDefect.type]) : ''}</strong>
-                  <small>{t(`At ${fmtM(activeDefect.metre)} m`, `${fmtM(activeDefect.metre)} میٹر پر`)}{activeDefect.sizeCm ? <> · <bdi dir="ltr">~{fmtM(activeDefect.sizeCm)} cm</bdi></> : ''}</small>
-                </span>
-                <span className="sc-card-side"><strong dir="ltr">{activeDefect.points}</strong><small>{t('points', 'پوائنٹس')}</small></span>
-              </button>
-            ) : (
-              <p className="rl-hint">{s.confirmed.length ? t('Tap a dot to see that defect.', 'خرابی دیکھنے کے لیے نقطے پر ٹیپ کریں۔') : t('Confirmed defects appear here, at their metre.', 'تصدیق شدہ خرابیاں یہاں اپنے میٹر پر نظر آئیں گی۔')}</p>
+            {source === 'server' && graded ? (() => {
+              const report = graded.report;
+              const picked = report.defects.find(d => d.defect_id === active) ?? null;
+              return (
+                <>
+                  <div className="rl-card-head">
+                    <h3 id="rl-map-title">{t('Along the roll', 'رول کے ساتھ ساتھ')}</h3>
+                    <small>{t(`${report.defects.length} faults found by TexPilot`, `ٹیکس پائلٹ کو ${report.defects.length} خرابیاں ملیں`)}</small>
+                  </div>
+                  <RollMap t={t} lengthM={roll.lengthM} items={serverItems(report, t)} active={active} onActive={setActive}
+                    highlight={finding?.defect_ids} highlightLabel={finding ? findingText(finding, t, report).title : undefined} />
+                  {picked ? <ServerDefectRow t={t} d={picked} borderline={report.borderline_defects.includes(picked.defect_id)} />
+                    : <p className="rl-hint">{t('Tap a dot to see that fault.', 'خرابی دیکھنے کے لیے نقطے پر ٹیپ کریں۔')}</p>}
+                  <FindingCards t={t} report={report} active={finding} onActive={f => { setFinding(f); setActive(null); }} />
+                </>
+              );
+            })() : (
+              <>
+                <div className="rl-card-head">
+                  <h3 id="rl-map-title">{t('Along the roll', 'رول کے ساتھ ساتھ')}</h3>
+                  <small>{t(`${s.confirmed.length} confirmed`, `${s.confirmed.length} تصدیق شدہ`)}{openCount ? ` · ${t(`${openCount} to check`, `${openCount} جانچنے ہیں`)}` : ''}</small>
+                </div>
+                <RollMap t={t} lengthM={roll.lengthM} items={defectItems(s.confirmed, t)} active={active} onActive={setActive} photoMetres={roll.stops.map(x => x.metre)} />
+                {activeDefect ? (
+                  <button type="button" className="rl-map-detail" onClick={() => document.getElementById(`df-${activeDefect.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>
+                    {activeStop && activeDefect.region !== undefined && activeStop.regions[activeDefect.region]
+                      ? <span className="sc-thumb" style={cropStyle(activeStop.photo, activeStop.regions[activeDefect.region].box, activeStop.ratio)} aria-hidden="true" />
+                      : <span className="sc-thumb is-hand" aria-hidden="true"><Pencil size={18} /></span>}
+                    <span className="sc-card-text">
+                      <strong>{activeDefect.type ? t(TYPE_EN[activeDefect.type], TYPE_UR[activeDefect.type]) : ''}</strong>
+                      <small>{t(`At ${fmtM(activeDefect.metre)} m`, `${fmtM(activeDefect.metre)} میٹر پر`)}{activeDefect.sizeCm ? <> · <bdi dir="ltr">~{fmtM(activeDefect.sizeCm)} cm</bdi></> : ''}</small>
+                    </span>
+                    <span className="sc-card-side"><strong dir="ltr">{activeDefect.points}</strong><small>{t('points', 'پوائنٹس')}</small></span>
+                  </button>
+                ) : (
+                  <p className="rl-hint">{s.confirmed.length ? t('Tap a dot to see that defect.', 'خرابی دیکھنے کے لیے نقطے پر ٹیپ کریں۔') : t('Confirmed defects appear here, at their metre.', 'تصدیق شدہ خرابیاں یہاں اپنے میٹر پر نظر آئیں گی۔')}</p>
+                )}
+              </>
             )}
           </section>
           <div className="rl-finish-wrap">
@@ -275,6 +316,21 @@ export default function RollSession({ t, roll, save, go, onSample }: {
                     <Pencil size={16} aria-hidden="true" />{t('Add a defect by hand', 'خرابی ہاتھ سے شامل کریں')}
                   </button>
                 </>
+              )}
+              {unsure && !scanning && (
+                <div className="rl-unsure" role="status">
+                  <img src={unsure.preview} alt="" />
+                  <span className="rl-unsure-text">
+                    <strong><Hourglass size={17} aria-hidden="true" />{t('Not sure, try this spot again', 'یقین نہیں، یہ جگہ دوبارہ آزمائیں')}</strong>
+                    <small>{t(`The check at ${fmtM(unsure.metre)} m took too long to be sure. Nothing was saved for this photo.`, `${fmtM(unsure.metre)} میٹر پر جانچ میں بہت دیر لگی، اس لیے یقین نہیں۔ اس تصویر کا کچھ محفوظ نہیں ہوا۔`)}</small>
+                    <span className="rl-note-btns">
+                      <button type="button" className="sc-pill is-ink is-small" onClick={() => void scanFile(unsure.file, unsure.metre)}>
+                        <RotateCcw size={16} aria-hidden="true" />{t('Try again', 'دوبارہ کوشش')}
+                      </button>
+                      <button type="button" className="sc-pill is-pale is-small" onClick={() => setUnsure(null)}>{t('Skip', 'چھوڑیں')}</button>
+                    </span>
+                  </span>
+                </div>
               )}
               {error && (
                 <div className="sc-note" role="alert">

@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { ChevronDown, ChevronRight, LoaderCircle, Plus, Sparkles } from 'lucide-react';
+import { Camera, Check, ChevronDown, ChevronRight, Cog, LoaderCircle, Plus, Sparkles, X } from 'lucide-react';
+import { calibrateCard, ScanError, type CardCalibration } from '../scanner-client';
 import { useLanguage } from '../../shared/i18n';
 import RollSession from './RollSession';
 import RollReport from './RollReport';
 import { GradeDisc, limitsText, SamplePill, SubHeader } from './roll-parts';
 import { validLimits, type GradeLimits } from './roll-score';
-import { deleteRoll, getRoll, listRolls, newId, rememberLimits, saveRoll, savedLimits, type Roll } from './roll-store';
+import { deleteRoll, getRoll, listRolls, newId, rememberLimits, rememberMachines, saveRoll, savedLimits, savedMachines, type Machine, type Roll, type RollScale } from './roll-store';
+import { withScanner } from './roll-grade';
 import { fmt, fmtM, summarize } from './roll-summary';
-import { SAMPLE_ROLL } from './sample-roll';
+import { SAMPLE_MACHINES, SAMPLE_ROLL } from './sample-roll';
 import './roll.css';
 
 type T = (en: string, ur?: string) => string;
@@ -31,7 +33,7 @@ export default function RollApp({ route, inspector }: { route: string; inspector
     creating.current = true;
     const now = Date.now();
     const sample: Roll = {
-      id: newId(), sample: true, ...SAMPLE_ROLL, limits: savedLimits(), inspectedM: null, status: 'open',
+      id: newId(), sample: true, ...SAMPLE_ROLL, machines: SAMPLE_MACHINES, limits: savedLimits(), inspectedM: null, status: 'open',
       inspector, createdAt: now, updatedAt: now, finishedAt: null, stops: [], defects: [],
     };
     await saveRoll(sample);
@@ -60,7 +62,7 @@ export default function RollApp({ route, inspector }: { route: string; inspector
   else if (id) {
     if (missing) body = <div className="rl-list"><SubHeader t={t} back={() => go('#rolls')} title={t('Roll not found', 'رول نہیں ملا')} /><p className="rl-empty">{t('This roll is not on this phone.', 'یہ رول اس فون پر نہیں۔')}</p></div>;
     else if (!roll || roll.id !== id) body = <p className="rl-loading"><LoaderCircle className="spin" size={20} aria-hidden="true" />{t('Opening the roll…', 'رول کھل رہا ہے…')}</p>;
-    else if (parts[1] === 'report') body = <RollReport t={t} roll={roll} go={go} onDelete={() => { void deleteRoll(roll.id).then(() => go('#rolls', true)); }} />;
+    else if (parts[1] === 'report') body = <RollReport t={t} roll={roll} go={go} save={save} onDelete={() => { void deleteRoll(roll.id).then(() => go('#rolls', true)); }} />;
     else body = <RollSession key={roll.id} t={t} roll={roll} save={save} go={go} onSample={() => go('#rolls/sample')} />;
   } else body = <RollList t={t} go={go} language={language} />;
   return <div className="rl-app">{body}</div>;
@@ -126,16 +128,38 @@ function RollSetup({ t, inspector, go }: { t: T; inspector: string; go: (hash: s
   const [limits, setLimits] = useState({ a: String(start.a), b: String(start.b), c: String(start.c) });
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [mode, setMode] = useState<RollScale['mode']>('estimate');
+  const [card, setCard] = useState<CardCalibration | null>(null);
+  const [cardState, setCardState] = useState<'idle' | 'busy' | 'failed' | 'offline'>('idle');
+  const [ends, setEnds] = useState('');
+  const [picks, setPicks] = useState('');
+  const [machines, setMachines] = useState(() => savedMachines().map(m => ({ name: m.name, mm: String(m.circumferenceMm) })));
   const num = (v: string) => Number(v.replace(',', '.'));
   const lim: GradeLimits = { a: num(limits.a), b: num(limits.b), c: num(limits.c) };
+  const count = (v: string) => v.trim() === '' || (num(v) >= 10 && num(v) <= 400);
+  const machineList: Machine[] = machines.filter(m => m.name.trim() && num(m.mm) > 0).map(m => ({ name: m.name.trim(), circumferenceMm: num(m.mm) }));
   const errors = {
     rollNo: !rollNo.trim(),
     length: !(num(length) > 0 && num(length) <= 5000),
     width: !(num(width) > 0 && num(width) <= (unit === 'in' ? 200 : 500)),
     field: !(num(field) >= 5 && num(field) <= 300),
     limits: !validLimits(lim),
+    card: mode === 'card' && !card,
+    weave: mode === 'weave' && (!(ends.trim() || picks.trim()) || !count(ends) || !count(picks)),
+    machines: machines.some(m => (m.name.trim() !== '') !== (m.mm.trim() !== '') || (m.mm.trim() !== '' && !(num(m.mm) >= 20 && num(m.mm) <= 20000))),
   };
-  const bad = Object.values(errors).some(Boolean);
+
+  async function takeCard(file: File) {
+    setCardState('busy');
+    try {
+      const result = await withScanner(endpoint => calibrateCard(endpoint, file));
+      setCard(result); setCardState('idle');
+    } catch (e) {
+      setCard(null);
+      setCardState(e instanceof ScanError && ['invalid-image', 'too-large', 'unsupported'].includes(e.code) ? 'failed' : 'offline');
+    }
+  }
+  const bad = Object.entries(errors).some(([k, v]) => v && (k !== 'field' || mode === 'estimate'));
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -146,10 +170,17 @@ function RollSetup({ t, inspector, go }: { t: T; inspector: string; go: (hash: s
     }
     setBusy(true);
     rememberLimits(lim);
+    rememberMachines(machineList);
     const now = Date.now();
+    const scale: RollScale = mode === 'card' && card
+      ? { mode: 'card', frameMm: card.frame_mm, relUncertainty: card.rel_uncertainty, calibratedAt: now }
+      : mode === 'weave' ? { mode: 'weave', endsPerInch: ends.trim() ? num(ends) : undefined, picksPerInch: picks.trim() ? num(picks) : undefined }
+      : { mode: 'estimate' };
     const roll: Roll = {
       id: newId(), sample: false, rollNo: rollNo.trim(), fabric: fabric.trim(), lengthM: num(length), width: num(width), widthUnit: unit,
-      fieldCm: num(field), limits: lim, inspectedM: null, status: 'open', inspector, createdAt: now, updatedAt: now, finishedAt: null, stops: [], defects: [],
+      // The estimate stays as the fallback for a photo whose threads cannot be counted.
+      fieldCm: errors.field ? 30 : num(field), limits: lim, inspectedM: null, status: 'open', inspector, createdAt: now, updatedAt: now, finishedAt: null,
+      stops: [], defects: [], scale, machines: machineList,
     };
     await saveRoll(roll);
     go(`#rolls/${roll.id}`, true);
@@ -190,11 +221,96 @@ function RollSetup({ t, inspector, go }: { t: T; inspector: string; go: (hash: s
             {err('width') && <small className="rl-error">{t('Enter the width.', 'چوڑائی لکھیں۔')}</small>}
           </div>
         </div>
-        {field_('field', t('One photo covers about (cm across)', 'ایک تصویر میں تقریباً کتنا کپڑا (سینٹی میٹر چوڑائی)'), field, setField, {
-          decimal: true, hint: t('Used to estimate each fault’s size from its box. You still confirm the points.', 'اس سے ہر خرابی کا سائز اندازاً نکلتا ہے۔ پوائنٹس کی تصدیق آپ ہی کرتے ہیں۔'),
-          error: t('Between 5 and 300 cm.', '5 سے 300 سینٹی میٹر کے درمیان۔'),
-        })}
       </section>
+      <fieldset className="rl-card rl-scale">
+        <legend className="rl-scale-title">{t('How photos get their size', 'تصاویر کا سائز کیسے ملے')}</legend>
+        <p className="rl-scale-sub">{t('TexPilot turns each mark into centimetres with this. You can skip it and estimate.', 'ٹیکس پائلٹ اسی سے ہر نشان کو سینٹی میٹر میں بدلتا ہے۔ چاہیں تو اندازہ لگا لیں۔')}</p>
+        {([
+          ['card', t('Printed card', 'پرنٹ شدہ کارڈ'), t('One photo of the card on the cloth. Most exact.', 'کپڑے پر کارڈ کی ایک تصویر۔ سب سے درست۔')],
+          ['weave', t('Thread counts', 'دھاگوں کی گنتی'), t('Ends and picks per inch from the spec sheet. No card.', 'اسپیک شیٹ سے فی انچ تانا اور بانا۔ کارڈ کے بغیر۔')],
+          ['estimate', t('Estimate', 'اندازہ'), t('How much cloth one photo shows.', 'ایک تصویر میں کتنا کپڑا آتا ہے۔')],
+        ] as const).map(([k, label, hint]) => (
+          <label key={k} className="rl-scale-opt" data-on={mode === k || undefined}>
+            <input type="radio" name="rl-scale" value={k} checked={mode === k} onChange={() => setMode(k)} />
+            <span className="rl-scale-text"><strong>{label}</strong><small>{hint}</small></span>
+          </label>
+        ))}
+        {mode === 'card' && (
+          <div className="rl-scale-body">
+            {card ? (
+              <p className="rl-scale-done"><Check size={17} aria-hidden="true" />
+                <span>{t('Calibrated. One photo covers', 'کیلیبریٹ ہو گیا۔ ایک تصویر میں')} <bdi dir="ltr">{fmtM(card.frame_mm[0] / 10)} × {fmtM(card.frame_mm[1] / 10)} cm</bdi>{t('.', '۔')} {t('Keep the phone at this height.', 'فون اسی اونچائی پر رکھیں۔')}</span>
+              </p>
+            ) : <p className="sc-hint">{t('Lay the TexPilot card flat on the cloth, hold the phone where you will take every photo, and take one picture.', 'ٹیکس پائلٹ کارڈ کپڑے پر سیدھا رکھیں، فون اسی جگہ رکھیں جہاں سے ہر تصویر لیں گے، اور ایک تصویر لیں۔')}</p>}
+            <label className={`sc-pill ${card ? 'is-pale' : 'is-ink'} sc-file${cardState === 'busy' ? ' is-disabled' : ''}`}>
+              {cardState === 'busy' ? <LoaderCircle size={18} className="spin" aria-hidden="true" /> : <Camera size={18} aria-hidden="true" />}
+              {cardState === 'busy' ? t('Measuring the card…', 'کارڈ ناپا جا رہا ہے…') : card ? t('Take the card photo again', 'کارڈ کی تصویر دوبارہ لیں') : t('Take the card photo', 'کارڈ کی تصویر لیں')}
+              <input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" disabled={cardState === 'busy'}
+                aria-label={t('Photo of the printed card on the cloth', 'کپڑے پر پرنٹ شدہ کارڈ کی تصویر')}
+                onChange={e => { const f = e.target.files?.[0]; if (f) void takeCard(f); e.target.value = ''; }} />
+            </label>
+            {cardState === 'failed' && <p className="rl-error" role="alert">{t('The card was not found in that photo. Lay it flat in good light, square to the camera, and try again.', 'اس تصویر میں کارڈ نہیں ملا۔ اسے اچھی روشنی میں سیدھا، کیمرے کے سامنے رکھ کر دوبارہ کوشش کریں۔')}</p>}
+            {cardState === 'offline' && <p className="rl-error" role="alert">{t('TexPilot could not be reached to measure the card. Use thread counts or the estimate for now.', 'کارڈ ناپنے کے لیے ٹیکس پائلٹ سے رابطہ نہیں ہو سکا۔ ابھی دھاگوں کی گنتی یا اندازہ استعمال کریں۔')}</p>}
+            {err('card') && cardState === 'idle' && <p className="rl-error">{t('Take the card photo first.', 'پہلے کارڈ کی تصویر لیں۔')}</p>}
+          </div>
+        )}
+        {mode === 'weave' && (
+          <div className="rl-scale-body">
+            <div className="rl-form-row is-even" dir="ltr">
+              <label className="rl-field">
+                <span>{t('Ends per inch', 'فی انچ تانا')}</span>
+                <input inputMode="decimal" value={ends} onChange={e => setEnds(e.target.value)} placeholder="72" aria-invalid={err('weave') ? true : undefined} />
+              </label>
+              <label className="rl-field">
+                <span>{t('Picks per inch', 'فی انچ بانا')}</span>
+                <input inputMode="decimal" value={picks} onChange={e => setPicks(e.target.value)} placeholder="48" aria-invalid={err('weave') ? true : undefined} />
+              </label>
+            </div>
+            <p className="sc-hint">{t('Each photo measures its own size from the threads. Give both for a checked answer. Woven cloth only.', 'ہر تصویر دھاگوں سے اپنا سائز خود ناپتی ہے۔ پکے جواب کے لیے دونوں لکھیں۔ صرف بُنا ہوا کپڑا۔')}</p>
+            {err('weave') && <p className="rl-error">{t('Enter the ends or picks per inch, between 10 and 400.', 'فی انچ تانا یا بانا لکھیں، 10 سے 400 کے درمیان۔')}</p>}
+          </div>
+        )}
+        {mode === 'estimate' && <div className="rl-scale-body">
+        {field_('field', t('One photo covers about (cm across)', 'ایک تصویر میں تقریباً کتنا کپڑا (سینٹی میٹر چوڑائی)'), field, setField, {
+            decimal: true, hint: t('Used to estimate each fault’s size from its box. You still confirm the points.', 'اس سے ہر خرابی کا سائز اندازاً نکلتا ہے۔ پوائنٹس کی تصدیق آپ ہی کرتے ہیں۔'),
+            error: t('Between 5 and 300 cm.', '5 سے 300 سینٹی میٹر کے درمیان۔'),
+          })}
+        </div>}
+        <p className="rl-scale-sub">{t('For TexPilot’s grade, each photo should show the full width, edge to edge.', 'ٹیکس پائلٹ کے گریڈ کے لیے ہر تصویر میں پوری چوڑائی، کنارے سے کنارے تک، ہونی چاہیے۔')}</p>
+      </fieldset>
+      <details className="sc-row-details rl-machines-box" open={err('machines') || undefined}>
+        <summary className="sc-row">
+          <span className="sc-row-icon" aria-hidden="true"><Cog size={19} /></span>
+          <span className="sc-row-text">
+            <strong>{t('Rollers on the line', 'لائن کے رولر')}</strong>
+            <small>{machineList.length ? machineList.map(m => m.name).join(' · ') : t('Optional. Names a roller when a fault repeats.', 'اختیاری۔ خرابی دہرائے تو رولر کا نام بتاتا ہے۔')}</small>
+          </span>
+          <ChevronDown size={20} className="sc-row-chevron" aria-hidden="true" />
+        </summary>
+        <div className="sc-row-body rl-machines">
+          {machines.map((m, i) => (
+            <div key={i} className="rl-machine">
+              <label className="rl-field">
+                <span>{t('Name', 'نام')}</span>
+                <input value={m.name} placeholder={t('Roller 3', 'رولر 3')} onChange={e => setMachines(machines.map((x, j) => j === i ? { ...x, name: e.target.value } : x))} />
+              </label>
+              <label className="rl-field">
+                <span>{t('Round (mm)', 'گولائی (ملی میٹر)')}</span>
+                <input inputMode="decimal" dir="ltr" value={m.mm} placeholder="314" aria-invalid={err('machines') && m.mm.trim() !== '' && !(num(m.mm) >= 20) ? true : undefined}
+                  onChange={e => setMachines(machines.map((x, j) => j === i ? { ...x, mm: e.target.value } : x))} />
+              </label>
+              <button type="button" className="sc-icon is-small" onClick={() => setMachines(machines.filter((_, j) => j !== i))} aria-label={t(`Remove ${m.name || 'this roller'}`, `${m.name || 'یہ رولر'} ہٹائیں`)}>
+                <X size={18} aria-hidden="true" />
+              </button>
+            </div>
+          ))}
+          <button type="button" className="rl-link" onClick={() => setMachines([...machines, { name: '', mm: '' }])}>
+            <Plus size={16} aria-hidden="true" />{t('Add a roller', 'رولر شامل کریں')}
+          </button>
+          <p className="sc-hint">{t('The distance round each roller, drum or cylinder. A fault that repeats at that distance is traced to it.', 'ہر رولر، ڈرم یا سلنڈر کی گولائی کا فاصلہ۔ جو خرابی اسی فاصلے پر دہرائے، اسی سے جوڑی جاتی ہے۔')}</p>
+          {err('machines') && <p className="rl-error">{t('Give each roller a name and its distance round, 20 to 20,000 mm.', 'ہر رولر کا نام اور گولائی لکھیں، 20 سے 20,000 ملی میٹر۔')}</p>}
+        </div>
+      </details>
       <details className="sc-row-details rl-limits" open={err('limits') || undefined}>
         <summary className="sc-row">
           <span className="sc-row-icon rl-grade-icon" aria-hidden="true">A</span>

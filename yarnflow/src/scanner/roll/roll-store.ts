@@ -1,5 +1,6 @@
 // Roll sessions kept on this phone: IndexedDB first (room for the photo thumbnails), localStorage as a fallback.
 // Nothing here goes to the server, so a roll works offline and survives a reload.
+import type { RollReportWire } from '../scanner-client';
 import { DEFAULT_LIMITS, type DefectType, type GradeLimits, type Points } from './roll-score';
 
 export type Box = [number, number, number, number];
@@ -14,6 +15,33 @@ export type Stop = {
   scanId: string;
   at: number;
   modelVersion?: string;
+  /** What the photo covers on the cloth, in mm (across, along), when the scale came from the card or the weave.
+   * Absent: the roll's own scale applies (the card's calibration, or the "one photo covers" estimate). */
+  frameMm?: [number, number];
+  /** How sure that scale is, as a share (1 sigma-ish), and where it came from. */
+  relUncertainty?: number;
+  scaleSource?: 'card' | 'weave' | 'declared';
+  /** False when the scan's fault check did not run: TexPilot counts that stretch as not inspected. */
+  faultChecked?: boolean;
+  reference?: 'trained' | 'self_relative' | null;
+};
+
+/** How photos get their size on the cloth: the printed card, the spec sheet's thread counts, or an estimate. */
+export type RollScale =
+  | { mode: 'card'; frameMm: [number, number]; relUncertainty: number; calibratedAt: number }
+  | { mode: 'weave'; endsPerInch?: number; picksPerInch?: number }
+  | { mode: 'estimate' };
+
+/** A roller, cylinder or drum whose circumference the factory knows, so a repeating fault can be named. */
+export type Machine = { name: string; circumferenceMm: number };
+
+/** TexPilot's last grade of this roll and the request it answered (by key), so a reload or no signal keeps it. */
+export type ServerGrade = {
+  key: string;
+  report: RollReportWire;
+  at: number;
+  /** The sample roll's frames along the roll [id, start mm, end mm, usable], made in advance with its grade. */
+  sampleFrames?: [string, number, number, boolean][];
 };
 export type Defect = {
   id: string;
@@ -50,12 +78,17 @@ export type Roll = {
   finishedAt: number | null;
   stops: Stop[];
   defects: Defect[];
+  /** Absent on rolls made before scale setup: the estimate. */
+  scale?: RollScale;
+  machines?: Machine[];
+  graded?: ServerGrade;
 };
 
 const DB = 'texpilot-rolls';
 const STORE = 'rolls';
 const LOCAL = 'tp-rolls';
 const LIMITS_KEY = 'tp-roll-limits';
+const MACHINES_KEY = 'tp-roll-machines';
 
 export const newId = () =>
   (globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`);
@@ -128,6 +161,18 @@ export function savedLimits(): GradeLimits {
 }
 export function rememberLimits(limits: GradeLimits) {
   try { localStorage.setItem(LIMITS_KEY, JSON.stringify(limits)); } catch { /* this visit only */ }
+}
+
+/** The factory's rollers last entered on this phone, so the next roll starts with them. */
+export function savedMachines(): Machine[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(MACHINES_KEY) || '[]') as Machine[];
+    if (Array.isArray(v)) return v.filter(m => m && typeof m.name === 'string' && m.circumferenceMm > 0).slice(0, 12);
+  } catch { /* none */ }
+  return [];
+}
+export function rememberMachines(machines: Machine[]) {
+  try { localStorage.setItem(MACHINES_KEY, JSON.stringify(machines)); } catch { /* this visit only */ }
 }
 
 /** A small JPEG of a photo for storage and the report (longest side 720 px). */
