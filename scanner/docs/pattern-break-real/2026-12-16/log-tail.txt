@@ -1,0 +1,186 @@
+ream_name":"stdout","time":17.16488618,"data":"SKIP source factory: not found under /tmp/texpilot-raw; upload texpilot-factory\n"}
+,{"stream_name":"stdout","time":20.714763177000002,"data":"source wfdd: /tmp/texpilot-raw/wfdd/WFDD\n"}
+,{"stream_name":"stdout","time":28.545164213,"data":"source mvtec: /tmp/texpilot-raw/mvtec\n"}
+,{"stream_name":"stdout","time":29.020861085,"data":"source aitex: /tmp/texpilot-raw/aitex\n"}
+,{"stream_name":"stdout","time":29.103551357,"data":"source fabric_stain: /tmp/texpilot-raw/fabric_stain\n"}
+,{"stream_name":"stdout","time":58.676886368,"data":"[download] itd: https://huggingface.co/datasets/SimTho/IndustrialTextileDataset/resolve/main/ITD.zip\n"}
+,{"stream_name":"stdout","time":74.015554554,"data":"[download] itd: extracted 1 archive(s)\n"}
+,{"stream_name":"stdout","time":74.066004963,"data":"source itd: /tmp/texpilot-raw/itd/ITD/ITD\n"}
+,{"stream_name":"stdout","time":83.210026681,"data":"[download] raw_fabrid: https://data.mendeley.com/public-files/datasets/db6g85xsyg/files/93e17d48-b5e6-45f7-9064-be84cc5fb91c/file_downloaded\n"}
+,{"stream_name":"stdout","time":171.101476942,"data":"[download] raw_fabrid: extracted 1 archive(s)\n"}
+,{"stream_name":"stdout","time":171.112171271,"data":"source raw_fabrid: /tmp/texpilot-raw/raw_fabrid/RAW_FABRID/RAW_FABRID\n"}
+,{"stream_name":"stdout","time":179.947620815,"data":"[download] mendeley vncdwps24r v5: 7069 files\n"}
+,{"stream_name":"stdout","time":200.132946455,"data":"  500/7069\n"}
+,{"stream_name":"stdout","time":221.090189013,"data":"  1000/7069\n"}
+,{"stream_name":"stdout","time":243.456490264,"data":"  1500/7069\n"}
+,{"stream_name":"stdout","time":268.42449689,"data":"  2000/7069\n"}
+,{"stream_name":"stdout","time":289.719889971,"data":"  2500/7069\n"}
+,{"stream_name":"stdout","time":311.063783321,"data":"  3000/7069\n"}
+,{"stream_name":"stdout","time":331.699498719,"data":"  3500/7069\n"}
+,{"stream_name":"stdout","time":353.998104287,"data":"  4000/7069\n"}
+,{"stream_name":"stdout","time":370.146094296,"data":"  4500/7069\n"}
+,{"stream_name":"stdout","time":399.78454914,"data":"  5000/7069\n"}
+,{"stream_name":"stdout","time":414.773947503,"data":"  5500/7069\n"}
+,{"stream_name":"stdout","time":429.774695964,"data":"  6000/7069\n"}
+,{"stream_name":"stdout","time":446.06547188,"data":"  6500/7069\n"}
+,{"stream_name":"stdout","time":462.640411784,"data":"  7000/7069\n"}
+,{"stream_name":"stdout","time":464.948963332,"data":"source fabrid: /tmp/texpilot-raw/fabrid\n"}
+,{"stream_name":"stdout","time":465.921505603,"data":"[download] bdfd9: https://data.mendeley.com/public-files/datasets/z49cc7zvfc/files/ce1231c0-4ecc-4f60-a45e-41b1ec1e061e/file_downloaded\n"}
+,{"stream_name":"stdout","time":482.680490802,"data":"[download] bdfd9: extracted 1 archive(s)\n"}
+,{"stream_name":"stdout","time":482.680822732,"data":"source bdfd9: /tmp/texpilot-raw/bdfd9\n"}
+,{"stream_name":"stdout","time":484.927276331,"data":"[download] mendeley 6574nhzm8x v1: 1017 files\n"}
+,{"stream_name":"stdout","time":510.739085511,"data":"  500/1017\n"}
+,{"stream_name":"stdout","time":535.218481019,"data":"  1000/1017\n"}
+,{"stream_name":"stdout","time":535.790370303,"data":"source fabricspot: /tmp/texpilot-raw/fabricspot\n"}
+,{"stream_name":"stdout","time":537.341547825,"data":"[download] mendeley 4fcvnr77sb v1: 97 files\n"}
+,{"stream_name":"stdout","time":542.811933105,"data":"source dme: /tmp/texpilot-raw/dme\n"}
+,{"stream_name":"stdout","time":569.38424277,"data":"[download] msminhas_fabricdefect: https://codeload.github.com/msminhas93/FabricDefect/zip/4407a2986c3669e7b68bff1c84daab0a637e1931\n"}
+,{"stream_name":"stdout","time":569.749450631,"data":"[download] msminhas_fabricdefect: extracted 1 archive(s)\n"}
+,{"stream_name":"stdout","time":569.751698924,"data":"source msminhas_fabricdefect: /tmp/texpilot-raw/msminhas_fabricdefect/FabricDefect/FabricDefect-4407a2986c3669e7b68bff1c84daab0a637e1931/FabricDataset\n"}
+,{"stream_name":"stdout","time":569.751978955,"data":"source mendeley_663j: /tmp/texpilot-raw/mendeley_663j\n"}
+,{"stream_name":"stdout","time":575.608402273,"data":"source annotated_textile_fabric: /tmp/texpilot-raw/annotated_textile_fabric/FabricsCompositionDataset/FabricsCompositionDataset\n"}
+,{"stream_name":"stdout","time":579.790444395,"data":"[download] mendeley 3vc56ddjhw v2: 1301 files\n"}
+,{"stream_name":"stdout","time":603.507882941,"data":"  500/1301\n"}
+,{"stream_name":"stdout","time":627.32746946,"data":"  1000/1301\n"}
+,{"stream_name":"stdout","time":640.627167656,"data":"source cottonfabricimagebd: /tmp/texpilot-raw/cottonfabricimagebd\n"}
+,{"stream_name":"stdout","time":641.523346626,"data":"[download] textileclass7: https://data.mendeley.com/public-files/datasets/m2h53zr39s/files/54b04aca-afe9-4a9c-a41a-b8cf331b95fe/file_downloaded\n"}
+,{"stream_name":"stdout","time":643.922672171,"data":"[download] textileclass7: extracted 1 archive(s)\n"}
+,{"stream_name":"stdout","time":643.923089323,"data":"source textileclass7: /tmp/texpilot-raw/textileclass7\n"}
+,{"stream_name":"stdout","time":643.923596475,"data":"source biodegradable_fabrics: /tmp/texpilot-raw/biodegradable_fabrics\n"}
+,{"stream_name":"stdout","time":643.923823349,"data":"disk free (GB) before build: {'/tmp': 2505.6, '/kaggle/working': 19.4}\n"}
+,{"stream_name":"stdout","time":643.92402339,"data":"$ /usr/bin/python3 -m training.fault.dataset.build --raw /tmp/texpilot-raw --out /tmp/texpilot-fabric-v1 --sources wfdd,mvtec,aitex,fabric_stain,itd,raw_fabrid,fabrid,bdfd9,fabricspot,dme,msminhas_fabricdefect,mendeley_663j,annotated_textile_fabric,cottonfabricimagebd,textileclass7,biodegradable_fabrics --synthetic-per-category 0 --phone-copies 0 --seed 2026 --max-side 1024 --image-format jpg --overwrite --limit-per-source 1500 --hard-negative-cap 750\n"}
+,{"stream_name":"stdout","time":648.072590523,"data":"[index] wfdd: 1500 items (1259 good, 241 defect)\n"}
+,{"stream_name":"stdout","time":651.72985196,"data":"[index] mvtec: 739 items (593 good, 146 defect)\n"}
+,{"stream_name":"stdout","time":680.029948093,"data":"[index] aitex: 1500 items (1333 good, 167 defect)\n"}
+,{"stream_name":"stdout","time":708.384118423,"data":"[index] fabric_stain: 466 items (68 good, 398 defect)\n"}
+,{"stream_name":"stdout","time":708.580974181,"data":"[index] itd: 1500 items (898 good, 602 defect)\n"}
+,{"stream_name":"stdout","time":708.822452554,"data":"[index] raw_fabrid: 709 items (507 good, 202 defect)\n"}
+,{"stream_name":"stdout","time":710.251867389,"data":"[index] fabrid: 1500 items (750 good, 750 defect)\n"}
+,{"stream_name":"stdout","time":711.282195685,"data":"[index] bdfd9: 1088 items (2 good, 1086 defect)\n"}
+,{"stream_name":"stdout","time":711.499823509,"data":"[index] fabricspot: 1014 items (36 good, 978 defect)\n"}
+,{"stream_name":"stdout","time":711.525595983,"data":"[index] dme: 97 items (17 good, 80 defect)\n"}
+,{"stream_name":"stdout","time":711.528942529,"data":"[index] msminhas_fabricdefect: 24 items (0 good, 24 defect)\n"}
+,{"stream_name":"stdout","time":930.315069459,"data":"[index] mendeley_663j: 1500 items (661 good, 839 defect)\n"}
+,{"stream_name":"stdout","time":943.419632641,"data":"[index] annotated_textile_fabric: hard negatives capped to 750\n"}
+,{"stream_name":"stdout","time":943.420502638,"data":"[index] annotated_textile_fabric: 750 items (750 good, 0 defect)\n"}
+,{"stream_name":"stdout","time":943.550422737,"data":"[index] cottonfabricimagebd: hard negatives capped to 750\n"}
+,{"stream_name":"stdout","time":943.550953785,"data":"[index] cottonfabricimagebd: 750 items (750 good, 0 defect)\n"}
+,{"stream_name":"stdout","time":944.325068907,"data":"[index] textileclass7: hard negatives capped to 750\n"}
+,{"stream_name":"stdout","time":944.326573624,"data":"[index] textileclass7: 750 items (750 good, 0 defect)\n"}
+,{"stream_name":"stdout","time":945.008238926,"data":"[index] biodegradable_fabrics: hard negatives capped to 750\n"}
+,{"stream_name":"stdout","time":945.008949962,"data":"[index] biodegradable_fabrics: 750 items (750 good, 0 defect)\n"}
+,{"stream_name":"stdout","time":945.015863284,"data":"[load] 14637 images with 4 workers (max side 1024)\n"}
+,{"stream_name":"stdout","time":957.873692358,"data":"  load: 500/14637\n"}
+,{"stream_name":"stdout","time":967.028779728,"data":"  load: 1000/14637\n"}
+,{"stream_name":"stdout","time":976.037973747,"data":"  load: 1500/14637\n"}
+,{"stream_name":"stdout","time":994.813611532,"data":"  load: 2000/14637\n"}
+,{"stream_name":"stdout","time":1006.21417952,"data":"  load: 2500/14637\n"}
+,{"stream_name":"stdout","time":1010.688480052,"data":"  load: 3000/14637\n"}
+,{"stream_name":"stdout","time":1014.994569222,"data":"  load: 3500/14637\n"}
+,{"stream_name":"stdout","time":1033.51239025,"data":"  load: 4000/14637\n"}
+,{"stream_name":"stdout","time":1046.887911665,"data":"  load: 4500/14637\n"}
+,{"stream_name":"stdout","time":1048.232546147,"data":"  load: 5000/14637\n"}
+,{"stream_name":"stdout","time":1049.559689649,"data":"  load: 5500/14637\n"}
+,{"stream_name":"stdout","time":1067.942901724,"data":"  load: 6000/14637\n"}
+,{"stream_name":"stdout","time":1092.19698552,"data":"  load: 6500/14637\n"}
+,{"stream_name":"stdout","time":1097.848512415,"data":"  load: 7000/14637\n"}
+,{"stream_name":"stdout","time":1104.846658803,"data":"  load: 7500/14637\n"}
+,{"stream_name":"stdout","time":1116.347294761,"data":"  load: 8000/14637\n"}
+,{"stream_name":"stdout","time":1148.079481619,"data":"  load: 8500/14637\n"}
+,{"stream_name":"stdout","time":1174.813499232,"data":"  load: 9000/14637\n"}
+,{"stream_name":"stdout","time":1265.90330341,"data":"  load: 9500/14637\n"}
+,{"stream_name":"stdout","time":1293.43097197,"data":"  load: 10000/14637\n"}
+,{"stream_name":"stdout","time":1317.395477961,"data":"  load: 10500/14637\n"}
+,{"stream_name":"stdout","time":1333.930506694,"data":"  load: 11000/14637\n"}
+,{"stream_name":"stdout","time":1349.792733031,"data":"  load: 11500/14637\n"}
+,{"stream_name":"stdout","time":1371.597521159,"data":"  load: 12000/14637\n"}
+,{"stream_name":"stdout","time":1394.033023906,"data":"  load: 12500/14637\n"}
+,{"stream_name":"stdout","time":1409.763053401,"data":"  load: 13000/14637\n"}
+,{"stream_name":"stdout","time":1414.521295705,"data":"  load: 13500/14637\n"}
+,{"stream_name":"stdout","time":1424.699469667,"data":"  load: 14000/14637\n"}
+,{"stream_name":"stdout","time":1465.483351282,"data":"  load: 14500/14637\n"}
+,{"stream_name":"stdout","time":1476.590805219,"data":"[dedupe] 14504 images (hash \u003c= 4, corr \u003e= 0.9)\n"}
+,{"stream_name":"stdout","time":1778.128638684,"data":"[dedupe] kept 12922, removed 1582\n"}
+,{"stream_name":"stdout","time":1778.149324395,"data":"[caps] aitex: good 1204 -\u003e 400\n"}
+,{"stream_name":"stdout","time":1778.158136019,"data":"[caps] fabricspot: defect 948 -\u003e 500\n"}
+,{"stream_name":"stdout","time":1778.161643324,"data":"[caps] itd: good 801 -\u003e 600\n"}
+,{"stream_name":"stdout","time":1778.166201835,"data":"[caps] raw_fabrid: good 507 -\u003e 300\n"}
+,{"stream_name":"stdout","time":1778.290452896,"data":"[split] 106 categories, eval_only: ['bdfd9__all', 'mendeley_663j__exp', 'mendeley_663j__moratuwa', 'mendeley_663j__s1280x720', 'mendeley_663j__s640x360', 'msminhas_fabricdefect__all']\n"}
+,{"stream_name":"stdout","time":1778.988467318,"data":"[write] 11262 real images\n"}
+,{"stream_name":"stdout","time":1779.399268299,"data":"[done] 11262 manifest rows in 1135.2s -\u003e /tmp/texpilot-fabric-v1\n"}
+,{"stream_name":"stdout","time":1782.393182076,"data":"RESULT {\"stage\": \"dataset\", \"categories\": 106, \"sources\": [\"aitex\", \"annotated_textile_fabric\", \"bdfd9\", \"biodegradable_fabrics\", \"cottonfabricimagebd\", \"dme\", \"fabric_stain\", \"fabricspot\", \"fabrid\", \"itd\", \"mendeley_663j\", \"msminhas_fabricdefect\", \"mvtec\", \"raw_fabrid\", \"textileclass7\", \"wfdd\"], \"train\": 3467, \"calib\": 1287, \"test_good\": 2027, \"test_real_defects\": 4481, \"test_synthetic_defects\": 0, \"phone_copies_moved_to_original_split\": 0}\n"}
+,{"stream_name":"stdout","time":1782.675099035,"data":"scoring 11262 real photos with 4 workers\n"}
+,{"stream_name":"stdout","time":1799.796092282,"data":"  500/11262 (30 min)\n"}
+,{"stream_name":"stdout","time":1937.905258191,"data":"  1000/11262 (32 min)\n"}
+,{"stream_name":"stdout","time":2096.268201703,"data":"  1500/11262 (35 min)\n"}
+,{"stream_name":"stdout","time":2249.21798352,"data":"  2000/11262 (37 min)\n"}
+,{"stream_name":"stdout","time":2388.659514993,"data":"  2500/11262 (40 min)\n"}
+,{"stream_name":"stdout","time":2496.864408822,"data":"  3000/11262 (42 min)\n"}
+,{"stream_name":"stdout","time":2629.250207842,"data":"  3500/11262 (44 min)\n"}
+,{"stream_name":"stdout","time":2775.0998251,"data":"  4000/11262 (46 min)\n"}
+,{"stream_name":"stdout","time":2915.850061956,"data":"  4500/11262 (49 min)\n"}
+,{"stream_name":"stdout","time":3038.680498061,"data":"  5000/11262 (51 min)\n"}
+,{"stream_name":"stdout","time":3168.738389948,"data":"  5500/11262 (53 min)\n"}
+,{"stream_name":"stdout","time":3290.963600051,"data":"  6000/11262 (55 min)\n"}
+,{"stream_name":"stdout","time":3333.378751141,"data":"  6500/11262 (56 min)\n"}
+,{"stream_name":"stdout","time":3346.919240163,"data":"  7000/11262 (56 min)\n"}
+,{"stream_name":"stdout","time":3388.224745029,"data":"  7500/11262 (56 min)\n"}
+,{"stream_name":"stdout","time":3465.407387389,"data":"  8000/11262 (58 min)\n"}
+,{"stream_name":"stdout","time":3650.924697981,"data":"  8500/11262 (61 min)\n"}
+,{"stream_name":"stdout","time":3791.961164517,"data":"  9000/11262 (63 min)\n"}
+,{"stream_name":"stdout","time":3849.474037202,"data":"  9500/11262 (64 min)\n"}
+,{"stream_name":"stdout","time":3864.571784549,"data":"  10000/11262 (64 min)\n"}
+,{"stream_name":"stdout","time":3913.088895891,"data":"  10500/11262 (65 min)\n"}
+,{"stream_name":"stdout","time":3964.796336071,"data":"  11000/11262 (66 min)\n"}
+,{"stream_name":"stdout","time":3989.394806613,"data":"# Pattern-break check on real fabric photos\n"}
+,{"stream_name":"stdout","time":3989.394879625,"data":"\n"}
+,{"stream_name":"stdout","time":3989.394890179,"data":"Run 20261216-125743-pattern-break. pattern_break.py from `claude/scanner-depth` at `67813ad82afc`, threshold 1.9. Photos built by the retrain-v2 builder at `282dd6f42991`, at most 1500 per source, real only.\n"}
+,{"stream_name":"stdout","time":3989.394916857,"data":"\n"}
+,{"stream_name":"stdout","time":3989.394923628,"data":"A clean photo flagged is a false alarm. A defect photo counts as flagged if the check marks anything; 'with a box' counts only boxes touching the defect's mask, for sources that have masks.\n"}
+,{"stream_name":"stdout","time":3989.394930228,"data":"\n"}
+,{"stream_name":"stdout","time":3989.394935558,"data":"| Group | Photos | False alarms on clean | Flagged on defect | With a box on it |\n"}
+,{"stream_name":"stdout","time":3989.395018821,"data":"|---|---:|---|---|---|\n"}
+,{"stream_name":"stdout","time":3989.39502363,"data":"| **All real photos** | 11262 | 22.1% (1495 of 6781) | 60.1% (2692 of 4481) | 42.2% (964 of 2284) |\n"}
+,{"stream_name":"stdout","time":3989.395026917,"data":"| All except WFDD | 9951 | 20.2% (1154 of 5700) | 61.6% (2618 of 4251) | 43.8% (900 of 2054) |\n"}
+,{"stream_name":"stdout","time":3989.395030051,"data":"| Clean-fabric sets (fabrics outside the defect sets) | 2711 | 25.2% (682 of 2711) | n/a | n/a |\n"}
+,{"stream_name":"stdout","time":3989.395033183,"data":"| aitex | 567 | 0.5% (2 of 400) | 10.2% (17 of 167) | 7.8% (13 of 167) |\n"}
+,{"stream_name":"stdout","time":3989.395036218,"data":"| annotated_textile_fabric | 750 | 22.0% (165 of 750) | n/a | n/a |\n"}
+,{"stream_name":"stdout","time":3989.395039256,"data":"| bdfd9 | 1017 | 50.0% (1 of 2) | 70.8% (719 of 1015) | 63.0% (640 of 1015) |\n"}
+,{"stream_name":"stdout","time":3989.395042288,"data":"| biodegradable_fabrics | 746 | 31.2% (233 of 746) | n/a | n/a |\n"}
+,{"stream_name":"stdout","time":3989.395045286,"data":"| cottonfabricimagebd | 488 | 17.4% (85 of 488) | n/a | n/a |\n"}
+,{"stream_name":"stdout","time":3989.395048258,"data":"| dme | 97 | 0.0% (0 of 17) | 32.5% (26 of 80) | n/a |\n"}
+,{"stream_name":"stdout","time":3989.395051303,"data":"| fabric_stain | 465 | 26.5% (18 of 68) | 67.0% (266 of 397) | n/a |\n"}
+,{"stream_name":"stdout","time":3989.395054363,"data":"| fabricspot | 536 | 36.1% (13 of 36) | 60.6% (303 of 500) | 38.4% (192 of 500) |\n"}
+,{"stream_name":"stdout","time":3989.395057394,"data":"| fabrid | 1481 | 56.9% (420 of 738) | 74.4% (553 of 743) | n/a |\n"}
+,{"stream_name":"stdout","time":3989.395060397,"data":"| itd | 1202 | 0.8% (5 of 600) | 61.1% (368 of 602) | n/a |\n"}
+,{"stream_name":"stdout","time":3989.395063428,"data":"| mendeley_663j | 618 | 4.1% (10 of 243) | 82.7% (310 of 375) | n/a |\n"}
+,{"stream_name":"stdout","time":3989.39506645,"data":"| msminhas_fabricdefect | 24 | n/a | 29.2% (7 of 24) | 29.2% (7 of 24) |\n"}
+,{"stream_name":"stdout","time":3989.395069493,"data":"| mvtec | 731 | 0.0% (0 of 585) | 2.7% (4 of 146) | 2.7% (4 of 146) |\n"}
+,{"stream_name":"stdout","time":3989.395072465,"data":"| raw_fabrid | 502 | 1.0% (3 of 300) | 22.3% (45 of 202) | 21.8% (44 of 202) |\n"}
+,{"stream_name":"stdout","time":3989.395075559,"data":"| textileclass7 | 727 | 27.4% (199 of 727) | n/a | n/a |\n"}
+,{"stream_name":"stdout","time":3989.395078527,"data":"| wfdd | 1311 | 31.5% (341 of 1081) | 32.2% (74 of 230) | 27.8% (64 of 230) |\n"}
+,{"stream_name":"stdout","time":3989.395081534,"data":"\n"}
+,{"stream_name":"stdout","time":3989.395084325,"data":"## Defect classes\n"}
+,{"stream_name":"stdout","time":3989.395087223,"data":"\n"}
+,{"stream_name":"stdout","time":3989.395090257,"data":"| Class | Flagged | With a box |\n"}
+,{"stream_name":"stdout","time":3989.395093252,"data":"|---|---|---|\n"}
+,{"stream_name":"stdout","time":3989.395098033,"data":"| broken_yarn | 48.4% (198 of 409) | 39.8% (88 of 221) |\n"}
+,{"stream_name":"stdout","time":3989.395101065,"data":"| contamination | 68.5% (215 of 314) | 64.6% (203 of 314) |\n"}
+,{"stream_name":"stdout","time":3989.395104056,"data":"| fold_crease | 86.0% (129 of 150) | 7.1% (1 of 14) |\n"}
+,{"stream_name":"stdout","time":3989.395106973,"data":"| hole | 77.4% (692 of 894) | 60.3% (70 of 116) |\n"}
+,{"stream_name":"stdout","time":3989.395110407,"data":"| misweave | 40.3% (170 of 422) | 26.0% (90 of 346) |\n"}
+,{"stream_name":"stdout","time":3989.395113885,"data":"| other | 46.2% (462 of 999) | 21.7% (86 of 397) |\n"}
+,{"stream_name":"stdout","time":3989.395116764,"data":"| slub_knot | 76.0% (187 of 246) | 71.1% (175 of 246) |\n"}
+,{"stream_name":"stdout","time":3989.395124483,"data":"| stain | 61.0% (639 of 1047) | 39.8% (251 of 630) |\n"}
+,{"stream_name":"stdout","time":3989.395127526,"data":"\n"}
+,{"stream_name":"stdout","time":3989.395130293,"data":"Mean 0.771 s per photo on one CPU core (photos at most 1024 px).\n"}
+,{"stream_name":"stdout","time":3989.395133283,"data":"\n"}
+,{"stream_name":"stdout","time":3989.395136159,"data":"Skipped sources: {'what': 'source factory', 'why': 'not found under /tmp/texpilot-raw; upload texpilot-factory'}\n"}
+,{"stream_name":"stdout","time":3989.395139301,"data":"\n"}
+,{"stream_name":"stderr","time":3994.618876147,"data":"/usr/local/lib/python3.13/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\\|'\n"}
+,{"stream_name":"stderr","time":3994.61891589,"data":"  cells[i][c] = re.sub('\\\\\\\\\\|', '|', cell)\n"}
+,{"stream_name":"stderr","time":3995.037200244,"data":"/usr/local/lib/python3.13/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\\_'\n"}
+,{"stream_name":"stderr","time":3995.037236139,"data":"  text = re.sub(r'_', '\\_', text) # Escape underscores in display text\n"}
+,{"stream_name":"stderr","time":3996.576704676,"data":"[NbConvertApp] Converting notebook __script__.ipynb to html\n"}
+,{"stream_name":"stderr","time":3998.042020982,"data":"[NbConvertApp] Writing 341770 bytes to __results__.html\n"}
+]
