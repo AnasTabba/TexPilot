@@ -112,4 +112,21 @@ export const urdu: Record<string, string> = {
   'Sent to the admin for approval. The stock changes only after they approve.': 'منظوری کے لیے ایڈمن کو بھیج دیا گیا۔ اسٹاک ان کی منظوری کے بعد ہی بدلے گا۔',
   'The supervisor adjusts or writes off stock with a reason. Large changes wait for admin approval, the original entries stay visible and stock cannot become negative.': 'سپروائزر وجہ کے ساتھ اسٹاک ایڈجسٹ یا ضائع کرتا ہے۔ بڑی تبدیلیاں ایڈمن کی منظوری کا انتظار کرتی ہیں، اصل اندراج نظر آتے رہتے ہیں اور اسٹاک منفی نہیں ہو سکتا۔',
   'The supervisor records finished goods and adjusts stock; materials are added by the supervisor or purchase manager.': 'سپروائزر تیار مال درج کرتا اور اسٹاک ایڈجسٹ کرتا ہے؛ مٹیریل سپروائزر یا پرچیز مینیجر شامل کرتا ہے۔',
+  // Sign-in and PIN security (server messages).
+  'Too many attempts. Please wait before trying again.': 'بہت زیادہ کوششیں ہو گئیں۔ دوبارہ کوشش سے پہلے انتظار کریں۔',
+  'This account is locked after too many wrong PINs. Ask an admin to reset your PIN.': 'بہت زیادہ غلط پن کی وجہ سے یہ اکاؤنٹ بند ہے۔ ایڈمن سے اپنا پن دوبارہ مقرر کروائیں۔',
+  'That PIN is too easy to guess. Avoid repeated digits, runs like 1234 and common PINs.': 'یہ پن آسانی سے بوجھا جا سکتا ہے۔ ایک ہی ہندسہ بار بار، 1234 جیسی ترتیب اور عام پن نہ رکھیں۔',
+  'Choose a PIN that is different from your current one.': 'ایسا پن منتخب کریں جو موجودہ پن سے مختلف ہو۔',
+  'Your current PIN is not right.': 'آپ کا موجودہ پن درست نہیں۔',
+  'Your PIN was changed somewhere else. Sign in again.': 'آپ کا پن کہیں اور بدل دیا گیا۔ دوبارہ سائن اِن کریں۔',
+  'Your current PIN must be exactly 4 digits.': 'موجودہ پن بالکل چار ہندسوں کا ہونا چاہیے۔',
+  'The new PIN must be exactly 4 digits.': 'نیا پن بالکل چار ہندسوں کا ہونا چاہیے۔',
+  'The PIN must be exactly 4 digits.': 'پن بالکل چار ہندسوں کا ہونا چاہیے۔',
+  // Maker-checker (server messages).
+  'You worked on this inspection, so another person must decide it.': 'آپ نے اس معائنے پر کام کیا ہے، اس لیے فیصلہ کوئی اور کرے گا۔',
+  'You raised this claim, so another person must decide it.': 'یہ کلیم آپ نے بنایا ہے، اس لیے فیصلہ کوئی اور کرے گا۔',
+  'You raised this request, so another admin must approve it.': 'یہ درخواست آپ نے دی ہے، اس لیے منظوری کوئی دوسرا ایڈمن دے گا۔',
+  'You worked on this record, so another admin must approve it.': 'آپ نے اس ریکارڈ پر کام کیا ہے، اس لیے منظوری کوئی دوسرا ایڈمن دے گا۔',
+  'You worked on this sample, so another person must review it.': 'آپ نے اس نمونے پر کام کیا ہے، اس لیے جائزہ کوئی اور لے گا۔',
+  'Open Yarnflow directly before scanning.': 'اسکین کرنے سے پہلے Yarnflow براہِ راست کھولیں۔',
 };
