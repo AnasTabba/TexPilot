@@ -467,3 +467,20 @@ def test_clean_view_and_combined_rows_helpers():
 
 if __name__ == "__main__":
     sys.exit(pytest.main([__file__, "-q", *sys.argv[1:]]))
+
+
+def test_ci_kernel_suffix_picks_a_sibling_notebook(tmp_path, monkeypatch):
+    ci = load("retrain_v2_ci_kernel", HERE / "ci.py")
+    run_cfg = tmp_path / "run.json"
+    run_cfg.write_text(json.dumps({"mode": "full", "kernel": "texpilot-retrain-v2-full"}))
+    ci.select_kernel(run_cfg)
+    assert ci.KERNEL == "anastabba/texpilot-retrain-v2-full"
+    out = ci.bake(HERE, tmp_path / "k", {"mode": "full", "kernel": ci.KERNEL}, [])
+    meta = json.loads((out / "kernel-metadata.json").read_text())
+    assert meta["id"] == ci.KERNEL and meta["title"] == "texpilot-retrain-v2-full"
+    assert load("retrain_v2_baked_kernel", out / "run.py").KERNEL_ID == ci.KERNEL
+    for bad in ("other-kernel", "texpilot-retrain-v2-../x", "texpilot-retrain-v2-"):
+        ci.KERNEL = "anastabba/texpilot-retrain-v2"
+        run_cfg.write_text(json.dumps({"kernel": bad}))
+        with pytest.raises(SystemExit):
+            ci.select_kernel(run_cfg)

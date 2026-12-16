@@ -30,6 +30,9 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 KERNEL = "anastabba/texpilot-retrain-v2"
+#: "kernel" in kaggle-run.json picks a sibling notebook (KERNEL plus "-<suffix>"), so a second
+#: run can start while the first is still running instead of waiting for it.
+KERNEL_SUFFIX = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 DATASET_DIR = "texpilot-fabric-v1"
 MODEL_DIR = "model/fault-texpilot-v2"
 RELEASE_LIMIT = 2 * 1024**3
@@ -192,6 +195,21 @@ def read_run_config(path: Path) -> dict:
     return data
 
 
+def select_kernel(config: Path) -> None:
+    """Point every command at the notebook kaggle-run.json names (default: KERNEL)."""
+    global KERNEL
+    if not str(config) or not config.is_file():
+        return
+    name = str(read_run_config(config).get("kernel", "") or "").strip().lower()
+    base = KERNEL.split("/", 1)[1]
+    if not name or name == base:
+        return
+    suffix = name[len(base) + 1 :] if name.startswith(base + "-") else ""
+    if not KERNEL_SUFFIX.match(suffix):
+        fail(f'"kernel" must be {base} or {base}-<suffix> (a-z, 0-9, hyphens), got {name!r}')
+    KERNEL = f"{KERNEL.split('/', 1)[0]}/{base}-{suffix}"
+
+
 def cmd_mode(a) -> None:
     event = os.environ.get("EVENT_NAME", "")
     cfg = read_run_config(Path(a.config))
@@ -219,6 +237,9 @@ def bake(src: Path, dst: Path, settings: dict, datasets: list[str]) -> Path:
     code = marker.sub(lambda _: f"BAKED: dict = json.loads({literal})  # baked by CI", code)
     (dst / "run.py").write_text(code)
     meta = json.loads((src / "kernel-metadata.json").read_text())
+    if meta["id"] != KERNEL:  # a sibling notebook: Kaggle derives the slug from the title
+        meta["id"] = KERNEL
+        meta["title"] = KERNEL.split("/", 1)[1]
     for slug in datasets:
         if not DATASET_SLUG.match(slug):
             raise ValueError(f"not a Kaggle dataset slug: {slug!r}")
@@ -232,6 +253,7 @@ def cmd_bake(a) -> None:
     cfg = read_run_config(Path(a.config))
     settings = {k: cfg[k] for k in SETTINGS if k in cfg}
     settings.update(mode=a.mode, branch=a.branch, commit=a.commit, note=str(cfg.get("note", "")))
+    settings["kernel"] = KERNEL
     datasets = cfg.get("datasets", [])
     if not isinstance(datasets, list):
         fail("'datasets' in kaggle-run.json must be a list of owner/slug strings")
@@ -497,6 +519,7 @@ def main(argv=None) -> None:
     p.add_argument("--docs", default="scanner/docs/retrain-v2")
     p.add_argument("--artifact", required=True)
     a = ap.parse_args(argv)
+    select_kernel(Path(getattr(a, "config", None) or os.environ.get("RUN_CONFIG", "")))
     {
         "credentials": cmd_credentials,
         "mode": cmd_mode,

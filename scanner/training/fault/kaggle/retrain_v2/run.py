@@ -65,7 +65,7 @@ BUILD = Path(
     os.environ.get("TEXPILOT_BUILD", "/tmp" if str(WORK) == "/kaggle/working" else str(WORK))
 )
 REPO = "https://github.com/AnasTabba/TexPilot.git"
-KERNEL_ID = "anastabba/texpilot-retrain-v2"
+KERNEL_ID = str(BAKED.get("kernel") or "anastabba/texpilot-retrain-v2")
 DATASET_DIR = "texpilot-fabric-v1"
 MODEL_NAME = "fault-texpilot-v2"
 TIMM = "timm==1.0.30"
