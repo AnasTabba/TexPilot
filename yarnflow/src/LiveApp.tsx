@@ -27,6 +27,7 @@ import { SupervisorScreens, SUPERVISOR_SECTIONS } from './SupervisorScreens';
 import Review from './Review';
 import { parseHash } from './routes.ts';
 import SignIn, { Avatar } from './shared/SignIn';
+import { IdleWarning, useIdleLock } from './shared/IdleLock';
 import Team, { permissionInfo } from './Team';
 import Procurement from './Procurement';
 import CommandPalette, { type PaletteItem } from './CommandPalette';
@@ -327,6 +328,8 @@ export default function LiveApp() {
   const [error, setError] = useState(''); const [authNeeded, setAuthNeeded] = useState(true);
   // True when the sign-in screen opened because a signed-in session expired, so it can say so.
   const [sessionEnded, setSessionEnded] = useState(false);
+  // The name of the person whose screen locked itself after no use; the sign-in opens on their PIN pad.
+  const [lockedName, setLockedName] = useState('');
   const [loading, setLoading] = useState(true); const [, setRefreshing] = useState(false);
   const [endingSession, setEndingSession] = useState(false);
   const [route, setRoute] = useState(routeFromHash); const [hash, setHash] = useState(location.hash); const [selectedId, setSelectedId] = useState(lotFromHash);
@@ -444,6 +447,11 @@ export default function LiveApp() {
   // The chat badge shows as soon as someone signs in, not only after the first 20 s poll.
   const signedInId = state?.member.user_id;
   useEffect(() => { if (signedInId) void portal<{ unread: number }>('/chat/unread').then(chat => setChatUnread(current => current === chat.unread ? current : chat.unread), () => {}); }, [signedInId]);
+  // Shared phones: after IDLE_LOCK_MINUTES with no touch, key or scroll, sign out and ask for the PIN
+  // again. The page (route) is kept so the person returns to it; anything typed in an open form is lost.
+  const signedInName = state && !authNeeded ? state.member.name : '';
+  const lockIdle = useCallback(() => { setLockedName(signedInName); setSessionEnded(false); void signOut(false, true); }, [signedInName, signOut]);
+  const idleSeconds = useIdleLock(signedInName !== '', lockIdle);
   useEffect(() => { const update = () => { setMoreOpen(false); const alias = aliases[location.hash.split('/')[1]]; if (alias) setView(alias[1]); setRoute(routeFromHash()); setHash(location.hash); setSelectedId(lotFromHash()); setAction(null); setLabelScanOpen(false); }; window.addEventListener('hashchange', update); return () => window.removeEventListener('hashchange', update); }, []);
   useEffect(() => { const network = () => { setOnline(navigator.onLine); void refresh(true); }; window.addEventListener('online', network); window.addEventListener('offline', network); return () => { window.removeEventListener('online', network); window.removeEventListener('offline', network); }; }, [refresh]);
   // A form or reversal opens at its top, not wherever the page was scrolled to when it was asked for.
@@ -504,8 +512,9 @@ export default function LiveApp() {
   function navigate(to: string, lotId = '') { setMoreOpen(false); const alias = aliases[to]; if (alias) { to = alias[0]; setView(alias[1]); } else if (to === 'inventory' && !lotId) setView('all'); location.hash = '/' + to + (lotId ? '/' + lotId : ''); setRoute(to); setSelectedId(lotId); setLabelScanOpen(false); setAction(null); setMatches([]); setQuery(''); setNotice(''); window.scrollTo({ top: 0, behavior: 'instant' }); }
   async function saved(message: string, lotId?: string) { setAction(null); if (lotId) navigate('inventory', lotId); setNotice(message); await refresh(); }
   if (loading || endingSession) return <main className="live-loading" aria-busy="true"><Cone hue="var(--brand)" size={48} /><h1>{endingSession ? t('Signing out…', 'سائن آؤٹ ہو رہا ہے…') : t("Opening stock…")}</h1><p>{endingSession ? t('Your PIN is needed to open the workspace again.', 'ورک اسپیس دوبارہ کھولنے کے لیے پن درج کرنا ہوگا۔') : t("Loading stock records.")}</p></main>;
-  if (!state && authNeeded) return <SignIn sessionEnded={sessionEnded} onSignedIn={async () => {
+  if (!state && authNeeded) return <SignIn sessionEnded={sessionEnded} lockedName={lockedName} onSignedIn={async () => {
     await logoutRequest.current;
+    setLockedName('');
     if (document.hidden) { await signOut(true); return; }
     // The login just issued a fresh server session, so the pending sign-out no longer applies.
     clearPendingSignOut();
@@ -681,7 +690,7 @@ export default function LiveApp() {
       {page === 'activity' && <section className="live-panel"><div className="live-panel-heading"><h2>{t("Stock movement register")}</h2><span>Asia/Karachi</span></div>{activityList([...workspace.movements, ...history.filter(h => !workspace.movements.some(m => m.id === h.id))])}{workspace.movements.length >= 100 && moreHistory && <button className="button" disabled={historyBusy} onClick={async () => { setHistoryBusy(true); try { const page = await api<{ movements: StockMovement[] }>('/movements?offset=' + (100 + history.length)); setHistory(previous => [...previous, ...page.movements]); setMoreHistory(page.movements.length === 100); } catch (error) { setError(errorMessage(error)); } finally { setHistoryBusy(false); } }}>{historyBusy ? t("Loading…") : t("Load earlier movements")}</button>}</section>}
       {page === 'chat' && <Chat member={me} state={workspace} navigate={navigate} onUnread={setChatUnread} />}
       {page === 'app-settings' && <AppSettings />}
-      {page === 'profile' && <Profile state={workspace} backupBusy={exportBusy} onBackup={() => void backup()} />}
+      {page === 'profile' && <Profile state={workspace} backupBusy={exportBusy} onBackup={() => void backup()} onSessionEnded={() => { setSessionEnded(true); void signOut(); }} />}
       {page==='team' && <Team me={me} onChanged={() => refresh(true)} />}
       {page==='lots' && <Inspections />}
       {page === 'incoming-qc' && <IncomingFabricQC member={me} workspaceId={workspace.workspace.id} sessionGeneration={qcSessionGeneration} sampleId={routeId} />}
@@ -703,5 +712,6 @@ export default function LiveApp() {
     </nav>
   <CommandPalette items={paletteItems} open={paletteOpen} onOpenChange={setPaletteOpen} />
   <NoticeToast notice={toast} onDismiss={dismissToast} />
+  <IdleWarning secondsLeft={idleSeconds} />
   </div>;
 }

@@ -1,8 +1,10 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { ArrowLeft, Delete, KeyRound, LockKeyhole, LoaderCircle, RefreshCw, TriangleAlert } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Delete, KeyRound, LockKeyhole, LoaderCircle, RefreshCw, TriangleAlert } from 'lucide-react';
 import { errorMessage } from './forms';
 import { InventoryError, inventoryRequest as api, postLogout, roleLabel, type Role } from './session';
 import { useLanguage } from './i18n';
+import { noteActivity } from './idle-lock';
+import { idleLockedLine } from './IdleLock';
 import './auth.css';
 import heroImage from './assets/signin-denim.jpg';
 
@@ -14,11 +16,12 @@ const pinInput = { type: 'password', inputMode: 'numeric', pattern: '[0-9]{4}', 
 type Step = { at: 'people' } | { at: 'pin'; name: string } | { at: 'choose'; name: string; currentPin: string };
 
 /** Sign-in: choose your name, enter your 4-digit PIN. Admins create accounts. */
-export default function SignIn({ onSignedIn, sessionEnded = false, scanner = false }: { onSignedIn: () => Promise<void>; sessionEnded?: boolean; scanner?: boolean }) {
+export default function SignIn({ onSignedIn, sessionEnded = false, scanner = false, lockedName = '' }: { onSignedIn: () => Promise<void>; sessionEnded?: boolean; scanner?: boolean; lockedName?: string }) {
   const { t, language, setLanguage } = useLanguage();
   const [list, setList] = useState<{ workspace: string; people: { name: string; role: Role }[] } | null>(null);
   const [loadError, setLoadError] = useState(''); const [retry, setRetry] = useState(0);
-  const [step, setStep] = useState<Step>({ at: 'people' });
+  // After an idle lock the same person is most likely back, so their PIN pad opens first.
+  const [step, setStep] = useState<Step>(() => lockedName ? { at: 'pin', name: lockedName } : { at: 'people' });
   useEffect(() => {
     setLoadError('');
     api<{ workspace: string; people: { name: string; role: Role }[] }>('/auth/people').then(setList).catch(error => setLoadError(errorMessage(error)));
@@ -51,8 +54,8 @@ export default function SignIn({ onSignedIn, sessionEnded = false, scanner = fal
         {list?.people.length === 0 && <p role="status" className="tp-signin-note">{t("Ask your admin to set up a PIN account.", "پن اکاؤنٹ بنانے کے لیے اپنے ایڈمن سے کہیں۔")}</p>}
         {!!list?.people.length && <ul className="tp-people yf-people">{list.people.map(({ name, role }, index) => <li key={name} style={{ animationDelay: `${Math.min(index, 8) * 30}ms` }}><button type="button" className="tp-person yf-person" onClick={() => setStep({ at: 'pin', name })}><span className="tp-face" data-tone={index % 4} aria-hidden="true">{name.trim().charAt(0).toUpperCase()}</span><strong>{name}</strong><small>{t(...roleLabel[role])}</small></button></li>)}</ul>}
       </div>}
-      {step.at === 'pin' && <PinPad key={step.name} name={step.name} role={list?.people.find(p => p.name === step.name)?.role} onBack={back} onSignedIn={onSignedIn} onMustChoose={currentPin => setStep({ at: 'choose', name: step.name, currentPin })} />}
-      {step.at === 'choose' && <ChoosePin key={'choose-' + step.name} name={step.name} currentPin={step.currentPin} onBack={() => { void postLogout().catch(() => {}); back(); }} onChosen={onSignedIn} />}
+      {step.at === 'pin' && <PinPad key={step.name} name={step.name} note={step.name === lockedName ? idleLockedLine(t) : ''} role={list?.people.find(p => p.name === step.name)?.role} onBack={back} onSignedIn={onSignedIn} onMustChoose={currentPin => setStep({ at: 'choose', name: step.name, currentPin })} />}
+      {step.at === 'choose' && <PinChooser key={'choose-' + step.name} mode="forced" name={step.name} currentPin={step.currentPin} onBack={() => { void postLogout().catch(() => {}); back(); }} onDone={onSignedIn} />}
     </section>
   </main>;
 }
@@ -71,7 +74,31 @@ function FactoryClock({ workspace }: { workspace: string }) {
   </span>;
 }
 
-function PinPad({ name, role, onBack, onSignedIn, onMustChoose }: { name: string; role?: Role; onBack: () => void; onSignedIn: () => Promise<void>; onMustChoose: (currentPin: string) => void }) {
+type T = (english: string, urdu?: string) => string;
+// The server states the minutes left in English; keep the number and translate the sentence around it.
+function lockMessage(t: T, text: string) {
+  const minutes = text.match(/(\d+) min/)?.[1];
+  return minutes ? t(`Too many wrong PINs. Try again in ${minutes} min.`, `بہت زیادہ غلط پن درج ہوئے۔ ${minutes} منٹ بعد دوبارہ کوشش کریں۔`) : t(text);
+}
+
+/** The four dots over a hidden number field (the phone keyboard or a hardware keyboard types into it). */
+function PinDots({ inputRef, pin, label, shake, onShaken, onType, disabled, error, errorId, autoComplete = 'off' }: { inputRef: React.RefObject<HTMLInputElement | null>; pin: string; label: string; shake: boolean; onShaken: () => void; onType: (value: string) => void; disabled: boolean; error: boolean; errorId: string; autoComplete?: string }) {
+  return <label className="tp-dots yf-pin-dots" data-shake={shake || undefined} onAnimationEnd={onShaken}>
+    <span className="control-label">{label}</span>
+    <input ref={inputRef} className="tp-pin-input" {...pinInput} autoComplete={autoComplete} required={false} aria-label={label} value={pin} onChange={event => onType(event.target.value)} disabled={disabled} aria-invalid={error} aria-describedby={error ? errorId : undefined} />
+    {[0, 1, 2, 3].map(i => <span key={i} className={i < pin.length ? 'filled' : ''} />)}
+  </label>;
+}
+
+/** The big round number pad. */
+function Keypad({ disabled, onDigit, onDelete }: { disabled: boolean; onDigit: (digit: string) => void; onDelete: () => void }) {
+  const { t } = useLanguage();
+  return <div className="tp-keypad yf-keypad" dir="ltr">{['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'delete'].map(key => key === ''
+    ? <span key="gap" />
+    : <button type="button" key={key} className={key === 'delete' ? 'is-delete' : undefined} disabled={disabled} aria-label={key === 'delete' ? t('Delete last digit', 'آخری ہندسہ مٹائیں') : undefined} onClick={() => key === 'delete' ? onDelete() : onDigit(key)}>{key === 'delete' ? <Delete size={26} aria-hidden="true" /> : key}</button>)}</div>;
+}
+
+function PinPad({ name, role, note = '', onBack, onSignedIn, onMustChoose }: { name: string; role?: Role; note?: string; onBack: () => void; onSignedIn: () => Promise<void>; onMustChoose: (currentPin: string) => void }) {
   const { t } = useLanguage();
   const [pin, setPin] = useState(''); const [busy, setBusy] = useState(false);
   const [error, setError] = useState(''); const [shake, setShake] = useState(false);
@@ -89,93 +116,132 @@ function PinPad({ name, role, onBack, onSignedIn, onMustChoose }: { name: string
     try {
       const result = await api<{ name: string; mustChangePin?: boolean }>('/auth/login', { name, pin: digits });
       if (result.mustChangePin) { onMustChoose(digits); return; }
+      noteActivity(); // A fresh sign-in starts the idle time from now, not from before the lock.
       await onSignedIn();
     }
     catch (error) { setError(errorMessage(error)); setLocked(error instanceof InventoryError && error.status === 429); setPin(''); setShake(true); setBusy(false); }
   }
-  // The server states the minutes left in English; keep the number and translate the sentence around it.
-  const lockMessage = (text: string) => {
-    const minutes = text.match(/(\d+) min/)?.[1];
-    return minutes ? t(`Too many wrong PINs. Try again in ${minutes} min.`, `بہت زیادہ غلط پن درج ہوئے۔ ${minutes} منٹ بعد دوبارہ کوشش کریں۔`) : t(text);
-  };
   const state = busy ? 'busy' : locked ? 'locked' : error ? 'error' : undefined;
   return <form className="tp-signin-step yf-signin-step tp-pin" data-state={state} onSubmit={event => { event.preventDefault(); void type(pin); }}>
     <button type="button" className="tp-back yf-signin-back" onClick={onBack}><ArrowLeft size={18} aria-hidden="true" />{t(`Not ${name}?`, `آپ ${name} نہیں ہیں؟`)}</button>
+    {note && <p className="tp-signin-note" role="status"><LockKeyhole size={18} aria-hidden="true" />{note}</p>}
     <div className="tp-pin-person">
       <span className="tp-face is-large" aria-hidden="true">{locked ? <LockKeyhole size={30} /> : name.trim().charAt(0).toUpperCase()}</span>
       <h1>{name}</h1>
       {role && <p>{t(...roleLabel[role])}</p>}
     </div>
-    <label className="tp-dots yf-pin-dots" data-shake={shake || undefined} onAnimationEnd={() => setShake(false)}>
-      <span className="control-label">{t('4-digit PIN', 'چار ہندسوں کا پن')}</span>
-      <input ref={input} className="tp-pin-input" {...pinInput} required={false} value={pin} onChange={event => void type(event.target.value)} disabled={busy || locked} aria-invalid={!!error} aria-describedby={error ? errorId : undefined} />
-      {[0, 1, 2, 3].map(i => <span key={i} className={i < pin.length ? 'filled' : ''} />)}
-    </label>
+    <PinDots inputRef={input} pin={pin} label={t('4-digit PIN', 'چار ہندسوں کا پن')} shake={shake} onShaken={() => setShake(false)} onType={value => void type(value)} disabled={busy || locked} error={!!error} errorId={errorId} />
     <p className="tp-pin-status" data-state={state} role={error ? 'alert' : 'status'} id={errorId}>
       {busy ? <><LoaderCircle className="live-spinning" size={18} aria-hidden="true" />{t('Signing in…', 'سائن اِن ہو رہا ہے…')}</>
-        : locked ? <><span>{lockMessage(error)}</span><button type="button" className="tp-pill-link" onClick={() => { setLocked(false); setError(''); }}><RefreshCw size={16} aria-hidden="true" />{t('Try again', 'دوبارہ کوشش کریں')}</button></>
+        : locked ? <><span>{lockMessage(t, error)}</span><button type="button" className="tp-pill-link" onClick={() => { setLocked(false); setError(''); }}><RefreshCw size={16} aria-hidden="true" />{t('Try again', 'دوبارہ کوشش کریں')}</button></>
         : error ? <><TriangleAlert size={18} aria-hidden="true" />{t(error)}</>
         : t('Enter your PIN', 'اپنا پن درج کریں')}
     </p>
-    <div className="tp-keypad yf-keypad" dir="ltr">{['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'delete'].map(key => key === ''
-      ? <span key="gap" />
-      : <button type="button" key={key} className={key === 'delete' ? 'is-delete' : undefined} disabled={busy || locked} aria-label={key === 'delete' ? t('Delete last digit', 'آخری ہندسہ مٹائیں') : undefined} onClick={() => key === 'delete' ? setPin(old => old.slice(0, -1)) : void type(pin + key)}>{key === 'delete' ? <Delete size={26} aria-hidden="true" /> : key}</button>)}</div>
+    <Keypad disabled={busy || locked} onDigit={digit => void type(pin + digit)} onDelete={() => setPin(old => old.slice(0, -1))} />
+  </form>;
+}
+
+type ChooseStep = 'current' | 'new' | 'again' | 'done';
+/**
+ * Pick a new PIN on the number pad, typed twice, then saved through POST /api/auth/pin.
+ * 'forced': right after a sign-in with a PIN someone else set (the starting PIN or an admin reset) or a
+ * PIN that is too easy to guess; the current PIN is the one just typed and nothing else opens until it is saved.
+ * 'change': anyone signed in changes their own PIN; it asks for the current PIN first and ends on a
+ * confirmation. The server checks the current PIN (wrong tries count toward the sign-in lock), refuses
+ * weak PINs and signs this person out on every other device.
+ */
+function PinChooser({ name, mode, currentPin: givenPin = '', onBack, onDone, onSessionEnded }: { name: string; mode: 'forced' | 'change'; currentPin?: string; onBack: () => void; onDone: () => void | Promise<void>; onSessionEnded?: () => void }) {
+  const { t } = useLanguage();
+  const change = mode === 'change';
+  const [step, setStep] = useState<ChooseStep>(change ? 'current' : 'new');
+  const [current, setCurrent] = useState(givenPin); // held in memory only, for the one request
+  const [first, setFirst] = useState(''); // the new PIN, once typed; then it is typed again
+  const [pin, setPin] = useState(''); const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(''); const [shake, setShake] = useState(false);
+  const [locked, setLocked] = useState(false);
+  const input = useRef<HTMLInputElement>(null); const errorId = useId(); const titleId = useId();
+  const fine = () => matchMedia('(pointer: fine)').matches;
+  useEffect(() => { if (!busy && !locked && fine()) input.current?.focus(); }, [busy, locked, step]);
+  const wrong = (message: string, back: ChooseStep) => {
+    setError(message); setPin(''); setFirst(''); if (back === 'current') setCurrent('');
+    setStep(back); setShake(true); setBusy(false);
+  };
+  async function type(value: string) {
+    const digits = value.replace(/\D/g, '').slice(0, 4);
+    setPin(digits); if (digits) setError('');
+    if (digits.length < 4 || busy || locked || step === 'done') return;
+    if (step === 'current') { setCurrent(digits); setPin(''); setStep('new'); return; }
+    if (step === 'new') { setFirst(digits); setPin(''); setStep('again'); return; }
+    if (digits !== first) { wrong(t('The two PINs are different. Start again.', 'دونوں پن مختلف ہیں۔ دوبارہ شروع کریں۔'), 'new'); return; }
+    setBusy(true);
+    try {
+      await api('/auth/pin', { currentPin: current, newPin: digits });
+      if (change) { setCurrent(''); setFirst(''); setPin(''); setBusy(false); setStep('done'); return; }
+      noteActivity();
+      await onDone();
+    } catch (error) {
+      const status = error instanceof InventoryError ? error.status : 0;
+      // The session ended (an admin reset it, or it expired): sign in again from the names.
+      if (status === 401) { (onSessionEnded ?? onBack)(); return; }
+      if (change && status === 429) { setLocked(true); wrong(lockMessage(t, errorMessage(error)), 'current'); return; }
+      // A wrong current PIN (403) or a PIN changed elsewhere (409) starts again from the current PIN;
+      // a weak or unchanged new PIN (422) only asks for a new one.
+      wrong(t(errorMessage(error)), change && (status === 403 || status === 409) ? 'current' : 'new');
+    }
+  }
+  if (step === 'done') return <div className="tp-signin-step yf-signin-step tp-pin tp-choose tp-pin-done">
+    <div className="tp-pin-person">
+      <span className="tp-face is-large" aria-hidden="true"><CheckCircle2 size={34} /></span>
+      <h1>{t('PIN changed', 'پن بدل گیا')}</h1>
+      <p role="status">{t('Use your new PIN from now on. Other phones and computers signed in as you will need to sign in again.', 'اب سے نیا پن استعمال کریں۔ جن دوسرے فون اور کمپیوٹر پر آپ سائن اِن ہیں، وہاں دوبارہ سائن اِن کرنا ہوگا۔')}</p>
+    </div>
+    <button type="button" className="button primary tp-done-button" onClick={() => void onDone()}>{t('Done', 'ٹھیک ہے')}</button>
+  </div>;
+  const heading = step === 'current' ? t('Change your PIN', 'اپنا پن بدلیں')
+    : step === 'new' ? (change ? t('Choose a new PIN', 'نیا پن منتخب کریں') : t('Choose your own PIN', 'اپنا پن خود منتخب کریں'))
+    : t('Type it once more', 'ایک بار پھر درج کریں');
+  const lead = step === 'current' ? t('First, the PIN you use now.', 'پہلے وہ پن جو آپ ابھی استعمال کرتے ہیں۔')
+    : step === 'again' ? t('So we know it is right.', 'تاکہ یقین ہو کہ درست ہے۔')
+    : change ? t('Pick 4 digits only you know.', 'چار ہندسے چنیں جو صرف آپ جانتے ہوں۔')
+    : t('Your PIN was set for you. Pick 4 digits only you know.', 'آپ کا پن کسی اور نے رکھا تھا۔ چار ہندسے چنیں جو صرف آپ جانتے ہوں۔');
+  const label = step === 'current' ? t('Current 4-digit PIN', 'موجودہ چار ہندسوں کا پن')
+    : step === 'new' ? t('New 4-digit PIN', 'نیا چار ہندسوں کا پن') : t('New PIN again', 'نیا پن دوبارہ');
+  const steps: [ChooseStep, string][] = [...(change ? [['current', t('Current', 'موجودہ')] as [ChooseStep, string]] : []), ['new', t('New PIN', 'نیا پن')], ['again', t('Again', 'دوبارہ')]];
+  const state = busy ? 'busy' : locked ? 'locked' : error ? 'error' : undefined;
+  return <form className="tp-signin-step yf-signin-step tp-pin tp-choose" data-state={state} aria-labelledby={titleId} onSubmit={event => { event.preventDefault(); void type(pin); }}>
+    <button type="button" className="tp-back yf-signin-back" onClick={onBack}><ArrowLeft size={18} aria-hidden="true" />{change ? t('Cancel', 'منسوخ کریں') : t(`Not ${name}?`, `آپ ${name} نہیں ہیں؟`)}</button>
+    <div className="tp-pin-person">
+      <span className="tp-face is-large" aria-hidden="true">{locked ? <LockKeyhole size={30} /> : <KeyRound size={30} />}</span>
+      <h1 id={titleId}>{heading}</h1>
+      <p>{lead}</p>
+    </div>
+    <ol className="tp-choose-steps" aria-label={t('Steps', 'مراحل')}>
+      {steps.map(([id, text]) => <li key={id} aria-current={step === id ? 'step' : undefined}>{text}</li>)}
+    </ol>
+    <PinDots inputRef={input} pin={pin} label={label} autoComplete={step === 'current' ? 'current-password' : 'new-password'} shake={shake} onShaken={() => setShake(false)} onType={value => void type(value)} disabled={busy || locked} error={!!error} errorId={errorId} />
+    <p className="tp-pin-status" data-state={state} role={error ? 'alert' : 'status'} id={errorId}>
+      {busy ? <><LoaderCircle className="live-spinning" size={18} aria-hidden="true" />{t('Saving your PIN…', 'آپ کا پن محفوظ ہو رہا ہے…')}</>
+        : locked ? <><span>{error}</span><button type="button" className="tp-pill-link" onClick={() => { setLocked(false); setError(''); }}><RefreshCw size={16} aria-hidden="true" />{t('Try again', 'دوبارہ کوشش کریں')}</button></>
+        : error ? <><TriangleAlert size={18} aria-hidden="true" />{error}</>
+        : step === 'current' ? t('Enter your current PIN', 'اپنا موجودہ پن درج کریں')
+        : t('Not 1234, 0000 or one digit four times.', 'نہ 1234، نہ 0000، نہ ایک ہی ہندسہ چار بار۔')}
+    </p>
+    <Keypad disabled={busy || locked} onDigit={digit => void type(pin + digit)} onDelete={() => setPin(old => old.slice(0, -1))} />
   </form>;
 }
 
 /**
- * Choose your own PIN: shown right after a sign-in with a PIN someone else set (the starting PIN or
- * an admin reset) or a PIN that is too easy to guess. Nothing else opens until the new PIN is saved.
+ * "Change PIN" for anyone signed in, full screen over the app in a modal dialog (Escape or Cancel
+ * closes it). The parent renders it only while open. onSessionEnded runs when the server no longer
+ * knows this session, so the app can return to the sign-in screen.
  */
-function ChoosePin({ name, currentPin, onBack, onChosen }: { name: string; currentPin: string; onBack: () => void; onChosen: () => Promise<void> }) {
+export function ChangePin({ name, onClose, onSessionEnded }: { name: string; onClose: () => void; onSessionEnded: () => void }) {
   const { t } = useLanguage();
-  const [first, setFirst] = useState<string | null>(null); // the new PIN, once typed; then it is typed again
-  const [pin, setPin] = useState(''); const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(''); const [shake, setShake] = useState(false);
-  const input = useRef<HTMLInputElement>(null); const errorId = useId(); const titleId = useId();
-  const fine = () => matchMedia('(pointer: fine)').matches;
-  useEffect(() => { if (!busy && fine()) input.current?.focus(); }, [busy, first]);
-  const wrong = (message: string) => { setError(message); setPin(''); setFirst(null); setShake(true); setBusy(false); };
-  async function type(value: string) {
-    const digits = value.replace(/\D/g, '').slice(0, 4);
-    setPin(digits); if (digits) setError('');
-    if (digits.length < 4 || busy) return;
-    if (first === null) { setFirst(digits); setPin(''); return; }
-    if (digits !== first) { wrong(t('The two PINs are different. Start again.', 'دونوں پن مختلف ہیں۔ دوبارہ شروع کریں۔')); return; }
-    setBusy(true);
-    try { await api('/auth/pin', { currentPin, newPin: digits }); await onChosen(); }
-    catch (error) {
-      // The session ended (an admin reset it, or it expired): sign in again from the names.
-      if (error instanceof InventoryError && error.status === 401) { onBack(); return; }
-      wrong(t(errorMessage(error)));
-    }
-  }
-  const state = busy ? 'busy' : error ? 'error' : undefined;
-  return <form className="tp-signin-step yf-signin-step tp-pin tp-choose" data-state={state} aria-labelledby={titleId} onSubmit={event => { event.preventDefault(); void type(pin); }}>
-    <button type="button" className="tp-back yf-signin-back" onClick={onBack}><ArrowLeft size={18} aria-hidden="true" />{t(`Not ${name}?`, `آپ ${name} نہیں ہیں؟`)}</button>
-    <div className="tp-pin-person">
-      <span className="tp-face is-large" aria-hidden="true"><KeyRound size={30} /></span>
-      <h1 id={titleId}>{first === null ? t('Choose your own PIN', 'اپنا پن خود منتخب کریں') : t('Type it once more', 'ایک بار پھر درج کریں')}</h1>
-      <p>{first === null
-        ? t('Your PIN was set for you. Pick 4 digits only you know.', 'آپ کا پن کسی اور نے رکھا تھا۔ چار ہندسے چنیں جو صرف آپ جانتے ہوں۔')
-        : t('So we know it is right.', 'تاکہ یقین ہو کہ درست ہے۔')}</p>
-    </div>
-    <ol className="tp-choose-steps" aria-label={t('Steps', 'مراحل')}>
-      <li aria-current={first === null ? 'step' : undefined}>{t('New PIN', 'نیا پن')}</li>
-      <li aria-current={first !== null ? 'step' : undefined}>{t('Again', 'دوبارہ')}</li>
-    </ol>
-    <label className="tp-dots yf-pin-dots" data-shake={shake || undefined} onAnimationEnd={() => setShake(false)}>
-      <span className="control-label">{first === null ? t('New 4-digit PIN', 'نیا چار ہندسوں کا پن') : t('New PIN again', 'نیا پن دوبارہ')}</span>
-      <input ref={input} className="tp-pin-input" {...pinInput} autoComplete="new-password" required={false} aria-label={first === null ? t('New 4-digit PIN', 'نیا چار ہندسوں کا پن') : t('New PIN again', 'نیا پن دوبارہ')} value={pin} onChange={event => void type(event.target.value)} disabled={busy} aria-invalid={!!error} aria-describedby={error ? errorId : undefined} />
-      {[0, 1, 2, 3].map(i => <span key={i} className={i < pin.length ? 'filled' : ''} />)}
-    </label>
-    <p className="tp-pin-status" data-state={state} role={error ? 'alert' : 'status'} id={errorId}>
-      {busy ? <><LoaderCircle className="live-spinning" size={18} aria-hidden="true" />{t('Saving your PIN…', 'آپ کا پن محفوظ ہو رہا ہے…')}</>
-        : error ? <><TriangleAlert size={18} aria-hidden="true" />{error}</>
-        : t('Not 1234, 0000 or one digit four times.', 'نہ 1234، نہ 0000، نہ ایک ہی ہندسہ چار بار۔')}
-    </p>
-    <div className="tp-keypad yf-keypad" dir="ltr">{['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'delete'].map(key => key === ''
-      ? <span key="gap" />
-      : <button type="button" key={key} className={key === 'delete' ? 'is-delete' : undefined} disabled={busy} aria-label={key === 'delete' ? t('Delete last digit', 'آخری ہندسہ مٹائیں') : undefined} onClick={() => key === 'delete' ? setPin(old => old.slice(0, -1)) : void type(pin + key)}>{key === 'delete' ? <Delete size={26} aria-hidden="true" /> : key}</button>)}</div>
-  </form>;
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => { const element = dialog.current; if (element && !element.open) element.showModal(); }, []);
+  return <dialog ref={dialog} className="tp-signin tp-pin-dialog" data-step="pin" aria-label={t('Change PIN', 'پن بدلیں')} onCancel={event => { event.preventDefault(); onClose(); }}>
+    <section className="tp-signin-panel">
+      <PinChooser mode="change" name={name} onBack={onClose} onDone={onClose} onSessionEnded={onSessionEnded} />
+    </section>
+  </dialog>;
 }

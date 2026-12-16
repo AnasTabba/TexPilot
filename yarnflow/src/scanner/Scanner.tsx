@@ -631,6 +631,7 @@ export default function Scanner({
         className={`sc-hero${activePhoto && !camera ? " has-photo" : ""}${camera ? " has-camera" : ""}`}
         data-full-frame={flatFabric && slot === "surface"}
         aria-busy={scanning}
+        data-idle-hold={scanning ? "" : undefined}
       >
         {camera ? (
           <video ref={video} autoPlay playsInline muted aria-label={t(copy.liveCameraPreview, copy.urdu451)} />

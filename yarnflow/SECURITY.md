@@ -52,6 +52,15 @@ The app runs as one Cloudflare Worker (`server/cloudflare.mjs`) with a D1 (SQLit
 - Three older cases are marked temporary at their next sign-in: seed admins still on the starting PIN, anyone whose existing PIN is on the weak list, and anyone created or reset by the new code.
 - Changing the PIN asks for the current PIN, refuses a weak PIN or the same PIN, ends that person's sessions on other devices, and writes `user.pin_changed` to the audit trail. The PIN itself is never written there.
 
+**Change PIN for anyone signed in (new).** My profile > PIN and security > Change PIN in the factory app, and the ••• menu > Change PIN in the scanner app (`/scan`). It uses the same number pad as the forced change (`src/shared/SignIn.tsx`, `PinChooser` and `ChangePin`) and the same `POST /api/auth/pin`: current PIN, new PIN, new PIN again. The server's messages are shown in English or Urdu (wrong current PIN, weak PIN, same PIN, lock). A wrong current PIN counts toward the sign-in lock like any other wrong PIN. The confirmation says that other phones and computers signed in as that person must sign in again.
+
+**Idle lock on shared phones (new).** After **15 minutes** with no touch, key or scroll (`IDLE_LOCK_MINUTES` in `src/shared/idle-lock.ts`, one constant for both apps), the app signs out through `/api/auth/logout` and opens the PIN pad for the same name, with the line "Locked because nobody used it for 15 minutes". "Not <name>?" goes back to the names.
+- The last minute shows a warning bar; any touch keeps the app open.
+- It never fires while a write request (any `fetch` that is not GET or HEAD: a save, a photo upload, a scan) is running, or while a scan screen marks itself `data-idle-hold`. A request open for more than 5 minutes stops holding it off.
+- The last use is kept in `localStorage` (`yarnflow.lastActive`), so a tab reopened or a phone woken after the idle time locks before it shows anything, and use in one tab keeps the others open. A changed clock that puts the stored time in the future counts as "used now".
+- What is kept: the page (route) in the factory app, and roll inspections in `/scan` (they are stored on the phone). What is lost: values typed into an open form, QC draft photos (purged at every sign-out, as before), and a single fabric scan result on screen. The warning minute is the protection against that.
+- Tests: `tests/idle-lock.test.ts` (fake timers).
+
 **Why PINs are not unique across people.** We considered making every person's PIN unique and decided against it. If PINs were unique, "that PIN is already taken" would tell the user that someone else has exactly that PIN. With 10,000 PINs and a public list of names, a curious person could find colleagues' PINs by trying to set them. The name plus PIN pair is the credential. The lockout protects each pair, and two people sharing a PIN learn nothing from it.
 
 ### 3.2 Sessions
@@ -148,13 +157,12 @@ Business actions, admin changes to people and PIN changes go to `erp_audit_event
 
 1. **Pepper**: an HMAC of the PIN with a Worker secret before PBKDF2. A stolen database alone would then be useless for PINs.
 2. **PIN re-entry** before approvals outside QC v2 (QC v2 already asks for it).
-3. **Idle auto-lock** on shared phones: return to the PIN screen after a few minutes without use.
-4. A **Change PIN** button under My profile. Today the change happens only when it is required.
-5. **Alert admins** when an account locks, and keep a log of failed sign-ins.
-6. **6-digit PINs** for admins.
-7. **Cloudflare rate-limiting rules** at the edge, in front of the Worker.
-8. A deeper **IDOR audit**. Many queries load a record by id and then check its workspace. That is safe while there is one workspace, but each route should be reviewed before the app hosts several factories.
-9. Add security headers (`nosniff`, `Cache-Control: no-store`) to the JSON API answers too.
+3. ~~**Idle auto-lock**~~ and ~~**Change PIN**~~: done (section 3.1). Possible follow-up: keep the values of an open form across an idle lock for the same person.
+4. **Alert admins** when an account locks, and keep a log of failed sign-ins.
+5. **6-digit PINs** for admins.
+6. **Cloudflare rate-limiting rules** at the edge, in front of the Worker.
+7. A deeper **IDOR audit**. Many queries load a record by id and then check its workspace. That is safe while there is one workspace, but each route should be reviewed before the app hosts several factories.
+8. Add security headers (`nosniff`, `Cache-Control: no-store`) to the JSON API answers too.
 
 ## 7. Tests
 
@@ -168,5 +176,7 @@ Business actions, admin changes to people and PIN changes go to `erp_audit_event
 - maker-checker on inspections and approvals;
 - the headers file;
 - the scanner pass-through.
+
+`tests/idle-lock.test.ts` covers the idle lock with fake timers: the countdown, activity, never during a scan or upload, a phone that wakes late, a stale or future stored time, and the write tracker.
 
 `tests/approvals.test.mjs` and `tests/rbac.test.mjs` cover approvals and roles. `e2e/inventory.spec.ts` drives the "Choose your own PIN" screen in a real browser.

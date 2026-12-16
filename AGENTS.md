@@ -59,6 +59,7 @@ New since 15 Dec:
 | Home "Caught before cutting" card (counts this phone's rolls) | `yarnflow/src/home-rolls.tsx` |
 | Roll grading service (server side) | `POST /api/v1/roll/grade`, `/roll/calibrate` in `scanner/` |
 | Security: PBKDF2 PIN hashes, forced change of starting/admin-set/weak PINs, lockout, maker-checker, headers. Read before touching sign-in | `yarnflow/SECURITY.md`, `server/auth.mjs`, `tests/security.test.mjs` |
+| Change PIN for anyone signed in (profile, and the /scan menu); idle lock after 15 min without use (`IDLE_LOCK_MINUTES`) | `yarnflow/src/shared/SignIn.tsx`, `src/shared/idle-lock.ts`, `IdleLock.tsx`, `tests/idle-lock.test.ts` |
 | Pick the fault fabric per scan (`fault_fabric` on POST /api/v1/scan, GET /api/v1/fabrics) | `scanner/services/api/`, `yarnflow/src/scanner/` |
 | Rough photo width (cm) for thread-count scale on rolls | `yarnflow/src/scanner/roll/` |
 | Daily UI log and before/after screens | `.orca/FYP_UPGRADE_PLAN.md` (UI log), `.orca/ui/<date>/` |

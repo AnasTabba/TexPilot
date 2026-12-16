@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Camera, ChevronLeft, Globe2, LoaderCircle, LogOut, MoreHorizontal, PlugZap, RefreshCw, Ruler, TriangleAlert } from 'lucide-react';
+import { Camera, ChevronLeft, Globe2, KeyRound, LoaderCircle, LogOut, MoreHorizontal, PlugZap, RefreshCw, Ruler, TriangleAlert } from 'lucide-react';
 import { LanguageSelect, useLanguage } from '../shared/i18n';
-import SignIn from '../shared/SignIn';
+import SignIn, { ChangePin } from '../shared/SignIn';
+import { IdleWarning, useIdleLock } from '../shared/IdleLock';
 import { clearPendingSignOut, InventoryError, inventoryRequest, markPendingSignOut, pendingSignOut, postLogout, PENDING_SIGN_OUT_KEY, roleLabel, type Role } from '../shared/session';
 import Scanner from './Scanner';
 import SpecScan from './SpecScan';
@@ -14,6 +15,9 @@ export default function ScannerApp() {
   const { t } = useLanguage();
   const [screen, setScreen] = useState<Screen>({ view: 'loading' });
   const [sessionEnded, setSessionEnded] = useState(false);
+  // Set when the screen locked itself after no use; the sign-in opens on that person's PIN pad.
+  const [lockedName, setLockedName] = useState('');
+  const [changingPin, setChangingPin] = useState(false);
   const [mode, setMode] = useState<'fabric' | 'yarn'>('fabric');
   // The menu's "Scanner server" item asks the fabric scanner to open its connection card.
   const [serverRequest, setServerRequest] = useState(0);
@@ -75,8 +79,9 @@ export default function ScannerApp() {
     };
   }, [readSession]);
 
-  async function signOut() {
+  async function signOut(ended = false) {
     logoutInProgress.current = true;
+    setChangingPin(false);
     sessionRead.current++;
     markPendingSignOut();
     setScreen({ view: 'signing-out' });
@@ -84,18 +89,24 @@ export default function ScannerApp() {
       if ((await postLogout()).ok) clearPendingSignOut();
     } catch { /* A later visit can finish an offline sign-out. */ }
     logoutInProgress.current = false;
-    setSessionEnded(false);
+    setSessionEnded(ended);
     setMode('fabric');
     setScreen({ view: 'sign-in' });
   }
+
+  // Shared phones: lock after IDLE_LOCK_MINUTES without use, never while a scan or upload runs.
+  // A roll being inspected is kept on the phone; a single fabric result on screen is not.
+  const signedInName = screen.view === 'scanner' ? screen.session.name : '';
+  const idleSeconds = useIdleLock(signedInName !== '', () => { setLockedName(signedInName); void signOut(); });
 
   function open(next: typeof mode) {
     setMode(next);
     window.scrollTo({ top: 0, behavior: 'instant' });
   }
 
-  if (screen.view === 'sign-in') return <SignIn scanner sessionEnded={sessionEnded} onSignedIn={async () => {
+  if (screen.view === 'sign-in') return <SignIn scanner sessionEnded={sessionEnded} lockedName={lockedName} onSignedIn={async () => {
     clearPendingSignOut();
+    setLockedName('');
     setSessionEnded(false);
     await readSession();
   }} />;
@@ -130,6 +141,7 @@ export default function ScannerApp() {
       <MoreMenu
         name={screen.session.name}
         onServer={mode === 'fabric' ? () => setServerRequest(n => n + 1) : undefined}
+        onChangePin={() => setChangingPin(true)}
         onSignOut={() => void signOut()}
       />
     </header>
@@ -140,11 +152,13 @@ export default function ScannerApp() {
         : <Scanner t={t} onMeasure={() => open('yarn')} serverRequest={serverRequest}
             onRoll={() => openRolls('#rolls/new')} onRolls={() => openRolls('#rolls')} onSample={() => openRolls('#rolls/sample')} />}
     </main>
+    {changingPin && <ChangePin name={screen.session.name} onClose={() => setChangingPin(false)} onSessionEnded={() => void signOut(true)} />}
+    <IdleWarning secondsLeft={idleSeconds} />
   </div>;
 }
 
 /** The quiet corner: language, the scanner's server address and sign out, behind one rounded button. */
-function MoreMenu({ name, onServer, onSignOut }: { name: string; onServer?: () => void; onSignOut: () => void }) {
+function MoreMenu({ name, onServer, onChangePin, onSignOut }: { name: string; onServer?: () => void; onChangePin: () => void; onSignOut: () => void }) {
   const { t } = useLanguage();
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -160,7 +174,7 @@ function MoreMenu({ name, onServer, onSignOut }: { name: string; onServer?: () =
   const close = () => { setOpen(false); toggle.current?.focus(); };
   return <div className="sc-more" ref={root}>
     <button ref={toggle} type="button" className="sc-icon" aria-expanded={open} aria-controls="sc-menu"
-      aria-label={t('More: language and sign out', 'مزید: زبان اور سائن آؤٹ')} onClick={() => setOpen(!open)}>
+      aria-label={t('More: language, PIN and sign out', 'مزید: زبان، پن اور سائن آؤٹ')} onClick={() => setOpen(!open)}>
       <MoreHorizontal size={22} aria-hidden="true" />
     </button>
     <div className="sc-menu" id="sc-menu" hidden={!open}>
@@ -172,6 +186,9 @@ function MoreMenu({ name, onServer, onSignOut }: { name: string; onServer?: () =
       {onServer && <button type="button" className="sc-menu-item" onClick={() => { onServer(); close(); }}>
         <PlugZap size={18} aria-hidden="true" />{t('Scanner server', 'اسکینر سرور')}
       </button>}
+      <button type="button" className="sc-menu-item" onClick={() => { setOpen(false); onChangePin(); }}>
+        <KeyRound size={18} aria-hidden="true" />{t('Change PIN', 'پن بدلیں')}
+      </button>
       <button type="button" className="sc-menu-item" onClick={onSignOut}>
         <LogOut size={18} className="sc-flip" aria-hidden="true" />{t('Sign out', 'سائن آؤٹ')}
       </button>

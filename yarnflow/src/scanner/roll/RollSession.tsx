@@ -319,7 +319,7 @@ export default function RollSession({ t, roll, save, go, onSample }: {
 
         <div className="rl-flow">
           {open && (
-            <section className="rl-card rl-capture" aria-labelledby="rl-capture-title" aria-busy={!!scanning}>
+            <section className="rl-card rl-capture" aria-labelledby="rl-capture-title" aria-busy={!!scanning} data-idle-hold={scanning ? '' : undefined}>
               {scanning ? (
                 <div className="rl-scanning">
                   <div className="rl-scanning-photo">

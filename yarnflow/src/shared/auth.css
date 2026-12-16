@@ -140,6 +140,34 @@
   .tp-signin .tp-face { width: 60px; height: 60px; }
   .tp-signin .tp-pin-person h1 { font-size: 34px; }
 }
+/* Change PIN: the same number pad, full screen over the signed-in app (a modal dialog, so Escape closes it). */
+.tp-signin.tp-pin-dialog { width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; border: 0; overflow-y: auto; grid-template-rows: 1fr; padding-top: var(--safe-top); }
+.tp-signin.tp-pin-dialog:not([open]) { display: none; }
+.tp-signin.tp-pin-dialog::backdrop { background: var(--ground); }
+.tp-signin.tp-pin-dialog .tp-signin-panel { padding-top: 14px; }
+.tp-signin .tp-pin-done { gap: 12px; margin-top: clamp(24px, 10dvh, 110px); }
+/* After an idle lock: one line above the person, and a slightly smaller pad so it still fits without scrolling. */
+.tp-signin .tp-pin > .tp-signin-note { justify-self: stretch; flex-wrap: nowrap; margin-top: 6px; padding: 10px 14px; text-align: start; line-height: 1.35; }
+.tp-signin .tp-pin > .tp-signin-note > svg { flex: none; }
+.tp-signin .tp-pin:has(> .tp-signin-note) .tp-keypad { --key: clamp(46px, min(calc((100dvh - 520px) / 4.7), 21vw), 78px); }
+.tp-signin .tp-pin:has(> .tp-signin-note) .tp-face.is-large { width: 60px; height: 60px; font-size: 26px; }
+.tp-signin .tp-pin:has(> .tp-signin-note) .tp-pin-person { margin-top: 4px; }
+.tp-signin .tp-pin:has(> .tp-signin-note) .tp-pin-person p { display: none; }
+.tp-signin .tp-pin-done .tp-face { background: var(--ok-bg); color: var(--ok); }
+.tp-signin .tp-pin-done .tp-pin-person p { max-width: 34ch; }
+.tp-signin .tp-done-button { min-width: 180px; min-height: 52px; margin-top: 12px; }
+@media (min-width: 900px) {
+  .tp-signin.tp-pin-dialog { grid-template-columns: minmax(0, 1fr); grid-template-rows: 1fr; overflow-y: auto; }
+  .tp-signin.tp-pin-dialog .tp-signin-panel { grid-column: 1; }
+}
+
+/* Idle lock: the last minute before the app locks itself. Any touch keeps it open. */
+.tp-idle-warning { position: fixed; inset-inline: 12px; top: calc(12px + var(--safe-top)); z-index: 60; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; max-width: 560px; margin-inline: auto; padding: 10px 10px 10px 16px; border-radius: 22px; background: var(--warn-bg); box-shadow: var(--shadow-card); color: var(--warn); font: 600 15px/1.35 var(--font); animation: tp-rise 220ms var(--ease-out) backwards; }
+.tp-idle-warning > span[aria-hidden] { flex: 1 1 12ch; font-variant-numeric: tabular-nums; }
+.tp-idle-warning button { min-height: 44px; padding: 0 16px; border: 0; border-radius: var(--r-pill); background: var(--panel); color: var(--ink); font: 600 14px/1 var(--font); cursor: pointer; }
+.tp-idle-warning button:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.tp-idle-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .tp-idle-warning { animation: none; } }
 html[dir="rtl"] .tp-signin .tp-back > svg { transform: rotate(180deg); }
 html[dir="rtl"] .tp-signin .tp-signin-step h1 { letter-spacing: 0; line-height: 1.4; }
 html[dir="rtl"] .tp-signin .tp-signin-hero figcaption strong { letter-spacing: 0; line-height: 1.5; }
