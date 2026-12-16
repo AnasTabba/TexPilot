@@ -397,6 +397,16 @@ button.rl-cover-go:hover { background: var(--peach-soft); }
 .rl-unsure .rl-note-btns { margin-top: 6px; }
 .rl-unsure .sc-pill { min-height: 44px; }
 
+/* Thread counts with no rough photo width: one friendly question, asked once, in place of an error. */
+.rl-width-ask { display: grid; gap: 8px; padding: 14px; border-radius: 20px; background: var(--ground); }
+.rl-width-ask > strong { display: inline-flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 600; }
+.rl-width-ask > strong svg { flex: none; color: var(--peach-ink); }
+.rl-width-ask > small { color: var(--ink-2); font-size: 13.5px; line-height: 1.45; }
+.rl-width-ask .rl-field { margin-top: 4px; }
+.rl-width-ask .rl-field input { background: var(--panel); }
+.rl-width-ask .rl-note-btns { margin-top: 4px; }
+.rl-width-ask .sc-pill { min-height: 44px; }
+
 /* Report headline with TexPilot's verdict. */
 .rl-report-hero.is-server { align-items: center; }
 .rl-hero-text { display: grid; gap: 4px; min-width: 0; }

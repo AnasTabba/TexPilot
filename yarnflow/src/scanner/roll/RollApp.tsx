@@ -141,6 +141,7 @@ function RollSetup({ t, inspector, go }: { t: T; inspector: string; go: (hash: s
   const [cardState, setCardState] = useState<'idle' | 'busy' | 'failed' | 'offline'>('idle');
   const [ends, setEnds] = useState('');
   const [picks, setPicks] = useState('');
+  const [rough, setRough] = useState('');
   const [machines, setMachines] = useState(() => savedMachines().map(m => ({ name: m.name, mm: String(m.circumferenceMm) })));
   const num = (v: string) => Number(v.replace(',', '.'));
   const lim: GradeLimits = { a: num(limits.a), b: num(limits.b), c: num(limits.c) };
@@ -154,6 +155,7 @@ function RollSetup({ t, inspector, go }: { t: T; inspector: string; go: (hash: s
     limits: !validLimits(lim),
     card: mode === 'card' && !card,
     weave: mode === 'weave' && (!(ends.trim() || picks.trim()) || !count(ends) || !count(picks)),
+    rough: mode === 'weave' && rough.trim() !== '' && !(num(rough) >= 1 && num(rough) <= 1000),
     machines: machines.some(m => (m.name.trim() !== '') !== (m.mm.trim() !== '') || (m.mm.trim() !== '' && !(num(m.mm) >= 20 && num(m.mm) <= 20000))),
   };
 
@@ -182,7 +184,10 @@ function RollSetup({ t, inspector, go }: { t: T; inspector: string; go: (hash: s
     const now = Date.now();
     const scale: RollScale = mode === 'card' && card
       ? { mode: 'card', frameMm: card.frame_mm, relUncertainty: card.rel_uncertainty, calibratedAt: now }
-      : mode === 'weave' ? { mode: 'weave', endsPerInch: ends.trim() ? num(ends) : undefined, picksPerInch: picks.trim() ? num(picks) : undefined }
+      : mode === 'weave' ? {
+        mode: 'weave', endsPerInch: ends.trim() ? num(ends) : undefined, picksPerInch: picks.trim() ? num(picks) : undefined,
+        ...(rough.trim() ? { approxWidthMm: num(rough) * 10 } : {}),
+      }
       : { mode: 'estimate' };
     const roll: Roll = {
       id: newId(), sample: false, rollNo: rollNo.trim(), fabric: fabric.trim(), lengthM: num(length), width: num(width), widthUnit: unit,
@@ -275,8 +280,15 @@ function RollSetup({ t, inspector, go }: { t: T; inspector: string; go: (hash: s
                 <input inputMode="decimal" value={picks} onChange={e => setPicks(e.target.value)} placeholder="48" aria-invalid={err('weave') ? true : undefined} />
               </label>
             </div>
-            <p className="sc-hint">{t('Each photo measures its own size from the threads. Give both for a checked answer. Woven cloth only.', 'ہر تصویر دھاگوں سے اپنا سائز خود ناپتی ہے۔ پکے جواب کے لیے دونوں لکھیں۔ صرف بُنا ہوا کپڑا۔')}</p>
             {err('weave') && <p className="rl-error">{t('Enter the ends or picks per inch, between 10 and 400.', 'فی انچ تانا یا بانا لکھیں، 10 سے 400 کے درمیان۔')}</p>}
+            <label className="rl-field">
+              <span>{t('Rough photo width (cm)', 'تصویر کی اندازاً چوڑائی (سینٹی میٹر)')}</span>
+              <input inputMode="decimal" dir="ltr" value={rough} onChange={e => setRough(e.target.value)} placeholder="60" autoComplete="off"
+                aria-invalid={err('rough') ? true : undefined} aria-describedby="rl-rough-hint" />
+              <small id="rl-rough-hint">{t('How wide the photo covers on the cloth, roughly. A tape-measure guess is fine.', 'تصویر میں کپڑا تقریباً کتنا چوڑا آتا ہے۔ فیتے سے لگایا اندازہ کافی ہے۔')}</small>
+              {err('rough') && <small className="rl-error">{t('Between 1 and 1000 cm, or leave it empty.', '1 سے 1000 سینٹی میٹر کے درمیان، یا خالی چھوڑ دیں۔')}</small>}
+            </label>
+            <p className="sc-hint">{t('Each photo measures its own size from the threads. Give both for a checked answer. Woven cloth only.', 'ہر تصویر دھاگوں سے اپنا سائز خود ناپتی ہے۔ پکے جواب کے لیے دونوں لکھیں۔ صرف بُنا ہوا کپڑا۔')}</p>
           </div>
         )}
         {mode === 'estimate' && <div className="rl-scale-body">
