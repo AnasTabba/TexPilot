@@ -7,6 +7,9 @@ on:
     paths: [yarnflow/**, .github/workflows/design-shots.yml]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   shots:
     runs-on: ubuntu-latest
@@ -28,4 +31,15 @@ jobs:
         with:
           name: design-shots-${{ github.sha }}
           path: yarnflow/shots
+        if-no-files-found: warn
           retention-days: 14
+      # Also keep the pictures on the design-shots branch (one folder per commit), readable with git.
+      - name: Save to the design-shots branch
+        working-directory: .
+        run: |
+          sha=${GITHUB_SHA::7}
+          mv yarnflow/shots /tmp/shots
+          git config user.name "github-actions[bot]"; git config user.email "github-actions[bot]@users.noreply.github.com"
+          if git fetch --depth 1 origin design-shots; then git checkout -B design-shots FETCH_HEAD; else git checkout --orphan design-shots; git rm -rqf .; fi
+          rm -rf "$sha"; mkdir -p "$sha"; cp /tmp/shots/*.png "$sha"/
+          git add "$sha"; git commit -qm "Design screenshots for $sha"; git push origin design-shots
