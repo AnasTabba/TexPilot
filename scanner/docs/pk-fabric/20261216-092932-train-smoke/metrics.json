@@ -1,0 +1,146 @@
+{
+ "run_id": "20261216-092932-train-smoke",
+ "config": {
+  "branch": "claude/pk-fabric",
+  "commit": "f5edc77c3c87690cec8f352c5ab18af91e06b612",
+  "mode": "smoke",
+  "note": "retry: segmenter batch 8 to fit one T4",
+  "run_id": "20261216-092932-train-smoke",
+  "stage": "train"
+ },
+ "classes": [
+  "cotton",
+  "jacquard",
+  "khaddar",
+  "lawn",
+  "silk"
+ ],
+ "dropped_classes": {
+  "wash_and_wear": 2,
+  "fleece": 1,
+  "karandi": 2,
+  "linen": 1,
+  "crepe": 1,
+  "chiffon": 1,
+  "cambric": 1
+ },
+ "encoder": "vit_so400m_patch16_siglip_384.v2_webli+lora-625a9fe1",
+ "served_encoder": true,
+ "new_head": {
+  "crop": {
+   "n": 49,
+   "top1": 0.6326530612244898,
+   "macro_f1": 0.3737373737373737,
+   "per_class_f1": [
+    0.0,
+    0.2727272727272727,
+    0.8484848484848485,
+    0.0,
+    0.0
+   ]
+  },
+  "product": {
+   "n": 7,
+   "top1": 0.5714285714285714,
+   "macro_f1": 0.2962962962962963,
+   "per_class_f1": [
+    0.0,
+    0.0,
+    0.8888888888888888,
+    0.0,
+    0.0
+   ],
+   "answered": 0.0,
+   "right_when_answering": 0.0
+  },
+  "product_shared_only": {
+   "n": 7,
+   "top1": 0.5714285714285714,
+   "macro_f1": 0.2962962962962963,
+   "per_class_f1": [
+    0.0,
+    0.0,
+    0.8888888888888888,
+    0.0,
+    0.0
+   ]
+  }
+ },
+ "installed_head": {
+  "classes": [
+   "cambric",
+   "canvas",
+   "chiffon",
+   "denim",
+   "fleece",
+   "jacquard",
+   "jersey",
+   "karandi",
+   "khaddar",
+   "knit",
+   "lawn",
+   "linen",
+   "satin",
+   "silk",
+   "slub",
+   "twill",
+   "velvet"
+  ],
+  "shared_classes": [
+   "jacquard",
+   "khaddar",
+   "lawn",
+   "silk"
+  ],
+  "crop": {
+   "n": 49,
+   "top1": 0.5510204081632653,
+   "macro_f1": 0.4515960230245944,
+   "per_class_f1": [
+    0.0,
+    0.5384615384615384,
+    0.8163265306122449,
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  "product": {
+   "n": 7,
+   "top1": 0.7142857142857143,
+   "macro_f1": 0.5555555555555555,
+   "per_class_f1": [
+    0.0,
+    0.6666666666666666,
+    1.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "answered": 0.0,
+   "right_when_answering": 0.0
+  },
+  "product_shared_only": {
+   "n": 7,
+   "top1": 0.7142857142857143,
+   "macro_f1": 0.5555555555555555,
+   "per_class_f1": [
+    0.0,
+    0.6666666666666666,
+    1.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  }
+ },
+ "installed_reference_old_split": {
+  "head": "local_fabric",
+  "test_macro_f1": 0.625,
+  "test_top1": 0.6742
+ },
+ "photos": 211,
+ "crops": 193,
+ "minutes": 2.3,
+ "crop_minutes": 0.9
+}
