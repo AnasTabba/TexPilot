@@ -1,1 +1,1 @@
-{"mode":"check","note":"overnight: read the weekly GPU quota before a memory-only run","datasets":[]}
+{"mode":"memory","kernel":"texpilot-retrain-v2-memory","note":"overnight: FabricMemory k=1,4,16 on FabriD (held out), AITEX and FabricSpot, no training","datasets":[]}

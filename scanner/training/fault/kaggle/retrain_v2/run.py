@@ -129,8 +129,9 @@ MODE_DEFAULTS = {
         "gpus": 2,
         "clean_eval_max": 0,
     },
-    # FabricMemory at k = 1, 4, 16 alone, no training: real photos of a few sources, 1,500 per
-    # source like the capped full run, so FabriD (held out) is the same set that run scored v2 on.
+    # FabricMemory at k = 1, 4, 16 alone, no training: real photos of v2's weakest sources, 1,500
+    # per source like the capped full run, so FabriD (held out) is the set that run scored v2 on.
+    # About 1.5 GPU hours; the budget stops it at 2.5.
     "memory": {
         "iters": 0,
         "synth_per_category": 0,
@@ -143,10 +144,10 @@ MODE_DEFAULTS = {
         "memory_shots": "1,4,16",
         "baseline": "off",
         "max_train_tiles": 0,
-        "budget_hours": 3.5,
+        "budget_hours": 2.5,
         "gpus": 1,
         "clean_eval_max": 0,
-        "sources": "fabrid,wfdd,aitex,fabricspot",
+        "sources": "fabrid,aitex,fabricspot",
     },
 }
 

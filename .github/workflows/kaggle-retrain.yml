@@ -50,7 +50,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: claude/dataset-retrain
+          ref: ${{ github.event_name == 'push' && github.sha || 'claude/dataset-retrain' }}
           fetch-depth: 1
 
       - uses: actions/setup-python@v5

@@ -100,11 +100,11 @@ def test_config_env_beats_baked_beats_defaults(monkeypatch):
 
 
 def test_memory_mode_only_scores_the_few_shot_memory(monkeypatch):
-    """MODE=memory: real photos of four sources, 1,500 per source, k = 1, 4, 16, one GPU, and
+    """MODE=memory: real photos of three sources, 1,500 per source, k = 1, 4, 16, one GPU, and
     run_all goes from the build straight to evaluate_memory with no training or export."""
     run = load("retrain_v2_memory", HERE / "run.py")
     cfg = run.load_config(env={}, baked={"mode": "memory"})
-    assert cfg.sources == "fabrid,wfdd,aitex,fabricspot"
+    assert cfg.sources == "fabrid,aitex,fabricspot"
     assert (cfg.synth_per_category, cfg.phone_copies, cfg.limit_per_source) == (0, 0, 1500)
     assert (cfg.memory_shots, cfg.gpus, cfg.baseline) == ([1, 4, 16], 1, "off")
     assert "fabrid" in cfg.holdout_sources
