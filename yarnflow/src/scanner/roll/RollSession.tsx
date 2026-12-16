@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { Camera, Check, FileText, Hourglass, Minus, Pencil, Plus, RotateCcw, Ruler, ScanLine, Upload, WifiOff, X } from 'lucide-react';
-import { analyzeMaterial, calibrateWeave, noFabricFound, roughScaleMissing, ScanError, scanTimedOut, validateImage, type RollFinding } from '../scanner-client';
+import { calibrateWeave, fabricRefused, noFabricFound, roughScaleMissing, ScanError, scanTimedOut, validateImage, type RollFinding, type ScanResult } from '../scanner-client';
+import { fabricLabel, rememberFabric, savedFabric } from '../fault-fabric';
+import { scanRollPhoto } from './roll-scan';
 import FaultView from '../FaultView';
 import DefectCard, { cropStyle, suggest } from './DefectCard';
 import RollMap, { defectItems } from './RollMap';
@@ -74,13 +76,17 @@ export default function RollSession({ t, roll, save, go, onSample }: {
   const open = roll.status === 'open';
 
   function addStop(stop: Stop, extra: Partial<Roll> = {}) {
+    // The roll as it is now, not as it was when the scan started: marks confirmed meanwhile are kept.
+    const base = latestRoll.current;
     // The photo's own width on the cloth when the card or the weave gave it; else the roll's estimate.
-    const acrossCm = frameOf(roll, stop).mm[0] / 10;
+    const acrossCm = frameOf(base, stop).mm[0] / 10;
     const defects: Defect[] = stop.regions.map((r, i) => {
       const sizeCm = Math.round(boxLengthCm(r.box, acrossCm, stop.ratio) * 10) / 10;
       return { id: newId(), stopId: stop.id, region: i, metre: stop.metre, type: null, points: null, suggested: suggest(sizeCm, null), sizeCm, source: 'ai', status: 'open' };
     });
-    save({ ...roll, ...extra, stops: [...roll.stops, stop], defects: [...roll.defects, ...defects], updatedAt: Date.now() });
+    const next = { ...base, ...extra, stops: [...base.stops, stop], defects: [...base.defects, ...defects], updatedAt: Date.now() };
+    latestRoll.current = next;
+    save(next);
     requestAnimationFrame(() => latest.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   }
 
@@ -101,7 +107,24 @@ export default function RollSession({ t, roll, save, go, onSample }: {
         ? withScanner(endpoint => calibrateWeave(endpoint, file, { ends: scale.endsPerInch, picks: scale.picksPerInch, approxWidthMm: scale.approxWidthMm }, controller.signal))
           .catch(e => roughScaleMissing(e) ? 'need-width' as const : null)
         : Promise.resolve(null);
-      const result = await withScanner(endpoint => analyzeMaterial(endpoint, file, null, '', controller.signal, true));
+      const fabric = latestRoll.current.faultFabric ?? null;
+      const check = (name: string | null) => withScanner(endpoint => scanRollPhoto(endpoint, file, name, controller.signal));
+      let result: ScanResult;
+      let fabricGone = false;
+      try {
+        result = await check(fabric);
+      } catch (e) {
+        if (!fabric || !fabricRefused(e) || controller.signal.aborted) throw e;
+        // The scanner no longer knows the fabric picked at setup: this roll goes back to Auto, and the photo is
+        // checked again straight away so nothing is lost.
+        const { faultFabric: _gone, ...rest } = latestRoll.current;
+        const next = { ...rest, updatedAt: Date.now() };
+        latestRoll.current = next;
+        save(next);
+        if (savedFabric() === fabric) rememberFabric(null);
+        fabricGone = true;
+        result = await check(null);
+      }
       if (controller.signal.aborted) return;
       if (scanTimedOut(result)) { keepForRetry(); return; }
       const measured = await weave;
@@ -110,6 +133,7 @@ export default function RollSession({ t, roll, save, go, onSample }: {
       if (noFabricFound(result)) setNote(t('No fabric found in that photo. Add defects by hand if you see any.', 'اس تصویر میں کپڑا نہیں ملا۔ کوئی خرابی دیکھیں تو ہاتھ سے شامل کریں۔'));
       else if (!fault) setNote(t('The fault check did not run on this photo. Add defects by hand if you see any.', 'اس تصویر پر خرابی کی جانچ نہیں ہوئی۔ کوئی خرابی دیکھیں تو ہاتھ سے شامل کریں۔'));
       else if (scale?.mode === 'weave' && !woven && measured !== 'need-width') setNote(t('The threads could not be counted in this photo, so its size is the estimate.', 'اس تصویر میں دھاگے نہیں گنے جا سکے، اس لیے اس کا سائز اندازہ ہے۔'));
+      else if (fabricGone) setNote(t('That fabric type is no longer on the scanner, so this photo and the rest of the roll use Auto.', 'یہ کپڑے کی قسم اب اسکینر میں نہیں، اس لیے یہ تصویر اور باقی رول خودکار سے جانچے جائیں گے۔'));
       const regions = [...(fault?.regions ?? [])].sort((a, b) => b.score - a.score);
       const stopId = newId();
       setNeedWidth(measured === 'need-width' ? { file, stopId } : null);
@@ -212,6 +236,7 @@ export default function RollSession({ t, roll, save, go, onSample }: {
   const stopsNewest = [...roll.stops].reverse();
   const hand = roll.defects.filter(d => d.source === 'hand');
   const openCount = s.open.length;
+  const comma = t(', ', '، ');
 
   return (
     <div className="rl-session">
@@ -219,12 +244,13 @@ export default function RollSession({ t, roll, save, go, onSample }: {
         title={<>{t(`Roll ${roll.rollNo}`, `رول ${roll.rollNo}`)}</>}
         end={roll.sample ? <SamplePill t={t} /> : null} />
       <p className="rl-meta">
-        {roll.fabric && <><bdi>{roll.fabric}</bdi>, </>}<bdi dir="ltr">{fmtM(roll.lengthM)} m × {fmtM(roll.width)} {roll.widthUnit}</bdi>
-        {roll.lot && <>, {t('Batch', 'بیچ')} <bdi>{roll.lot.code}</bdi></>}
-        {!open && <>, {t('Finished', 'مکمل')}</>}
+        {roll.fabric && <><bdi>{roll.fabric}</bdi>{comma}</>}<bdi dir="ltr">{fmtM(roll.lengthM)} m × {fmtM(roll.width)} {roll.widthUnit}</bdi>
+        {roll.lot && <>{comma}{t('Batch', 'بیچ')} <bdi>{roll.lot.code}</bdi></>}
+        {!open && <>{comma}{t('Finished', 'مکمل')}</>}
       </p>
+      {roll.faultFabric && <p className="rl-meta">{t('Fault check: ', 'خرابی کی جانچ: ')}<bdi dir="ltr">{fabricLabel(roll.faultFabric)}</bdi></p>}
 
-      <div className="rl-session-grid">
+      <div className="rl-session-grid" data-open={open || undefined}>
         <div className="rl-side">
           {graded && <SourceSwitch t={t} source={source} onSource={v => { setChosen(v); setActive(null); setFinding(null); }} />}
           {source === 'server' && graded

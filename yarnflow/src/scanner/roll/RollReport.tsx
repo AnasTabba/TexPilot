@@ -59,6 +59,7 @@ export default function RollReport({ t, roll, go, save, onDelete }: { t: T; roll
       : { grade: letters[0] === letters[1] ? gradeWord(letters[0], t) : `${gradeWord(letters[0], t)}/${gradeWord(letters[1], t)}`, note: g.verdict === 'PASS' ? '' : verdictWord(g.verdict, t), per100: span(g.points_per_100, 1) }
     : { grade: gradeWord(s.grade, t), note: '', per100: fmt(s.per100yd2) };
   const time = karachiDateTime(roll.finishedAt ?? roll.updatedAt);
+  const comma = t(', ', '، ');
   return (
     <div className="rl-report">
       <SubHeader t={t} back={() => go(`#rolls/${roll.id}`)} backLabel={t('Back to the roll', 'رول پر واپس')}
@@ -66,7 +67,7 @@ export default function RollReport({ t, roll, go, save, onDelete }: { t: T; roll
 
       <div className="rl-report-grid">
         <header className="rl-report-head">
-          <p className="sc-meta">{t(`Roll ${roll.rollNo}`, `رول ${roll.rollNo}`)}{roll.fabric ? `, ${roll.fabric}` : ''}{roll.lot ? <>, {t('Batch', 'بیچ')} <bdi>{roll.lot.code}</bdi></> : null}, <bdi dir="ltr">{time}</bdi></p>
+          <p className="sc-meta">{t('Roll', 'رول')} <bdi>{roll.rollNo}</bdi>{roll.fabric ? <>{comma}<bdi>{roll.fabric}</bdi></> : null}{roll.lot ? <>{comma}{t('Batch', 'بیچ')} <bdi>{roll.lot.code}</bdi></> : null}{comma}<bdi dir="ltr">{time}</bdi></p>
           {graded && <SourceSwitch t={t} source={source} onSource={v => { setChosen(v); setActive(null); setFinding(null); }} />}
           {source === 'server' && g && letters ? (
             <div className="rl-report-hero is-server" data-verdict={g.verdict}>
@@ -77,7 +78,7 @@ export default function RollReport({ t, roll, go, save, onDelete }: { t: T; roll
                   ? <p className="rl-hero-line">{t(`${pct(g.coverage)} of the roll photographed. TexPilot grades once 95% is photographed.`, `رول کا ${pct(g.coverage)} تصویر میں۔ 95% ہونے پر ٹیکس پائلٹ گریڈ دیتا ہے۔`)}</p>
                   : <p className="rl-hero-line">
                       {letters[0] === letters[1] ? t(`Grade ${gradeWord(letters[0], t)}`, `گریڈ ${gradeWord(letters[0], t)}`) : t(`Grade ${gradeWord(letters[0], t)} or ${letters[1] === 'R' ? gradeWord(letters[1], t).toLowerCase() : letters[1]}`, `گریڈ ${gradeWord(letters[0], t)} یا ${gradeWord(letters[1], t)}`)}
-                      {', '}<bdi dir="ltr">{span(g.points_per_100, 1)}</bdi> {t('points / 100 yd²', 'پوائنٹس / 100 مربع گز')}
+                      {comma}<bdi dir="ltr">{span(g.points_per_100, 1)}</bdi> {t('points / 100 yd²', 'پوائنٹس / 100 مربع گز')}
                     </p>}
               </div>
               {g.verdict !== 'INSUFFICIENT_COVERAGE' && <LetterDisc t={t} letters={letters} />}
@@ -113,7 +114,7 @@ export default function RollReport({ t, roll, go, save, onDelete }: { t: T; roll
                 <div><dt>{t('Points', 'پوائنٹس')}</dt><dd dir="ltr">{span(g.points)}</dd></div>
                 <div><dt>{t('Photographed', 'تصویر میں')}</dt><dd dir="ltr">{pct(g.coverage)}</dd></div>
               </dl>
-              <p className="rl-hint is-start">{t(`Pass up to ${fmtM(g.acceptance_points)} points / 100 yd²`, `${fmtM(g.acceptance_points)} پوائنٹس / 100 مربع گز تک پاس`)}, <bdi dir="ltr">{fmtM(g.inspected_length_mm / 1000)} m</bdi> {t('inspected', 'جانچا گیا')}</p>
+              <p className="rl-hint is-start">{t(`Pass up to ${fmtM(g.acceptance_points)} points / 100 yd²`, `${fmtM(g.acceptance_points)} پوائنٹس / 100 مربع گز تک پاس`)}{comma}<bdi dir="ltr">{fmtM(g.inspected_length_mm / 1000)} m</bdi> {t('inspected', 'جانچا گیا')}</p>
               <CoverageCard t={t} coverage={coverage} />
               <section className="rl-card" aria-labelledby="rl-rep-map">
                 <div className="rl-card-head"><h3 id="rl-rep-map">{t('Along the roll', 'رول کے ساتھ ساتھ')}</h3><small>{t(`${report.defects.length} faults`, `${report.defects.length} خرابیاں`)}</small></div>

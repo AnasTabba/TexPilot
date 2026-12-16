@@ -502,6 +502,12 @@ html[dir="rtl"] .sc-status.is-off:has(.sc-status-actions) { padding: 12px 16px 1
   .rl-side { display: contents; }
   .rl-flow { order: 5; }
   .rl-finish-wrap { order: 10; margin-top: 6px; }
+  /* While the roll is open the next photo comes straight after the score, so it is on the first screen and the
+   * newest marks sit right under it; the coverage strip, the map and the batch follow the photos, before Finish. */
+  .rl-session-grid[data-open] .rl-flow { display: contents; }
+  .rl-session-grid[data-open] .rl-flow > * { order: 5; }
+  .rl-session-grid[data-open] .rl-flow > .rl-capture { order: 1; }
+  .rl-session-grid[data-open] :is(.rl-cover, .rl-map-card, .rl-lot) { order: 7; }
 }
 @media (max-width: 370px) {
   .rl-source button { font-size: 13px; padding: 0 6px; }
