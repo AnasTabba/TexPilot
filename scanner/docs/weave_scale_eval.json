@@ -1,35 +1,46 @@
 {
-  "photos": 108,
-  "resolvable (>= 3 px per thread)": {
-    "right": 72,
-    "wrong": 0,
-    "refused": 0
+  "rough_width_guess_off_by": [
+    0.8,
+    1.25
+  ],
+  "grid": {
+    "photos": 108,
+    "resolvable (>= 3 px per thread)": {
+      "right": 61,
+      "wrong": 0,
+      "refused": 11
+    },
+    "too fine (< 3 px per thread)": {
+      "right": 0,
+      "wrong": 0,
+      "refused": 36
+    },
+    "accepted": {
+      "right": 61,
+      "wrong": 0,
+      "refused": 0
+    },
+    "median_abs_error_when_right": 0.0001,
+    "wrong": []
   },
-  "too fine (< 3 px per thread)": {
-    "right": 1,
-    "wrong": 2,
-    "refused": 33
-  },
-  "accepted": {
-    "right": 73,
-    "wrong": 2,
-    "refused": 0
-  },
-  "median_abs_error_when_right": 0.0001,
-  "wrong": [
-    [
-      "5-satin",
-      1.8,
-      true,
-      "wrong",
-      -0.6266
-    ],
-    [
-      "basket 2x2",
-      1.8,
-      true,
-      "wrong",
-      -0.6519
-    ]
-  ]
+  "held_out": {
+    "photos": 360,
+    "resolvable (>= 3 px per thread)": {
+      "right": 314,
+      "wrong": 0,
+      "refused": 15
+    },
+    "too fine (< 3 px per thread)": {
+      "right": 0,
+      "wrong": 0,
+      "refused": 31
+    },
+    "accepted": {
+      "right": 314,
+      "wrong": 0,
+      "refused": 0
+    },
+    "median_abs_error_when_right": 0.0005,
+    "wrong": []
+  }
 }
