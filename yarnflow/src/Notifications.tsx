@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { CheckCheck, CheckCircle2, ClipboardList, Info, Truck, ClipboardCheck, Boxes, FileText, ShoppingCart, Package, Bell, UserPlus, ListChecks, ArrowRight, ChevronRight } from 'lucide-react';
+import { CheckCheck, CheckCircle2, ClipboardList, Info, Truck, ClipboardCheck, Boxes, FileText, ShoppingCart, Package, Bell, UserPlus, ListChecks, ChevronRight } from 'lucide-react';
 import { RowCard, StatusTag, ActionBar, EmptyState, Section, JobTile } from './shared/ui';
 import { portal } from './PortalCommon';
 import { when } from './WorkspaceDashboard';
@@ -71,7 +71,7 @@ function NoticeRow({ notice, onOpen, blocked, failed = false, onMarkRead }: { no
   return <li className="wd-notice-item">
     <RowCard
       title={t(en, ur)}
-      detail={[notice.label, when.format(notice.created_at, language)].filter(Boolean).join(' · ')}
+      detail={[notice.label, when.format(notice.created_at, language)].filter(Boolean).join(', ')}
       leading={action ? <ClipboardList size={20} aria-hidden="true" /> : <Info size={20} aria-hidden="true" />}
       status={status}
       onClick={() => onOpen(notice)}
@@ -225,7 +225,7 @@ export function Dashboard({ member, inbox, reload, state, onChanged }: { member:
     <a className="home-updates" href="#/notifications">
       <Bell size={20} aria-hidden="true" />
       <span><strong>{t('All notifications', 'تمام اطلاعات')}</strong><small>{routineUnread > 0 ? t(`${routineUnread} unread ${routineUnread === 1 ? 'update' : 'updates'}`, `${routineUnread} نہ پڑھی ہوئی تازہ کاری`) : t('Updates and history', 'تازہ کاری اور تاریخ')}</small></span>
-      <ArrowRight className="home-flip" size={20} aria-hidden="true" />
+      <ChevronRight className="home-flip" size={20} aria-hidden="true" />
     </a>
   </div>;
 }

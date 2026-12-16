@@ -34,9 +34,9 @@ export default function SignIn({ onSignedIn, sessionEnded = false, scanner = fal
     </header>
     <figure className="tp-signin-hero" aria-hidden="true">
       <img src={heroImage} alt="" width={780} height={1040} />
-      <span className="tp-hero-pin"><b>{t('Hole', 'سوراخ')}</b> <bdi dir="ltr">4 mm</bdi></span>
+      <span className="tp-hero-pin"><b>{t('Hole', 'سوراخ')}</b></span>
       <figcaption>
-        <strong>{scanner ? t('Every roll, checked.', 'ہر رول کی جانچ۔') : t('Yarn in. Fabric out.', 'دھاگا اندر، کپڑا باہر۔')}</strong>
+        <strong>{scanner ? t('TexPilot checks every roll.', 'ٹیکس پائلٹ ہر رول جانچتا ہے۔') : t('Yarn comes in, fabric goes out.', 'دھاگا اندر، کپڑا باہر۔')}</strong>
         {!scanner && <FactoryClock workspace={list?.workspace ?? ''} />}
       </figcaption>
     </figure>
@@ -66,8 +66,8 @@ function FactoryClock({ workspace }: { workspace: string }) {
   const date = new Intl.DateTimeFormat(locale, { timeZone: 'Asia/Karachi', weekday: 'short', day: 'numeric', month: 'short' }).format(now);
   const time = new Intl.DateTimeFormat(locale, { timeZone: 'Asia/Karachi', hour: '2-digit', minute: '2-digit' }).format(now);
   return <span className="tp-signin-place" aria-label={t('Factory and time', 'فیکٹری اور وقت')}>
-    {workspace && <><bdi>{workspace}</bdi><span aria-hidden="true">·</span></>}
-    <span><time dateTime={new Date(now).toISOString()}><bdi dir="ltr">{time}</bdi></time> · {date}</span>
+    {workspace && <span><bdi>{workspace}</bdi>{t(',', '،')}</span>}
+    <span><time dateTime={new Date(now).toISOString()}><bdi dir="ltr">{time}</bdi></time>{t(', ', '، ')}{date}</span>
   </span>;
 }
 

@@ -1,6 +1,5 @@
 /* Home: one focal block, the waiting tasks, job tiles, then the figures that matter. */
 .wd-home { display: grid; gap: 24px; max-width: 1040px; min-width: 0; }
-.wd-home > * { animation: wd-rise 150ms ease both; }
 .wd-home-banner { padding: 24px; }
 .wd-home-banner h2 { font-size: 28px; font-weight: 700; }
 .wd-home-banner p { color: var(--rail-soft); font-size: 16px; }

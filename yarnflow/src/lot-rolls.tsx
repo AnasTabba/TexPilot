@@ -35,11 +35,11 @@ export function LotRolls({ lot }: { lot: { id: string; batch: string } }) {
         <a className="lr-roll" href={`/scan#rolls/${encodeURIComponent(r.id)}${r.status === 'done' ? '/report' : ''}`}>
           <span className="lr-grade" data-grade={r.grade} aria-hidden="true">{gradeText(r.grade)}</span>
           <span className="lr-text">
-            <strong><bdi>{t(`Roll ${r.rollNo}`, `رول ${r.rollNo}`)}</bdi>{r.fabric ? <> · <bdi>{r.fabric}</bdi></> : null}</strong>
+            <strong><bdi>{t(`Roll ${r.rollNo}`, `رول ${r.rollNo}`)}</bdi>{r.fabric ? <>, <bdi>{r.fabric}</bdi></> : null}</strong>
             <small>
-              <span className="yf-sr-only">{t(`Grade ${gradeText(r.grade)}`, `گریڈ ${gradeText(r.grade)}`)} · </span>
-              <bdi dir="ltr">{metres(r.lengthM)} m</bdi> · <bdi dir="ltr">{one(r.per100yd2)}</bdi> {t('pts / 100 yd²', 'پوائنٹس / 100 مربع گز')} · {r.status === 'open' ? t('In progress', 'جاری') : day(r.updatedAt)}
-              {r.sample && <> · {t('Sample', 'نمونہ')}</>}
+              <span className="yf-sr-only">{t(`Grade ${gradeText(r.grade)}`, `گریڈ ${gradeText(r.grade)}`)}, </span>
+              <bdi dir="ltr">{metres(r.lengthM)} m</bdi>, <bdi dir="ltr">{one(r.per100yd2)}</bdi> {t('pts / 100 yd²', 'پوائنٹس / 100 مربع گز')}, {r.status === 'open' ? t('In progress', 'جاری') : day(r.updatedAt)}
+              {r.sample && <>, {t('Sample', 'نمونہ')}</>}
             </small>
           </span>
           <ChevronRight size={18} className="lr-chevron" aria-hidden="true" />

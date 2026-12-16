@@ -36,7 +36,7 @@ test("model responses choose illustrations; abstentions ignore candidates and la
   const fabricArt = rows.locator('[data-artwork-kind="structure"]');
   await expect(fabricArt).toHaveAttribute("data-artwork-id", "velvet");
   // Composition: the taught mix head's exact mix.
-  await expect(rows).toContainText("98% Cotton · 2% Elastane (spandex)");
+  await expect(rows).toContainText("98% Cotton, 2% Elastane (spandex)");
   await expect(garment.locator(".sc-card-side strong")).toHaveText("91%");
   await expect(page.locator('[data-artwork-kind="verdict"]')).toHaveAttribute("data-artwork-id", "pass");
   await fabricArt.scrollIntoViewIfNeeded();

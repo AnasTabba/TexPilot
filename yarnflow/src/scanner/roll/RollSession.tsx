@@ -219,9 +219,9 @@ export default function RollSession({ t, roll, save, go, onSample }: {
         title={<>{t(`Roll ${roll.rollNo}`, `رول ${roll.rollNo}`)}</>}
         end={roll.sample ? <SamplePill t={t} /> : null} />
       <p className="rl-meta">
-        {roll.fabric && <><bdi>{roll.fabric}</bdi> · </>}<bdi dir="ltr">{fmtM(roll.lengthM)} m × {fmtM(roll.width)} {roll.widthUnit}</bdi>
-        {roll.lot && <> · {t('Batch', 'بیچ')} <bdi>{roll.lot.code}</bdi></>}
-        {!open && <> · {t('Finished', 'مکمل')}</>}
+        {roll.fabric && <><bdi>{roll.fabric}</bdi>, </>}<bdi dir="ltr">{fmtM(roll.lengthM)} m × {fmtM(roll.width)} {roll.widthUnit}</bdi>
+        {roll.lot && <>, {t('Batch', 'بیچ')} <bdi>{roll.lot.code}</bdi></>}
+        {!open && <>, {t('Finished', 'مکمل')}</>}
       </p>
 
       <div className="rl-session-grid">
@@ -257,7 +257,7 @@ export default function RollSession({ t, roll, save, go, onSample }: {
               <>
                 <div className="rl-card-head">
                   <h3 id="rl-map-title">{t('Along the roll', 'رول کے ساتھ ساتھ')}</h3>
-                  <small>{t(`${s.confirmed.length} confirmed`, `${s.confirmed.length} تصدیق شدہ`)}{openCount ? ` · ${t(`${openCount} to check`, `${openCount} جانچنے ہیں`)}` : ''}</small>
+                  <small>{t(`${s.confirmed.length} confirmed`, `${s.confirmed.length} تصدیق شدہ`)}{openCount ? `, ${t(`${openCount} to check`, `${openCount} جانچنے ہیں`)}` : ''}</small>
                 </div>
                 <RollMap t={t} lengthM={roll.lengthM} items={defectItems(s.confirmed, t)} active={active} onActive={setActive} photoMetres={roll.stops.map(x => x.metre)} />
                 {activeDefect ? (
@@ -267,7 +267,7 @@ export default function RollSession({ t, roll, save, go, onSample }: {
                       : <span className="sc-thumb is-hand" aria-hidden="true"><Pencil size={18} /></span>}
                     <span className="sc-card-text">
                       <strong>{activeDefect.type ? t(TYPE_EN[activeDefect.type], TYPE_UR[activeDefect.type]) : ''}</strong>
-                      <small>{t(`At ${fmtM(activeDefect.metre)} m`, `${fmtM(activeDefect.metre)} میٹر پر`)}{activeDefect.sizeCm ? <> · <bdi dir="ltr">~{fmtM(activeDefect.sizeCm)} cm</bdi></> : ''}</small>
+                      <small>{t(`At ${fmtM(activeDefect.metre)} m`, `${fmtM(activeDefect.metre)} میٹر پر`)}{activeDefect.sizeCm ? <>, <bdi dir="ltr">~{fmtM(activeDefect.sizeCm)} cm</bdi></> : ''}</small>
                     </span>
                     <span className="sc-card-side"><strong dir="ltr">{activeDefect.points}</strong><small>{t('points', 'پوائنٹس')}</small></span>
                   </button>
@@ -442,7 +442,7 @@ export default function RollSession({ t, roll, save, go, onSample }: {
                   <small>
                     {defects.length === 0 ? t('No marks', 'کوئی نشان نہیں')
                       : left ? t(`${left} to confirm`, `${left} کی تصدیق باقی`) : t('All checked', 'سب جانچے گئے')}
-                    {stop.scanId.startsWith('sample-') && <> · {t('Sample', 'نمونہ')}</>}
+                    {stop.scanId.startsWith('sample-') && <>, {t('Sample', 'نمونہ')}</>}
                   </small>
                 </div>
                 <FaultView t={t} photoUrl={stop.photo} heatmapB64={null} regions={stop.regions} tone={defects.length ? 'flag' : 'pass'} />

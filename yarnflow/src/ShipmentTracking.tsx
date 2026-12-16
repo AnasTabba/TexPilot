@@ -94,7 +94,7 @@ function ShipmentCard({ shipment, error, busy, moved, onCheck, member, onChanged
   // Provider returned nothing for this bill of lading: the stage stays unknown (see trackingView).
   return <article id={`trk-${shipment.id}`} tabIndex={target ? -1 : undefined} aria-current={target ? 'true' : undefined} className={`trk-card${moved ? ' is-flash' : ''}${target ? ' is-target' : ''}`}>
     <header className="trk-head">
-      <div><code className="trk-bl">{shipment.bill_of_lading}</code><p className="trk-muted">{[shipment.reference ?? t('Unknown order', 'نامعلوم آرڈر'), shipment.supplier_name ?? t('Unknown supplier', 'نامعلوم سپلائر')].join(' · ')}</p></div>
+      <div><code className="trk-bl">{shipment.bill_of_lading}</code><p className="trk-muted">{[shipment.reference ?? t('Unknown order', 'نامعلوم آرڈر'), shipment.supplier_name ?? t('Unknown supplier', 'نامعلوم سپلائر')].join(', ')}</p></div>
       <StagePill stage={view.stage} />
     </header>
     {moved && <p className="trk-moved" role="status">{t(`Moved to ${STAGE[moved].en}`, `${STAGE[moved].ur} میں منتقل`)}</p>}
@@ -112,7 +112,7 @@ function ShipmentCard({ shipment, error, busy, moved, onCheck, member, onChanged
       {member && (member.role === 'purchase_manager' || member.admin) && view.events.length === 0 && <BillCorrection member={member} shipment={shipment} onSaved={onChanged} />}
       {view.events.length > 0 && <button type="button" className="trk-btn is-ghost" aria-expanded={open} onClick={() => setOpen(!open)}><ChevronDown size={16} aria-hidden="true" className={open ? 'is-open' : undefined} />{open ? t('Hide timeline', 'ٹائم لائن چھپائیں') : t('Show timeline', 'ٹائم لائن دکھائیں')} ({view.events.length})</button>}
     </div>
-    {open && <ol className="trk-events" aria-label={t('Tracking timeline', 'ٹریکنگ کی ٹائم لائن')}>{view.events.map((e, i) => <li key={i} className={i === 0 ? 'is-latest' : undefined}><span className="trk-event-dot" aria-hidden="true" /><div><strong>{e.title || e.code || t('Update', 'اپ ڈیٹ')}</strong><span className="trk-muted">{[e.location, e.at ? factoryTime(e.at) : t('Time not given', 'وقت درج نہیں')].filter(Boolean).join(' · ')}</span></div></li>)}</ol>}
+    {open && <ol className="trk-events" aria-label={t('Tracking timeline', 'ٹریکنگ کی ٹائم لائن')}>{view.events.map((e, i) => <li key={i} className={i === 0 ? 'is-latest' : undefined}><span className="trk-event-dot" aria-hidden="true" /><div><strong>{e.title || e.code || t('Update', 'اپ ڈیٹ')}</strong><span className="trk-muted">{[e.location, e.at ? factoryTime(e.at) : t('Time not given', 'وقت درج نہیں')].filter(Boolean).join(', ')}</span></div></li>)}</ol>}
   </article>;
 }
 
@@ -154,7 +154,7 @@ export function ShipmentTracking({ member, focusId = '', onMissing }: { member?:
   const active = FILTERS.find(f => f.id === filter) ?? FILTERS[0];
   const shown = (data?.shipments ?? []).filter(s => active.match(trackingView(s).stage));
   return <section className="trk-wrap" aria-label={t('Shipment tracking', 'شپمنٹ ٹریکنگ')}>
-    <div className="yf-head"><div><h2>{t('Shipment tracking', 'شپمنٹ ٹریکنگ')}</h2><p>{t('Where each bill of lading is on its route, from the carrier’s latest update.', 'کیریئر کی تازہ ترین اطلاع کے مطابق ہر بل آف لیڈنگ کی راستے میں موجودہ حالت۔')}{data?.tracking.enabled && <span className="trk-auto"> · {t(`Updates every ${data.tracking.refreshHours} hours`,`ہر ${data.tracking.refreshHours} گھنٹے میں خودکار تازہ کاری`)}</span>}</p></div></div>
+    <div className="yf-head"><div><h2>{t('Shipment tracking', 'شپمنٹ ٹریکنگ')}</h2><p>{t('Where each bill of lading is on its route, from the carrier’s latest update.', 'کیریئر کی تازہ ترین اطلاع کے مطابق ہر بل آف لیڈنگ کی راستے میں موجودہ حالت۔')}{data?.tracking.enabled && <span className="trk-auto">, {t(`Updates every ${data.tracking.refreshHours} hours`,`ہر ${data.tracking.refreshHours} گھنٹے میں خودکار تازہ کاری`)}</span>}</p></div></div>
     <TrackingSettings isAdmin={member?.admin === true} onStatus={status => setData(prev => prev && { ...prev, tracking: status })} />
     {data && !data.tracking.configured && <p className="trk-banner" role="status">{t('Tracking is off. Ask an admin to add the tracking key.', 'ٹریکنگ بند ہے۔ ایڈمن سے ٹریکنگ کی چابی درج کرنے کو کہیں۔')}</p>}
     {loadError && <p className="live-error" role="alert">{t('Shipments could not load.', 'شپمنٹس لوڈ نہیں ہو سکیں۔')} {loadError} <button type="button" className="trk-btn" onClick={retry}><RefreshCw size={16} aria-hidden="true" />{t('Retry', 'دوبارہ کوشش کریں')}</button></p>}

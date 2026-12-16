@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { ArrowLeft, ArrowRight, BadgeCheck, Ban, Banknote, ChartNoAxesCombined, ClipboardList, ExternalLink, FileText, Pencil, Plus, Receipt, RefreshCw, RotateCcw, Send, Star } from 'lucide-react';
+import { ArrowLeft, BadgeCheck, MessageCircle, Ban, Banknote, ChartNoAxesCombined, ClipboardList, ExternalLink, FileText, Pencil, Plus, Receipt, RefreshCw, RotateCcw, Send, Star } from 'lucide-react';
 import { AnalyticsSection, BarList, ReportingPeriodLabel, StackedBar, firstCurrency, type BarRow, type ReportingPeriod, type Tone } from './AnalyticsKit';
 import { AsyncForm, Field } from './shared/forms';
 import { useLanguage } from './shared/i18n';
@@ -161,8 +161,8 @@ export function SalesScreens({ member, section, tab, id, navigate }: Props) {
     return <div className="erp-workspace">
       <NextStep tone={target[0] ? 'warn' : 'ok'} title={t(target[1], target[2])}
         reason={pendingBuyer?.name ?? openRfq?.reference ?? pendingDispatch?.order_reference ?? t('Buyer reviews, quotations and dispatch approvals appear here.', 'خریدار کی جانچ، قیمتیں اور ڈسپیچ کی منظوری یہاں دکھائی دیتی ہے۔')}
-        action={target[0] ? <button className="button primary" onClick={() => navigate(target[0])}><ArrowRight size={18} aria-hidden="true" />{t('Open next item', 'اگلا کام کھولیں')}</button> : undefined} />
-      <section className="live-panel"><h2>{t('Overdue invoices', 'مدت سے واجب انوائسز')}</h2>{overdue.size ? <ul className="erp-facts">{[...overdue].map(([currency, amount]) => <li key={currency}><span>{t('Outstanding', 'بقایا')} · {currency}</span><strong>{moneyFigure(amount, currency)}</strong></li>)}</ul> : <p>{t('No overdue invoice balance.', 'کوئی واجب انوائس بقایا نہیں۔')}</p>}</section>
+        action={target[0] ? <button className="button primary" onClick={() => navigate(target[0])}>{t('Open next item', 'اگلا کام کھولیں')}</button> : undefined} />
+      <section className="live-panel"><h2>{t('Overdue invoices', 'مدت سے واجب انوائسز')}</h2>{overdue.size ? <ul className="erp-facts">{[...overdue].map(([currency, amount]) => <li key={currency}><span>{t('Outstanding', 'بقایا')}, {currency}</span><strong>{moneyFigure(amount, currency)}</strong></li>)}</ul> : <p>{t('No overdue invoice balance.', 'کوئی واجب انوائس بقایا نہیں۔')}</p>}</section>
       <section className="live-panel"><h2>{t('Sales at a glance', 'فروخت کا خلاصہ')}</h2><ul className="erp-facts">
         <li><span>{t('Buyers awaiting review', 'جانچ کے منتظر خریدار')}</span><strong>{s.buyers.filter(b => b.status === 'pending').length}</strong></li>
         <li><span>{t('Buyer requests to quote', 'قیمت کے منتظر خریدار کی درخواستیں')}</span><strong>{s.rfqs.filter(r => r.state === 'open').length}</strong></li>
@@ -199,7 +199,7 @@ export function SalesScreens({ member, section, tab, id, navigate }: Props) {
     const shownBuyers = summaries.filter(buyer => currentTab === 'all' || buyer.status === currentTab);
     return <div className="erp-workspace">
       <SalesList label={t('Buyers', 'خریدار')} focalLabel={t('Buyers in this view', 'اس فہرست میں خریدار')} focalValue={shownBuyers.length} emptyIso="people" tabs={splitTabs('buyers', id => summaries.filter(buyer => id === 'all' || buyer.status === id).length)} tab={currentTab} onTab={value => navigate('buyers/' + value)}
-        items={shownBuyers.map(buyer => ({ id: buyer.id, title: buyer.name, detail: [buyer.contact_name, buyer.city].filter(Boolean).join(' · ') || buyer.email, status: <StatusTag status={buyer.status} />, value: buyer.outstanding.map(row => moneyFigure(row.outstanding_minor, row.currency)).join(' · '), onSelect: next => navigate(`buyers/${currentTab}/${next}`) }))}
+        items={shownBuyers.map(buyer => ({ id: buyer.id, title: buyer.name, detail: [buyer.contact_name, buyer.city].filter(Boolean).join(', ') || buyer.email, status: <StatusTag status={buyer.status} />, value: buyer.outstanding.map(row => moneyFigure(row.outstanding_minor, row.currency)).join(', '), onSelect: next => navigate(`buyers/${currentTab}/${next}`) }))}
         empty={t('No buyers in this view.', 'اس حصے میں کوئی خریدار نہیں۔')} onBack={() => navigate('buyers/' + currentTab)} detail={id ? (() => { const buyer = summaries.find(item => item.id === id); return buyer ? <BuyerRecord buyer={buyer} sales={s} dispatches={dispatches.filter(item => orderBuyer.get(item.sales_order_id) === buyer.id)} member={member} open={open} setOpen={setOpen} navigate={navigate} onDecide={(status, reason, intervention) => saveDecision(buyer, status, reason, intervention)} onProfile={(fields, intervention) => saveProfile(buyer, fields, intervention)} onReopen={(requestId, reason) => saveReopen(buyer, requestId, reason)} /> : null; })() : null} />
       {!id && <a className="sales-portal-link" href="#/buyer" target="_blank" rel="noreferrer"><ExternalLink size={18} aria-hidden="true" />{t('Open buyer registration portal', 'خریدار رجسٹریشن پورٹل کھولیں')}</a>}
     </div>;
@@ -209,15 +209,15 @@ export function SalesScreens({ member, section, tab, id, navigate }: Props) {
     const rfqDetail = (selected: Rfq) => {
       const newest = s.revisions.filter(revision => revision.buyer_po_id === selected.id).sort((a, b) => b.version - a.version)[0];
       const stockQueries = queries.filter(query => query.buyer_rfq_id === selected.id);
-      return <section className="live-panel"><div className="live-panel-heading"><div><h2>{selected.buyer_name}</h2><p>{selected.quantity_milli / 1000} {selected.unit} · {selected.specifications}</p></div><StatusTag status={selected.state} /></div>
+      return <section className="live-panel"><div className="live-panel-heading"><div><h2>{selected.buyer_name}</h2><p>{selected.quantity_milli / 1000} {selected.unit}, {selected.specifications}</p></div><StatusTag status={selected.state} /></div>
         <StatRow><Stat label={t('Requested quantity', 'درخواست کردہ مقدار')} value={`${selected.quantity_milli / 1000} ${selected.unit}`} /></StatRow>
         <NextStep tone={selected.state === 'open' ? 'warn' : 'ok'} title={t('Next step', 'اگلا مرحلہ')} reason={selected.state === 'open' ? t('Prepare a quotation for this buyer request.', 'اس درخواست کے لیے قیمت تیار کریں۔') : t('Wait for the buyer to respond to the quotation.', 'خریدار کے قیمت پر جواب کا انتظار کریں۔')} />
         <StepFlow label={t('Request steps', 'درخواست کے مراحل')} current={rfqStep(selected.state)} steps={[{ icon: 'rfq', label: t('Request', 'درخواست') }, { icon: 'bid', label: t('Quote', 'قیمت') }, { icon: 'po', label: t('Sale', 'فروخت') }]} />
         {selected.state === 'awaiting_buyer_approval' && <p className="live-warning">{t('Awaiting buyer approval. A quotation cannot be sent yet.', 'خریدار کی منظوری کا انتظار ہے۔ ابھی قیمت نہیں بھیجی جا سکتی۔')}</p>}
         <dl className="erp-facts"><div><dt>{t('Delivery requested', 'مطلوبہ ترسیل')}</dt><dd>{dueDate(selected.requested_delivery_at)}</dd></div><div><dt>{t('Buyer terms', 'خریدار کی شرائط')}</dt><dd>{selected.payment_terms}</dd></div></dl>
         {selected.state === 'open' && !newest && <button className="button primary" onClick={() => setOpen(open === 'quote:' + selected.id ? '' : 'quote:' + selected.id)}><FileText size={18} aria-hidden="true" />{t('Create quotation', 'قیمت بنائیں')}</button>}
-        {newest && <div className="sales-quote"><strong>{t('Quotation', 'قیمت')} · v{newest.version} <StatusTag status={newest.status} /></strong>
-          <p>{money(newest.price_minor, newest.currency)} / {selected.unit} · {newest.credit_days} {t('days credit', 'دن ادھار')}</p><p>{newest.specifications} · {newest.payment_terms}</p>
+        {newest && <div className="sales-quote"><strong>{t('Quotation', 'قیمت')}, v{newest.version} <StatusTag status={newest.status} /></strong>
+          <p>{money(newest.price_minor, newest.currency)} / {selected.unit}, {newest.credit_days} {t('days credit', 'دن ادھار')}</p><p>{newest.specifications}, {newest.payment_terms}</p>
           {newest.status === 'draft' && <><InterventionField member={member} owners={[...owner]} value={intervention} onChange={setIntervention} />
             <button className="button primary" disabled={!!running} onClick={() => void quick('send:' + newest.id, t('Quotation sent to buyer.', 'قیمت خریدار کو بھیج دی گئی۔'), 'قیمت خریدار کو بھیج دی گئی۔', () => salesPost('/quotes/send', { id: newest.id, ...adminIntervention(intervention) }))}><Send size={18} aria-hidden="true" />{t('Send quotation', 'قیمت بھیجیں')}</button></>}
           {newest.status === 'sent' && <>
@@ -233,16 +233,16 @@ export function SalesScreens({ member, section, tab, id, navigate }: Props) {
         </div>}
         {open === 'quote:' + selected.id && <QuoteForm rfq={selected} currency={s.settings.currency} member={member} products={s.products} onCancel={() => setOpen('')} onSave={payload => act(t('Quotation saved as a draft.', 'قیمت کا مسودہ محفوظ ہوا۔'), 'قیمت کا مسودہ محفوظ ہوا۔', () => salesPost('/quotes', payload))} />}
         <section className="live-panel sales-query"><h3>{t('Check stock availability', 'اسٹاک کی دستیابی معلوم کریں')}</h3>
-          <button className="button" onClick={() => setOpen(open === 'query:' + selected.id ? '' : 'query:' + selected.id)}><ArrowRight size={18} aria-hidden="true" />{t('Ask supervisor', 'سپروائزر سے پوچھیں')}</button>
+          <button className="button" onClick={() => setOpen(open === 'query:' + selected.id ? '' : 'query:' + selected.id)}><MessageCircle size={18} aria-hidden="true" />{t('Ask supervisor', 'سپروائزر سے پوچھیں')}</button>
           {open === 'query:' + selected.id && <StockQueryForm rfq={selected} products={s.products} member={member} onCancel={() => setOpen('')} onSave={payload => act(t('Stock question sent to the supervisor.', 'اسٹاک کا سوال سپروائزر کو بھیج دیا گیا۔'), 'اسٹاک کا سوال سپروائزر کو بھیج دیا گیا۔', () => inventoryRequest('/erp/stock/queries', payload))} />}
-          {stockQueries.length > 0 && <div className="erp-records">{stockQueries.map(query => <article className="erp-record" key={query.id}><strong>{query.product_name} · {query.quantity_milli === null ? t('Quantity not specified', 'مقدار درج نہیں') : `${query.quantity_milli / 1000} ${selected.unit}`}</strong><p>{query.question}</p>{query.status === 'answered' ? <p role="status">{kg(query.available_grams ?? 0)} · {query.answer}</p> : <StatusTag status={query.status} />}</article>)}</div>}
+          {stockQueries.length > 0 && <div className="erp-records">{stockQueries.map(query => <article className="erp-record" key={query.id}><strong>{query.product_name}, {query.quantity_milli === null ? t('Quantity not specified', 'مقدار درج نہیں') : `${query.quantity_milli / 1000} ${selected.unit}`}</strong><p>{query.question}</p>{query.status === 'answered' ? <p role="status">{kg(query.available_grams ?? 0)}, {query.answer}</p> : <StatusTag status={query.status} />}</article>)}</div>}
         </section>
       </section>;
     };
     const counts = (value: string) => s.rfqs.filter(rfq => value === 'all' || rfq.state === value).length;
     return <div className="erp-workspace">
       <SalesList label={t('Buyer requests', 'خریدار کی درخواستیں')} focalLabel={t('Requests in this view', 'اس فہرست میں درخواستیں')} focalValue={s.rfqs.filter(rfq => currentTab === 'all' || rfq.state === currentTab).length} emptyIso="orders" tabs={splitTabs('buyer-rfqs', counts)} tab={currentTab} onTab={value => navigate('buyer-rfqs/' + value)}
-        items={s.rfqs.filter(rfq => currentTab === 'all' || rfq.state === currentTab).map(rfq => ({ id: rfq.id, title: rfq.buyer_name, detail: `${rfq.quantity_milli / 1000} ${rfq.unit} · ${rfq.specifications}`, status: <StatusTag status={rfq.state} />, onSelect: next => navigate(`buyer-rfqs/${currentTab}/${next}`) }))}
+        items={s.rfqs.filter(rfq => currentTab === 'all' || rfq.state === currentTab).map(rfq => ({ id: rfq.id, title: rfq.buyer_name, detail: `${rfq.quantity_milli / 1000} ${rfq.unit}, ${rfq.specifications}`, status: <StatusTag status={rfq.state} />, onSelect: next => navigate(`buyer-rfqs/${currentTab}/${next}`) }))}
         empty={t('No buyer requests in this view.', 'اس حصے میں خریدار کی کوئی درخواست نہیں۔')} onBack={() => navigate('buyer-rfqs/' + currentTab)} detail={id ? (() => { const rfq = s.rfqs.find(item => item.id === id); return rfq ? rfqDetail(rfq) : null; })() : null} />
     </div>;
   };
@@ -266,7 +266,7 @@ export function SalesScreens({ member, section, tab, id, navigate }: Props) {
     const visibleInvoices = s.invoices.filter(invoice => currentTab === 'all' || paidOnly(invoice));
     const collectByCurrency = new Map<string, number>();
     visibleInvoices.forEach(invoice => collectByCurrency.set(invoice.currency, (collectByCurrency.get(invoice.currency) ?? 0) + invoice.outstanding_minor));
-    const collectable = collectByCurrency.size ? [...collectByCurrency].map(([code, amount]) => moneyFigure(amount, code)).join(' · ') : moneyFigure(0, s.settings.currency);
+    const collectable = collectByCurrency.size ? [...collectByCurrency].map(([code, amount]) => moneyFigure(amount, code)).join(', ') : moneyFigure(0, s.settings.currency);
     const counts = (value: string) => s.invoices.filter(invoice => value === 'all' || (value === 'paid' ? invoice.status === 'paid' : invoice.outstanding_minor > 0)).length;
     return <div className="erp-workspace">
       <p className="live-muted">{t('Invoices are locked once issued.', 'جاری انوائس مقفل ہو جاتی ہے۔')}</p>
@@ -274,12 +274,12 @@ export function SalesScreens({ member, section, tab, id, navigate }: Props) {
       <SalesList label={t('Invoices', 'انوائسز')} focalLabel={t('To collect', 'وصولی کے لیے')} focalValue={collectable} emptyIso="orders" tabs={splitTabs('invoices', counts)} tab={currentTab} onTab={value => navigate('invoices/' + value)}
         items={s.invoices.filter(invoice => currentTab === 'all' || paidOnly(invoice)).map(invoice => ({ id: invoice.id, title: invoice.buyer_name || invoice.number, detail: invoice.number, status: <StatusTag status={invoice.status} />, value: moneyFigure(invoice.total_minor, invoice.currency), onSelect: next => navigate(`invoices/${currentTab}/${next}`) }))}
         empty={t('No invoices in this view.', 'اس حصے میں کوئی انوائس نہیں۔')} onBack={() => navigate('invoices/' + currentTab)} detail={id ? (() => { const invoice = s.invoices.find(item => item.id === id); return invoice ? invoiceDetail(invoice) : null; })() : null} />
-      <section className="live-panel"><h2>{t('Credit alerts', 'ادائیگی کی یاددہانیاں')}</h2>{alerts.length ? <ul className="erp-records">{alerts.map(({ invoice, alert }) => <li className="erp-record" key={alert.id}><strong>{invoice.number} · {invoice.buyer_name}</strong><p><StatusTag status={alert.kind} /> · {money(invoice.outstanding_minor, invoice.currency)} · {dueDate(invoice.due_at)}</p></li>)}</ul> : <p>{t('No credit alerts.', 'ادائیگی کی کوئی یاددہانی نہیں۔')}</p>}</section>
+      <section className="live-panel"><h2>{t('Credit alerts', 'ادائیگی کی یاددہانیاں')}</h2>{alerts.length ? <ul className="erp-records">{alerts.map(({ invoice, alert }) => <li className="erp-record" key={alert.id}><strong>{invoice.number}, {invoice.buyer_name}</strong><p><StatusTag status={alert.kind} />, {money(invoice.outstanding_minor, invoice.currency)}, {dueDate(invoice.due_at)}</p></li>)}</ul> : <p>{t('No credit alerts.', 'ادائیگی کی کوئی یاددہانی نہیں۔')}</p>}</section>
     </div>;
   };
 
   const dispatchRequestsView = () => {
-    const dispatchDetail = (selected: DispatchRecord) => <section className="live-panel"><div className="live-panel-heading"><div><h2>{selected.order_reference} · {selected.buyer_name}</h2><p>{selected.product_name} · {selected.lot_batch}</p></div><StatusTag status={selected.status} /></div>
+    const dispatchDetail = (selected: DispatchRecord) => <section className="live-panel"><div className="live-panel-heading"><div><h2>{selected.order_reference}, {selected.buyer_name}</h2><p>{selected.product_name}, {selected.lot_batch}</p></div><StatusTag status={selected.status} /></div>
         <StatRow><Stat label={t('Dispatch quantity', 'ڈسپیچ کی مقدار')} value={kg(selected.grams)} /></StatRow>
         <NextStep tone={selected.status === 'pending_approval' ? 'warn' : 'ok'} title={t('Next step', 'اگلا مرحلہ')} reason={selected.status === 'pending_approval' ? t('Approve this dispatch or place it on hold.', 'ڈسپیچ منظور کریں یا روک دیں۔') : t('Follow the dispatch status until delivery.', 'پہنچانے تک ڈسپیچ کی حالت دیکھیں۔')} />
         <DispatchThread status={selected.status} holdReason={selected.hold_reason} />
@@ -295,7 +295,7 @@ export function SalesScreens({ member, section, tab, id, navigate }: Props) {
     const counts = (value: string) => dispatches.filter(item => value === 'all' || item.status === value).length;
     return <div className="erp-workspace">
       <SalesList label={t('Dispatch requests', 'ڈسپیچ درخواستیں')} focalLabel={t('Requests in this view', 'اس فہرست میں درخواستیں')} focalValue={dispatches.filter(item => currentTab === 'all' || item.status === currentTab).length} emptyIso="shipments" tabs={splitTabs('dispatch-requests', counts)} tab={currentTab} onTab={value => navigate('dispatch-requests/' + value)}
-        items={dispatches.filter(item => currentTab === 'all' || item.status === currentTab).map(item => ({ id: item.id, title: item.order_reference, detail: `${item.buyer_name} · ${item.product_name} · ${kg(item.grams)}`, status: <StatusTag status={item.status} />, onSelect: next => navigate(`dispatch-requests/${currentTab}/${next}`) }))}
+        items={dispatches.filter(item => currentTab === 'all' || item.status === currentTab).map(item => ({ id: item.id, title: item.order_reference, detail: `${item.buyer_name}, ${item.product_name}, ${kg(item.grams)}`, status: <StatusTag status={item.status} />, onSelect: next => navigate(`dispatch-requests/${currentTab}/${next}`) }))}
         empty={t('No dispatch requests in this view.', 'اس حصے میں کوئی ڈسپیچ درخواست نہیں۔')} onBack={() => navigate('dispatch-requests/' + currentTab)} detail={id ? (() => { const selected = dispatches.find(item => item.id === id); return selected ? dispatchDetail(selected) : null; })() : null} />
     </div>;
   };
@@ -408,7 +408,7 @@ function QuoteForm({ rfq, currency, member, products, onSave, onCancel }: { rfq:
   return <AsyncForm title={t('Quotation terms', 'قیمت کی شرائط')} detail={t('The factory currency is fixed by settings.', 'فیکٹری کی کرنسی سیٹنگز میں مقرر ہے۔')} submit={t('Save draft quotation', 'قیمت کا مسودہ محفوظ کریں')} onCancel={onCancel}
     onSubmit={async () => onSave({ id: crypto.randomUUID(), poId: rfq.id, priceMinor: fixedInput(price, 2, 'Rate'), specifications: specs, requestedDeliveryAt: dateAtNoon(delivery), paymentTerms: terms, creditDays: Number(creditDays), ...(productId ? { productId } : {}), ...(intervention ? { interventionReason: intervention } : {}) })}>
     <p><strong>{t('Currency', 'کرنسی')}: {currency}</strong></p>
-    <Field>{t('Rate per', 'فی شرح')} {rfq.unit} · {currency}<input inputMode="decimal" value={price} onChange={event => setPrice(event.target.value)} required /></Field>
+    <Field>{t('Rate per', 'فی شرح')} {rfq.unit}, {currency}<input inputMode="decimal" value={price} onChange={event => setPrice(event.target.value)} required /></Field>
     <Field>{t('Specifications', 'تفصیلات')}<textarea value={specs} onChange={event => setSpecs(event.target.value)} minLength={5} maxLength={4000} required /></Field>
     <Field>{t('Delivery date', 'ترسیل کی تاریخ')}<input type="date" value={delivery} onChange={event => setDelivery(event.target.value)} required /></Field>
     <Field>{t('Payment terms', 'ادائیگی کی شرائط')}<input value={terms} onChange={event => setTerms(event.target.value)} minLength={3} maxLength={1000} required /></Field>
@@ -438,9 +438,9 @@ function InvoiceDetail({ invoice, creditNotes, payments, orderStatus, member, on
   const voidBlocker = invoice.paid_minor > 0 ? t('A payment stands on this invoice. Reverse the payment to void the invoice, or issue a credit note.', 'اس انوائس پر ادائیگی درج ہے۔ انوائس منسوخ کرنے کے لیے ادائیگی منسوخ کریں، یا کریڈٹ نوٹ جاری کریں۔')
     : invoice.credited_minor > 0 ? t('A credit note stands on this invoice. Credit notes stay on record.', 'اس انوائس پر کریڈٹ نوٹ جاری ہے۔ کریڈٹ نوٹ ریکارڈ میں رہتے ہیں۔')
     : orderStatus !== 'confirmed' ? t('Goods were dispatched for this order. Issue a credit note instead.', 'اس آرڈر کا مال روانہ ہو چکا ہے۔ اس کے بجائے کریڈٹ نوٹ جاری کریں۔') : '';
-  return <section className="live-panel"><div className="live-panel-heading"><div><h2>{invoice.number}</h2><p>{invoice.buyer_name} · {invoice.order_reference} · {factoryTime(invoice.issued_at)}</p></div><StatusTag status={invoice.status} /></div>
+  return <section className="live-panel"><div className="live-panel-heading"><div><h2>{invoice.number}</h2><p>{invoice.buyer_name}, {invoice.order_reference}, {factoryTime(invoice.issued_at)}</p></div><StatusTag status={invoice.status} /></div>
     {voided && <section className="live-panel invoice-void-note"><h3>{t('Voided', 'منسوخ')}</h3>
-      <p>{invoice.voided_at ? factoryTime(invoice.voided_at) : ''}{invoice.void_reason ? ` · ${invoice.void_reason}` : ''}</p>
+      <p>{invoice.voided_at ? factoryTime(invoice.voided_at) : ''}{invoice.void_reason ? `, ${invoice.void_reason}` : ''}</p>
       <p>{t('This invoice is not payable. Issue a corrected invoice in its place; the voided number stays on record.', 'یہ انوائس قابلِ ادائیگی نہیں۔ اس کی جگہ درست شدہ انوائس جاری کریں؛ منسوخ شدہ نمبر ریکارڈ میں رہے گا۔')}</p>
       <button className="button primary" onClick={onRegenerate}><Receipt size={18} aria-hidden="true" />{t('Issue corrected invoice', 'درست شدہ انوائس جاری کریں')}</button></section>}
     <section className="sales-invoice"><h3>{t('Locked invoice', 'مقفل انوائس')}</h3>
@@ -454,20 +454,20 @@ function InvoiceDetail({ invoice, creditNotes, payments, orderStatus, member, on
         <div><dt>{t('Outstanding', 'بقایا')}</dt><dd>{money(invoice.outstanding_minor, invoice.currency)}</dd></div>
       </dl></section>
     <section className="live-panel"><h3>{t('Credit notes', 'کریڈٹ نوٹس')}</h3>
-      {creditNotes.length ? creditNotes.map(note => <article className="erp-record" key={note.id}><strong>{note.number} · {money(note.amount_minor, invoice.currency)}</strong><p>{note.reason} · {dueDate(note.created_at)}</p></article>) : <p>{t('No credit notes.', 'کوئی کریڈٹ نوٹ نہیں۔')}</p>}
+      {creditNotes.length ? creditNotes.map(note => <article className="erp-record" key={note.id}><strong>{note.number}, {money(note.amount_minor, invoice.currency)}</strong><p>{note.reason}, {dueDate(note.created_at)}</p></article>) : <p>{t('No credit notes.', 'کوئی کریڈٹ نوٹ نہیں۔')}</p>}
       {invoice.outstanding_minor > 0 && <button className="button" onClick={() => setOpen(open === 'credit' ? '' : 'credit')}><FileText size={18} aria-hidden="true" />{t('Issue credit note', 'کریڈٹ نوٹ جاری کریں')}</button>}
       {open === 'credit' && <AsyncForm title={t('Credit note', 'کریڈٹ نوٹ')} submit={t('Issue credit note', 'کریڈٹ نوٹ جاری کریں')} onCancel={() => setOpen('')}
         onSubmit={() => onCredit({ id: crypto.randomUUID(), invoiceId: invoice.id, amountMinor: fixedInput(credit, 2, 'Credit amount'), reason: creditReason, ...(intervention ? { interventionReason: intervention } : {}) })}>
-        <Field>{t('Credit amount', 'کریڈٹ کی رقم')} · {invoice.currency}<input inputMode="decimal" value={credit} onChange={event => setCredit(event.target.value)} required /></Field>
+        <Field>{t('Credit amount', 'کریڈٹ کی رقم')}, {invoice.currency}<input inputMode="decimal" value={credit} onChange={event => setCredit(event.target.value)} required /></Field>
         <ReasonField label={t('Reason', 'وجہ')} value={creditReason} onChange={setCreditReason} />
         <InterventionField member={member} owners={[...owner]} value={intervention} onChange={setIntervention} />
       </AsyncForm>}
     </section>
     <section className="live-panel"><h3>{t('Payment tracking', 'ادائیگی کا ریکارڈ')}</h3>
-      <p>{t('Due', 'آخری تاریخ')}: {dueDate(invoice.due_at)} · {t('Outstanding', 'بقایا')}: {money(invoice.outstanding_minor, invoice.currency)}</p>
+      <p>{t('Due', 'آخری تاریخ')}: {dueDate(invoice.due_at)}, {t('Outstanding', 'بقایا')}: {money(invoice.outstanding_minor, invoice.currency)}</p>
       {payments.length ? <ul className="invoice-payments">{payments.map(item => <li key={item.id}>
-        <span>{factoryTime(item.received_at)} · {money(item.amount_minor, invoice.currency)}{item.note ? ` · ${item.note}` : ''}</span>
-        {item.reversal_id ? <span className="live-muted">{t('Reversed', 'منسوخ')}{item.reversal_reason ? ` · ${item.reversal_reason}` : ''}</span>
+        <span>{factoryTime(item.received_at)}, {money(item.amount_minor, invoice.currency)}{item.note ? `, ${item.note}` : ''}</span>
+        {item.reversal_id ? <span className="live-muted">{t('Reversed', 'منسوخ')}{item.reversal_reason ? `, ${item.reversal_reason}` : ''}</span>
           : open === 'reverse:' + item.id ? <CorrectionForm title={t('Reverse payment', 'ادائیگی منسوخ کریں')} detail={t('The payment stays on record as reversed. The balance goes back up by the same amount.', 'ادائیگی ریکارڈ میں منسوخ شدہ کے طور پر رہے گی۔ بقایا اتنی ہی رقم بڑھ جائے گا۔')} submit={t('Reverse payment', 'ادائیگی منسوخ کریں')} member={member} onCancel={() => setOpen('')}
             onSave={(requestId, reason, intervention) => onReversePayment({ id: requestId, paymentId: item.id, reason, ...(intervention ? { interventionReason: intervention } : {}) })} />
           : <button className="button" onClick={() => setOpen('reverse:' + item.id)}><RotateCcw size={18} aria-hidden="true" />{t('Reverse payment', 'ادائیگی منسوخ کریں')}</button>}
@@ -475,7 +475,7 @@ function InvoiceDetail({ invoice, creditNotes, payments, orderStatus, member, on
       {invoice.outstanding_minor > 0 && <button className="button primary" onClick={() => setOpen(open === 'payment' ? '' : 'payment')}><Banknote size={18} aria-hidden="true" />{t('Record payment', 'ادائیگی درج کریں')}</button>}
       {open === 'payment' && <AsyncForm title={t('Record payment', 'ادائیگی درج کریں')} submit={t('Save payment', 'ادائیگی محفوظ کریں')} onCancel={() => setOpen('')}
         onSubmit={() => onPayment({ id: crypto.randomUUID(), invoiceId: invoice.id, amountMinor: fixedInput(payment, 2, 'Payment amount'), receivedAt: dateAtNoon(received), note: paymentNote, ...(intervention ? { interventionReason: intervention } : {}) })}>
-        <Field>{t('Amount received', 'وصول شدہ رقم')} · {invoice.currency}<input inputMode="decimal" value={payment} onChange={event => setPayment(event.target.value)} required /></Field>
+        <Field>{t('Amount received', 'وصول شدہ رقم')}, {invoice.currency}<input inputMode="decimal" value={payment} onChange={event => setPayment(event.target.value)} required /></Field>
         <Field>{t('Received on', 'وصولی کی تاریخ')}<input type="date" value={received} onChange={event => setReceived(event.target.value)} required /></Field>
         <Field>{t('Note', 'نوٹ')}<input value={paymentNote} onChange={event => setPaymentNote(event.target.value)} maxLength={2000} /></Field>
         <InterventionField member={member} owners={[...owner]} value={intervention} onChange={setIntervention} />
@@ -531,7 +531,7 @@ function DispatchThread({ status, holdReason }: { status: DispatchRecord['status
   const { t } = useLanguage(); const nodes = ['pending_approval', 'approved', 'dispatched', 'delivered'] as const; const index = nodes.indexOf(status as typeof nodes[number]);
   return <div className="yf-dispatch-thread" aria-label={t('Dispatch status history', 'ڈسپیچ کی حالت کی تاریخ')}>
     <ol>{nodes.map((node, i) => <li key={node} className={i <= index ? 'done' : ''} aria-current={node === status ? 'step' : undefined}><StageIcon name={dispatchIcons[i]} state={stageState(i, index)} /><span aria-hidden="true">{i + 1}</span><StatusTag status={node} /></li>)}</ol>
-    {status === 'on_hold' && <p className="live-warning"><StatusTag status="on_hold" /> · {holdReason}</p>}
+    {status === 'on_hold' && <p className="live-warning"><StatusTag status="on_hold" />, {holdReason}</p>}
   </div>;
 }
 
@@ -554,20 +554,20 @@ function BuyerRecord({ buyer, sales, dispatches, member, open, setOpen, navigate
     : t(`Due in ${days} ${days === 1 ? 'day' : 'days'}`, `${days} دن میں واجب`);
   const limit = buyer.credit_limit_minor, limitCurrency = buyer.credit_limit_currency, used = buyer.credit_used_minor ?? 0;
   const pct = !limit ? (used > 0 ? 100 : 0) : Math.min(100, (used / limit) * 100);
-  const list = (values: string[]) => values.length ? values.join(' · ') : '—';
+  const list = (values: string[]) => values.length ? values.join(', ') : '—';
   return <article className="erp-record">
-    <div className="erp-record-head"><div><h3>{buyer.name}</h3><p>{buyer.contact_name}{buyer.city ? ` · ${buyer.city}` : ''} · {buyer.email} · {buyer.phone}</p></div>
+    <div className="erp-record-head"><div><h3>{buyer.name}</h3><p>{buyer.contact_name}{buyer.city ? `, ${buyer.city}` : ''}, {buyer.email}, {buyer.phone}</p></div>
       <div className="buyer-head-side"><StatusTag status={buyer.status} /><BuyerRatingSummary key={'summary' + ratingVersion} buyerId={buyer.id} /></div></div>
     <StatRow><Stat label={t('Outstanding', 'بقایا')} value={list(buyer.outstanding.map(row => money(row.outstanding_minor, row.currency)))} /></StatRow>
     <NextStep tone={buyer.status === 'pending' ? 'warn' : 'ok'} title={t('Next step', 'اگلا مرحلہ')} reason={buyer.status === 'pending' ? t('Review this buyer registration and approve or reject it.', 'خریدار کی رجسٹریشن دیکھ کر منظور یا مسترد کریں۔') : t('Review this buyer’s account and any open invoices.', 'خریدار کا اکاؤنٹ اور کھلی انوائسز دیکھیں۔')} />
     {buyer.notes && <p className="live-muted">{buyer.notes}</p>}
     {ratingNotice && <p role="status" className="live-success">{ratingNotice}</p>}
     <dl className="buyer-facts">
-      <div><dt>{t('Total sold', 'کل فروخت')}</dt><dd>{buyer.sold.length ? buyer.sold.map(line => `${line.quantity_milli / 1000} ${line.unit}`).join(' · ') : t('Nothing sold yet', 'ابھی کوئی فروخت نہیں')}</dd></div>
+      <div><dt>{t('Total sold', 'کل فروخت')}</dt><dd>{buyer.sold.length ? buyer.sold.map(line => `${line.quantity_milli / 1000} ${line.unit}`).join(', ') : t('Nothing sold yet', 'ابھی کوئی فروخت نہیں')}</dd></div>
       <div><dt>{t('Invoiced', 'انوائس شدہ')}</dt><dd>{list(buyer.invoiced.map(row => money(row.total_minor, row.currency)))}</dd></div>
       <div><dt>{t('Outstanding', 'بقایا')}</dt><dd>{list(buyer.outstanding.map(row => money(row.outstanding_minor, row.currency)))}</dd></div>
       {buyer.overdue.length > 0 && <div><dt>{t('Overdue', 'مدت گزر گئی')}</dt><dd className="is-bad">{list(buyer.overdue.map(row => money(row.overdue_minor, row.currency)))}</dd></div>}
-      <div><dt>{t('Next payment', 'اگلی ادائیگی')}</dt><dd className={dueTone}>{dueText}{buyer.next_due_at !== null && ` · ${dueDate(buyer.next_due_at)}`}</dd></div>
+      <div><dt>{t('Next payment', 'اگلی ادائیگی')}</dt><dd className={dueTone}>{dueText}{buyer.next_due_at !== null && `, ${dueDate(buyer.next_due_at)}`}</dd></div>
     </dl>
     {limit === null || limitCurrency === null ? <p className="buyer-credit-note">{t('No credit limit set.', 'ادھار کی کوئی حد مقرر نہیں۔')}</p>
       : <div className="buyer-credit">
@@ -591,13 +591,13 @@ function BuyerRecord({ buyer, sales, dispatches, member, open, setOpen, navigate
       <BuyerRatingHistory key={'history' + ratingVersion} buyerId={buyer.id} member={member} onChanged={() => setRatingVersion(version => version + 1)} />
       <h4>{t('Invoices', 'انوائسز')}</h4>
       {invoices.length ? <ul className="buyer-invoices">{invoices.map(invoice => <li key={invoice.id}><button className="live-text-button" onClick={() => navigate('invoices/' + invoice.id)}>{invoice.number}</button>
-        <span>{money(invoice.total_minor, invoice.currency)} · {money(invoice.outstanding_minor, invoice.currency)} {t('outstanding', 'بقایا')} · {dueDate(invoice.due_at)}</span></li>)}</ul>
+        <span>{money(invoice.total_minor, invoice.currency)}, {money(invoice.outstanding_minor, invoice.currency)} {t('outstanding', 'بقایا')}, {dueDate(invoice.due_at)}</span></li>)}</ul>
         : <p className="live-muted">{t('No invoices yet.', 'ابھی کوئی انوائس نہیں۔')}</p>}
       <h4>{t('Sales orders', 'فروخت کے آرڈر')}</h4>
-      {orders.length ? <ul className="buyer-invoices">{orders.map(order => <li key={order.id}><span>{order.reference}</span><span>{dueDate(order.created_at)} · <StatusTag status={order.status} /></span></li>)}</ul>
+      {orders.length ? <ul className="buyer-invoices">{orders.map(order => <li key={order.id}><span>{order.reference}</span><span>{dueDate(order.created_at)}, <StatusTag status={order.status} /></span></li>)}</ul>
         : <p className="live-muted">{t('No sales orders yet.', 'ابھی کوئی فروخت کا آرڈر نہیں۔')}</p>}
       <h4>{t('Dispatches', 'ڈسپیچ')}</h4>
-      {dispatches.length ? <ul className="buyer-invoices">{dispatches.map(item => <li key={item.id}><span>{item.order_reference} · {item.product_name} · {item.lot_batch} · {kg(item.grams)}</span><StatusTag status={item.status} /></li>)}</ul>
+      {dispatches.length ? <ul className="buyer-invoices">{dispatches.map(item => <li key={item.id}><span>{item.order_reference}, {item.product_name}, {item.lot_batch}, {kg(item.grams)}</span><StatusTag status={item.status} /></li>)}</ul>
         : <p className="live-muted">{t('No dispatches yet.', 'ابھی کوئی ڈسپیچ نہیں۔')}</p>}
     </div>}
   </article>;

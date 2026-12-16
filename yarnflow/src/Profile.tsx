@@ -39,7 +39,7 @@ export default function Profile({ state, backupBusy, onBackup }: { state: Worksp
     {me.admin && <section className="pf-card" aria-label={t('Admin tools', 'ایڈمن کے اوزار')}>
       <h2>{t('Admin tools', 'ایڈمن کے اوزار')}</h2>
       <div className="pf-rows">
-        <button className="pf-row" onClick={onBackup} disabled={backupBusy}><span className="pf-row-icon"><Download size={22} aria-hidden="true" /></span><span><strong>{backupBusy ? t('Preparing backup…', 'بیک اپ تیار ہو رہا ہے…') : t('Download backup', 'بیک اپ ڈاؤن لوڈ کریں')}</strong><small>{t('Backup', 'بیک اپ')} · JSON</small></span><ChevronRight size={20} aria-hidden="true" /></button>
+        <button className="pf-row" onClick={onBackup} disabled={backupBusy}><span className="pf-row-icon"><Download size={22} aria-hidden="true" /></span><span><strong>{backupBusy ? t('Preparing backup…', 'بیک اپ تیار ہو رہا ہے…') : t('Download backup', 'بیک اپ ڈاؤن لوڈ کریں')}</strong><small>{t('Backup', 'بیک اپ')}, JSON</small></span><ChevronRight size={20} aria-hidden="true" /></button>
         <InventreeCheck />
       </div>
     </section>}

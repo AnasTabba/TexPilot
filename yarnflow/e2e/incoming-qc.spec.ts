@@ -114,7 +114,7 @@ async function uploadAndClose(page: Page, consentId: string, keyboard = false) {
  const closed = page.waitForResponse(r => r.url().endsWith('/close'));
  if (keyboard) { await tabTo(page, close); await page.keyboard.press('Enter'); } else await close.click();
  const response = await closed; expect(response.status()).toBe(200); const result: QCResult = await response.json();
- await toPhotos(page); await openSampleDetails(page); await expect(page.getByRole('heading', { name: /^Saved photo set · Closed/ })).toHaveCount(result.capture_sets.length); await page.reload();
+ await toPhotos(page); await openSampleDetails(page); await expect(page.getByRole('heading', { name: /^Saved photo set, Closed/ })).toHaveCount(result.capture_sets.length); await page.reload();
  await reviewOnly(page); return result;
 }
 async function seriousViolations(page: Page) {
@@ -145,7 +145,7 @@ test.describe('real incoming QC workflow', () => {
   expect(restored.captures).toEqual(closed.captures); expect(restored.capture_sets).toEqual(closed.capture_sets); expect(restored.decision).toBeNull(); expect(restored.history).toEqual([]);
   await expect(page.getByRole('img', { name: /saved original/i })).toHaveCount(3);
   await expect.poll(() => page.getByRole('img', { name: /saved original/i }).evaluateAll(images => images.every(img => (img as HTMLImageElement).complete && (img as HTMLImageElement).naturalWidth > 0))).toBe(true);
-  await expect(page.getByRole('heading', { name: /^Saved photo set · Closed/ }).first()).toBeVisible(); await reviewOnly(page);
+  await expect(page.getByRole('heading', { name: /^Saved photo set, Closed/ }).first()).toBeVisible(); await reviewOnly(page);
   await signOut(page, 'Qasim'); await expect(page.getByTestId('qc-result')).toHaveCount(0); await expect(page.locator('.incoming-qc img')).toHaveCount(0);
   await signIn(page, 'Saima'); await page.goto(`/#/incoming-qc/${result.sample.id}`);
   await page.getByLabel('Review reason', { exact: true }).fill('Scanner unavailable; physical review remains undetermined');

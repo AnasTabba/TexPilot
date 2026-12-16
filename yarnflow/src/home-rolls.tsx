@@ -100,7 +100,7 @@ export function HomeRolls() {
         {bad && <small id={`${id}-price-err`} className="hr-error">{t('Enter a price above zero.', 'صفر سے زیادہ قیمت لکھیں۔')}</small>}
         {price && <button type="button" className="hr-link" onClick={remove}>{t('Remove the price', 'قیمت ہٹائیں')}</button>}
       </form> : <button type="button" className="hr-link hr-price-btn" onClick={startEdit}>
-        {price ? t(`Price Rs ${whole(price)} per metre · Change`, `قیمت ${whole(price)} روپے فی میٹر · بدلیں`) : t('Add a price per metre to see a rupee value', 'روپوں میں قیمت دیکھنے کے لیے فی میٹر قیمت لکھیں')}
+        {price ? t(`Price Rs ${whole(price)} per metre, Change`, `قیمت ${whole(price)} روپے فی میٹر، بدلیں`) : t('Add a price per metre to see a rupee value', 'روپوں میں قیمت دیکھنے کے لیے فی میٹر قیمت لکھیں')}
       </button>}
     </div>
     <details className="hr-how">
@@ -109,7 +109,7 @@ export function HomeRolls() {
         `نشان زد میٹر = ہر تصدیق شدہ خرابی کے گرد ${cut} میٹر کپڑا، یا خرابی کی ناپی گئی لمبائی اگر وہ زیادہ ہو۔ جہاں یہ حصے ایک دوسرے پر آئیں، ایک ہی بار گنے جاتے ہیں۔`)}</p>
       <p className="hr-formula">
         <span>{t('On this phone', 'اس فون پر')}</span>
-        <bdi>{t(`${whole(tally.faults)} faults → ${metres(tally.flaggedM)} m`, `${whole(tally.faults)} خرابیاں: ${metres(tally.flaggedM)} میٹر`)}</bdi>
+        <bdi>{t(`${whole(tally.faults)} faults: ${metres(tally.flaggedM)} m`, `${whole(tally.faults)} خرابیاں: ${metres(tally.flaggedM)} میٹر`)}</bdi>
         {price && value !== null && <bdi dir="ltr">{metres(tally.flaggedM)} m × Rs {whole(price)} = Rs {new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 }).format(value)}</bdi>}
       </p>
       <p>{t('Sample rolls are never counted. This is cloth caught before cutting, not money saved.', 'نمونے کے رول کبھی نہیں گنے جاتے۔ یہ کٹائی سے پہلے پکڑا گیا کپڑا ہے، بچائی گئی رقم نہیں۔')}</p>

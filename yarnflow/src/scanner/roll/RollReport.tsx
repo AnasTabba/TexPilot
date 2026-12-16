@@ -66,18 +66,18 @@ export default function RollReport({ t, roll, go, save, onDelete }: { t: T; roll
 
       <div className="rl-report-grid">
         <header className="rl-report-head">
-          <p className="sc-meta">{t(`Roll ${roll.rollNo}`, `رول ${roll.rollNo}`)}{roll.fabric ? ` · ${roll.fabric}` : ''}{roll.lot ? <> · {t('Batch', 'بیچ')} <bdi>{roll.lot.code}</bdi></> : null} · <bdi dir="ltr">{time}</bdi></p>
+          <p className="sc-meta">{t(`Roll ${roll.rollNo}`, `رول ${roll.rollNo}`)}{roll.fabric ? `, ${roll.fabric}` : ''}{roll.lot ? <>, {t('Batch', 'بیچ')} <bdi>{roll.lot.code}</bdi></> : null}, <bdi dir="ltr">{time}</bdi></p>
           {graded && <SourceSwitch t={t} source={source} onSource={v => { setChosen(v); setActive(null); setFinding(null); }} />}
           {source === 'server' && g && letters ? (
             <div className="rl-report-hero is-server" data-verdict={g.verdict}>
               <div className="rl-hero-text">
-                <p className="rl-hero-source">{graded?.sampleFrames ? t('Graded by TexPilot · sample', 'ٹیکس پائلٹ کا گریڈ · نمونہ') : t('Graded by TexPilot', 'ٹیکس پائلٹ کا گریڈ')}</p>
+                <p className="rl-hero-source">{graded?.sampleFrames ? t('Graded by TexPilot, sample', 'ٹیکس پائلٹ کا گریڈ، نمونہ') : t('Graded by TexPilot', 'ٹیکس پائلٹ کا گریڈ')}</p>
                 <h2 className="rl-hero-verdict">{verdictWord(g.verdict, t)}</h2>
                 {g.verdict === 'INSUFFICIENT_COVERAGE'
                   ? <p className="rl-hero-line">{t(`${pct(g.coverage)} of the roll photographed. TexPilot grades once 95% is photographed.`, `رول کا ${pct(g.coverage)} تصویر میں۔ 95% ہونے پر ٹیکس پائلٹ گریڈ دیتا ہے۔`)}</p>
                   : <p className="rl-hero-line">
                       {letters[0] === letters[1] ? t(`Grade ${gradeWord(letters[0], t)}`, `گریڈ ${gradeWord(letters[0], t)}`) : t(`Grade ${gradeWord(letters[0], t)} or ${letters[1] === 'R' ? gradeWord(letters[1], t).toLowerCase() : letters[1]}`, `گریڈ ${gradeWord(letters[0], t)} یا ${gradeWord(letters[1], t)}`)}
-                      {' · '}<bdi dir="ltr">{span(g.points_per_100, 1)}</bdi> {t('points / 100 yd²', 'پوائنٹس / 100 مربع گز')}
+                      {', '}<bdi dir="ltr">{span(g.points_per_100, 1)}</bdi> {t('points / 100 yd²', 'پوائنٹس / 100 مربع گز')}
                     </p>}
               </div>
               {g.verdict !== 'INSUFFICIENT_COVERAGE' && <LetterDisc t={t} letters={letters} />}
@@ -100,9 +100,9 @@ export default function RollReport({ t, roll, go, save, onDelete }: { t: T; roll
             <div><dt>{t('Inspected', 'جانچا گیا')}</dt><dd><bdi dir="ltr">{fmtM(s.inspectedM)} m</bdi></dd></div>
             <div><dt>{t('Photos', 'تصاویر')}</dt><dd>{roll.stops.length}</dd></div>
             <div><dt>{t('Inspector', 'انسپکٹر')}</dt><dd><bdi>{roll.inspector || '—'}</bdi></dd></div>
-            {roll.lot && <div><dt>{t('Stock batch', 'اسٹاک بیچ')}</dt><dd><bdi>{roll.lot.code}</bdi>{roll.lot.product ? <small> · <bdi>{roll.lot.product}</bdi></small> : null}</dd></div>}
+            {roll.lot && <div><dt>{t('Stock batch', 'اسٹاک بیچ')}</dt><dd><bdi>{roll.lot.code}</bdi>{roll.lot.product ? <small>, <bdi>{roll.lot.product}</bdi></small> : null}</dd></div>}
           </dl>
-          {roll.sample && <p className="rl-warn">{t('This is the sample roll. Its photos and marks were made in advance; it is not a real inspection.', 'یہ نمونے کا رول ہے۔ اس کی تصاویر اور نشان پہلے سے بنے ہیں؛ یہ اصل جانچ نہیں۔')}</p>}
+          {roll.sample && <p className="rl-warn">{t('This is the sample roll. Its photos and marks were made in advance; it is not an actual inspection.', 'یہ نمونے کا رول ہے۔ اس کی تصاویر اور نشان پہلے سے بنے ہیں؛ یہ اصل جانچ نہیں۔')}</p>}
         </header>
 
         <div className="rl-report-body">
@@ -113,7 +113,7 @@ export default function RollReport({ t, roll, go, save, onDelete }: { t: T; roll
                 <div><dt>{t('Points', 'پوائنٹس')}</dt><dd dir="ltr">{span(g.points)}</dd></div>
                 <div><dt>{t('Photographed', 'تصویر میں')}</dt><dd dir="ltr">{pct(g.coverage)}</dd></div>
               </dl>
-              <p className="rl-hint is-start">{t(`Pass up to ${fmtM(g.acceptance_points)} points / 100 yd²`, `${fmtM(g.acceptance_points)} پوائنٹس / 100 مربع گز تک پاس`)} · <bdi dir="ltr">{fmtM(g.inspected_length_mm / 1000)} m</bdi> {t('inspected', 'جانچا گیا')}</p>
+              <p className="rl-hint is-start">{t(`Pass up to ${fmtM(g.acceptance_points)} points / 100 yd²`, `${fmtM(g.acceptance_points)} پوائنٹس / 100 مربع گز تک پاس`)}, <bdi dir="ltr">{fmtM(g.inspected_length_mm / 1000)} m</bdi> {t('inspected', 'جانچا گیا')}</p>
               <CoverageCard t={t} coverage={coverage} />
               <section className="rl-card" aria-labelledby="rl-rep-map">
                 <div className="rl-card-head"><h3 id="rl-rep-map">{t('Along the roll', 'رول کے ساتھ ساتھ')}</h3><small>{t(`${report.defects.length} faults`, `${report.defects.length} خرابیاں`)}</small></div>
@@ -140,7 +140,7 @@ export default function RollReport({ t, roll, go, save, onDelete }: { t: T; roll
               <div><dt>{t('Per 100 m²', 'فی 100 مربع میٹر')}</dt><dd dir="ltr">{fmt(s.per100m2)}</dd></div>
               <div><dt>{t('Points', 'پوائنٹس')}</dt><dd dir="ltr">{s.points}</dd></div>
             </dl>
-            <p className="rl-hint is-start">{t("Buyer's limit", 'خریدار کی حد')} <bdi dir="ltr">{limitsText(roll.limits, t)}</bdi> · <bdi dir="ltr">{fmtM(s.inspectedM)} m × {fmtM(roll.width)} {roll.widthUnit}</bdi> {t('inspected', 'جانچا گیا')}</p>
+            <p className="rl-hint is-start">{t("Buyer's limit", 'خریدار کی حد')} <bdi dir="ltr">{limitsText(roll.limits, t)}</bdi>, <bdi dir="ltr">{fmtM(s.inspectedM)} m × {fmtM(roll.width)} {roll.widthUnit}</bdi> {t('inspected', 'جانچا گیا')}</p>
 
             <section className="rl-card" aria-labelledby="rl-rep-map">
               <div className="rl-card-head"><h3 id="rl-rep-map">{t('Along the roll', 'رول کے ساتھ ساتھ')}</h3><small>{t(`${s.confirmed.length} defects`, `${s.confirmed.length} خرابیاں`)}</small></div>
@@ -160,7 +160,7 @@ export default function RollReport({ t, roll, go, save, onDelete }: { t: T; roll
                           : <span className="sc-thumb is-hand" aria-hidden="true"><Pencil size={18} /><b>{i + 1}</b></span>}
                         <span className="sc-card-text">
                           <strong>{typeName(d.type, t)}</strong>
-                          <small>{t(`At ${fmtM(d.metre)} m`, `${fmtM(d.metre)} میٹر پر`)}{d.sizeCm ? <> · <bdi dir="ltr">~{fmtM(d.sizeCm)} cm</bdi></> : ''} · {d.source === 'ai' ? t('AI mark', 'اے آئی نشان') : t('By hand', 'ہاتھ سے')}</small>
+                          <small>{t(`At ${fmtM(d.metre)} m`, `${fmtM(d.metre)} میٹر پر`)}{d.sizeCm ? <>, <bdi dir="ltr">~{fmtM(d.sizeCm)} cm</bdi></> : ''}, {d.source === 'ai' ? t('AI mark', 'اے آئی نشان') : t('By hand', 'ہاتھ سے')}</small>
                         </span>
                         <span className="sc-card-side"><strong dir="ltr">{d.points}</strong><small>{t('points', 'پوائنٹس')}</small></span>
                       </button>

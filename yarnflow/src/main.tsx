@@ -1,8 +1,6 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
 import "@fontsource-variable/dm-sans";
-// The true italic face for elegant display headings (no synthetic slant).
-import "@fontsource-variable/dm-sans/wght-italic.css";
 import LiveApp from "./LiveApp";
 import SupplierPortal from './SupplierPortal';
 import BuyerPortal from './BuyerPortal';

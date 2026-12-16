@@ -140,7 +140,7 @@ export function useReportingSummary(member: Member, range: Range = 'all') {
 export function ReportingPeriodLabel({ period }: { period: ReportingPeriod }) {
   const { language, t } = useLanguage();
   const format = new Intl.DateTimeFormat(language === 'ur' ? 'ur-PK' : 'en-GB', { timeZone: 'Asia/Karachi', dateStyle: 'medium', timeStyle: 'short' });
-  return <span className="ak-period">{period.allTime ? t('All time', 'تمام وقت') : format.format(period.from)} · {t('through', 'تک')} <bdi>{format.format(period.to)}</bdi> · {t('Factory time', 'فیکٹری کا وقت')}</span>;
+  return <span className="ak-period">{period.allTime ? t('All time', 'تمام وقت') : format.format(period.from)}, {t('through', 'تک')} <bdi>{format.format(period.to)}</bdi>, {t('Factory time', 'فیکٹری کا وقت')}</span>;
 }
 
 export function AnalyticsSkeleton() {
@@ -177,10 +177,10 @@ export function AdminAnalytics({ member }: { member: Member }) {
     };
     // No invoices in the period shows a calm empty state instead of four zero amounts. Mixed money stays separate.
     return d.sales.totalsByCurrency.flatMap(row => [
-      figure(`${t('Invoiced', 'انوائس کی گئی')} · ${row.currency}`, row.invoicedMinor, row.currency),
-      figure(`${t('Collected', 'وصول شدہ')} · ${row.currency}`, row.collectedMinor, row.currency),
-      figure(`${t('Outstanding', 'بقایا')} · ${row.currency}`, row.outstandingMinor, row.currency),
-      figure(`${t('Overdue', 'مدت گزر گئی')} · ${row.currency}`, row.overdueMinor, row.currency),
+      figure(`${t('Invoiced', 'انوائس کی گئی')}, ${row.currency}`, row.invoicedMinor, row.currency),
+      figure(`${t('Collected', 'وصول شدہ')}, ${row.currency}`, row.collectedMinor, row.currency),
+      figure(`${t('Outstanding', 'بقایا')}, ${row.currency}`, row.outstandingMinor, row.currency),
+      figure(`${t('Overdue', 'مدت گزر گئی')}, ${row.currency}`, row.overdueMinor, row.currency),
     ]);
   }, [d, t, periodName]);
   const rfqTone: Record<string, Tone> = { draft: 'stone', open: 'warn', closed: 'ink', awarded: 'ok', cancelled: 'bad' };
@@ -200,7 +200,7 @@ export function AdminAnalytics({ member }: { member: Member }) {
       <label>{t('Reporting period', 'رپورٹ کی مدت')} <RangeSelect value={range} onChange={setRange} label={t('Analytics reporting period', 'تجزیات کی مدت')} /></label>
       <button className="button" onClick={report.reload} disabled={report.loading}>{report.loading ? t('Refreshing…', 'تازہ ہو رہا ہے…') : t('Refresh', 'تازہ کریں')}</button>
     </div>
-    {d && <div className="ak-report-status" role="status"><ReportingPeriodLabel period={d.period} /><p className="ak-note">{report.loading || report.error ? t('Showing saved values from', 'محفوظ قدریں دکھائی جا رہی ہیں') : t('Updated', 'تازہ کیا گیا')} <bdi>{refreshTime}</bdi>{report.loading ? ` · ${t('Refreshing…', 'تازہ ہو رہا ہے…')}` : ''}</p></div>}
+    {d && <div className="ak-report-status" role="status"><ReportingPeriodLabel period={d.period} /><p className="ak-note">{report.loading || report.error ? t('Showing saved values from', 'محفوظ قدریں دکھائی جا رہی ہیں') : t('Updated', 'تازہ کیا گیا')} <bdi>{refreshTime}</bdi>{report.loading ? `, ${t('Refreshing…', 'تازہ ہو رہا ہے…')}` : ''}</p></div>}
     {report.error && <p className="live-error" role="alert">{t('Could not refresh analytics. Try again.', 'تجزیات تازہ نہیں ہو سکے۔ دوبارہ کوشش کریں۔')} <button className="live-text-button" onClick={report.reload}>{t('Retry', 'دوبارہ کوشش کریں')}</button></p>}
     {!d && report.loading && <AnalyticsSkeleton />}
     {!d && report.error && <p className="ak-note">{t('Figures are unavailable. Retry to load the report.', 'اعداد دستیاب نہیں۔ رپورٹ کے لیے دوبارہ کوشش کریں۔')}</p>}
@@ -220,27 +220,27 @@ export function AdminAnalytics({ member }: { member: Member }) {
         { label: t('Finished stock', 'تیار مال'), value: d.inventory.finishedGrams ? kg(d.inventory.finishedGrams) : null, hint: t('None in stock', 'اسٹاک میں نہیں'), period: currentStock },
       ]} />
       <div className="ak-grid">
-        <AnalyticsSection className="ak-money" title={t('Money', 'رقم')} note={`${periodName} · ${t('Each currency is reported separately.', 'ہر کرنسی الگ دکھائی گئی ہے۔')}`}>
-          <h3 className="ak-group-title">{t('Invoiced by buyer', 'خریدار کے لحاظ سے انوائس')} · {periodName}</h3>
+        <AnalyticsSection className="ak-money" title={t('Money', 'رقم')} note={`${periodName}, ${t('Each currency is reported separately.', 'ہر کرنسی الگ دکھائی گئی ہے۔')}`}>
+          <h3 className="ak-group-title">{t('Invoiced by buyer', 'خریدار کے لحاظ سے انوائس')}, {periodName}</h3>
           <BarList rows={d.sales.byBuyer.map((row, index) => ({ key: `${row.buyer}-${row.currency}-${index}`, label: row.buyer, value: row.totalMinor, text: moneyFigure(row.totalMinor, row.currency), group: row.currency }))} empty={none('No invoices yet.', 'ابھی تک کوئی انوائس نہیں۔', 'No invoices in this period.', 'اس مدت میں کوئی انوائس نہیں۔')} />
-          <h3 className="ak-group-title">{t('Balances owed', 'بقایا رقم')} · {periodName}</h3>
+          <h3 className="ak-group-title">{t('Balances owed', 'بقایا رقم')}, {periodName}</h3>
           <BarList rows={d.payments.byCurrency.map(row => ({ key: row.currency, label: t('Outstanding', 'بقایا'), sub: `${t('Overdue', 'مدت گزر گئی')}: ${moneyFigure(row.overdueMinor, row.currency)}`, value: row.outstandingMinor, text: moneyFigure(row.outstandingMinor, row.currency), group: row.currency }))} empty={t('Nothing owed.', 'کوئی بقایا نہیں۔')} />
-          <h3 className="ak-group-title">{t('Purchase value', 'خریداری کی رقم')} · {periodName}</h3>
+          <h3 className="ak-group-title">{t('Purchase value', 'خریداری کی رقم')}, {periodName}</h3>
           <BarList rows={d.purchasing.totalsByCurrency.map(row => ({ key: row.currency, label: t('Purchase orders', 'خریداری آرڈر'), value: row.poTotalMinor, text: moneyFigure(row.poTotalMinor, row.currency), group: row.currency }))} empty={none('No purchase orders yet.', 'ابھی تک کوئی خریداری آرڈر نہیں۔', 'No purchase orders in this period.', 'اس مدت میں کوئی خریداری آرڈر نہیں۔')} />
-          <h3 className="ak-group-title">{t('Claims decided', 'طے شدہ دعوے')} · {periodName}</h3>
+          <h3 className="ak-group-title">{t('Claims decided', 'طے شدہ دعوے')}, {periodName}</h3>
           <BarList rows={d.quality.totalsByCurrency.map(row => ({ key: row.currency, label: t('Claims decided', 'طے شدہ دعوے'), value: row.claimMinor, text: moneyFigure(row.claimMinor, row.currency), group: row.currency }))} empty={none('No claims decided yet.', 'ابھی تک کوئی دعویٰ طے نہیں ہوا۔', 'No claims decided in this period.', 'اس مدت میں کوئی دعویٰ طے نہیں ہوا۔')} />
         </AnalyticsSection>
         <AnalyticsSection className="ak-ops" title={t('Operations', 'کاروبار')}>
-          <h3 className="ak-group-title">{t('Price requests by status', 'حالت کے لحاظ سے قیمت کی درخواستیں')} · {periodName}</h3>
+          <h3 className="ak-group-title">{t('Price requests by status', 'حالت کے لحاظ سے قیمت کی درخواستیں')}, {periodName}</h3>
           <StackedBar segments={segmentsOf(d.purchasing.rfqs, rfqTone)} empty={none('No price requests yet.', 'ابھی تک قیمت کی کوئی درخواست نہیں۔', 'No price requests in this period.', 'اس مدت میں قیمت کی کوئی درخواست نہیں۔')} />
-          <h3 className="ak-group-title">{t('Dispatch', 'ڈسپیچ')} · {periodName}</h3>
+          <h3 className="ak-group-title">{t('Dispatch', 'ڈسپیچ')}, {periodName}</h3>
           <StackedBar segments={segmentsOf(d.dispatch, dispatchTone)} empty={none('No dispatches yet.', 'ابھی تک کوئی ڈسپیچ نہیں۔', 'No dispatches in this period.', 'اس مدت میں کوئی ڈسپیچ نہیں۔')} />
-          <h3 className="ak-group-title">{t('Claims', 'دعوے')} · {periodName}</h3>
+          <h3 className="ak-group-title">{t('Claims', 'دعوے')}, {periodName}</h3>
           <StackedBar segments={claims} empty={none('No claims yet.', 'ابھی تک کوئی دعویٰ نہیں۔', 'No claims in this period.', 'اس مدت میں کوئی دعویٰ نہیں۔')} />
           <h3 className="ak-group-title">{currentStock}</h3>
           <StackedBar segments={stock} empty={t('No stock recorded yet.', 'ابھی تک کوئی اسٹاک درج نہیں۔')} />
         </AnalyticsSection>
-        <AnalyticsSection className="ak-people" title={t('People', 'عملہ')} note={`${periodName} · ${t('Recorded actions by each team member in this period.', 'اس مدت میں ہر ٹیم ممبر کے ریکارڈ شدہ اعمال۔')}`}>
+        <AnalyticsSection className="ak-people" title={t('People', 'عملہ')} note={`${periodName}, ${t('Recorded actions by each team member in this period.', 'اس مدت میں ہر ٹیم ممبر کے ریکارڈ شدہ اعمال۔')}`}>
           <BarList rows={people.map((row, index) => ({ key: `${row.name}-${index}`, label: row.name, sub: roleLabel[row.role as Role] ? t(...roleLabel[row.role as Role]) : row.role, value: row.actions, text: String(row.actions) }))} empty={none('No staff actions recorded yet.', 'ابھی تک عملے کا کوئی عمل درج نہیں۔', 'No staff actions in this period.', 'اس مدت میں عملے کا کوئی عمل درج نہیں۔')} />
           {people.length > 0 && idle > 0 && <p className="ak-note">{idle === 1 ? t('1 other person recorded no actions.', 'ایک اور شخص کا کوئی عمل درج نہیں۔') : t(`${idle} other people recorded no actions.`, `${idle} دیگر افراد کا کوئی عمل درج نہیں۔`)}</p>}
         </AnalyticsSection>

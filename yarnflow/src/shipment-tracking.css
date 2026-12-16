@@ -25,7 +25,6 @@
 .trk-line { position: absolute; top: 50%; left: 0; right: 0; border-top: 2px dashed var(--line-strong); }
 .trk-lane { position: absolute; inset: 0; display: flex; align-items: center; transition: transform 900ms cubic-bezier(0.22, 0.61, 0.36, 1); pointer-events: none; }
 .trk-ship { color: var(--ink); margin-left: -11px; flex: none; }
-.trk-track.is-moving .trk-ship { animation: trk-bob 1.8s ease-in-out infinite; }
 .trk-steps { display: flex; justify-content: space-between; list-style: none; margin: 0; padding: 0; font-size: 1rem; line-height: 1.4; color: var(--ink-3); gap: 8px; }
 .trk-steps li.is-done { color: var(--ink); font-weight: 600; }
 
@@ -100,7 +99,7 @@
 .trk-set-meter[data-level="full"] > span { background: var(--bad); }
 
 .trk-set-form { display: grid; gap: 14px; }
-.trk-set-group { margin: 6px 0 0; font-size: 0.78rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.trk-set-group { margin: 6px 0 0; font-size: 14px; font-weight: 600; color: var(--muted); }
 .trk-set-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
 .trk-set-cell { display: grid; gap: 4px; align-content: start; min-width: 0; }
 .trk-set-help { color: var(--muted); font-size: 0.78rem; }

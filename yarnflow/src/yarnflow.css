@@ -92,7 +92,6 @@
 .live-sync { display: flex; align-items: center; gap: 8px; width: 100%; max-width: 1040px; margin: auto auto 0; padding: 0 48px 28px; color: var(--ink-2); font-size: 14px; }
 
 /* Every page settles in once when it opens (LiveApp re-keys the content on each route). */
-.live-content > * { animation: yf-enter 150ms var(--ease-out) backwards; }
 
 .live-page-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 32px; }
 .live-page-heading h1 { font-size: 28px; line-height: 1.4; font-weight: 700; letter-spacing: normal; }
@@ -175,7 +174,7 @@
 .yf-thread .yf-run { stroke: var(--brand); stroke-dasharray: 7 13; }
 /* The thread only runs while stock is in production; settled or dispatched stock stays still. */
 .yf-flow.is-moving .yf-run { animation: yf-thread 1.1s linear infinite; }
-.yf-flow li { position: relative; display: grid; justify-items: center; gap: 2px; text-align: center; animation: yf-enter 480ms var(--ease-out) backwards; }
+.yf-flow li { position: relative; display: grid; justify-items: center; gap: 2px; text-align: center; }
 .yf-flow li:nth-of-type(2) { animation-delay: 80ms; }
 .yf-flow li:nth-of-type(3) { animation-delay: 160ms; }
 .yf-node { display: grid; place-items: center; width: 64px; height: 64px; margin-bottom: 10px; border: 2px solid var(--line-strong); border-radius: 50%; background: var(--panel); color: var(--ink-3); }
@@ -567,7 +566,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
 .live-sidebar nav button { font-weight: 500; }
 .live-factory { border-bottom-color: var(--rail-line); }
 .live-main-shell { border-radius: var(--r-sheet) 0 0 var(--r-sheet); }
-.live-topbar { border-bottom: 0; background: color-mix(in srgb, var(--ground) 88%, transparent); backdrop-filter: saturate(1.2) blur(14px); -webkit-backdrop-filter: saturate(1.2) blur(14px); }
+.live-topbar { border-bottom: 0; background: var(--ground); }
 .yf-search { border: 0; background: var(--panel); box-shadow: var(--shadow-card); }
 .yf-search kbd, .yf-palette kbd { border: 0; background: var(--sunken); }
 .live-page-heading h1 { font-weight: 600; letter-spacing: -0.02em; }
@@ -579,7 +578,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
   .live-topbar { min-height: 72px; gap: 10px; padding: var(--safe-top) calc(16px + var(--safe-right)) 0 calc(20px + var(--safe-left)); border-bottom: 0; background: color-mix(in srgb, var(--ground) 90%, transparent); }
   .live-topbar-title { font-size: 17px; font-weight: 600; color: var(--ink); }
   .live-topbar .live-head-actions { gap: 8px; }
-  .live-topbar .live-head-actions .live-icon-button { width: 46px; height: 46px; border-radius: 16px; background: var(--panel); box-shadow: 0 1px 2px rgba(80,56,36,.05), 0 4px 14px -6px rgba(80,56,36,.16); }
+  .live-topbar .live-head-actions .live-icon-button { width: 46px; height: 46px; border-radius: 16px; background: var(--panel); box-shadow: 0 1px 2px rgba(17,17,20,.05), 0 4px 14px -6px rgba(17,17,20,.16); }
   .live-content { padding-bottom: calc(132px + var(--safe-bottom)); }
   .live-sync { background: transparent; padding-bottom: calc(128px + var(--safe-bottom)); }
   .live-bottom-nav {

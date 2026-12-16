@@ -10,7 +10,7 @@ export function CategoryPicker({ categories, value, onChange }: { categories: Su
 }
 export function RfqSummary({ rfq }: { rfq: ProcurementRfq }) {
  const { t } = useLanguage();
- return <div className="erp-order-summary"><h3>{rfq.reference} · {rfq.title}</h3><p className="erp-multiline">{rfq.specifications}</p><dl className="erp-facts"><div><dt>{t('Quantity', 'مقدار')}</dt><dd>{quantity(rfq.quantity_milli)} {rfq.unit}</dd></div><div><dt>{t('Delivery location', 'ترسیل کی جگہ')}</dt><dd>{rfq.delivery_location}</dd></div><div><dt>{t('Bid deadline (PKT)', 'بولی کی آخری تاریخ')}</dt><dd>{factoryTime(rfq.deadline_at)}</dd></div><div><dt>{t('Requested delivery', 'مطلوبہ ترسیل')}</dt><dd>{factoryTime(rfq.requested_delivery_at)}</dd></div></dl></div>;
+ return <div className="erp-order-summary"><h3>{rfq.reference}, {rfq.title}</h3><p className="erp-multiline">{rfq.specifications}</p><dl className="erp-facts"><div><dt>{t('Quantity', 'مقدار')}</dt><dd>{quantity(rfq.quantity_milli)} {rfq.unit}</dd></div><div><dt>{t('Delivery location', 'ترسیل کی جگہ')}</dt><dd>{rfq.delivery_location}</dd></div><div><dt>{t('Bid deadline (PKT)', 'بولی کی آخری تاریخ')}</dt><dd>{factoryTime(rfq.deadline_at)}</dd></div><div><dt>{t('Requested delivery', 'مطلوبہ ترسیل')}</dt><dd>{factoryTime(rfq.requested_delivery_at)}</dd></div></dl></div>;
 }
 export function BidTerms({ bid, unit }: { bid: SupplierBid; unit: string }) {
  const { t } = useLanguage();

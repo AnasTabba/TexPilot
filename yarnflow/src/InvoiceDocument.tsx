@@ -53,7 +53,7 @@ export function InvoiceDocument({ doc }: { doc: InvoiceDocData }) {
         </dl>
       </div>
       {doc.voidedAt !== null && <div className="invoice-void-stamp" role="img" aria-label={t('Voided invoice', 'منسوخ انوائس')}>
-        VOID<small>{t('Voided', 'منسوخ')} {factoryDate(doc.voidedAt)}{doc.voidReason ? ` · ${doc.voidReason}` : ''}</small>
+        VOID<small>{t('Voided', 'منسوخ')} {factoryDate(doc.voidedAt)}{doc.voidReason ? `, ${doc.voidReason}` : ''}</small>
       </div>}
       <div className="invoice-doc-scroll" aria-label={t('Invoice items', 'انوائس کی اشیا')}>
       <table className="invoice-doc-table">

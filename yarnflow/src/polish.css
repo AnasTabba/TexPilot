@@ -38,8 +38,8 @@ svg.lucide[width="14"], svg.lucide[width="15"], svg.lucide[width="16"] { stroke-
   transition-duration: var(--press-fast), 140ms, 180ms, 140ms, 140ms;
   transition-timing-function: var(--ease-out), ease, ease, ease, ease;
 }
-.hb-card:active, .wh-act:active, .ui-job-tile:active, .home-updates:active { transform: scale(var(--press-scale)); background: #FBFAF8; }
-.ui-row-wrap:has(button.ui-row:active) { transform: scale(.985); background: #FBFAF8; }
+.hb-card:active, .wh-act:active, .ui-job-tile:active, .home-updates:active { transform: scale(var(--press-scale)); background: #FAFAFA; }
+.ui-row-wrap:has(button.ui-row:active) { transform: scale(.985); background: #FAFAFA; }
 .bp-pill:active:not(:disabled), .hg-scan:active, .ws-add:active, .ui-action:active:not(:disabled), .live-text-button:active:not(:disabled),
 .yf-filter-chip:active, .po-chip:active { transform: scale(var(--press-scale)); filter: brightness(.96); }
 .button:active:not(:disabled):not(.disabled) { transform: scale(var(--press-scale)); filter: brightness(.96); }
@@ -56,7 +56,7 @@ svg.lucide[width="14"], svg.lucide[width="15"], svg.lucide[width="16"] { stroke-
 .ui-skeleton-card b:last-of-type { width: 34%; }
 .ui-skeleton-card i, .ui-skeleton-card b,
 .yf-audit-skeleton span, .home-figure-skeleton span, .ak-skeleton-kpis > span, .ak-skeleton-rows > span, .ui-loading-line {
-  background: linear-gradient(100deg, var(--sunken) 30%, #F8F5F0 50%, var(--sunken) 70%) var(--sunken);
+  background: linear-gradient(100deg, var(--sunken) 30%, #F8F8F9 50%, var(--sunken) 70%) var(--sunken);
   background-size: 200% 100%;
   animation: pl-shimmer 1.4s ease-in-out infinite;
 }
@@ -139,7 +139,6 @@ html[dir="rtl"] .wh .home-updates { padding: 14px 14px 14px 18px; }
 
 /* ----- Phone top bar: gains a soft blur only once the page scrolls under it ----- */
 @media (max-width: 900px) {
-  .live-topbar { -webkit-backdrop-filter: saturate(1.2) blur(14px); backdrop-filter: saturate(1.2) blur(14px); }
 }
 
 /* ===================== Surfaces the first pass did not reach ===================== */

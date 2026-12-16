@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { LoadingCards } from './shared/ui';
-import { ArrowRight, RefreshCw, TriangleAlert } from 'lucide-react';
+import { Plus, RefreshCw, TriangleAlert } from 'lucide-react';
 import { AsyncForm, Field } from './shared/forms';
 import { useLanguage } from './shared/i18n';
 import { inventoryRequest, type Member, type WorkspaceState } from './inventory-client';
@@ -27,12 +27,12 @@ function DispatchDetail({ row, member, call }: { row: Dispatch; member: Member; 
   const current = row.status === 'on_hold' ? 0 : steps.indexOf(row.status as typeof steps[number]);
   const stepTimes = [row.created_at, null, row.dispatched_at, row.delivered_at];
   return <section className="live-panel">
-    <div className="live-panel-heading"><div><h2>{row.order_reference} · {row.buyer_name}</h2><p>{row.product_name} · {row.lot_batch} · {kg(row.grams)}</p></div><StatusTag status={row.status} /></div>
+    <div className="live-panel-heading"><div><h2>{row.order_reference}, {row.buyer_name}</h2><p>{row.product_name}, {row.lot_batch}, {kg(row.grams)}</p></div><StatusTag status={row.status} /></div>
     <div className="yf-dispatch-thread" aria-label={t('Dispatch status history', 'ڈسپیچ کی حالت کی تاریخ')}><ol>{steps.map((step, i) => <li key={step} className={i <= steps.indexOf(row.status as typeof steps[number]) ? 'done' : ''} aria-current={row.status === step ? 'step' : undefined}><StageIcon name={stepIcons[i]} state={stageState(i, steps.indexOf(row.status as typeof steps[number]))} />
-      <strong>{t(['Packed', 'Approved', 'On the way', 'Delivered'][i], ['تیار', 'منظور شدہ', 'راستے میں', 'پہنچا دیا'][i])}</strong> · {i > current ? t('Waiting', 'منتظر') : stepTimes[i] != null ? when(stepTimes[i]) : t('Complete', 'مکمل')}
+      <strong>{t(['Packed', 'Approved', 'On the way', 'Delivered'][i], ['تیار', 'منظور شدہ', 'راستے میں', 'پہنچا دیا'][i])}</strong>, {i > current ? t('Waiting', 'منتظر') : stepTimes[i] != null ? when(stepTimes[i]) : t('Complete', 'مکمل')}
     </li>)}</ol></div>
-    {row.status === 'on_hold' && <p className="live-warning"><StatusTag status="on_hold" /> · {row.hold_reason}</p>}
-    {(row.vehicle || row.transporter) && <p>{t('Vehicle', 'گاڑی')}: {row.vehicle || '—'} · {t('Transporter', 'ٹرانسپورٹر')}: {row.transporter || '—'}</p>}
+    {row.status === 'on_hold' && <p className="live-warning"><StatusTag status="on_hold" />, {row.hold_reason}</p>}
+    {(row.vehicle || row.transporter) && <p>{t('Vehicle', 'گاڑی')}: {row.vehicle || '—'}, {t('Transporter', 'ٹرانسپورٹر')}: {row.transporter || '—'}</p>}
     {row.status === 'delivered' && row.delivery_proof && <p>{t('Delivery proof', 'ترسیل کا ثبوت')}: {row.delivery_proof}</p>}
     {row.status === 'on_hold' && <AsyncForm title={t('Re-request dispatch approval', 'ڈسپیچ کی منظوری دوبارہ مانگیں')} submit={t('Re-request approval', 'دوبارہ منظوری مانگیں')}
       onSubmit={() => call('/request', { dispatchId: row.id, ...adminIntervention(intervention) }, 'Approval requested again.')}>
@@ -145,8 +145,8 @@ export function DispatchScreens({ member, section, tab, id, navigate }: Props) {
         reason={approved ? t('An approved dispatch is ready to leave the factory.', 'منظور شدہ ڈسپیچ روانگی کے لیے تیار ہے۔')
           : rows.some(row => row.status === 'on_hold') ? t('A dispatch is on hold. Re-request sales approval after the issue is resolved.', 'ڈسپیچ رکی ہوئی ہے۔ مسئلہ حل ہونے پر دوبارہ منظوری مانگیں۔')
           : t('Choose a confirmed sale to request dispatch approval.', 'ڈسپیچ کی منظوری کے لیے تصدیق شدہ فروخت منتخب کریں۔')}
-        action={<button className="button primary" onClick={() => navigate('new-dispatch')}><ArrowRight size={18} aria-hidden="true" />{t('New dispatch', 'نئی ڈسپیچ')}</button>} />
-      <section className="live-panel"><h2>{t('Dispatch status', 'ڈسپیچ کی حالت')}</h2><p>{rows.length} · {t('saved requests', 'محفوظ درخواستیں')}</p>
+        action={<button className="button primary" onClick={() => navigate('new-dispatch')}><Plus size={18} aria-hidden="true" />{t('New dispatch', 'نئی ڈسپیچ')}</button>} />
+      <section className="live-panel"><h2>{t('Dispatch status', 'ڈسپیچ کی حالت')}</h2><p>{rows.length}, {t('saved requests', 'محفوظ درخواستیں')}</p>
         <ul className="erp-facts">{statusTabs.filter(item => item.id !== 'all').map(item => <li key={item.id}><span>{t(item.en, item.ur)}</span><strong>{rows.filter(row => row.status === item.id).length}</strong></li>)}</ul></section>
     </>;
   };
@@ -156,8 +156,8 @@ export function DispatchScreens({ member, section, tab, id, navigate }: Props) {
     <p>{t('Only QC-approved finished stock can be dispatched. Stock still in raw or in production appears here once the supervisor marks it finished.', 'صرف کوالٹی منظور شدہ تیار اسٹاک ڈسپیچ ہو سکتا ہے۔ خام یا زیرِ پیداوار اسٹاک سپروائزر کے تیار نشان زد کرنے کے بعد یہاں آئے گا۔')}</p>
     {orders.length ? <AsyncForm title={t('New dispatch request', 'نئی ڈسپیچ درخواست')} submit={t('Request approval', 'منظوری مانگیں')}
       onSubmit={() => call('', { id: crypto.randomUUID(), orderId, lotId, quantityMilli: Math.round(Number(quantity) * 1000), grams: Math.round(Number(quantity) * 1000), vehicle, transporter, ...adminIntervention(intervention) }, 'Dispatch approval requested.', 'dispatches')}>
-      <Field>{t('Confirmed sale', 'تصدیق شدہ فروخت')}<select value={orderId} onChange={event => chooseOrder(event.target.value)} required><option value="">{t('Choose a sale', 'فروخت منتخب کریں')}</option>{orders.map(order => <option key={order.id} value={order.id}>{order.reference} · {order.buyer_name} · {kg(order.remaining_milli)} {t('remaining', 'باقی')}</option>)}</select></Field>
-      <Field>{t('Finished goods batch', 'تیار مال کا بیچ')}<select value={lotId} onChange={event => setLotId(event.target.value)} required><option value="">{t('Choose QC-approved finished goods', 'کوالٹی منظور شدہ تیار مال منتخب کریں')}</option>{availableLots.map(lot => <option key={lot.id} value={lot.id}>{productName(lot.product_id)} · {lot.batch} · {kg(balances.filter(b => b.lot_id === lot.id && b.stage === 'finished').reduce((sum, b) => sum + b.grams, 0))} {t('finished', 'تیار')}</option>)}</select>
+      <Field>{t('Confirmed sale', 'تصدیق شدہ فروخت')}<select value={orderId} onChange={event => chooseOrder(event.target.value)} required><option value="">{t('Choose a sale', 'فروخت منتخب کریں')}</option>{orders.map(order => <option key={order.id} value={order.id}>{order.reference}, {order.buyer_name}, {kg(order.remaining_milli)} {t('remaining', 'باقی')}</option>)}</select></Field>
+      <Field>{t('Finished goods batch', 'تیار مال کا بیچ')}<select value={lotId} onChange={event => setLotId(event.target.value)} required><option value="">{t('Choose QC-approved finished goods', 'کوالٹی منظور شدہ تیار مال منتخب کریں')}</option>{availableLots.map(lot => <option key={lot.id} value={lot.id}>{productName(lot.product_id)}, {lot.batch}, {kg(balances.filter(b => b.lot_id === lot.id && b.stage === 'finished').reduce((sum, b) => sum + b.grams, 0))} {t('finished', 'تیار')}</option>)}</select>
         {orderId && (rawBatches > 0 || productionBatches > 0) && <span className="live-muted">{t(`Not listed yet: ${rawBatches} still raw material, ${productionBatches} in production.`, `ابھی شامل نہیں: ${rawBatches} خام مال، ${productionBatches} پیداوار میں۔`)}</span>}
         {orderId && !availableLots.length && <span className="live-muted">{t('No matching finished goods lot is available.', 'مطابق تیار مال دستیاب نہیں۔')}</span>}</Field>
       <Field>{t('Quantity (kg)', 'مقدار (کلوگرام)')}<input type="number" min="0.001" max={(selectedOrder?.remaining_milli ?? 0) / 1000} step="0.001" value={quantity} onChange={event => setQuantity(event.target.value)} required /></Field>
@@ -174,7 +174,7 @@ export function DispatchScreens({ member, section, tab, id, navigate }: Props) {
     return <SplitView label={history ? t('Delivered', 'پہنچائی گئی') : t('Dispatches', 'ڈسپیچز')}
       tabs={history ? undefined : statusTabs.map(item => ({ id: item.id, label: t(item.en, item.ur), count: item.id === 'all' ? rows.length : rows.filter(row => row.status === item.id).length }))}
       tab={currentTab} onTab={next => navigate('dispatches/' + next)}
-      items={filtered.map(row => ({ id: row.id, title: `${row.order_reference} · ${row.buyer_name}`, meta: `${row.product_name} · ${row.lot_batch} · ${kg(row.grams)} · ${when(row.created_at)}`, status: <StatusTag status={row.status} /> }))}
+      items={filtered.map(row => ({ id: row.id, title: `${row.order_reference}, ${row.buyer_name}`, meta: `${row.product_name}, ${row.lot_batch}, ${kg(row.grams)}, ${when(row.created_at)}`, status: <StatusTag status={row.status} /> }))}
       selectedId={id} onSelect={next => navigate(next ? `${basePath}/${next}` : basePath)}
       renderDetail={rowId => { const row = rows.find(item => item.id === rowId); return row ? <DispatchDetail key={row.id} row={row} member={member} call={call} /> : <p className="split-none">{t('This dispatch is not in the list.', 'یہ ڈسپیچ فہرست میں نہیں۔')}</p>; }}
       empty={t('No dispatches in this view.', 'اس حصے میں کوئی ڈسپیچ نہیں۔')} emptyDetail={t('Choose a dispatch to see its steps and next action.', 'مراحل اور اگلا کام دیکھنے کے لیے ڈسپیچ منتخب کریں۔')} />;

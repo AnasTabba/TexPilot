@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { ArrowLeft, ArrowRight, BarChart3, Check, ChevronDown, ChevronRight, ClipboardCheck, Cog, FileText, Filter as FilterIcon, History, RotateCw, Save, UsersRound, X } from 'lucide-react';
+import { ArrowLeft, BarChart3, Check, ChevronDown, ChevronRight, ClipboardCheck, Cog, FileText, Filter as FilterIcon, History, RotateCw, Save, UsersRound, X } from 'lucide-react';
 import { AdminAnalytics } from './AnalyticsKit';
 import { Field, errorMessage } from './shared/forms';
 import { useLanguage } from './shared/i18n';
@@ -109,7 +109,7 @@ function Approvals({ member, currency, id }: { member: Member; currency: string;
 /** A linked record that is no longer in this list: say so plainly, and offer its history instead of a dead end. */
 function GoneNotice({ text, recordId }: { text: string; recordId: string }) {
   const { t } = useLanguage();
-  return <p className="yf-gone" role="status"><span>{text}</span><a className="live-text-button" href={`#/admin-activity/audit/${recordHistory(recordId)}`}>{t('See its history', 'اس کی تاریخ دیکھیں')}<ArrowRight size={16} aria-hidden="true" /></a></p>;
+  return <p className="yf-gone" role="status"><span>{text}</span><a className="live-text-button" href={`#/admin-activity/audit/${recordHistory(recordId)}`}>{t('See its history', 'اس کی تاریخ دیکھیں')}</a></p>;
 }
 
 /** The card a link points at scrolls into view and takes focus once. */
@@ -192,8 +192,8 @@ export function Thresholds({ currency }: { currency: string }) {
           <Field>{t(...thresholdName[type])}{isAmount(type) ? '' : ' (kg)'}<input aria-label={t(...thresholdName[type])} inputMode="decimal" value={values[type] ?? ''} onChange={e => setValues(v => ({ ...v, [type]: e.target.value }))} placeholder={t('Not configured', 'ترتیب نہیں دی گئی')} /></Field>
           <button className="button primary ad-save" onClick={() => void save(type)}><Save size={18} aria-hidden="true" />{t('Save', 'محفوظ کریں')}</button>
         </div>
-        {row ? <p className="live-muted">{t('Last changed by', 'آخری تبدیلی')}: {row.updated_by_name} · {when.format(row.updated_at, language)}</p> : <p className="live-muted">{t('Not set', 'مقرر نہیں')}</p>}
-        {history.length > 0 && <details className="ad-history"><summary>{t('Change history', 'تبدیلی کی تاریخ')} · {history.length}</summary><ul className="yf-facts">{history.map((h, i) => <li key={`${h.changed_at}-${i}`}><span>{h.changed_by_name} · {when.format(h.changed_at, language)}</span><strong>{h.old_value === null ? '—' : show(h.old_value, h.old_currency)} → {show(h.new_value, h.new_currency)}</strong></li>)}</ul></details>}
+        {row ? <p className="live-muted">{t('Last changed by', 'آخری تبدیلی')}: {row.updated_by_name}, {when.format(row.updated_at, language)}</p> : <p className="live-muted">{t('Not set', 'مقرر نہیں')}</p>}
+        {history.length > 0 && <details className="ad-history"><summary>{t('Change history', 'تبدیلی کی تاریخ')}, {history.length}</summary><ul className="yf-facts">{history.map((h, i) => <li key={`${h.changed_at}-${i}`}><span>{h.changed_by_name}, {when.format(h.changed_at, language)}</span><strong>{h.old_value === null ? '—' : show(h.old_value, h.old_currency)} → {show(h.new_value, h.new_currency)}</strong></li>)}</ul></details>}
       </section>;
     })}</>}</Loaded>
     {error && <p role="alert" className="live-error">{t(error)}</p>}
@@ -342,7 +342,7 @@ function AuditLog({ filterHash, navigate }: { filterHash: string; navigate: Navi
           <small><time dateTime={isoTime(event.created_at)}>{when.format(event.created_at, language)}</time></small>
           <AuditReasons event={event} />
           {(to || (event.record_id && !filter.record)) && <span className="yf-audit-links">
-            {to && <a className="live-text-button" href={`#/${to}`}>{t('Open', 'کھولیں')}<ArrowRight size={16} aria-hidden="true" /></a>}
+            {to && <a className="live-text-button" href={`#/${to}`}>{t('Open', 'کھولیں')}</a>}
             {event.record_id && !filter.record && <button type="button" className="live-text-button" onClick={() => apply({ ...filter, record: event.record_id! })}>{t('This record’s history', 'اس ریکارڈ کی تاریخ')}</button>}
           </span>}
         </span>
@@ -374,12 +374,12 @@ function Reports({ id, navigate }: { id: string; navigate: Navigate }) {
         { label: t('Confirmed rejections', 'تصدیق شدہ مسترد مقداریں'), value: report.content?.confirmedRejections?.length ?? 0 },
         { label: t('Escalations', 'ایڈمن کو بھیجی گئی'), value: report.content?.escalations?.length ?? 0 },
         { label: t('Adjustments', 'درستگیاں'), value: report.content?.adjustments?.length ?? 0 },
-        { label: t('Flagged items', 'نشان زد آئٹمز'), value: (report.flagged || []).length ? (report.flagged as any[]).map((item: any) => item.note).join(' · ') : t('None', 'کوئی نہیں') },
+        { label: t('Flagged items', 'نشان زد آئٹمز'), value: (report.flagged || []).length ? (report.flagged as any[]).map((item: any) => item.note).join(', ') : t('None', 'کوئی نہیں') },
       ]} />
     </div>;
     const missing = id ? <GoneNotice text={t('This report is not in the list. It may have been voided and replaced.', 'یہ رپورٹ فہرست میں نہیں۔ ممکن ہے منسوخ کر کے بدل دی گئی ہو۔')} recordId={id} /> : null;
     if (!rows.length) return <>{missing}<ReportsEmpty /></>;
-    return <>{missing}<div className="yf-admin-rows">{rows.map((r: any) => <RowCard key={r.id} title={`${dateOnly(r.period_from)} – ${dateOnly(r.period_to)}`} detail={`${r.created_by_name} · ${when.format(r.created_at, language)}`} leading={<FileText aria-hidden="true" />} onClick={() => navigate('reports', r.id)} />)}</div></>;
+    return <>{missing}<div className="yf-admin-rows">{rows.map((r: any) => <RowCard key={r.id} title={`${dateOnly(r.period_from)} – ${dateOnly(r.period_to)}`} detail={`${r.created_by_name}, ${when.format(r.created_at, language)}`} leading={<FileText aria-hidden="true" />} onClick={() => navigate('reports', r.id)} />)}</div></>;
   }}</Loaded></section>;
 }
 

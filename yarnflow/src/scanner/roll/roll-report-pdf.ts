@@ -55,7 +55,7 @@ export async function buildRollPdf(roll: Roll, now = Date.now()): Promise<jsPDF>
     y += 14;
     fill(PEACH_SOFT); pdf.roundedRect(L, y, CW, 26, 13, 13, 'F');
     font(10, 'bold'); color(PEACH_INK);
-    text('SAMPLE  -  made from bundled sample photos and results. Not a real inspection.', L + CW / 2, y + 17, 'center');
+    text('SAMPLE  -  made from bundled sample photos and results. Not an actual inspection.', L + CW / 2, y + 17, 'center');
     y += 26;
   }
 
@@ -243,7 +243,7 @@ export async function buildRollPdf(roll: Roll, now = Date.now()): Promise<jsPDF>
   text(server ? 'Verdict by TexPilot from AI marks and photo scale. The defect list is the inspector\'s.' : 'Points confirmed by the inspector. AI marks are suggestions.', L, 804);
   font(7.5); color(INK3);
   text('4-point system (ASTM D5430): points/100 yd² = points x 3600 / (yards inspected x width in); points/100 m² = points x 10000 / (metres x width cm).', L, 816);
-  text(`Max 4 points per linear yard. Sizes from photos are estimates. Grade bands are the buyer's limit; above C the roll is rejected.${roll.sample ? ' SAMPLE - not a real inspection.' : ''}`, L, 826);
+  text(`Max 4 points per linear yard. Sizes from photos are estimates. Grade bands are the buyer's limit; above C the roll is rejected.${roll.sample ? ' SAMPLE - not an actual inspection.' : ''}`, L, 826);
   return pdf;
 }
 

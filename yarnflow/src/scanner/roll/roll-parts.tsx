@@ -24,7 +24,7 @@ export function SubHeader({ t, title, back, backLabel, end }: { t: T; title: Rea
 }
 
 export function SamplePill({ t }: { t: T }) {
-  return <span className="rl-sample" title={t('Made from bundled sample photos. Not a real inspection.', 'نمونے کی تصاویر سے بنا۔ اصل جانچ نہیں۔')}>{t('Sample', 'نمونہ')}</span>;
+  return <span className="rl-sample" title={t('Made from bundled sample photos. Not an actual inspection.', 'نمونے کی تصاویر سے بنا۔ اصل جانچ نہیں۔')}>{t('Sample', 'نمونہ')}</span>;
 }
 
 export function GradeDisc({ grade, t, size = 'big' }: { grade: Grade; t: T; size?: 'big' | 'small' }) {
@@ -36,7 +36,7 @@ export function GradeDisc({ grade, t, size = 'big' }: { grade: Grade; t: T; size
 }
 
 export function limitsText(l: GradeLimits, t: T) {
-  return t(`A ≤ ${fmtM(l.a)} · B ≤ ${fmtM(l.b)} · C ≤ ${fmtM(l.c)}`, `A ≤ ${fmtM(l.a)} · B ≤ ${fmtM(l.b)} · C ≤ ${fmtM(l.c)}`);
+  return t(`A ≤ ${fmtM(l.a)}, B ≤ ${fmtM(l.b)}, C ≤ ${fmtM(l.c)}`, `A ≤ ${fmtM(l.a)}, B ≤ ${fmtM(l.b)}, C ≤ ${fmtM(l.c)}`);
 }
 
 /** The live score in the draft style: one big number, the grade in a peach disc, and the buyer's bands as a strip
@@ -51,7 +51,7 @@ export function ScoreCard({ t, s, limits, lengthM, open }: { t: T; s: RollSummar
         <div className="rl-score-figure" aria-live="polite">
           <p className="rl-score-label">{open ? t('Counted on this phone, so far', 'اس فون پر گنا گیا، اب تک') : t('Counted on this phone', 'اس فون پر گنا گیا')}</p>
           <p className="rl-score-number"><bdi dir="ltr">{fmt(s.per100yd2)}</bdi></p>
-          <p className="rl-score-unit">{t('points / 100 yd²', 'پوائنٹس / 100 مربع گز')} · <bdi dir="ltr">{fmt(s.per100m2)}</bdi> {t('/ 100 m²', '/ 100 مربع میٹر')}</p>
+          <p className="rl-score-unit">{t('points / 100 yd²', 'پوائنٹس / 100 مربع گز')}, <bdi dir="ltr">{fmt(s.per100m2)}</bdi> {t('/ 100 m²', '/ 100 مربع میٹر')}</p>
         </div>
         <div className="rl-score-grade">
           <GradeDisc grade={s.grade} t={t} />
@@ -70,7 +70,7 @@ export function ScoreCard({ t, s, limits, lengthM, open }: { t: T; s: RollSummar
         <span>{t("Buyer's limit", 'خریدار کی حد')} <bdi dir="ltr">{limitsText(limits, t)}</bdi></span>
         <span>
           {t(`${s.points} points on ${fmtM(s.inspectedM)} m`, `${fmtM(s.inspectedM)} میٹر پر ${s.points} پوائنٹس`)}
-          {s.cappedYards > 0 && <> · {t(`${s.rawPoints - s.points} over the 4-per-yard cap`, `${s.rawPoints - s.points} پوائنٹس 4 فی گز کی حد سے زائد`)}</>}
+          {s.cappedYards > 0 && <>, {t(`${s.rawPoints - s.points} over the 4-per-yard cap`, `${s.rawPoints - s.points} پوائنٹس 4 فی گز کی حد سے زائد`)}</>}
         </span>
       </p>
       {open && s.confirmed.length === 0 && <p className="rl-score-note">{t(`Counted over the full ${fmtM(lengthM)} m, so the grade only falls as faults are confirmed.`, `پورے ${fmtM(lengthM)} میٹر پر گنا جاتا ہے، اس لیے خرابیاں تصدیق ہونے پر ہی گریڈ گرتا ہے۔`)}</p>}

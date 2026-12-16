@@ -42,7 +42,7 @@
 .pb-sheet-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 18px 20px 14px; border-bottom: 1px solid var(--line); }
 .pb-sheet-head h2 { margin: 2px 0 0; font: 800 22px/1.2 var(--font); letter-spacing: -0.01em; overflow-wrap: anywhere; }
 .pb-sheet-head h2:focus { outline: none; }
-.pb-kicker { margin: 0; color: var(--brand-ink); font: 700 13px/1.3 var(--font); letter-spacing: 0.06em; text-transform: uppercase; }
+.pb-kicker { margin: 0; color: var(--ink-3); font: 500 14px/1.4 var(--font); }
 .pb-close { flex: none; }
 .pb-sheet-body { min-height: 0; padding: 18px 20px 28px; overflow: auto; overscroll-behavior: contain; }
 .pb-sheet-body .live-actions { margin-block: 16px; }

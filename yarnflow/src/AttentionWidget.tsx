@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type CSSProperties } from 'react';
-import { AlertCircle, ArrowRight, BellRing, Check, CheckCircle2, ClipboardCheck, Factory, LoaderCircle, RotateCcw } from 'lucide-react';
+import { AlertCircle, BellRing, Check, CheckCircle2, ClipboardCheck, Factory, LoaderCircle, RotateCcw } from 'lucide-react';
 import { errorMessage } from './shared/forms';
 import { useLanguage } from './shared/i18n';
 import { portal } from './PortalCommon';
@@ -101,7 +101,7 @@ export function AttentionWidget({ member, onChanged, queue }: { member: Member; 
   const openRoute = (type: string, id: string) => objectRoute(type, id, { role: member.role, installedModules: INSTALLED_MODULES });
   // No link when there is no screen for it, or when that screen is Home itself (admins decide QC reports here).
   const openLink = (href: string, label: string) => href === '#/notifications' || href.startsWith('#/dashboard') ? null
-    : <a className="button att-open" href={href} aria-label={`${t('Open', 'کھولیں')}: ${label}`}>{t('Open', 'کھولیں')}<ArrowRight size={18} aria-hidden="true" /></a>;
+    : <a className="button att-open" href={href} aria-label={`${t('Open', 'کھولیں')}: ${label}`}>{t('Open', 'کھولیں')}</a>;
 
   return <section className="att-card" aria-labelledby="att-title">
     <div className="att-head">
@@ -138,7 +138,7 @@ export function AttentionWidget({ member, onChanged, queue }: { member: Member; 
           <span className="att-tile" aria-hidden="true"><ClipboardCheck size={20} /></span>
           <div className="att-row-main">
             <strong>{report.lotReference}</strong>
-            <span>{report.supplierName} · {when.format(report.submittedAt, language)}</span>
+            <span>{report.supplierName}, {when.format(report.submittedAt, language)}</span>
           </div>
           <div className="att-row-val"><b dir="ltr">{kgOf(report.acceptedMilli, report.unit)}<small>kg</small></b><em>{t('Waiting for you', 'آپ کا منتظر')}</em></div>
         </div>

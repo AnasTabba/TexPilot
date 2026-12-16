@@ -109,7 +109,7 @@ export default function InspectArrival({ arrival, isAdmin, onClose, onDone }: Pr
     onCancel={e => { if (busy) e.preventDefault(); }} onClick={e => { if (e.target === e.currentTarget && !busy) dialog.current?.close(); }}>
     <form className="inspect-arrival-form" onSubmit={save} noValidate>
       <header><h2 id="inspect-arrival-title">{t('Inspect arrival', 'آمد کا معائنہ کریں')}</h2>
-        <p>{arrival.reference} · {arrival.supplier_name}</p>
+        <p>{arrival.reference}, {arrival.supplier_name}</p>
         <p>{t('Still to inspect:', 'معائنہ باقی:')} {quantity(open)} {arrival.unit}</p></header>
       <fieldset disabled={busy} className="inspect-arrival-fields">
         <div className="inspect-arrival-quantities">
