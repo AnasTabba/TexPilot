@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Download, LoaderCircle, Pencil, Share2, Trash2 } from 'lucide-react';
 import type { RollFinding } from '../scanner-client';
 import RollMap, { defectItems } from './RollMap';
+import { RollListen } from './RollListen';
 import { cropStyle, typeName } from './DefectCard';
 import { GradeDisc, gradeWord, limitsText, SamplePill, SubHeader } from './roll-parts';
 import type { Roll } from './roll-store';
@@ -67,7 +68,7 @@ export default function RollReport({ t, roll, go, save, onDelete }: { t: T; roll
                 {g.verdict === 'INSUFFICIENT_COVERAGE'
                   ? <p className="rl-hero-line">{t(`${pct(g.coverage)} of the roll photographed. TexPilot grades once 95% is photographed.`, `رول کا ${pct(g.coverage)} تصویر میں۔ 95% ہونے پر ٹیکس پائلٹ گریڈ دیتا ہے۔`)}</p>
                   : <p className="rl-hero-line">
-                      {letters[0] === letters[1] ? t(`Grade ${gradeWord(letters[0], t)}`, `گریڈ ${gradeWord(letters[0], t)}`) : t(`Grade ${gradeWord(letters[0], t)} or ${gradeWord(letters[1], t).toLowerCase()}`, `گریڈ ${gradeWord(letters[0], t)} یا ${gradeWord(letters[1], t)}`)}
+                      {letters[0] === letters[1] ? t(`Grade ${gradeWord(letters[0], t)}`, `گریڈ ${gradeWord(letters[0], t)}`) : t(`Grade ${gradeWord(letters[0], t)} or ${letters[1] === 'R' ? gradeWord(letters[1], t).toLowerCase() : letters[1]}`, `گریڈ ${gradeWord(letters[0], t)} یا ${gradeWord(letters[1], t)}`)}
                       {' · '}<bdi dir="ltr">{span(g.points_per_100, 1)}</bdi> {t('points / 100 yd²', 'پوائنٹس / 100 مربع گز')}
                     </p>}
               </div>
@@ -84,6 +85,7 @@ export default function RollReport({ t, roll, go, save, onDelete }: { t: T; roll
             </div>
           )}
           {source === 'phone' && <GradeNote t={t} state={gradeState} grade={graded} retry={regrade} />}
+          <RollListen roll={roll} report={source === 'server' && report ? report : null} />
           <dl className="rl-facts">
             <div><dt>{t('Length', 'لمبائی')}</dt><dd><bdi dir="ltr">{fmtM(roll.lengthM)} m</bdi></dd></div>
             <div><dt>{t('Width', 'چوڑائی')}</dt><dd><bdi dir="ltr">{fmtM(roll.width)} {roll.widthUnit}</bdi></dd></div>

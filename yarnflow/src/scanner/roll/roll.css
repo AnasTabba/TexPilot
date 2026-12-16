@@ -478,3 +478,11 @@ html[dir="rtl"] .sc-status.is-off:has(.sc-status-actions) { padding: 12px 16px 1
 /* Touch targets: the unit switch and the small icon buttons on defect cards reach 44px. */
 .rl-seg button { min-width: 44px; }
 .rl-app .sc-icon.is-small { min-width: 44px; min-height: 44px; }
+
+/* Listen: the roll's result read aloud (RollListen.tsx). */
+.rl-listen { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.rl-listen-btn { gap: 8px; }
+.rl-listen-note { color: var(--ink-3); font-size: 13px; line-height: 1.4; }
+.rl-listen-text { flex: 1 1 100%; margin: 0; color: var(--ink-2); font-size: 14px; line-height: 1.5; }
+.rl-listen-text:empty { display: none; }
+
