@@ -113,7 +113,7 @@ function IdleArt({ t }: { t: T }) {
       {pins.map((p, i) => (
         <span key={i} className="sc-pin" aria-hidden="true"
           style={{ "--x": `${p.x}%`, "--y": `${p.y}%`, "--t": `${p.top}%`, "--i": i } as CSSProperties}>
-          <b dir="auto">{p.name}{p.value && <small> · {p.value}</small>}</b>
+          <b dir="auto">{p.name}{p.value && <small> · <bdi dir="ltr">{p.value}</bdi></small>}</b>
         </span>
       ))}
     </div>
