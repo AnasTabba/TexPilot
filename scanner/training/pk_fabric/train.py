@@ -95,9 +95,9 @@ def make_crops(rows: list[dict], work: Path, crop_dir: Path, size: int, k: int, 
     from training.pk_fabric.crops import SEG_MODEL, crop_photo
 
     proc = SegformerImageProcessor.from_pretrained(SEG_MODEL)
+    # One GPU on purpose: transformers 5 collects Segformer's stage outputs with hooks,
+    # and under DataParallel the replicas' outputs get mixed up (shape error in the head).
     model = SegformerForSemanticSegmentation.from_pretrained(SEG_MODEL).eval().half().cuda()
-    if torch.cuda.device_count() > 1:
-        model = torch.nn.DataParallel(model)
 
     class Photos(Dataset):
         def __len__(self):
@@ -325,7 +325,7 @@ def scores(probs: np.ndarray, y: np.ndarray, n: int, threshold: float | None = N
 
 
 def run(settings: dict, out: Path = Path("/kaggle/working")) -> dict:
-    run_id = time.strftime("%Y%m%d-%H%M%S") + "-" + settings.get("mode", "full")
+    run_id = settings.get("run_id") or time.strftime("%Y%m%d-%H%M%S") + "-train"
     print("RUN_ID", run_id, flush=True)
     t0 = time.time()
     src = Path(

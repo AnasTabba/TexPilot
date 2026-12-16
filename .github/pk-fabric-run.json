@@ -1,1 +1,1 @@
-{"stage": "train", "mode": "smoke", "note": "train on the 211 trial photos to check the GPU job"}
+{"stage": "train", "mode": "smoke", "note": "retry: Segformer on one GPU"}
