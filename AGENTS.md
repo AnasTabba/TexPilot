@@ -16,7 +16,9 @@ Where each version runs:
 | https://fyp-yarnflow.yarnflow-workspace.workers.dev (and `/scan`) | `claude/fyp-upgrades` | every push that touches `yarnflow/` (workflow `preview.yml`) |
 | https://yarnflow.yarnflow-workspace.workers.dev (and `/scan`) | `main` | only when someone runs the "Deploy live app (main)" workflow (`deploy.yml`) by hand, with Anas's OK |
 
-Both links share the live D1 database, so the same names and PINs sign in. To undo a live
+Both links share the live D1 database, so the same names and PINs sign in, and a PIN changed
+on the preview is changed on the live app too. The preview runs with `PIN_HASH_UPGRADE=off` so
+it keeps writing PIN hashes the live app can read; remove that flag once live runs the new code. To undo a live
 deploy: `npx wrangler rollback` inside `yarnflow/` (the deploy log lists the version that was
 live before).
 The aim: a scanner that works on a factory's own cloth, a much better UI, and a use case a
@@ -56,6 +58,9 @@ New on this branch:
 | Link a roll to a stock batch; the batch page lists its rolls (rolls stay on the phone) | `scanner/roll/LotPicker.tsx`, `src/lot-rolls.tsx` |
 | Home "Caught before cutting" card (counts this phone's rolls) | `yarnflow/src/home-rolls.tsx` |
 | Roll grading service (server side) | `POST /api/v1/roll/grade`, `/roll/calibrate` in `scanner/` |
+| Security: PBKDF2 PIN hashes, forced change of starting/admin-set/weak PINs, lockout, maker-checker, headers. Read before touching sign-in | `yarnflow/SECURITY.md`, `server/auth.mjs`, `tests/security.test.mjs` |
+| Pick the fault fabric per scan (`fault_fabric` on POST /api/v1/scan, GET /api/v1/fabrics) | `scanner/services/api/`, `yarnflow/src/scanner/` |
+| Rough photo width (cm) for thread-count scale on rolls | `yarnflow/src/scanner/roll/` |
 | Daily UI log and before/after screens | `.orca/FYP_UPGRADE_PLAN.md` (UI log), `.orca/ui/<date>/` |
 
 Enrol a fabric (needs the DINOv2 ViT-B/14 reg4 encoder file that a `selfref` fault folder uses):
