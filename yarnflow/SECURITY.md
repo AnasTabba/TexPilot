@@ -1,0 +1,172 @@
+# Security in TexPilot (Yarnflow)
+
+This file explains how TexPilot protects the factory's data. It covers who we defend against, what each control does, what changed in the security work of December 2026, and what is still open. It describes the code in this folder. Where a control depends on a Cloudflare setting or on how the owner runs the app, it says so.
+
+## 1. What we protect and from whom
+
+**What matters.** Stock balances and their history, QC decisions (accept, reject, hold), supplier and buyer orders, claims and payments, the audit trail, and staff accounts.
+
+**Who uses it.** Factory staff on shared phones and tablets. They sign in with their name and a 4-digit PIN. Suppliers and buyers use separate portals with email and password (`server/supplier-portal.mjs`, `server/buyer-portal.mjs`).
+
+**Threats we design for:**
+
+| Threat | Example |
+|---|---|
+| Someone guesses a colleague's PIN | Tries PINs on a shared tablet, or scripts guesses against `/api/auth/login` |
+| A person approves their own work | An inspector or admin creates a report and then accepts it |
+| Another website acts with a signed-in user's cookie (CSRF) | A link that posts a stock change |
+| Script injection or framing (XSS, clickjacking) | A page that loads TexPilot in a hidden frame |
+| A leaked copy of the database | PIN hashes are attacked offline |
+| Misuse of the scanner pass-through | `/api/v1/*` used as an open proxy or to set cookies |
+
+**Out of scope.** A compromised Cloudflare account. Someone who already has the owner's database credentials. A rooted or malware-infected phone. Physical coercion. The factory network.
+
+## 2. Architecture in one paragraph
+
+The app runs as one Cloudflare Worker (`server/cloudflare.mjs`) with a D1 (SQLite) database. Static files (HTML, JS, CSS) come from Cloudflare's asset layer. Only `/api/*` runs Worker code. The preview link (`fyp-…workers.dev`) is a preview version of the same Worker, and it uses the **same live database**. That fact shapes several decisions below.
+
+## 3. Controls
+
+### 3.1 Staff sign-in and PINs (`server/auth.mjs`, `server/inventory.mjs`)
+
+**PIN storage.** PINs are never stored in plain text. Each person has a random 128-bit salt. The stored hash is `pbkdf2-sha256$100000$<hex>`, which is PBKDF2-SHA256 with 100,000 iterations through the Workers WebCrypto API. 100,000 is the most Workers allows. One hash takes about 20 ms. Hashes are compared in constant time (`sameText`).
+
+**Upgrade of old hashes.** Older code stored `SHA-256(salt:PIN)`. Those hashes still verify. After the next successful sign-in, the hash is silently rewritten in the PBKDF2 format, so nobody has to do anything.
+
+**Honest limit.** A 4-digit PIN has only 10,000 possible values. If someone stole the database, PBKDF2 slows an offline attack, but a GPU still tries 10,000 PINs per person in seconds. Real protection for PINs comes from the online controls below, which stop guessing against the live app, and from keeping the database private. A server-side secret "pepper" would fix offline attacks too (see section 6).
+
+**Lockout per account.**
+- After 5 wrong PINs the account locks for 5 minutes. Each further 5 wrong PINs doubles the lock: 10, 20, 40 minutes, up to 60 minutes.
+- After **50 wrong PINs** in total the account stays locked until an admin resets the PIN. At most 49 guesses ever reach the PIN check before that, so a random guesser has about a 0.5% chance against a PIN that is not on the common-PIN list, compared with roughly 14% per day under the old 5-minute lock. This follows the spirit of NIST SP 800-63B, which caps guesses at 100.
+- The counter is updated with **one atomic SQL statement**, which also checks that the account is not locked. Twenty guesses sent at the same moment still get at most 4 "wrong PIN" answers before the lock, because each request has to win its own update. There is a test for this.
+- Names are matched case-insensitively and with spaces trimmed (`nameKey`), so "FAHAD" and " fahad " share Fahad's one counter.
+- A correct PIN resets the counter. An admin PIN reset clears the lock.
+- The same check protects the QC re-authentication PIN prompt (`server/qc.mjs`) and the "current PIN" on the change-PIN screen. Neither of them is a way around the lock.
+
+**Limit per network address.** One IP address (Cloudflare's `CF-Connecting-IP`) may make 30 failed sign-ins in 15 minutes, across all names together. After that it gets "Too many attempts". Only failures count, so a busy shift on the factory Wi-Fi is not blocked. This slows someone spreading guesses over many names. It reuses the existing `portal_rate_limits` table, so no database change is needed.
+
+**Weak PINs are refused.** All same digits (`1111`), straight runs (`1234`, `9876`), and the 20 most common 4-digit PINs from the DataGenetics study (`1212`, `1004`, `2000`, `6969`…) are refused. This applies whenever a PIN is set: by an admin, or by the person.
+
+**Starting and admin-set PINs must be changed.** A PIN set by the seed script or by an admin (when creating a person or resetting a PIN) is marked temporary. The marker is a `temp$` prefix on the existing `pin_salt` column, so no schema change is needed.
+- Signing in with a temporary PIN gives a half-session. The app shows "Choose your own PIN" (English and Urdu). Every other API, including QC v2, answers 401 for a half-session until a new PIN is chosen through `POST /api/auth/pin`.
+- Three older cases are marked temporary at their next sign-in: seed admins still on the starting PIN, anyone whose existing PIN is on the weak list, and anyone created or reset by the new code.
+- Changing the PIN asks for the current PIN, refuses a weak PIN or the same PIN, ends that person's sessions on other devices, and writes `user.pin_changed` to the audit trail. The PIN itself is never written there.
+
+**Why PINs are not unique across people.** We considered making every person's PIN unique and decided against it. If PINs were unique, "that PIN is already taken" would tell the user that someone else has exactly that PIN. With 10,000 PINs and a public list of names, a curious person could find colleagues' PINs by trying to set them. The name plus PIN pair is the credential. The lockout protects each pair, and two people sharing a PIN learn nothing from it.
+
+### 3.2 Sessions
+
+- On sign-in the server makes a 256-bit random token. The database stores only its SHA-256, so a leaked sessions table cannot be replayed.
+- The cookie is `HttpOnly`, so scripts cannot read it. It is `SameSite=Strict`, so it is not sent on requests from other sites, and `Secure` on HTTPS.
+- Sessions expire after 30 days on the server. Signing out deletes the session row. Deactivating a person or resetting their PIN deletes all their sessions; changing their own PIN deletes their sessions on other devices.
+
+### 3.3 Authorisation
+
+- Every staff API loads the person from the session (`currentMember`) and checks the role and permissions for that action (`role()`, `allow()`, `viewer()` in `server/erp-utils.mjs`). An admin who steps into another role's work must give an "intervention reason", which is audited.
+- Queries are scoped to the person's workspace. The app has one workspace per deployment (single tenant). The buyer and supplier portals scope every query to the signed-in buyer or supplier.
+- All SQL uses bound parameters (`?`). User input is never concatenated into SQL.
+
+### 3.4 Maker-checker: nobody approves their own work (new)
+
+A second person must check every decision, and this applies to admins too:
+
+| Decision | Who may not make it |
+|---|---|
+| Accept or reject an inspection report, or decide a rejection (`/erp/qc/reports/decide`, `/erp/qc/rejections/decide`) | Anyone who created, edited, photographed or submitted that inspection, or created or edited one of its issues |
+| Decide a supplier claim (`/erp/qc/claims/decide`) | Whoever raised the claim, and anyone who worked on its inspection |
+| Approve an approval request (`/erp/approvals/decide`), such as a large stock adjustment, a claim over the threshold or an escalation | The admin who raised the request, and anyone who worked on the record it decides |
+| Review a QC v2 sample (adjudication) | Whoever picked, registered or photographed that sample |
+
+The server refuses these with **403** and a plain message ("You worked on this inspection, so another person must decide it."), translated into Urdu in the app. An admin may still **reject** their own approval request, because that only withdraws it.
+
+There is no exception for a factory with a single admin. That is a decision for the owner (section 5).
+
+### 3.5 Cross-site requests (CSRF) and CORS
+
+- Every `POST` to `/api/*` must carry an `Origin` header equal to the app's own address, and must not be marked `Sec-Fetch-Site: cross-site`. Otherwise the answer is 403. The scanner pass-through `/api/v1/*` now follows the same rule (new).
+- The API sends no `Access-Control-Allow-Origin` header, so other websites cannot read its answers.
+- The `SameSite=Strict` cookie is a second, independent lock.
+
+### 3.6 Browser security headers (new: `public/_headers`)
+
+Before this change, Cloudflare served the HTML with no security headers. The CSP in `server/worker.mjs` belongs to a different build and never ran in production. `public/_headers` is copied into `dist` and Cloudflare applies it to every page and file:
+
+- **Content-Security-Policy**:
+  - scripts only from this site; no inline or `eval` scripts (the built HTML has none);
+  - no plugins (`object-src 'none'`);
+  - nobody may frame the app (`frame-ancestors 'none'`);
+  - forms post only here;
+  - images only from here or `data:`/`blob:` (photos and camera frames).
+  - `style-src` allows inline styles because React components set style attributes. `connect-src` allows `https:` because the scanner page can be pointed at the factory's own scanner address.
+- `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`, `Cross-Origin-Opener-Policy: same-origin`.
+- `Permissions-Policy`: the camera is allowed only for this site (the scanner needs it). Microphone, location, payment and USB are off.
+- `Strict-Transport-Security` for one year.
+
+The local dev server sends the same headers. We checked the sign-in flow, the home screen and `/scan` in Chromium: no CSP violations were reported, and loading the app in a frame was blocked. The Vite dev server (`npm run dev`) does not use these headers, so development is not affected.
+
+### 3.7 The scanner pass-through `/api/v1/*`
+
+`/api/v1/*` forwards scans to the TexPilot model at `TEXPILOT_API_URL`, a server-side setting. It is **not an open proxy and not SSRF to arbitrary hosts**: the destination host is fixed, and only the path is taken from the request. Other protections:
+- It requires a signed-in person.
+- It sends only `Content-Type` and `Accept` upstream, never the user's cookie, and adds the scanner's own token on the server.
+- It refuses redirects and refuses to send the token over plain HTTP.
+- New: it refuses cross-site posts, and returns only `Content-Type`, `Content-Length` and `Cache-Control` from the scanner. A compromised scanner can no longer set cookies or headers on this site.
+
+### 3.8 Secrets
+
+There are no secrets in the repository or in the browser bundle. We checked the git history and `dist/assets` for tokens. The scanner token, portal tokens and InvenTree token are Worker secrets. Only `VITE_SCANNER_API_URL`, a public address, is built into the app. The D1 `database_id` in `wrangler.jsonc` is an identifier, not a credential.
+
+### 3.9 Audit trail
+
+Business actions, admin changes to people and PIN changes go to `erp_audit_events` (sign-in attempts themselves are not logged there; see the next steps) with the actor, role and any intervention reason. Database triggers stop decided records from being rewritten or deleted (see `tests/approvals.test.mjs`).
+
+## 4. What changed for people, and how it is deployed
+
+**At the next sign-in on the live app:**
+- Everyone keeps their name and current PIN, and they still work.
+- Their PIN hash is silently upgraded to PBKDF2.
+- Three groups see "Choose your own PIN" first: seed admins still on the starting PIN, anyone whose PIN was set or reset by an admin through the new code, and anyone whose PIN is on the weak list.
+- Sessions that are already open stay open. The forced change happens at the next sign-in.
+
+**No database migration.** Everything uses existing columns: `pin_salt` carries the `temp$`/`own$` marker, `pin_hash` carries the `pbkdf2-sha256$…` format, and the IP throttle uses `portal_rate_limits`. The code works on the current live database as it is.
+
+**The preview and the live app share one database.** The live app runs older code that only understands the old hash format. If the preview wrote PBKDF2 hashes, anyone signing in on the preview would be locked out of the live app. So the preview is uploaded with `--var PIN_HASH_UPGRADE:off` (`.github/workflows/preview.yml`). It verifies both formats but keeps writing the old one, so the old live app can read it. The temporary-PIN marker is compatible both ways. Once the live app runs this code, remove that flag.
+
+**Rollback warning.** After the live app has upgraded people's hashes, rolling the live Worker back to a version from before this change would stop those people signing in. Roll forward instead, or deploy with `PIN_HASH_UPGRADE=off` first.
+
+**CPU.** PBKDF2 adds about 20 ms of CPU per sign-in. The supplier and buyer portals already do the same work in production. If the Workers plan's CPU limit is ever hit, `PIN_HASH_ITERATIONS` (10,000 to 100,000) lowers the cost without a code change.
+
+## 5. Decisions for the owner
+
+- **Single admin on shift.** Maker-checker has no bypass. If only one admin is working, their own requests wait for another admin. A "break-glass" exception would need its own audit and alert design.
+- **Hard lock trade-off.** Someone who knows a colleague's name can lock that account by entering 50 wrong PINs. This is the price of stopping guessing. An admin reset fixes it. If **every** admin is hard-locked, the owner has to clear `locked_until` in the D1 database directly.
+- **Remove the preview flag** once the live app runs this code.
+- **Public name list.** `/api/auth/people` shows names and roles to anyone, so the sign-in screen can show name tiles. This makes names public. The PIN and the lockout carry the security.
+- **Release signatory** on dispatch documents is a typed name, not a signature.
+
+## 6. Next steps (not done)
+
+1. **Pepper**: an HMAC of the PIN with a Worker secret before PBKDF2. A stolen database alone would then be useless for PINs.
+2. **PIN re-entry** before approvals outside QC v2 (QC v2 already asks for it).
+3. **Idle auto-lock** on shared phones: return to the PIN screen after a few minutes without use.
+4. A **Change PIN** button under My profile. Today the change happens only when it is required.
+5. **Alert admins** when an account locks, and keep a log of failed sign-ins.
+6. **6-digit PINs** for admins.
+7. **Cloudflare rate-limiting rules** at the edge, in front of the Worker.
+8. A deeper **IDOR audit**. Many queries load a record by id and then check its workspace. That is safe while there is one workspace, but each route should be reviewed before the app hosts several factories.
+9. Add security headers (`nosniff`, `Cache-Control: no-store`) to the JSON API answers too.
+
+## 7. Tests
+
+`tests/security.test.mjs` covers:
+- PBKDF2 storage, legacy verification, the upgrade and the preview switch;
+- the weak-PIN rules;
+- the forced change (half-session refused everywhere, the change rules, other devices signed out);
+- admin-set PINs;
+- lockout (name variants, parallel guesses, escalation, hard lock, admin reset);
+- the IP limit;
+- maker-checker on inspections and approvals;
+- the headers file;
+- the scanner pass-through.
+
+`tests/approvals.test.mjs` and `tests/rbac.test.mjs` cover approvals and roles. `e2e/inventory.spec.ts` drives the "Choose your own PIN" screen in a real browser.
