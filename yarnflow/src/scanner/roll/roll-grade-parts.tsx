@@ -3,8 +3,8 @@ import { CloudOff, Cog, LoaderCircle, RotateCcw, Ruler, Sparkles, Smartphone } f
 import type { RollDefectWire, RollFinding, RollReportWire } from '../scanner-client';
 import type { MapItem } from './RollMap';
 import { ticks } from './roll-report-pdf';
-import { GradeDisc } from './roll-parts';
-import type { GradeLimits } from './roll-score';
+import { GradeDisc, gradeWord } from './roll-parts';
+import type { Grade, GradeLimits } from './roll-score';
 import type { ServerGrade } from './roll-store';
 import { fmtM, TYPE_EN, TYPE_UR } from './roll-summary';
 import {
@@ -20,10 +20,10 @@ export function SourceSwitch({ t, source, onSource }: { t: T; source: Source; on
   return (
     <div className="rl-source" role="group" aria-label={t('Which grade to show', 'کون سا گریڈ دکھائیں')}>
       <button type="button" aria-pressed={source === 'server'} onClick={() => onSource('server')}>
-        <Sparkles size={16} aria-hidden="true" />{t('Graded by TexPilot', 'ٹیکس پائلٹ کا گریڈ')}
+        <Sparkles size={16} aria-hidden="true" />{t('TexPilot', 'ٹیکس پائلٹ')}
       </button>
       <button type="button" aria-pressed={source === 'phone'} onClick={() => onSource('phone')}>
-        <Smartphone size={16} aria-hidden="true" />{t('Counted on this phone', 'اس فون پر گنا گیا')}
+        <Smartphone size={16} aria-hidden="true" />{t('This phone', 'یہ فون')}
       </button>
     </div>
   );
@@ -38,8 +38,6 @@ export function GradeNote({ t, state, grade, retry }: { t: T; state: GradeState;
       {retry && <button type="button" className="rl-source-retry" onClick={retry}>{t('Try again', 'دوبارہ کوشش')}</button>}
     </p>
   );
-  if (grade?.report.grade.verdict === 'INSUFFICIENT_COVERAGE') return null;
-  if (!grade) return <p className="rl-source-note"><Smartphone size={15} aria-hidden="true" />{t('Counted on this phone', 'اس فون پر گنا گیا')}</p>;
   return null;
 }
 
@@ -69,8 +67,8 @@ export function ServerScoreCard({ t, grade, limits }: { t: T; grade: ServerGrade
         </div>
         {!waiting && (
           <div className="rl-score-grade">
-            <GradeDisc grade={letters[1]} t={t} />
-            <small>{letters[0] === letters[1] ? t('Grade', 'گریڈ') : t(`Grade ${letters[0]} or ${letters[1]}`, `گریڈ ${letters[0]} یا ${letters[1]}`)}</small>
+            <LetterDisc t={t} letters={letters} />
+            <small>{letters[0] === letters[1] ? t('Grade', 'گریڈ') : t(`Grade ${gradeWord(letters[0], t)} or ${gradeWord(letters[1], t).toLowerCase()}`, `گریڈ ${gradeWord(letters[0], t)} یا ${gradeWord(letters[1], t)}`)}</small>
           </div>
         )}
       </div>
@@ -99,7 +97,8 @@ export function CoverageCard({ t, coverage, onGo, state }: { t: T; coverage: Cov
   const wide = (a: number, b: number) => `calc(${at(b)} - ${at(a)})`;
   const furthest = frames.reduce((m, f) => Math.max(m, f.end), 0);
   // A gap before the furthest photo is a hole to fill; the stretch after it is simply not done yet.
-  const holes = gaps.filter(g => g.start < furthest - 0.01).map(g => ({ start: g.start, end: Math.min(g.end, furthest) }));
+  // With photos narrower than the cloth nothing counts edge to edge, so there are no holes to point at.
+  const holes = coverage.narrow ? [] : gaps.filter(g => g.start < furthest - 0.01).map(g => ({ start: g.start, end: Math.min(g.end, furthest) }));
   const reshoot = frames.filter(f => f.state === 'reshoot');
   const todo: { kind: 'reshoot' | 'gap'; start: number; end: number }[] = [
     ...reshoot.map(f => ({ kind: 'reshoot' as const, start: f.start, end: f.end })),
@@ -228,4 +227,41 @@ export function ServerDefectRow({ t, d, number, borderline, onClick, pressed }: 
   return onClick
     ? <button type="button" className="sc-card rl-srv" aria-pressed={pressed} onClick={onClick}>{inner}</button>
     : <div className="rl-map-detail rl-srv">{inner}</div>;
+}
+
+/** The buyer's letter for TexPilot's grade. Where the points range crosses a band edge, both letters show, split. */
+export function LetterDisc({ t, letters, size }: { t: T; letters: [Grade, Grade]; size?: 'big' | 'small' }) {
+  if (letters[0] === letters[1]) return <GradeDisc grade={letters[0]} t={t} size={size} />;
+  return (
+    <span className="rl-grade is-split" data-size={size ?? 'big'} data-worst={letters[1]}
+      aria-label={t(`Grade ${gradeWord(letters[0], t)} or ${gradeWord(letters[1], t)}`, `گریڈ ${gradeWord(letters[0], t)} یا ${gradeWord(letters[1], t)}`)}>
+      <b aria-hidden="true">{letters[0]}</b><i aria-hidden="true" /><b aria-hidden="true">{letters[1] === 'R' ? '✕' : letters[1]}</b>
+    </span>
+  );
+}
+
+/** A repeating fault, close up: its stretch of the roll with each fault at its true place and the spacing
+ * between them, so the period can be seen rather than taken on trust. */
+export function RepeatZoom({ t, report, finding }: { t: T; report: RollReportWire; finding: RollFinding }) {
+  const ds = report.defects.filter(d => finding.defect_ids.includes(d.defect_id)).sort((a, b) => a.box_mm[1] - b.box_mm[1]);
+  if (finding.kind !== 'repeating' || ds.length < 2) return null;
+  const ys = ds.map(d => (d.box_mm[1] + d.box_mm[3]) / 2);
+  const pad = Math.max(60, (ys[ys.length - 1] - ys[0]) * 0.08);
+  const from = ys[0] - pad, to = ys[ys.length - 1] + pad;
+  const at = (y: number) => `${((y - from) / (to - from)) * 100}%`;
+  return (
+    <figure className="rl-zoom" dir="ltr">
+      <figcaption>{t(`Close up, ${fmtM(ys[0] / 1000)} to ${fmtM(ys[ys.length - 1] / 1000)} m`, `قریب سے، ${fmtM(ys[0] / 1000)} سے ${fmtM(ys[ys.length - 1] / 1000)} میٹر`)}</figcaption>
+      <div className="rl-zoom-track" aria-hidden="true">
+        <span className="rl-zoom-bar" />
+        {ys.map((y, i) => <span key={i} className="rl-zoom-dot" style={{ left: at(y) }} />)}
+        {ys.slice(1).map((y, i) => (
+          <span key={`g${i}`} className="rl-zoom-gap" style={{ left: at(ys[i]), width: `calc(${at(y)} - ${at(ys[i])})` }}>
+            <em>{Math.round(y - ys[i])}</em>
+          </span>
+        ))}
+      </div>
+      <p className="rl-zoom-unit">{t('Spacing in mm', 'فاصلہ ملی میٹر میں')}</p>
+    </figure>
+  );
 }

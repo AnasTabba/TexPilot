@@ -10,7 +10,7 @@ import { newId, thumbnail, type Defect, type Roll, type Stop } from './roll-stor
 import { fmtM, summarize, TYPE_EN, TYPE_UR } from './roll-summary';
 import { SAMPLE_MODEL, SAMPLE_SHOTS, sampleGrade } from './sample-roll';
 import { coverageOf, findingText, frameOf, useServerGrade, withScanner } from './roll-grade';
-import { CoverageCard, FindingCards, GradeNote, ServerDefectRow, ServerScoreCard, serverItems, SourceSwitch, type Source } from './roll-grade-parts';
+import { CoverageCard, FindingCards, GradeNote, RepeatZoom, ServerDefectRow, ServerScoreCard, serverItems, SourceSwitch, type Source } from './roll-grade-parts';
 
 type T = (en: string, ur?: string) => string;
 
@@ -193,6 +193,7 @@ export default function RollSession({ t, roll, save, go, onSample }: {
                   </div>
                   <RollMap t={t} lengthM={roll.lengthM} items={serverItems(report, t)} active={active} onActive={setActive}
                     highlight={finding?.defect_ids} highlightLabel={finding ? findingText(finding, t, report).title : undefined} />
+                  {finding && <RepeatZoom t={t} report={report} finding={finding} />}
                   {picked ? <ServerDefectRow t={t} d={picked} borderline={report.borderline_defects.includes(picked.defect_id)} />
                     : <p className="rl-hint">{t('Tap a dot to see that fault.', 'خرابی دیکھنے کے لیے نقطے پر ٹیپ کریں۔')}</p>}
                   <FindingCards t={t} report={report} active={finding} onActive={f => { setFinding(f); setActive(null); }} />

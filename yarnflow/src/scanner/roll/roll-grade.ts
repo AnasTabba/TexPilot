@@ -178,6 +178,8 @@ export function coverageOf(roll: Roll, grade: ServerGrade | null): Coverage {
       return { id: stop.id, start: a / 1000, end: Math.min(lengthM, b / 1000), state };
     });
   }
+  // A photo to take again stops asking once a later, usable photo covers its stretch.
+  frames = frames.filter(f => f.state !== 'reshoot' || !frames.some(o => o !== f && o.state === 'ok' && o.start <= f.start + 0.05 && o.end >= f.end - 0.05));
   if (grade) {
     const gaps = grade.report.gaps.map(g => ({ start: g.start_mm / 1000, end: Math.min(lengthM, g.end_mm / 1000) })).filter(g => g.end > g.start);
     return { lengthM, frames, gaps, share: grade.report.grade.coverage, narrow, fromServer: true };

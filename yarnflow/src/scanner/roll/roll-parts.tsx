@@ -49,7 +49,7 @@ export function ScoreCard({ t, s, limits, lengthM, open }: { t: T; s: RollSummar
     <section className="rl-score" aria-label={t('Roll score', 'رول کا اسکور')}>
       <div className="rl-score-main">
         <div className="rl-score-figure" aria-live="polite">
-          <p className="rl-score-label">{open ? t('Score so far', 'اب تک کا اسکور') : t('Final score', 'حتمی اسکور')}</p>
+          <p className="rl-score-label">{open ? t('Counted on this phone, so far', 'اس فون پر گنا گیا، اب تک') : t('Counted on this phone', 'اس فون پر گنا گیا')}</p>
           <p className="rl-score-number"><bdi dir="ltr">{fmt(s.per100yd2)}</bdi></p>
           <p className="rl-score-unit">{t('points / 100 yd²', 'پوائنٹس / 100 مربع گز')} · <bdi dir="ltr">{fmt(s.per100m2)}</bdi> {t('/ 100 m²', '/ 100 مربع میٹر')}</p>
         </div>

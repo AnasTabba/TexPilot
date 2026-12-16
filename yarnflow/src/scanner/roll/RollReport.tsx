@@ -8,7 +8,7 @@ import type { Roll } from './roll-store';
 import { fmt, fmtM, karachiDateTime, summarize } from './roll-summary';
 import { rollPdfFile, shareRollFile } from './roll-share';
 import { coverageOf, findingText, lettersFor, pct, span, useServerGrade, verdictWord } from './roll-grade';
-import { CoverageCard, FindingCards, GradeNote, ServerDefectRow, serverItems, SourceSwitch, type Source } from './roll-grade-parts';
+import { CoverageCard, FindingCards, GradeNote, LetterDisc, RepeatZoom, ServerDefectRow, serverItems, SourceSwitch, type Source } from './roll-grade-parts';
 
 type T = (en: string, ur?: string) => string;
 
@@ -67,11 +67,11 @@ export default function RollReport({ t, roll, go, save, onDelete }: { t: T; roll
                 {g.verdict === 'INSUFFICIENT_COVERAGE'
                   ? <p className="rl-hero-line">{t(`${pct(g.coverage)} of the roll photographed. TexPilot grades once 95% is photographed.`, `رول کا ${pct(g.coverage)} تصویر میں۔ 95% ہونے پر ٹیکس پائلٹ گریڈ دیتا ہے۔`)}</p>
                   : <p className="rl-hero-line">
-                      {letters[0] === letters[1] ? t(`Grade ${gradeWord(letters[0], t)}`, `گریڈ ${gradeWord(letters[0], t)}`) : t(`Grade ${letters[0]} or ${letters[1]}`, `گریڈ ${letters[0]} یا ${letters[1]}`)}
+                      {letters[0] === letters[1] ? t(`Grade ${gradeWord(letters[0], t)}`, `گریڈ ${gradeWord(letters[0], t)}`) : t(`Grade ${gradeWord(letters[0], t)} or ${gradeWord(letters[1], t).toLowerCase()}`, `گریڈ ${gradeWord(letters[0], t)} یا ${gradeWord(letters[1], t)}`)}
                       {' · '}<bdi dir="ltr">{span(g.points_per_100, 1)}</bdi> {t('points / 100 yd²', 'پوائنٹس / 100 مربع گز')}
                     </p>}
               </div>
-              {g.verdict !== 'INSUFFICIENT_COVERAGE' && <GradeDisc grade={letters[1]} t={t} />}
+              {g.verdict !== 'INSUFFICIENT_COVERAGE' && <LetterDisc t={t} letters={letters} />}
             </div>
           ) : (
             <div className="rl-report-hero">
@@ -97,7 +97,7 @@ export default function RollReport({ t, roll, go, save, onDelete }: { t: T; roll
         <div className="rl-report-body">
           {source === 'server' && report && g ? (
             <>
-              <dl className="sc-tiles">
+              <dl className="sc-tiles rl-range-tiles">
                 <div><dt>{t('Per 100 yd²', 'فی 100 مربع گز')}</dt><dd dir="ltr">{span(g.points_per_100, 1)}</dd></div>
                 <div><dt>{t('Points', 'پوائنٹس')}</dt><dd dir="ltr">{span(g.points)}</dd></div>
                 <div><dt>{t('Photographed', 'تصویر میں')}</dt><dd dir="ltr">{pct(g.coverage)}</dd></div>
@@ -108,6 +108,7 @@ export default function RollReport({ t, roll, go, save, onDelete }: { t: T; roll
                 <div className="rl-card-head"><h3 id="rl-rep-map">{t('Along the roll', 'رول کے ساتھ ساتھ')}</h3><small>{t(`${report.defects.length} faults`, `${report.defects.length} خرابیاں`)}</small></div>
                 <RollMap t={t} lengthM={roll.lengthM} items={serverItems(report, t)} active={active} onActive={setActive}
                   highlight={finding?.defect_ids} highlightLabel={finding ? findingText(finding, t, report).title : undefined} />
+                  {finding && <RepeatZoom t={t} report={report} finding={finding} />}
                 <FindingCards t={t} report={report} active={finding} onActive={f => { setFinding(f); setActive(null); }} />
               </section>
               {report.defects.length > 0 && (
