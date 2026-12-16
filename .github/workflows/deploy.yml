@@ -3,9 +3,17 @@ name: Deploy live app (main)
 # and /scan (scanner). Runs only when started by hand from the Actions tab, so a push to main
 # never changes the live app by itself. Same steps as `npm run deploy:cloudflare`.
 # Uses the CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID repository secrets.
-# To go back: `npx wrangler rollback` (the log below lists the version that was live before).
+# To go back: run the "Roll back live app" workflow with the version id this log lists as live before.
 on:
   workflow_dispatch:
+    inputs:
+      pin_hash_upgrade:
+        description: >-
+          "off" keeps writing PIN hashes the older app can read, so a rollback to an older build
+          never locks anyone out. Switch to "on" only once this build has run live without a rollback.
+        type: choice
+        options: ["off", "on"]
+        default: "off"
 
 concurrency:
   group: deploy-live
@@ -33,7 +41,9 @@ jobs:
         run: npx wrangler deployments list | tail -20 || true
       - run: npx tsc -b && npx vite build && node scripts/prepare-offline.mjs
       - name: Deploy
-        run: npx wrangler deploy --message "live ${GITHUB_SHA::7}"
+        env:
+          PIN_HASH_UPGRADE: ${{ inputs.pin_hash_upgrade }}
+        run: npx wrangler deploy --var "PIN_HASH_UPGRADE:$PIN_HASH_UPGRADE" --message "live ${GITHUB_SHA::7} pin-upgrade=$PIN_HASH_UPGRADE"
       - name: Check both pages serve the new build
         run: |
           sleep 10

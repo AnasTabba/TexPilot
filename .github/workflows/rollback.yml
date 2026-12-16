@@ -1,0 +1,36 @@
+name: Roll back live app
+# Puts an earlier yarnflow Worker version back live, by hand only. The "Deploy live app (main)"
+# log lists the version that was live before each deploy. Safe while the live build ran with
+# PIN_HASH_UPGRADE=off; after "on", people who signed in since would be locked out of older code.
+on:
+  workflow_dispatch:
+    inputs:
+      version_id:
+        description: Worker version id to put back live (from the deploy log)
+        required: true
+        type: string
+
+jobs:
+  rollback:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: yarnflow
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      VERSION_ID: ${{ inputs.version_id }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: yarnflow/package-lock.json
+      - run: npm ci
+      - name: Roll back
+        run: |
+          [[ "$VERSION_ID" =~ ^[0-9a-f-]{36}$ ]] || { echo "::error::Not a version id"; exit 1; }
+          npx wrangler rollback "$VERSION_ID" --message "rollback by hand" -y
+      - run: npx wrangler deployments list | tail -12
