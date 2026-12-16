@@ -111,11 +111,13 @@ MODE_DEFAULTS = {
     "full": {
         "iters": 10000,
         "synth_per_category": 40,
-        # first full run: 29,163 photos loaded and 2 phone copies filled the disk after 89 min
+        # first full run: 29,163 photos loaded as PNG plus 2 phone copies filled the 20 GB output
+        # disk after 89 min. Every photo is kept; the set is JPEG under /tmp, 1 phone copy, and
+        # the builder cuts phone images to fit the disk.
         "phone_copies": 1,
         "max_side": 1024,
         "image_format": "jpg",
-        "limit_per_source": 1500,
+        "limit_per_source": 0,
         "hard_negative_cap": 750,
         "download_max_mb": 0,
         "memory_shots": "1,4,16",
@@ -956,6 +958,14 @@ class Pipeline:
         )
         if torch.cuda.is_available():
             torch.cuda.reset_peak_memory_stats()
+        if gpus == 2:
+            # DDP copies every tile into a memmap (~11 GB at 24k tiles) under tempfile's dir:
+            # use whichever of /tmp and the output disk has more room, then clean it up
+            import tempfile
+
+            roots = [Path(tempfile.gettempdir()), WORK]
+            tempfile.tempdir = str(max(roots, key=lambda p: shutil.disk_usage(p).free))
+            print("DDP scratch dir:", tempfile.tempdir, flush=True)
         try:
             model.fit(tiles)
         except Exception as e:  # noqa: BLE001 - two-GPU DDP is new on Kaggle; one GPU still works
