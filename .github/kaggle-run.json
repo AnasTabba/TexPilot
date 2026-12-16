@@ -1,1 +1,1 @@
-{"mode":"full","kernel":"texpilot-retrain-v2-full","note":"full v2 run with every photo (no per-source limit), JPEG under /tmp, 1 phone copy, disk guard; both T4s (DDP) with a one-GPU fallback. Runs beside the capped run in texpilot-retrain-v2.","datasets":[]}
+{"mode":"collect","note":"collect the capped full v2 run (1,500 per source) from texpilot-retrain-v2","datasets":[]}
