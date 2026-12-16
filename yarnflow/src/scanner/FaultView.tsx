@@ -5,12 +5,15 @@ type Region = { box: [number, number, number, number]; score: number };
 
 /** One inspection view in place of two small pictures side by side: the photo at full width with each marked
  * area drawn on it and numbered, strongest first, and a switch to the heat map. Boxes are normalised
- * full-photo coordinates (after EXIF rotation, which the browser also applies), so they sit on the photo. */
-export default function FaultView({ photoUrl, heatmapB64, regions, tone, t, active: shown, onActive }: {
+ * full-photo coordinates (after EXIF rotation, which the browser also applies), so they sit on the photo.
+ * Hints (spots only the pattern check found) are softer "Look here" markers: dashed, not numbered and not counted
+ * as marked areas. With a list beside the photo, hint j is lit as index regions.length + j. */
+export default function FaultView({ photoUrl, heatmapB64, regions, hints, tone, t, active: shown, onActive }: {
   t: (english: string, urdu?: string) => string;
   photoUrl?: string;
   heatmapB64: string | null;
   regions?: Region[];
+  hints?: Region[];
   tone: "flag" | "pass" | "check";
   /** The lit area, when a list beside the photo controls it. */
   active?: number | null;
@@ -25,6 +28,7 @@ export default function FaultView({ photoUrl, heatmapB64, regions, tone, t, acti
   const marked = [...(regions ?? [])].sort((a, b) => b.score - a.score);
   if (!photoUrl && !heatmap) return null;
   const count = marked.length;
+  const looks = [...(hints ?? [])].sort((a, b) => b.score - a.score);
   return (
     <figure className="fault-view" data-tone={tone} data-lit={active !== null || undefined}>
       <div className="fault-view-stage" dir="ltr" style={ratio ? ({ aspectRatio: String(ratio), "--ratio": ratio } as CSSProperties) : undefined}>
@@ -66,6 +70,27 @@ export default function FaultView({ photoUrl, heatmapB64, regions, tone, t, acti
             <b>{i + 1}</b>
           </button>
         ))}
+        {looks.map((r, j) => {
+          const k = count + j;
+          return (
+            <button
+              type="button"
+              key={`hint-${j}`}
+              className="fault-view-box is-hint"
+              data-active={active === k || undefined}
+              style={{
+                left: `${r.box[0] * 100}%`,
+                top: `${r.box[1] * 100}%`,
+                width: `${(r.box[2] - r.box[0]) * 100}%`,
+                height: `${(r.box[3] - r.box[1]) * 100}%`,
+                "--i": k,
+              } as CSSProperties}
+              aria-label={t("Look here: the weave changes", "یہاں دیکھیں: بُنائی بدلتی ہے")}
+              aria-pressed={active === k}
+              onClick={() => setActive(active === k ? null : k)}
+            />
+          );
+        })}
       </div>
       <figcaption>
         <span className="fault-view-count">
@@ -74,6 +99,14 @@ export default function FaultView({ photoUrl, heatmapB64, regions, tone, t, acti
             : count === 1
               ? t("1 area marked", "1 حصہ نشان زد")
               : t(`${count} areas marked, strongest is 1`, `${count} حصے نشان زد، سب سے نمایاں 1 ہے`)}
+          {looks.length > 0 && (
+            <span className="fault-view-hints">
+              {" · "}
+              {looks.length === 1
+                ? t("1 place to look at", "دیکھنے کے لیے 1 جگہ")
+                : t(`${looks.length} places to look at`, `دیکھنے کے لیے ${looks.length} جگہیں`)}
+            </span>
+          )}
         </span>
         {photoUrl && heatmap && (
           <span className="fault-view-switch" role="group" aria-label={t("What to show", "کیا دکھایا جائے")}>

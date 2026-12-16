@@ -287,6 +287,10 @@ button.sc-card[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--peach), var(--
   padding: 0 5px; border: 2px solid #fff; border-radius: var(--r-pill); background: var(--peach); color: var(--ink); font-size: 11px; font-weight: 700;
 }
 .sc-thumb.is-art { background: var(--ground); box-shadow: none; color: var(--ink-2); overflow: hidden; }
+/* A pattern-check hint: worth a look, not a fault. Softer than a fault card: no fill, a dashed edge, no number. */
+.sc-card.is-hint { grid-template-columns: 52px minmax(0, 1fr); background: transparent; box-shadow: none; border: 1.5px dashed var(--line); }
+button.sc-card.is-hint[aria-pressed="true"] { box-shadow: none; border-color: var(--peach); }
+.sc-thumb.is-hint { outline: 2px dashed var(--ink-3); outline-offset: 2px; box-shadow: none; }
 .sc-thumb.is-art .scanner-artwork { flex-basis: 52px; width: 52px; height: 52px; background: none; }
 .sc-card-text { display: grid; gap: 2px; min-width: 0; }
 .sc-card-text strong { font-size: 16px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }

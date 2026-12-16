@@ -5,6 +5,21 @@ export interface HeadPrediction {
   topk: [string, number][];
 }
 export type HeadName = "structure" | "treatment" | "fibre_family";
+export interface FaultHint {
+  box: [number, number, number, number];
+  score: number;
+  found_by?: "pattern" | null;
+  hint?: boolean | null;
+}
+export interface FabricType {
+  /** Which head answered, e.g. "local_fabric_pk". */
+  head: string;
+  answered: boolean;
+  label: string | null;
+  confidence: number | null;
+  /** What a head that declined was weighing: details only, never the answer. */
+  candidates: [string, number][];
+}
 export interface ScanResult {
   scan_id: string;
   flat_fabric?: boolean;
@@ -62,7 +77,13 @@ export interface ScanResult {
     verdict_note?: string | null;
     pattern_score?: number | null;
     pattern_threshold?: number | null;
+    /** Spots only the pattern check found: worth a quick look, never faults (not in regions, is_fault or the
+     * verdict). Absent on older scanners; malformed entries are dropped. */
+    hints?: FaultHint[];
   } | null;
+  /** The fabric type (khaddar, lawn ...). answered false: the scanner was not sure and gives no label. Absent on
+   * older scanners; a malformed one is dropped. */
+  fabric_type?: FabricType | null;
   capture_quality: {
     blur: number | null;
     exposure: string | null;
@@ -290,11 +311,38 @@ export function parseScanResult(value: unknown): ScanResult {
     throw new ScanError("response");
   const custom = value.custom ?? {}; // absent from APIs before taught heads existed
   if (!record(custom) || !Object.values(custom).every(head)) throw new ScanError("response");
-  return {
+  const out: ScanResult = {
     ...(value as unknown as ScanResult),
     candidates: candidates as ScanResult["candidates"],
     custom: custom as ScanResult["custom"],
   };
+  // Additive fields are cleaned, not checked: a malformed one is dropped and the scan still shows. Absent stays absent.
+  if (value.fabric_type !== undefined) out.fabric_type = parseFabricType(value.fabric_type);
+  if (out.fault && record(fault) && fault.hints !== undefined) out.fault = { ...out.fault, hints: parseHints(fault.hints) };
+  return out;
+}
+
+const box = (v: unknown): v is [number, number, number, number] =>
+  Array.isArray(v) && v.length === 4 && v.every(score) && v[0] < v[2] && v[1] < v[3];
+
+/** Pattern-check hints: additive, so a malformed entry is dropped rather than failing the scan. At most 5. */
+export function parseHints(value: unknown): FaultHint[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((r): r is Record<string, unknown> => record(r) && box(r.box) && typeof r.score === "number" && Number.isFinite(r.score))
+    .slice(0, 5)
+    .map((r) => ({ box: r.box as FaultHint["box"], score: r.score as number, found_by: "pattern", hint: true }));
+}
+
+/** The fabric-type answer, or null when absent or malformed (the result then shows no fabric-type row). */
+export function parseFabricType(value: unknown): FabricType | null {
+  if (!record(value) || typeof value.head !== "string" || typeof value.answered !== "boolean") return null;
+  const near = Array.isArray(value.candidates)
+    ? value.candidates.filter((p): p is [string, number] => Array.isArray(p) && p.length === 2 && typeof p[0] === "string" && score(p[1]))
+    : [];
+  if (!value.answered) return { head: value.head, answered: false, label: null, confidence: null, candidates: near };
+  if (typeof value.label !== "string" || !value.label || !score(value.confidence)) return null;
+  return { head: value.head, answered: true, label: value.label, confidence: value.confidence, candidates: near };
 }
 async function request<T>(
   url: string,

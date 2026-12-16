@@ -30,6 +30,13 @@
   font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums;
 }
 .fault-view-box[data-top] b { bottom: auto; top: calc(100% + 6px); }
+/* A hint (pattern check only): worth a look, not a fault. Dashed white-and-peach, no number, no fill. */
+.fault-view-box.is-hint {
+  border: 2px dashed rgba(255, 255, 255, 0.92); background: none;
+  box-shadow: 0 0 0 1px rgba(30, 29, 28, 0.35), 0 6px 18px -8px rgba(0, 0, 0, 0.5);
+}
+.fault-view-box.is-hint[data-active] { border-color: var(--peach-soft); background: rgba(255, 255, 255, 0.12); }
+.fault-view-hints { color: var(--ink-3); }
 @keyframes fault-box-in { from { opacity: 0; transform: scale(1.2); } }
 .fault-view figcaption { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; color: var(--ink-2); font-size: 14px; font-weight: 500; }
 .fault-view-switch { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--seg); }

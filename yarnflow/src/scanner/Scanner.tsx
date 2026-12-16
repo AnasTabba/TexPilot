@@ -26,6 +26,7 @@ import {
   Shirt,
   ShieldCheck,
   Info,
+  type LucideIcon,
 } from "lucide-react";
 import {
   analyzeMaterial,
@@ -43,7 +44,16 @@ import {
   type HeadPrediction,
   type FaultFabrics,
 } from "./scanner-client";
-import { faultHeadline, faultVerdict, foundByText, structureText } from "./scan-fault-text";
+import {
+  FABRIC_TYPE_UNSURE,
+  HINT_LINE,
+  HINT_TITLE,
+  fabricTypeName,
+  faultHeadline,
+  faultVerdict,
+  foundByText,
+  structureText,
+} from "./scan-fault-text";
 import ScannerArtwork from "./ScannerArtwork";
 import CutPlanner from "./CutPlanner";
 import FaultView from "./FaultView";
@@ -900,7 +910,11 @@ export default function Scanner({
     // Composition from the photo only when the taught "mix" head clears its own threshold. Below it the
     // head's top guess is not shown: a photo alone made polyester tees read "100% cotton, 96%".
     const mix = result.custom.mix ? [result.custom.mix.label, result.custom.mix.confidence] as [string, number] : null;
-    const rows = [
+    type Row = {
+      key: string; title: string; guess: [string, number] | null; art?: "structure"; icon?: LucideIcon;
+      name?: (l: string) => string; text?: string; line?: string; unsure?: boolean;
+    };
+    const rows: Row[] = [
       { key: "fabric", title: t("Fabric", "کپڑا"), art: "structure" as const, guess: fabricGuess, name: (l: string) => taughtLabel("structure", l) },
       stated.length
         ? { key: "composition", title: t("Composition (from the label)", "بناوٹ (لیبل سے)"), icon: Blend, guess: result.stated_composition.ocr_confidence === null ? null : ["label", result.stated_composition.ocr_confidence] as [string, number],
@@ -911,6 +925,16 @@ export default function Scanner({
               text: t("Can't tell from the photo. Scan the care label.", "تصویر سے معلوم نہیں ہو سکتا۔ کیئر لیبل اسکین کریں۔") },
       { key: "finish", title: t("Finish", "فنش"), icon: Paintbrush, guess: topGuess(result.custom.finish, result.candidates.finish), name: (l: string) => taughtLabel("finish", l) },
     ];
+    // The fabric type (khaddar, lawn ...) when the scanner sends one: its answer, or an honest "Not sure" when it
+    // declined. Older scanners send none, and the result is as before.
+    const ft = result.fabric_type;
+    if (ft) {
+      const named = (l: string) => { const n = fabricTypeName(l); return t(n.en, n.ur); };
+      rows.splice(1, 0, ft.answered && ft.label && ft.confidence !== null
+        ? { key: "fabric_type", title: t("Fabric type", "کپڑے کی قسم"), icon: Layers, guess: [ft.label, ft.confidence] as [string, number], name: named }
+        : { key: "fabric_type", title: t("Fabric type", "کپڑے کی قسم"), icon: Layers, guess: null, unsure: true,
+            text: t(FABRIC_TYPE_UNSURE.name.en, FABRIC_TYPE_UNSURE.name.ur), line: t(FABRIC_TYPE_UNSURE.line.en, FABRIC_TYPE_UNSURE.line.ur) });
+    }
     const sure = (p: number | null) => p === null
       ? <span className="sc-card-side"><small>{t("No answer", "جواب نہیں")}</small></span>
       : <span className="sc-card-side" data-level={p >= 0.8 ? "high" : p >= 0.5 ? "mid" : "low"}>
@@ -925,6 +949,8 @@ export default function Scanner({
     const answered = v && (v.code === "retake" || v.code === "not_checked") ? v : null;
     const fault = (v ? !answered : h) && result.fault && !(flatFabric && !fullCheck) ? result.fault : null;
     const marks = fault ? [...(fault.regions ?? [])].sort((a, b) => b.score - a.score) : [];
+    // Pattern-check hints: worth a look, never faults, so they are not numbered or counted in faults or clear %.
+    const looks = fault ? [...(fault.hints ?? [])].sort((a, b) => b.score - a.score) : [];
     const tone = fault
       ? fullCheck || h?.tone === "check" ? "check" : v ? (v.code === "possible_fault" ? "flag" : "pass") : h!.tone
       : null;
@@ -1042,6 +1068,7 @@ export default function Scanner({
               photoUrl={surface?.url}
               heatmapB64={fault.heatmap_png_b64}
               regions={fault.regions}
+              hints={looks}
               tone={tone}
               active={activeMark}
               onActive={setActiveMark}
@@ -1060,7 +1087,7 @@ export default function Scanner({
             </dl>
           )}
 
-          {n > 0 && surface && (
+          {(n > 0 || looks.length > 0) && surface && (
             <ul className="sc-cards" aria-label={t("Marked areas", "نشان زد حصے")}>
               {marks.map((m, i) => (
                 <li key={i}>
@@ -1074,6 +1101,19 @@ export default function Scanner({
                     <span className="sc-card-side">
                       <strong dir="ltr">{areaShare(m.box)}</strong>
                       <small className="is-peach">{advice}</small>
+                    </span>
+                  </button>
+                </li>
+              ))}
+              {looks.map((m, j) => (
+                <li key={`hint-${j}`}>
+                  <button type="button" className="sc-card is-hint" aria-pressed={activeMark === n + j}
+                    onClick={() => setActiveMark(activeMark === n + j ? null : n + j)}>
+                    <span className="sc-thumb is-hint" style={cropStyle(surface.url, m.box, photoRatio)} aria-hidden="true" />
+                    <span className="sc-card-text">
+                      <strong>{t(HINT_TITLE.en, HINT_TITLE.ur)}</strong>
+                      <span className="sc-card-line">{t(HINT_LINE.en, HINT_LINE.ur)}</span>
+                      <small>{whereOnPhoto(m.box, t)}</small>
                     </span>
                   </button>
                 </li>
@@ -1106,8 +1146,9 @@ export default function Scanner({
                       <small>{r.title}</small>
                       <strong>{st ? t(st.name.en, st.name.ur) : r.guess && r.name ? r.name(r.guess[0]) : r.text || t("No answer returned", "جواب نہیں ملا")}</strong>
                       {st && <span className="sc-card-line">{t(st.line.en, st.line.ur)}</span>}
+                      {r.line && <span className="sc-card-line">{r.line}</span>}
                     </span>
-                    {sure(r.guess ? r.guess[1] : null)}
+                    {!r.unsure && sure(r.guess ? r.guess[1] : null)}
                   </div>
                 </li>
                 );

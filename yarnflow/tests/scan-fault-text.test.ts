@@ -44,7 +44,16 @@ test("Urdu uses plain trade wording", () => {
 });
 
 // ---- The plain verdict (scanner fault_verdict.py), with older scanners left as they were ----
-import { faultVerdict, foundByText, retakeText, structureText } from "../src/scanner/scan-fault-text.ts";
+import {
+  FABRIC_TYPE_UNSURE,
+  HINT_LINE,
+  fabricTypeName,
+  faultVerdict,
+  foundByText,
+  hintSentence,
+  retakeText,
+  structureText,
+} from "../src/scanner/scan-fault-text.ts";
 
 const UNFAMILIAR =
   "This fabric is unlike the ones the fault model was trained on, so the photo was checked against itself. That finds holes and spots well; a faint stain or a single missing yarn can be missed.";
@@ -137,4 +146,30 @@ test("found_by tags and knit / woven names", () => {
   assert.equal(structureText("woven")?.name.en, "Woven (like a shirt)");
   assert.ok(structureText("knit")!.line.ur.length > 0 && structureText("woven")!.name.ur.includes("قمیض"));
   assert.equal(structureText("denim"), null);
+});
+
+
+test("pattern hints: no faults found stays the answer, and the hint sentence reads in Urdu", () => {
+  const v = faultVerdict({
+    ...base, reference: "self_relative", verdict: "no_fault", confidence: "medium",
+    verdict_text: "No faults found. Worth a quick look: the weave changes in one spot, marked on the photo.",
+    hints: [{ box: [0.1, 0.1, 0.2, 0.2], score: 2.1, found_by: "pattern", hint: true }],
+  })!;
+  assert.equal(v.code, "no_fault");
+  assert.equal(v.headline.en, "No faults found.");
+  assert.equal(v.detail?.en, "Worth a quick look: the weave changes in one spot, marked on the photo.");
+  assert.ok(v.detail!.ur.includes("بُنائی"));
+  assert.ok(hintSentence("Worth a quick look: the weave changes in 3 spots, marked on the photo.")!.ur.includes("3 جگہوں"));
+  assert.equal(hintSentence("Something else."), null);
+  assert.ok(HINT_LINE.ur.length > 0 && HINT_LINE.en.startsWith("Worth a quick look"));
+});
+
+test("fabric type names and the not-sure row", () => {
+  assert.deepEqual(fabricTypeName("khaddar"), { en: "Khaddar", ur: "کھدر" });
+  assert.equal(fabricTypeName("wash_and_wear").en, "Wash & wear");
+  assert.equal(fabricTypeName("Wash & Wear").ur, "واش اینڈ ویئر");
+  assert.deepEqual(fabricTypeName("tweed_mix"), { en: "Tweed mix", ur: "Tweed mix" });
+  assert.equal(FABRIC_TYPE_UNSURE.name.en, "Not sure");
+  assert.equal(FABRIC_TYPE_UNSURE.line.en, "Fabric type wasn't clear from this photo");
+  assert.ok(FABRIC_TYPE_UNSURE.name.ur && FABRIC_TYPE_UNSURE.line.ur);
 });

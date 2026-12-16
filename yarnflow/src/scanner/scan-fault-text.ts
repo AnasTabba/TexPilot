@@ -73,7 +73,7 @@ const HEADLINE: Record<VerdictCode, Pair> = {
 
 const text = (value: unknown) => (typeof value === "string" ? value.trim() : "");
 /** Known server sentence: its Urdu; anything else: the server's words in both languages. */
-const known = (en: string): Pair => ({ en, ur: Object.hasOwn(KNOWN, en) ? KNOWN[en] : en });
+const known = (en: string): Pair => hintSentence(en) ?? { en, ur: Object.hasOwn(KNOWN, en) ? KNOWN[en] : en };
 const cap = (s: string) => s.replace(/^./, (c) => c.toUpperCase());
 
 export function retakeText(reason: string): Pair {
@@ -141,4 +141,60 @@ export function structureText(label: string | null | undefined): { name: Pair; l
       },
     };
   return null;
+}
+
+/** A spot only the pattern check found (fault.hints): worth a look, never a fault. */
+export const HINT_TITLE: Pair = { en: "Look here", ur: "یہاں دیکھیں" };
+export const HINT_LINE: Pair = { en: "Worth a quick look: the weave changes here", ur: "ایک نظر دیکھ لیں: یہاں بُنائی بدلتی ہے" };
+
+/** fault_verdict.py hint_text(): "Worth a quick look: the weave changes in one spot / N spots, marked on the photo." */
+export function hintSentence(en: string): Pair | null {
+  const m = en.match(/^Worth a quick look: the weave changes in (?:one spot|(\d+) spots), marked on the photo\.$/i);
+  if (!m) return null;
+  return m[1]
+    ? { en, ur: `ایک نظر دیکھ لیں: ${m[1]} جگہوں پر بُنائی بدلتی ہے، تصویر پر نشان لگے ہیں۔` }
+    : { en, ur: "ایک نظر دیکھ لیں: ایک جگہ بُنائی بدلتی ہے، تصویر پر نشان لگا ہے۔" };
+}
+
+/** The fabric-type row when the scanner declined: an honest not sure, never a guess. */
+export const FABRIC_TYPE_UNSURE: { name: Pair; line: Pair } = {
+  name: { en: "Not sure", ur: "یقین نہیں" },
+  line: { en: "Fabric type wasn't clear from this photo", ur: "اس تصویر سے کپڑے کی قسم واضح نہیں ہوئی" },
+};
+
+const FABRIC_TYPES: Record<string, Pair> = {
+  cambric: { en: "Cambric", ur: "کیمبرک" },
+  chiffon: { en: "Chiffon", ur: "شیفون" },
+  cotton: { en: "Cotton", ur: "کاٹن" },
+  dobby: { en: "Dobby", ur: "ڈوبی" },
+  jacquard: { en: "Jacquard", ur: "جیکارڈ" },
+  karandi: { en: "Karandi", ur: "کرنڈی" },
+  khaddar: { en: "Khaddar", ur: "کھدر" },
+  lawn: { en: "Lawn", ur: "لان" },
+  linen: { en: "Linen", ur: "لینن" },
+  net: { en: "Net", ur: "نیٹ" },
+  silk: { en: "Silk", ur: "ریشم" },
+  slub: { en: "Slub", ur: "سلب" },
+  velvet: { en: "Velvet", ur: "مخمل" },
+  viscose: { en: "Viscose", ur: "ویسکوز" },
+  wash_and_wear: { en: "Wash & wear", ur: "واش اینڈ ویئر" },
+  boski: { en: "Boski", ur: "بوسکی" },
+  marina: { en: "Marina", ur: "مرینا" },
+  dhanak: { en: "Dhanak", ur: "دھنک" },
+  organza: { en: "Organza", ur: "آرگنزا" },
+  georgette: { en: "Georgette", ur: "جارجٹ" },
+  crepe: { en: "Crepe", ur: "کریپ" },
+  satin: { en: "Satin", ur: "ساٹن" },
+  denim: { en: "Denim", ur: "ڈینم" },
+  jersey: { en: "Jersey", ur: "جرسی" },
+  fleece: { en: "Fleece", ur: "فلیس" },
+  wool: { en: "Wool", ur: "اون" },
+};
+
+/** A fabric-type label (khaddar, wash_and_wear ...) in both languages; an unknown one keeps its own words. */
+export function fabricTypeName(label: string): Pair {
+  const key = label.trim().toLowerCase().replace(/[\s-]+/g, "_").replace(/&/g, "and");
+  if (Object.hasOwn(FABRIC_TYPES, key)) return FABRIC_TYPES[key];
+  const words = label.replaceAll("_", " ").replace(/^./, (c) => c.toUpperCase());
+  return { en: words, ur: words };
 }
