@@ -23,7 +23,6 @@ import {
   Layers,
   History,
   Images,
-  Shirt,
   ShieldCheck,
   Info,
   type LucideIcon,
@@ -55,6 +54,8 @@ import {
   structureText,
 } from "./scan-fault-text";
 import ScannerArtwork from "./ScannerArtwork";
+import FabricChoice from "./FabricChoice";
+import { chosenFabric as offered, fabricChoices as choicesOf, rememberFabric, savedFabric } from "./fault-fabric";
 import CutPlanner from "./CutPlanner";
 import FaultView from "./FaultView";
 import { useLanguage } from "../shared/i18n";
@@ -67,13 +68,6 @@ type Photo = {
   url: string;
 };
 type Box = [number, number, number, number];
-/** The fabric picked for the fault check, kept on this phone. */
-const FABRIC_KEY = "yf-scanner-fault-fabric";
-function savedFabric(): string | null {
-  try { return localStorage.getItem(FABRIC_KEY); } catch { return null; }
-}
-/** "wfdd__grey_cloth" -> "wfdd, grey cloth": the scanner's names, readable. */
-const fabricLabel = (name: string) => name.replace(/__/g, ", ").replace(/[_-]+/g, " ");
 
 /** A sentence with one value set in peach: the template holds "{n}" where the value goes. */
 function rich(text: string, value: string): ReactNode {
@@ -106,7 +100,7 @@ function whereOnPhoto(box: Box, t: T): string {
   ];
   const place = t(...names[row][col]);
   const edge = Math.min(box[0], box[1], 1 - box[2], 1 - box[3]) < 0.06;
-  return edge ? `${place}, ${t("near the edge", "کنارے کے قریب")}` : place;
+  return edge ? `${place}${t(", ", "، ")}${t("near the edge", "کنارے کے قریب")}` : place;
 }
 
 /** A round crop of the photo around one box, square in real pixels (ratio is the photo's width / height). */
@@ -208,8 +202,8 @@ export default function Scanner({
   const resultHeading = useRef<HTMLHeadingElement>(null);
   const activePhoto = slot === "surface" ? surface : label;
   // Offered only when the scanner has two or more; a remembered name it no longer has is ignored.
-  const fabricChoices = fabrics && fabrics.fabrics.length > 1 ? fabrics.fabrics : [];
-  const chosenFabric = faultFabric && fabricChoices.includes(faultFabric) ? faultFabric : null;
+  const fabricChoices = choicesOf(fabrics);
+  const chosenFabric = offered(fabricChoices, faultFabric);
   // Fabric scanning has three visible stages: photo, analysis, and result.
   const step = scanning ? 1 : result ? 2 : 0;
   const msg = (e: unknown) => {
@@ -324,10 +318,7 @@ export default function Scanner({
   }
   function pickFabric(name: string | null) {
     setFaultFabric(name);
-    try {
-      if (name) localStorage.setItem(FABRIC_KEY, name);
-      else localStorage.removeItem(FABRIC_KEY);
-    } catch { /* Keep the choice for this visit. */ }
+    rememberFabric(name);
   }
   async function openCamera() {
     setCameraError("");
@@ -813,26 +804,8 @@ export default function Scanner({
             </label>
           )}
           {slot === "surface" && fabricChoices.length > 0 && (
-            <div className="sc-row sc-fabric" role="group" aria-labelledby="sc-fabric-name" aria-describedby="sc-fabric-note">
-              <span className="sc-row-icon" aria-hidden="true"><Shirt size={19} /></span>
-              <span className="sc-row-text">
-                <strong id="sc-fabric-name">{t("Fabric type", "کپڑے کی قسم")}</strong>
-                <small id="sc-fabric-note">{chosenFabric
-                  ? t("The fault check compares the photo with this cloth.", "خرابی کی جانچ تصویر کا اسی کپڑے سے موازنہ کرتی ہے۔")
-                  : t("Auto lets the scanner choose. Pick one to match your cloth.", "خودکار میں اسکینر خود چنتا ہے۔ اپنے کپڑے سے ملتا ہوا چنیں۔")}</small>
-              </span>
-              <div className="sc-fabric-pills">
-                <button type="button" aria-pressed={!chosenFabric} onClick={() => { pickFabric(null); setResult(null); }}>
-                  {t("Auto", "خودکار")}
-                </button>
-                {fabricChoices.map((name) => (
-                  <button key={name} type="button" aria-pressed={chosenFabric === name} title={name}
-                    onClick={() => { pickFabric(name); setResult(null); }}>
-                    <bdi dir="ltr">{fabricLabel(name)}</bdi>
-                  </button>
-                ))}
-              </div>
-            </div>
+            <FabricChoice t={t} id="sc-fabric" choices={fabricChoices} chosen={chosenFabric}
+              onPick={(name) => { pickFabric(name); setResult(null); }} />
           )}
           <details className="sc-row-details">
             <summary className="sc-row">
@@ -881,7 +854,8 @@ export default function Scanner({
     })();
     const fabricGuess = topGuess(result.structure, result.candidates.structure);
     const fabricName = fabricGuess ? taughtLabel("structure", fabricGuess[0]) : null;
-    const meta = [t(`Scanned ${time}`, `اسکین ${time}`), fabricName].filter(Boolean).join(", ");
+    // The time is its own left-to-right run, so an Urdu line keeps "10:21 PM" in order.
+    const meta = <>{t("Scanned", "اسکین")} <bdi dir="ltr">{time}</bdi>{fabricName && <>{t(", ", "، ")}{fabricName}</>}</>;
 
     if (noFabric) {
       return (
@@ -920,8 +894,10 @@ export default function Scanner({
             text: stated.map((f) => `${f.pct}% ${labelFor(f.name)}`).join(", ") }
         : mix
           ? { key: "composition", title: t("Composition", "بناوٹ"), icon: Blend, guess: mix, name: mixText }
-          : { key: "composition", title: t("Composition", "بناوٹ"), icon: Blend, guess: null,
-              text: t("Can't tell from the photo. Scan the care label.", "تصویر سے معلوم نہیں ہو سکتا۔ کیئر لیبل اسکین کریں۔") },
+          // Said plainly, with what to do, and without a "No answer" beside it: the line already says so.
+          : { key: "composition", title: t("Composition", "بناوٹ"), icon: Blend, guess: null, unsure: true,
+              text: t("Can't tell from the photo", "تصویر سے معلوم نہیں ہو سکتا"),
+              line: t("Add the care label to read it.", "اسے جاننے کے لیے کیئر لیبل شامل کریں۔") },
       { key: "finish", title: t("Finish", "فنش"), icon: Paintbrush, guess: topGuess(result.custom.finish, result.candidates.finish), name: (l: string) => taughtLabel("finish", l) },
     ];
     // The fabric type (khaddar, lawn ...) when the scanner sends one: its answer, or an honest "Not sure" when it
@@ -1095,7 +1071,7 @@ export default function Scanner({
                     <span className="sc-thumb" style={cropStyle(surface.url, m.box, photoRatio)} aria-hidden="true"><b>{i + 1}</b></span>
                     <span className="sc-card-text">
                       <strong>{markName(i)}</strong>
-                      <small>{[whereOnPhoto(m.box, t), finder(m)].filter(Boolean).join(", ")}</small>
+                      <small>{[whereOnPhoto(m.box, t), finder(m)].filter(Boolean).join(t(", ", "، "))}</small>
                     </span>
                     <span className="sc-card-side">
                       <strong dir="ltr">{areaShare(m.box)}</strong>

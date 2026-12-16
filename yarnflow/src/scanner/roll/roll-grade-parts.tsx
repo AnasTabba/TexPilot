@@ -112,7 +112,7 @@ export function CoverageCard({ t, coverage, onGo, state }: { t: T; coverage: Cov
         <small>
           {state === 'grading' && <LoaderCircle size={13} className="spin" aria-hidden="true" />}
           <bdi dir="ltr">{pct(coverage.share)}</bdi> {t('of the roll', 'رول کا')}
-          {todo.length > 0 && <>, {t(`${todo.length} to fill`, `${todo.length} بھرنے ہیں`)}</>}
+          {todo.length > 0 && <>{t(', ', '، ')}{t(`${todo.length} to fill`, `${todo.length} بھرنے ہیں`)}</>}
         </small>
       </div>
       <div className="rl-cover-strip" dir="ltr" role="img"
