@@ -69,3 +69,26 @@ def test_the_model_s_own_fault_is_kept_and_hints_never_cover_it():
 def test_the_check_keeps_a_clean_tshirt_clean():
     out = add_pattern_check(_self_relative(), _clean_tee(1000), None)
     assert not out.is_fault and out.regions == () and out.pattern_score is not None
+
+
+def test_a_weak_break_is_not_a_hint(monkeypatch):
+    # Above the check's own threshold but below the hint threshold: on real clean photos
+    # breaks this weak are common, so they are not shown.
+    import services.vision.pattern_break as pbm
+    from services.vision.fault import HINT_THRESHOLD
+
+    weak = pbm.Break((0.4, 0.4, 0.5, 0.5), (pbm.THRESHOLD + HINT_THRESHOLD) / 2)
+    strong = pbm.Break((0.1, 0.1, 0.2, 0.2), HINT_THRESHOLD + 1.0)
+    for breaks, n in (((weak,), 0), ((strong, weak), 1)):
+        fake = pbm.PatternBreak(breaks[0].score, True, pbm.THRESHOLD, breaks, None, True)
+        monkeypatch.setattr(pbm, "pattern_break", lambda *a, _f=fake, **k: _f)
+        out = add_pattern_check(_self_relative(), _clean_tee(1000), None)
+        assert len(out.hints) == n and out.pattern_threshold == HINT_THRESHOLD
+        assert not out.is_fault and out.regions == ()
+
+
+def test_each_channel_reports_its_two_strongest_regions():
+    pb = pattern_break(_photo("jersey_tshirt", 1000, "hole"))
+    assert set(pb.channels) == {"L", "a", "b", "E", "N", "R"}
+    assert all(len(v) == 2 and v[0] >= v[1] >= 0 for v in pb.channels.values())
+    assert max(v[0] for v in pb.channels.values()) == pytest.approx(pb.score, abs=0.01)

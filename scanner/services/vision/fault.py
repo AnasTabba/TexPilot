@@ -434,6 +434,13 @@ class FaultDetector:
         )
 
 
+#: A pattern break becomes a hint only above this score. The check's own threshold (1.9) marked
+#: 22 % of clean real photos (docs/pattern-break-real/2026-12-16); on those 11,262 photos 4.7
+#: holds false alarms to 5.6 % on each source left out of the choice (leave-one-source-out),
+#: while 29 % of defect photos still get a hint. See docs/pattern-hint-threshold-2026-12-17.md.
+HINT_THRESHOLD = 4.7
+
+
 def add_pattern_check(
     out: FaultOutput, image: np.ndarray, box: tuple[float, float, float, float] | None
 ) -> FaultOutput:
@@ -449,19 +456,19 @@ def add_pattern_check(
         return out
     pb = pattern_break(image, box)
     if not pb.usable:
-        return replace(out, pattern_threshold=pb.threshold)
+        return replace(out, pattern_threshold=HINT_THRESHOLD)
     model = tuple(replace(r, found_by=r.found_by or "model") for r in out.regions)
     hints = tuple(
         FaultRegion(b.box, b.score, found_by="pattern")
         for b in pb.breaks
-        if b.score > pb.threshold and not any(_touch(b.box, r.box) for r in model)
+        if b.score > HINT_THRESHOLD and not any(_touch(b.box, r.box) for r in model)
     )
     return replace(
         out,
         regions=model,
         hints=hints[:MAX_REGIONS],
         pattern_score=pb.score,
-        pattern_threshold=pb.threshold,
+        pattern_threshold=HINT_THRESHOLD,
     )
 
 

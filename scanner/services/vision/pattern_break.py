@@ -42,7 +42,7 @@ phone photos have not measured it yet.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 
@@ -90,6 +90,9 @@ class PatternBreak:
     zmap: np.ndarray  # per-location score, half the working resolution
     usable: bool  # False: too little cloth to compare
     reason: str = ""
+    #: Diagnostics for measuring rules on real photos: per channel, the tail scores of its
+    #: strongest and second-strongest region (0 when absent). Not used by the verdict.
+    channels: dict = field(default_factory=dict)
 
 
 def _blob(img: np.ndarray, s: float) -> np.ndarray:
@@ -396,4 +399,9 @@ def pattern_break(
         for s, b in merged[:5]
     )
     score = breaks[0].score if breaks else 0.0
-    return PatternBreak(score, score > threshold, threshold, breaks, zmap, True)
+    per: dict[str, list[float]] = {c: [] for c in CHANNELS}
+    for c, _, s in cands:
+        if c in per:
+            per[c].append(round(float(_tail(c, s)), 3))
+    channels = {c: (sorted(v, reverse=True) + [0.0, 0.0])[:2] for c, v in per.items()}
+    return PatternBreak(score, score > threshold, threshold, breaks, zmap, True, "", channels)
