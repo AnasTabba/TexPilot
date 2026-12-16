@@ -1,5 +1,7 @@
 /* Fault inspection view: the photo at full width with each marked area drawn on it in peach and numbered on a
-   pill, and a pill switch to the heat map. Boxes pop in one after another; off under reduced motion. */
+   pill, and a pill switch to the heat map. Boxes pop in one after another; off under reduced motion.
+   Every control taps at 44x44px or more: a small marked area and the switch keep their light look and carry an
+   invisible hit area around them instead. */
 .fault-view { display: grid; gap: 12px; margin: 0; }
 .fault-view-stage {
   position: relative; overflow: hidden; width: 100%; aspect-ratio: 4 / 3; margin-inline: auto;
@@ -13,6 +15,10 @@
   background: rgba(242, 162, 115, 0.12); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.55), 0 6px 18px -6px rgba(0, 0, 0, 0.5);
   cursor: pointer; transition: opacity 160ms var(--ease-out), background-color 160ms var(--ease-out);
   animation: fault-box-in 220ms var(--ease-out) both; animation-delay: calc(var(--i) * 90ms + 120ms);
+}
+.fault-view-box::before {
+  content: ""; position: absolute; left: 50%; top: 50%; width: max(100% + 10px, 44px); height: max(100% + 10px, 44px);
+  transform: translate(-50%, -50%);
 }
 .fault-view[data-lit] .fault-view-box:not([data-active]) { opacity: 0.45; }
 .fault-view-box[data-active] { z-index: 1; border-width: 3px; background: rgba(242, 162, 115, 0.3); }
@@ -28,9 +34,14 @@
 .fault-view figcaption { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; color: var(--ink-2); font-size: 14px; font-weight: 500; }
 .fault-view-switch { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--seg); }
 .fault-view-switch button {
-  min-height: 38px; padding: 0 14px; border: 0; border-radius: 999px; background: none; color: var(--ink-3);
+  position: relative; min-height: 38px; padding: 0 14px; border: 0; border-radius: 999px; background: none; color: var(--ink-3);
   font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out);
 }
+/* The 3px track around the buttons is part of their tap area: 38px + 3px + 3px = 44px. */
+.fault-view-switch button::after { content: ""; position: absolute; inset: -3px 0; }
+.fault-view-switch button:first-child::after { inset-inline-start: -3px; }
+.fault-view-switch button:last-child::after { inset-inline-end: -3px; }
+.fault-view-switch button:focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; }
 .fault-view-switch button[aria-pressed="true"] { background: var(--panel); color: var(--ink); box-shadow: 0 1px 3px rgba(40, 28, 18, 0.12); }
 .fault-view-legend { margin: 0; color: var(--ink-3); font-size: 13.5px; font-weight: 400; }
 @media (max-width: 640px) {
