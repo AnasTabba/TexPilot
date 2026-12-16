@@ -4,6 +4,7 @@ import yarnPhoto from "./assets/yarn-hero.webp";
 import { analyzeSpec, ScanError, type SpecResult } from "./scanner-client";
 import { translate, useLanguage } from "../shared/i18n";
 import { ScanProgress, useSlowScanner } from "./scan-status";
+import { structureText } from "./scan-fault-text";
 import "./scan.css";
 import "./spec-scan.css";
 
@@ -268,8 +269,8 @@ export default function SpecScan() {
               {(["woven", "knit"] as const).map((c) => (
                 <label key={c} className="sc-row">
                   <span className="sc-row-text">
-                    <strong>{c === "woven" ? t('Woven', 'وون') : t('Knit', 'نِٹ')}</strong>
-                    <small>{c === "woven" ? t('Denim, twill, poplin', 'ڈینم، ٹوئل، پاپلن') : t('Jersey, pique', 'جرسی، پیکے')}</small>
+                    <strong>{t(structureText(c)!.name.en, structureText(c)!.name.ur)}</strong>
+                    <small>{c === "woven" ? t('Threads cross over and under. Denim, twill, poplin.', 'دھاگے اوپر نیچے سے گزرتے ہیں۔ ڈینم، ٹوئل، پاپلن۔') : t('Made of loops, so it stretches. Jersey, pique.', 'پھندوں سے بنتا ہے، اس لیے کھنچتا ہے۔ جرسی، پیکے۔')}</small>
                   </span>
                   <input type="radio" name="construction" className="spec-radio" checked={construction === c} onChange={() => setConstruction(c)} />
                 </label>

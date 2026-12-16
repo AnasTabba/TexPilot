@@ -38,13 +38,30 @@ export interface ScanResult {
     is_fault: boolean;
     threshold: number;
     /** Full-photo coordinates, after EXIF rotation. Absent on older scanners. */
-    regions?: { box: [number, number, number, number]; score: number }[];
+    regions?: {
+      box: [number, number, number, number];
+      score: number;
+      /** Which check found it: the fault model, or the training-free pattern check. Absent on older scanners. */
+      found_by?: "model" | "pattern" | null;
+    }[];
     heatmap_png_b64: string | null;
     model_version: string;
     /** Set when the check did not run (e.g. the garment is too small in the photo). */
     skipped_reason: string | null;
     /** Which rule judged the photo: the fixed trained limit, or the photo's own level. Absent on older scanners. */
     reference?: "trained" | "self_relative" | null;
+    /** The plain answer (scan-fault-text.ts faultVerdict reads it). All absent on older scanners. */
+    verdict?: "no_fault" | "possible_fault" | "retake" | "not_checked" | null;
+    verdict_text?: string | null;
+    /** no_fault: high on a fabric like the trained ones, medium when judged against the rest of the photo. */
+    confidence?: "high" | "medium" | "low" | null;
+    /** What to fix in the photo, one sentence each. */
+    retake_reasons?: string[];
+    checked_by?: string[];
+    /** What the answer can miss, when that matters. */
+    verdict_note?: string | null;
+    pattern_score?: number | null;
+    pattern_threshold?: number | null;
   } | null;
   capture_quality: {
     blur: number | null;

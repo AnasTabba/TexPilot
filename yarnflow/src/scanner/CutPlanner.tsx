@@ -5,6 +5,7 @@ import { Step, Steps } from "../shared/ui";
 import type { ScanResult } from "./scanner-client";
 import { boxToRect, planCuts, type CutInput, type Rect } from "./cut-plan";
 import CutLayout from "./CutLayout";
+import { faultVerdict } from "./scan-fault-text";
 import "./cut-planner.css";
 
 type Setup = Omit<CutInput, "defects"> & { roll: string };
@@ -38,6 +39,7 @@ export default function CutPlanner({ open, onClose, fault, scanId, photo }: Prop
   const [view, setView] = useState<"photo" | "plan">("photo");
   const [error, setError] = useState("");
   const regions = fault.regions ?? [];
+  const verdict = faultVerdict(fault);
   const active = editing === null ? null : marks[editing];
   const pending = marks.filter(m => m.decision === "pending").length;
   const pieces = plan?.[choice] ?? [];
@@ -124,7 +126,7 @@ export default function CutPlanner({ open, onClose, fault, scanId, photo }: Prop
       const evidence = {
         scanId, photoSha256, group_id: setup.roll, reviewedAt: new Date().toISOString(),
         review: "operator_saw_model_suggestions", units: "mm", origin: "top_left", grain: "vertical",
-        ...setup, model: fault.model_version, reference: fault.reference ?? null,
+        ...setup, model: fault.model_version, reference: fault.reference ?? null, verdict: fault.verdict ?? null,
         marks: marks.map((mark, i) => ({
           suggestion: regions[i] ?? null, decision: mark.decision,
           measured: mark.decision === "exclude" ? mark.area : null,
@@ -222,7 +224,10 @@ export default function CutPlanner({ open, onClose, fault, scanId, photo }: Prop
           <button className="button primary" type="submit">{t("Review marks", "نشانات دیکھیں")}</button>
         </form>}
         {step === 1 && setup && <>
-          {fault.reference !== "trained" && <p className="cut-warning"><AlertTriangle size={18} aria-hidden="true" />{t("Check by eye. This photo has no trained reference for faults.", "خود جانچیں۔ اس کپڑے کی خرابیوں کے لیے تربیت یافتہ نمونہ دستیاب نہیں۔")}</p>}
+          {/* Older scanners give no verdict: their unfamiliar-fabric marks still need an eye. With a verdict, a clean
+              answer needs no warning, and a possible fault on unfamiliar cloth says what the check can miss. */}
+          {!verdict && fault.reference !== "trained" && <p className="cut-warning"><AlertTriangle size={18} aria-hidden="true" />{t("Check by eye. This photo has no trained reference for faults.", "خود جانچیں۔ اس کپڑے کی خرابیوں کے لیے تربیت یافتہ نمونہ دستیاب نہیں۔")}</p>}
+          {verdict?.code === "possible_fault" && fault.reference === "self_relative" && <p className="cut-warning"><AlertTriangle size={18} aria-hidden="true" />{t("Checked against the rest of this cloth. A faint stain or a single missing yarn can be missed.", "اس کپڑے کو اسی کے باقی حصے سے ملا کر جانچا گیا۔ ہلکا داغ یا ایک غائب دھاگا رہ سکتا ہے۔")}</p>}
           <p>{t("Measure every fault from the top left. Correct the estimates and check the entire cloth for missed faults.", "ہر خرابی کو اوپر بائیں کونے سے ناپیں۔ تخمینے درست کریں اور رہ جانے والی خرابیوں کے لیے پورا کپڑا جانچیں۔")}</p>
           {active && editing !== null ? <>
             <fieldset><legend aria-live="polite">{editing < regions.length ? t(`Suggested area ${editing+1} of ${regions.length}`, `تجویز کردہ حصہ ${editing+1} از ${regions.length}`) : t(`Manual area ${editing+1}`, `خود لگایا نشان ${editing+1}`)} · mm</legend>

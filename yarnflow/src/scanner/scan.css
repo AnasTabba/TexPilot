@@ -242,6 +242,22 @@ html[dir="rtl"] .sc-hero-chip { transform: translateX(50%); }
   .sc-result-head h2 em { color: color-mix(in srgb, var(--peach) 70%, var(--peach-ink)); }
 }
 .sc-result-head p { color: var(--ink-2); font-size: 15px; line-height: 1.45; }
+/* The plain verdict's extras: how sure, what to fix in the photo, what the check can miss. */
+.sc-result-head .sc-sure {
+  display: inline-flex; align-items: center; gap: 6px; justify-self: start; min-height: 32px; padding: 4px 14px;
+  border-radius: var(--r-pill); background: var(--panel); box-shadow: var(--shadow-card); color: var(--ink); font-size: 14px; font-weight: 600;
+}
+.sc-result-head .sc-sure svg { color: var(--peach-ink); flex: none; }
+.sc-fixes { display: grid; gap: 8px; padding: 16px 18px; border-radius: 22px; background: var(--panel); box-shadow: var(--shadow-card); }
+.sc-result-head .sc-fixes p { color: var(--ink); font-size: 14px; font-weight: 600; }
+.sc-fixes ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.sc-fixes li { position: relative; padding-inline-start: 20px; color: var(--ink); font-size: 16px; line-height: 1.4; }
+.sc-fixes li::before {
+  content: ""; position: absolute; top: 0.5em; inset-inline-start: 2px; width: 9px; height: 9px; border-radius: 50%; background: var(--peach);
+}
+.sc-result-head .sc-verdict-note { display: flex; align-items: flex-start; gap: 8px; color: var(--ink-3); font-size: 13.5px; line-height: 1.45; }
+.sc-verdict-note svg { flex: none; margin-top: 2px; }
+.sc-card-text .sc-card-line { color: var(--ink-2); font-size: 13px; line-height: 1.4; }
 .sc-result-media { display: grid; gap: 12px; min-width: 0; }
 .sc-result-body { display: grid; gap: 12px; min-width: 0; }
 

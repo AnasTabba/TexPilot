@@ -24,6 +24,8 @@ import {
   History,
   Sparkles,
   Shirt,
+  ShieldCheck,
+  Info,
 } from "lucide-react";
 import {
   analyzeMaterial,
@@ -41,7 +43,7 @@ import {
   type HeadPrediction,
   type FaultFabrics,
 } from "./scanner-client";
-import { faultHeadline } from "./scan-fault-text";
+import { faultHeadline, faultVerdict, foundByText, structureText } from "./scan-fault-text";
 import ScannerArtwork from "./ScannerArtwork";
 import CutPlanner from "./CutPlanner";
 import FaultView from "./FaultView";
@@ -915,17 +917,40 @@ export default function Scanner({
           <strong dir="ltr">{pct(p)}</strong><small>{t("sure", "یقین")}</small>
         </span>;
 
-    // Fault first: on the factory floor it is the news. A skipped check (garment too small) shows nothing.
-    const h = faultHeadline(result.fault);
-    const fault = h && result.fault && !(flatFabric && !fullCheck) ? result.fault : null;
+    // Fault first: on the factory floor it is the news. A scanner that sends a plain verdict leads with it; an
+    // older one keeps the headline worked out here, and a skipped check (garment too small) shows nothing there.
+    const v = faultVerdict(result.fault);
+    const h = v ? null : faultHeadline(result.fault);
+    // Retake and not-checked have nothing to draw on the photo: they lead the result without the fault view.
+    const answered = v && (v.code === "retake" || v.code === "not_checked") ? v : null;
+    const fault = (v ? !answered : h) && result.fault && !(flatFabric && !fullCheck) ? result.fault : null;
     const marks = fault ? [...(fault.regions ?? [])].sort((a, b) => b.score - a.score) : [];
-    const tone = fault ? (fullCheck || h?.tone === "check" ? "check" : h!.tone) : null;
+    const tone = fault
+      ? fullCheck || h?.tone === "check" ? "check" : v ? (v.code === "possible_fault" ? "flag" : "pass") : h!.tone
+      : null;
     const clear = Math.round(clearShare(marks.map((m) => m.box)) * 100);
     const n = marks.length;
+    const unusual = !v && fault?.reference === "self_relative";
 
     let headline: ReactNode;
     let sub: string | null = null;
-    if (fault && h) {
+    if (answered) {
+      headline = t(answered.headline.en, answered.headline.ur);
+      if (answered.detail) sub = t(answered.detail.en, answered.detail.ur);
+    } else if (fault && v) {
+      if (v.code === "possible_fault") {
+        headline = n
+          ? <>{t(n === 1 ? `1 possible fault.` : `${n} possible faults.`, n === 1 ? `1 ممکنہ خرابی۔` : `${n} ممکنہ خرابیاں۔`)}{" "}
+              {fullCheck
+                ? rich(t(n === 1 ? "Cut around it, keep {n}." : "Cut around them, keep {n}.", "ان سے بچ کر کاٹیں، {n} بچائیں۔"), `${clear}%`)
+                : rich(t("{n} of the cloth is clear.", "کپڑے کا {n} حصہ صاف ہے۔"), `${clear}%`)}</>
+          : t(v.headline.en, v.headline.ur);
+      } else {
+        headline = rich(t("No faults found. {n} clear.", "کوئی خرابی نہیں ملی۔ {n} صاف۔"), "100%");
+        if (fullCheck) sub = t("No areas marked. Check the whole piece for missed faults.", "کوئی نشان نہیں ملا۔ رہ جانے والی خرابیوں کے لیے پورا کپڑا جانچیں۔");
+      }
+      if (v.detail) sub = [t(v.detail.en, v.detail.ur), sub].filter(Boolean).join(" ");
+    } else if (fault && h) {
       if (h.tone === "check") {
         headline = n
           ? rich(t(n === 1 ? "{n} unusual area. Check it by eye." : "{n} unusual areas. Check them by eye.", "{n} غیر معمولی حصے۔ آنکھ سے جانچیں۔"), String(n))
@@ -933,7 +958,7 @@ export default function Scanner({
         sub = t(h.en, h.ur);
       } else if (fault.is_fault) {
         headline = n
-          ? <>{t(n === 1 ? `1 possible fault.` : `${n} possible faults.`, `${n} ممکنہ خرابیاں۔`)}{" "}
+          ? <>{t(n === 1 ? `1 possible fault.` : `${n} possible faults.`, n === 1 ? `1 ممکنہ خرابی۔` : `${n} ممکنہ خرابیاں۔`)}{" "}
               {fullCheck
                 ? rich(t(n === 1 ? "Cut around it, keep {n}." : "Cut around them, keep {n}.", "ان سے بچ کر کاٹیں، {n} بچائیں۔"), `${clear}%`)
                 : rich(t("{n} of the cloth is clear.", "کپڑے کا {n} حصہ صاف ہے۔"), `${clear}%`)}</>
@@ -948,14 +973,23 @@ export default function Scanner({
       headline = t("The scan is done.", "اسکین مکمل ہو گیا۔");
     }
 
-    const markName = (i: number) => fault?.reference === "self_relative"
+    const markName = (i: number) => unusual
       ? t(`Unusual area ${i + 1}`, `غیر معمولی حصہ ${i + 1}`)
       : t(`Possible fault ${i + 1}`, `ممکنہ خرابی ${i + 1}`);
+    // "Check by eye" only on older scanners that give no verdict; a verdict is the answer itself.
     const advice = fullCheck
       ? t("Cut around", "بچ کر کاٹیں")
-      : fault?.reference === "self_relative"
+      : unusual
         ? t("Check by eye", "آنکھ سے جانچیں")
         : t("Look closely", "غور سے دیکھیں");
+    const finder = (m: { found_by?: unknown }) => {
+      const f = foundByText(m.found_by);
+      return f ? t(f.en, f.ur) : null;
+    };
+    // The plain verdict's extras: how sure, what to fix in the photo, and what the check can miss.
+    const confidence = v?.confidence && (v.code === "no_fault" || v.code === "possible_fault") ? v.confidence : null;
+    const reasons = v?.reasons ?? [];
+    const verdictNote = v?.note ?? null;
     const areaShare = (b: Box) => {
       const p = (b[2] - b[0]) * (b[3] - b[1]) * 100;
       return p < 1 ? "<1%" : `${Math.round(p)}%`;
@@ -979,14 +1013,28 @@ export default function Scanner({
 
     return (
       <div className="sc-result">
-        <header className="sc-result-head">
+        <header className="sc-result-head" data-verdict={v?.code}>
           <p className="sc-meta">{meta}</p>
           <h2 ref={resultHeading} tabIndex={-1}>{headline}</h2>
+          {confidence && (
+            <p className="sc-sure" data-level={result.fault?.confidence ?? undefined}>
+              <ShieldCheck size={16} aria-hidden="true" />{t(confidence.en, confidence.ur)}
+            </p>
+          )}
           {sub && <p>{sub}</p>}
+          {reasons.length > 0 && (
+            <div className="sc-fixes">
+              <p>{answered ? t("Fix this, then scan again:", "یہ ٹھیک کریں، پھر دوبارہ اسکین کریں:") : t("The photo could be better:", "تصویر بہتر ہو سکتی ہے:")}</p>
+              <ul>
+                {reasons.map((r, i) => <li key={i}>{t(r.en, r.ur)}</li>)}
+              </ul>
+            </div>
+          )}
+          {verdictNote && <p className="sc-verdict-note"><Info size={16} aria-hidden="true" /><span>{t(verdictNote.en, verdictNote.ur)}</span></p>}
         </header>
 
         <div className="sc-result-media">
-          {flatFabric && !fullCheck &&
+          {flatFabric && !fullCheck && !answered &&
             notice(t("Full fabric check unavailable. Check the cloth by hand.", "پورے کپڑے کی جانچ دستیاب نہیں۔ خود کپڑا جانچیں۔"))}
           {fault && tone ? (
             <FaultView
@@ -1004,7 +1052,7 @@ export default function Scanner({
         <div className="sc-result-body">
           {fault && (
             <dl className="sc-tiles">
-              <div><dt>{fault.reference === "self_relative" ? t("Unusual", "غیر معمولی") : t("Faults", "خرابیاں")}</dt><dd>{n}</dd></div>
+              <div><dt>{unusual ? t("Unusual", "غیر معمولی") : t("Faults", "خرابیاں")}</dt><dd>{n}</dd></div>
               <div><dt>{t("Clear", "صاف")}</dt><dd dir="ltr">{clear}%</dd></div>
               {fabricName
                 ? <div><dt>{t("Fabric", "کپڑا")}</dt><dd className="is-word">{fabricName}</dd></div>
@@ -1021,7 +1069,7 @@ export default function Scanner({
                     <span className="sc-thumb" style={cropStyle(surface.url, m.box, photoRatio)} aria-hidden="true"><b>{i + 1}</b></span>
                     <span className="sc-card-text">
                       <strong>{markName(i)}</strong>
-                      <small>{whereOnPhoto(m.box, t)}</small>
+                      <small>{[whereOnPhoto(m.box, t), finder(m)].filter(Boolean).join(" · ")}</small>
                     </span>
                     <span className="sc-card-side">
                       <strong dir="ltr">{areaShare(m.box)}</strong>
@@ -1045,7 +1093,10 @@ export default function Scanner({
                   {sure(garment?.[1] ?? null)}
                 </div>
               </li>
-              {rows.map((r) => (
+              {rows.map((r) => {
+                // Knit and woven are said the way a worker knows them, with what each means for the check.
+                const st = r.key === "fabric" && r.guess ? structureText(r.guess[0]) : null;
+                return (
                 <li key={r.key}>
                   <div className="sc-card">
                     <span className="sc-thumb is-art" aria-hidden="true">
@@ -1053,12 +1104,14 @@ export default function Scanner({
                     </span>
                     <span className="sc-card-text">
                       <small>{r.title}</small>
-                      <strong>{r.guess && r.name ? r.name(r.guess[0]) : r.text || t("No answer returned", "جواب نہیں ملا")}</strong>
+                      <strong>{st ? t(st.name.en, st.name.ur) : r.guess && r.name ? r.name(r.guess[0]) : r.text || t("No answer returned", "جواب نہیں ملا")}</strong>
+                      {st && <span className="sc-card-line">{t(st.line.en, st.line.ur)}</span>}
                     </span>
                     {sure(r.guess ? r.guess[1] : null)}
                   </div>
                 </li>
-              ))}
+                );
+              })}
               <li>
                 <div className={`sc-card sc-verdict is-${result.verdict.toLowerCase()}`}>
                   <span className="sc-thumb is-art" aria-hidden="true"><ScannerArtwork kind="verdict" label={result.verdict} /></span>
