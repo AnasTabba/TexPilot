@@ -1,1 +1,1 @@
-{"stage": "train", "mode": "full", "note": "retrain the fabric-type head on the full collection (32,109 photos from 5 shops)"}
+{"stage": "train", "mode": "full", "note": "retrain on the full collection (32,109 photos), try 2 for a free GPU"}
