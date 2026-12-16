@@ -57,6 +57,10 @@ export type Defect = {
   source: 'ai' | 'hand';
   status: 'open' | 'confirmed' | 'dismissed';
 };
+/** The factory stock batch (lot) a roll belongs to. `id` is the stock lot's id when it was picked from the factory's
+ * list; null when the batch number was typed by hand (no signal, or a batch not in the list). */
+export type RollLot = { id: string | null; code: string; product?: string };
+
 export type Roll = {
   id: string;
   /** A sample roll from the bundled photos. Never a real inspection. */
@@ -82,6 +86,8 @@ export type Roll = {
   scale?: RollScale;
   machines?: Machine[];
   graded?: ServerGrade;
+  /** Absent on rolls made before stock batches could be linked, and on rolls with no batch. */
+  lot?: RollLot;
 };
 
 const DB = 'texpilot-rolls';
@@ -118,8 +124,32 @@ function tx<T>(base: IDBDatabase, mode: IDBTransactionMode, run: (store: IDBObje
   });
 }
 
+/** A stored batch link, or undefined when it is missing or not the expected shape. */
+export function cleanLot(value: unknown): RollLot | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  const v = value as Record<string, unknown>;
+  const code = typeof v.code === 'string' ? v.code.trim().slice(0, 80) : '';
+  if (!code) return undefined;
+  const id = typeof v.id === 'string' && v.id ? v.id : null;
+  const product = typeof v.product === 'string' && v.product.trim() ? v.product.trim().slice(0, 120) : undefined;
+  return product ? { id, code, product } : { id, code };
+}
+
+/** Rolls saved by older versions read as they were; a malformed batch link is dropped rather than shown.
+ * No IndexedDB version change is needed: the new field is optional and written only when set. */
+function normalize(roll: Roll): Roll {
+  if (!('lot' in roll)) return roll;
+  const lot = cleanLot(roll.lot);
+  if (lot) return { ...roll, lot };
+  const { lot: _drop, ...rest } = roll;
+  return rest;
+}
+
 function localAll(): Roll[] {
-  try { return JSON.parse(localStorage.getItem(LOCAL) || '[]') as Roll[]; } catch { return []; }
+  try {
+    const v = JSON.parse(localStorage.getItem(LOCAL) || '[]') as Roll[];
+    return Array.isArray(v) ? v.map(normalize) : [];
+  } catch { return []; }
 }
 function localPut(rolls: Roll[]) {
   try { localStorage.setItem(LOCAL, JSON.stringify(rolls)); } catch { /* Full: the roll stays open on screen for this visit. */ }
@@ -128,14 +158,19 @@ function localPut(rolls: Roll[]) {
 export async function listRolls(): Promise<Roll[]> {
   const base = await db();
   let rolls: Roll[] = [];
-  if (base) { try { rolls = await tx<Roll[]>(base, 'readonly', s => s.getAll() as IDBRequest<Roll[]>); } catch { rolls = localAll(); } }
+  if (base) { try { rolls = (await tx<Roll[]>(base, 'readonly', s => s.getAll() as IDBRequest<Roll[]>)).map(normalize); } catch { rolls = localAll(); } }
   else rolls = localAll();
   return rolls.sort((a, b) => b.updatedAt - a.updatedAt);
 }
 
 export async function getRoll(id: string): Promise<Roll | null> {
   const base = await db();
-  if (base) { try { return (await tx<Roll | undefined>(base, 'readonly', s => s.get(id) as IDBRequest<Roll | undefined>)) ?? null; } catch { /* fall through */ } }
+  if (base) {
+    try {
+      const roll = await tx<Roll | undefined>(base, 'readonly', s => s.get(id) as IDBRequest<Roll | undefined>);
+      return roll ? normalize(roll) : null;
+    } catch { /* fall through */ }
+  }
   return localAll().find(r => r.id === id) ?? null;
 }
 

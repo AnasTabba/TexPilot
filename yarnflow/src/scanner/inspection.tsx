@@ -8,6 +8,8 @@ import './inspection.css';
 export type { ScanResult } from './scanner-client';
 /** Home's read-only tally of the rolls inspected on this phone. */
 export { CUT_PER_FAULT_M, readRollTally, type RollTally } from './roll/roll-tally';
+/** The batch page's read-only list of the rolls on this phone linked to that stock batch. */
+export { readLotRolls, type LotRoll } from './roll/roll-lot';
 
 export function AttachScan({ labelText, result, onResult, onBusy }: {
   labelText: string;

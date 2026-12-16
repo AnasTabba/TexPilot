@@ -66,7 +66,7 @@ export default function RollReport({ t, roll, go, save, onDelete }: { t: T; roll
 
       <div className="rl-report-grid">
         <header className="rl-report-head">
-          <p className="sc-meta">{t(`Roll ${roll.rollNo}`, `رول ${roll.rollNo}`)}{roll.fabric ? ` · ${roll.fabric}` : ''} · <bdi dir="ltr">{time}</bdi></p>
+          <p className="sc-meta">{t(`Roll ${roll.rollNo}`, `رول ${roll.rollNo}`)}{roll.fabric ? ` · ${roll.fabric}` : ''}{roll.lot ? <> · {t('Batch', 'بیچ')} <bdi>{roll.lot.code}</bdi></> : null} · <bdi dir="ltr">{time}</bdi></p>
           {graded && <SourceSwitch t={t} source={source} onSource={v => { setChosen(v); setActive(null); setFinding(null); }} />}
           {source === 'server' && g && letters ? (
             <div className="rl-report-hero is-server" data-verdict={g.verdict}>
@@ -100,6 +100,7 @@ export default function RollReport({ t, roll, go, save, onDelete }: { t: T; roll
             <div><dt>{t('Inspected', 'جانچا گیا')}</dt><dd><bdi dir="ltr">{fmtM(s.inspectedM)} m</bdi></dd></div>
             <div><dt>{t('Photos', 'تصاویر')}</dt><dd>{roll.stops.length}</dd></div>
             <div><dt>{t('Inspector', 'انسپکٹر')}</dt><dd><bdi>{roll.inspector || '—'}</bdi></dd></div>
+            {roll.lot && <div><dt>{t('Stock batch', 'اسٹاک بیچ')}</dt><dd><bdi>{roll.lot.code}</bdi>{roll.lot.product ? <small> · <bdi>{roll.lot.product}</bdi></small> : null}</dd></div>}
           </dl>
           {roll.sample && <p className="rl-warn">{t('This is the sample roll. Its photos and marks were made in advance; it is not a real inspection.', 'یہ نمونے کا رول ہے۔ اس کی تصاویر اور نشان پہلے سے بنے ہیں؛ یہ اصل جانچ نہیں۔')}</p>}
         </header>

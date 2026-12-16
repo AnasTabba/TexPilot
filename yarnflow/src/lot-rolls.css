@@ -1,0 +1,21 @@
+/* Batch page: "Rolls inspected" (lot-rolls.tsx). The batch page's own white card; each roll a quiet row with its
+   grade in a disc: peach for A, soft peach for B and C, ink for a reject, like the scanner's roll list. */
+.lr-sub { margin: 0 0 6px; color: var(--ink-3); font-size: 14px; }
+.lr-list { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.lr-roll {
+  display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 60px; padding: 8px 10px;
+  margin-inline: -10px; border-radius: 18px; color: var(--ink); text-decoration: none;
+}
+.lr-roll:hover { background: var(--ground); }
+.lr-roll:focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; }
+.lr-grade {
+  display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%;
+  background: var(--peach); color: var(--ink); font-size: 20px; font-weight: 600; letter-spacing: -.02em;
+}
+.lr-grade[data-grade="B"], .lr-grade[data-grade="C"] { background: var(--peach-soft); }
+.lr-grade[data-grade="R"] { background: var(--ink); color: var(--on-ink); font-size: 10px; letter-spacing: 0; }
+.lr-text { display: grid; gap: 2px; min-width: 0; }
+.lr-text strong { overflow: hidden; font-size: 16px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.lr-text small { color: var(--ink-3); font-size: 13px; line-height: 1.4; }
+.lr-chevron { color: var(--ink-3); }
+html[dir="rtl"] .lr-chevron { transform: scaleX(-1); }

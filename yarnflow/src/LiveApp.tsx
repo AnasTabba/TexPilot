@@ -32,6 +32,7 @@ import Procurement from './Procurement';
 import CommandPalette, { type PaletteItem } from './CommandPalette';
 import BarcodeScanner from './BarcodeScanner';
 import { AttachScan, type ScanResult } from './scanner/inspection';
+import { LotRolls } from './lot-rolls';
 import { clearPendingSignOut, markPendingSignOut, pendingSignOut, postLogout, PENDING_SIGN_OUT_KEY } from './shared/session';
 import { Cone, materialHue } from './Cone';
 import { EmptyState, RowCard, Sheet, StatusTag } from './shared/ui';
@@ -291,6 +292,7 @@ function LotDetail({ lot, state, onAction, onProduce, onFinish, onDispatch, onCh
       <div><h3><span>{t('Next step', 'اگلا مرحلہ')}</span>{next[0]}</h3><p>{nextAllowed || !next[2] ? next[1] : whoCan}</p></div>
     </section>
     {evidence?.photos.length ? <section className="bp-photos" aria-label={t('Inspection photos', 'معائنے کی تصاویر')}>{evidence.photos.map(photo => <figure key={photo.id}><a href={`/api/photos/${photo.id}`} target="_blank" rel="noreferrer"><img src={`/api/photos/${photo.id}`} alt={`${t('Inspection evidence for batch', 'بیچ کے معائنے کا ثبوت')} ${lot.batch}`} width={420} height={320} loading="lazy" /></a><figcaption>{photo.actor_name} · {timestamp(photo.created_at)}</figcaption></figure>)}</section> : null}
+    <LotRolls lot={lot} />
     <section className="bp-card bp-history" aria-label={t("Movements in this batch", 'اس بیچ کی نقل و حرکت')}>
       <h3>{t('History', 'ہسٹری')}{lotMoves.length > 0 && <span>{lotMoves.length}</span>}</h3>
       {lotMoves.length ? <ol className="bp-timeline yf-timeline yf-batch-timeline" aria-label={t("Movements in this batch", 'اس بیچ کی نقل و حرکت')}>{lotMoves.slice(0, shownMoves).map(moveRow)}</ol> : <p className="bp-empty">{t("No movements yet.", 'ابھی کوئی نقل و حرکت نہیں۔')}</p>}

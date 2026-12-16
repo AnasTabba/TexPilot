@@ -5,9 +5,10 @@ import { useLanguage } from '../../shared/i18n';
 import RollSession from './RollSession';
 import RollReport from './RollReport';
 import { RollLabelScan } from './RollLabel';
+import { LotPicker } from './LotPicker';
 import { GradeDisc, limitsText, SamplePill, SubHeader } from './roll-parts';
 import { validLimits, type GradeLimits } from './roll-score';
-import { deleteRoll, getRoll, listRolls, newId, rememberLimits, rememberMachines, saveRoll, savedLimits, savedMachines, type Machine, type Roll, type RollScale } from './roll-store';
+import { deleteRoll, getRoll, listRolls, newId, rememberLimits, rememberMachines, saveRoll, savedLimits, savedMachines, type Machine, type Roll, type RollLot, type RollScale } from './roll-store';
 import { withScanner } from './roll-grade';
 import { fmt, fmtM, summarize } from './roll-summary';
 import { SAMPLE_MACHINES, SAMPLE_ROLL } from './sample-roll';
@@ -97,7 +98,7 @@ function RollList({ t, go, language }: { t: T; go: (hash: string) => void; langu
                     <span className="rl-roll-photo" style={photo ? { backgroundImage: `url("${photo}")` } : undefined} aria-hidden="true" />
                     <span className="rl-roll-text">
                       <strong><bdi>{t(`Roll ${r.rollNo}`, `رول ${r.rollNo}`)}</bdi>{r.fabric ? <> · <bdi>{r.fabric}</bdi></> : null}</strong>
-                      <small>{day(r.updatedAt)} · {r.status === 'open' ? t('In progress', 'جاری') : t('Finished', 'مکمل')}</small>
+                      <small>{day(r.updatedAt)} · {r.status === 'open' ? t('In progress', 'جاری') : t('Finished', 'مکمل')}{r.lot ? <> · {t('Batch', 'بیچ')} <bdi>{r.lot.code}</bdi></> : null}</small>
                       <span className="rl-roll-facts">
                         <span><bdi dir="ltr">{fmtM(r.lengthM)} m</bdi></span>
                         <span>{t(`${s.confirmed.length} defects`, `${s.confirmed.length} خرابیاں`)}</span>
@@ -126,6 +127,7 @@ function RollList({ t, go, language }: { t: T; go: (hash: string) => void; langu
 function RollSetup({ t, inspector, go }: { t: T; inspector: string; go: (hash: string, replace?: boolean) => void }) {
   const [rollNo, setRollNo] = useState('');
   const [fabric, setFabric] = useState('');
+  const [lot, setLot] = useState<RollLot | null>(null);
   const [length, setLength] = useState('');
   const [width, setWidth] = useState('');
   const [unit, setUnit] = useState<'in' | 'cm'>('in');
@@ -186,7 +188,7 @@ function RollSetup({ t, inspector, go }: { t: T; inspector: string; go: (hash: s
       id: newId(), sample: false, rollNo: rollNo.trim(), fabric: fabric.trim(), lengthM: num(length), width: num(width), widthUnit: unit,
       // The estimate stays as the fallback for a photo whose threads cannot be counted.
       fieldCm: errors.field ? 30 : num(field), limits: lim, inspectedM: null, status: 'open', inspector, createdAt: now, updatedAt: now, finishedAt: null,
-      stops: [], defects: [], scale, machines: machineList,
+      stops: [], defects: [], scale, machines: machineList, ...(lot ? { lot } : {}),
     };
     await saveRoll(roll);
     go(`#rolls/${roll.id}`, true);
@@ -228,6 +230,7 @@ function RollSetup({ t, inspector, go }: { t: T; inspector: string; go: (hash: s
           </div>
         </div>
       </section>
+      <LotPicker t={t} value={lot} onChange={setLot} />
       <fieldset className="rl-card rl-scale">
         <legend className="rl-scale-title">{t('How photos get their size', 'تصاویر کا سائز کیسے ملے')}</legend>
         <p className="rl-scale-sub">{t('TexPilot turns each mark into centimetres with this. You can skip it and estimate.', 'ٹیکس پائلٹ اسی سے ہر نشان کو سینٹی میٹر میں بدلتا ہے۔ چاہیں تو اندازہ لگا لیں۔')}</p>

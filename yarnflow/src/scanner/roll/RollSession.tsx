@@ -5,6 +5,7 @@ import FaultView from '../FaultView';
 import DefectCard, { cropStyle, suggest } from './DefectCard';
 import RollMap, { defectItems } from './RollMap';
 import { ScoreCard, SamplePill, SubHeader } from './roll-parts';
+import { LotPicker } from './LotPicker';
 import { boxLengthCm } from './roll-score';
 import { newId, thumbnail, type Defect, type Roll, type Stop } from './roll-store';
 import { fmtM, summarize, TYPE_EN, TYPE_UR } from './roll-summary';
@@ -167,6 +168,7 @@ export default function RollSession({ t, roll, save, go, onSample }: {
         end={roll.sample ? <SamplePill t={t} /> : null} />
       <p className="rl-meta">
         {roll.fabric && <><bdi>{roll.fabric}</bdi> · </>}<bdi dir="ltr">{fmtM(roll.lengthM)} m × {fmtM(roll.width)} {roll.widthUnit}</bdi>
+        {roll.lot && <> · {t('Batch', 'بیچ')} <bdi>{roll.lot.code}</bdi></>}
         {!open && <> · {t('Finished', 'مکمل')}</>}
       </p>
 
@@ -257,6 +259,10 @@ export default function RollSession({ t, roll, save, go, onSample }: {
             </div>
           )}
           </div>
+          <LotPicker t={t} value={roll.lot ?? null} onChange={lot => {
+            const { lot: _old, ...rest } = roll;
+            save({ ...rest, ...(lot ? { lot } : {}), updatedAt: Date.now() });
+          }} />
         </div>
 
         <div className="rl-flow">
