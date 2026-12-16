@@ -1,5 +1,5 @@
 {
-  "mode": "collect",
-  "note": "collect the first smoke run again (keep what came down if Kaggle rate-limits)",
+  "mode": "full",
+  "note": "first full v2 run: all default sources, hard negatives, 10k iterations",
   "datasets": []
 }
