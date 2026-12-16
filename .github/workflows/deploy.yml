@@ -1,0 +1,47 @@
+name: Deploy live app (main)
+# Puts the yarnflow Worker live at https://yarnflow.yarnflow-workspace.workers.dev (factory)
+# and /scan (scanner). Runs only when started by hand from the Actions tab, so a push to main
+# never changes the live app by itself. Same steps as `npm run deploy:cloudflare`.
+# Uses the CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID repository secrets.
+# To go back: `npx wrangler rollback` (the log below lists the version that was live before).
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-live
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: yarnflow
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: yarnflow/package-lock.json
+      - run: npm ci
+      - name: Show the version live before this deploy
+        run: npx wrangler deployments list | tail -20 || true
+      - run: npx tsc -b && npx vite build && node scripts/prepare-offline.mjs
+      - name: Deploy
+        run: npx wrangler deploy --message "live ${GITHUB_SHA::7}"
+      - name: Check both pages serve the new build
+        run: |
+          sleep 10
+          for path in / /scan; do
+            page=$(curl -fsSL -H 'Cache-Control: no-cache' "https://yarnflow.yarnflow-workspace.workers.dev$path")
+            echo "$page" | grep -o '<title>[^<]*' || { echo "::error::$path did not answer"; exit 1; }
+            for asset in $(echo "$page" | grep -oE '/assets/[^"]+\.js' | sort -u); do
+              test -f "dist$asset" || { echo "::error::$path serves $asset, which is not in this build"; exit 1; }
+            done
+          done
+          echo "Live: https://yarnflow.yarnflow-workspace.workers.dev and /scan serve build ${GITHUB_SHA::7}" >> "$GITHUB_STEP_SUMMARY"
