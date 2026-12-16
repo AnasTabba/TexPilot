@@ -4,7 +4,7 @@ import { errorMessage } from './forms';
 import { InventoryError, inventoryRequest as api, roleLabel, type Role } from './session';
 import { useLanguage } from './i18n';
 import './auth.css';
-import heroImage from '../assets/signin-denim.jpg';
+import heroImage from './assets/signin-denim.jpg';
 
 export function Avatar({ name, large = false }: { name: string; large?: boolean }) {
   return <span className={`yf-avatar${large ? ' is-large' : ''}`} aria-hidden="true">{name.trim().charAt(0).toUpperCase()}</span>;
