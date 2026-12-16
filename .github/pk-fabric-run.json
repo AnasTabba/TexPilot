@@ -1,1 +1,1 @@
-{"stage": "train", "mode": "smoke", "note": "retry: Segformer on one GPU"}
+{"stage": "train", "mode": "smoke", "note": "retry: segmenter batch 8 to fit one T4"}

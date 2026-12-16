@@ -341,7 +341,7 @@ def run(settings: dict, out: Path = Path("/kaggle/working")) -> dict:
         crop_dir,
         int(settings.get("crop_size", 224)),
         int(settings.get("crops_per_photo", 3)),
-        int(settings.get("seg_batch", 32)),
+        int(settings.get("seg_batch", 8)),
     )
     t_crops = time.time() - t0
 
