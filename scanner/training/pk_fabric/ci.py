@@ -149,11 +149,20 @@ def cmd_push(a) -> None:
     state, _ = status(kernel)
     if state in RUNNING:
         fail(f"{kernel} is still {state}; collect it or wait before pushing again.")
-    proc = kaggle("kernels", "push", "-p", a.dir)
-    text = (proc.stdout or "") + (proc.stderr or "")
+    # The account runs at most two GPU kernels at once, shared with other TexPilot jobs:
+    # while both are busy, try again every few minutes instead of failing the run.
+    t0 = time.time()
+    while True:
+        proc = kaggle("kernels", "push", "-p", a.dir)
+        text = (proc.stdout or "") + (proc.stderr or "")
+        busy = "session count" in text.lower()
+        if not busy or time.time() - t0 > a.retry_minutes * 60:
+            break
+        print("both GPU slots are busy; trying again in 5 minutes", flush=True)
+        time.sleep(300)
     if proc.returncode or "successfully" not in text.lower():
         fail(f"kaggle kernels push failed: {text.strip()[-600:]}")
-    output(pushed="true")
+    output(pushed="true", waited=str(int((time.time() - t0) / 60)))
 
 
 def cmd_wait(a) -> None:
@@ -247,6 +256,7 @@ def main(argv=None) -> None:
         p.add_argument("--stage", required=True, choices=list(KERNELS))
         if name == "push":
             p.add_argument("--dir", required=True)
+            p.add_argument("--retry-minutes", type=float, default=0)
         if name == "wait":
             p.add_argument("--minutes", type=float, default=330)
             p.add_argument("--interval", type=int, default=60)

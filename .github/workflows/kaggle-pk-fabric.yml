@@ -77,12 +77,14 @@ jobs:
         run: |
           python "$HELPER" bake --stage "$STAGE" --mode "$MODE" --dst "$RUNNER_TEMP/kernel" \
             --branch "$BRANCH" --commit "$GITHUB_SHA"
-          python "$HELPER" push --stage "$STAGE" --dir "$RUNNER_TEMP/kernel"
+          python "$HELPER" push --stage "$STAGE" --dir "$RUNNER_TEMP/kernel" --retry-minutes 150
 
       - name: Wait for the kernel
         id: wait
         if: steps.push.outputs.pushed == 'true'
-        run: python "$HELPER" wait --stage "${{ steps.plan.outputs.stage }}" --minutes 330
+        env:
+          WAITED: ${{ steps.push.outputs.waited }}
+        run: python "$HELPER" wait --stage "${{ steps.plan.outputs.stage }}" --minutes $((330 - ${WAITED:-0}))
 
       - name: Kernel status
         id: check
