@@ -1,0 +1,284 @@
+
+=== setup (05:12:40 UTC) ===
+$ git clone -q --depth 1 -b claude/dataset-retrain https://github.com/AnasTabba/TexPilot.git /kaggle/working/code
+$ git -C /kaggle/working/code fetch -q --depth 1 origin f8e42b72c529de188572164390843d235e86484c
+$ git -C /kaggle/working/code checkout -q f8e42b72c529de188572164390843d235e86484c
+$ /usr/bin/python3 -m pip install -q timm==1.0.30
+RUN_ID 20261216-051240-full
+config: {"mode": "full", "branch": "claude/dataset-retrain", "commit": "f8e42b72c529de188572164390843d235e86484c", "sources": "default", "iters": 10000, "synth_per_category": 40, "phone_copies": 2, "max_side": 1024, "limit_per_source": 0, "hard_negative_cap": 750, "download_max_mb": 0, "holdout_sources": ["factory", "fabrid"], "memory_shots": [1, 4, 16], "baseline": "auto", "max_train_tiles": 24000, "budget_hours": 11.0, "clean_eval_max": 0, "gpus": 1, "download": true, "note": "first full v2 run: all default sources, hard negatives, 10k iterations"}
+code: {"repo": "https://github.com/AnasTabba/TexPilot.git", "branch": "claude/dataset-retrain", "commit": "f8e42b72c529de188572164390843d235e86484c", "local": false}
+torch 2.11.0+cu130 gpu Tesla T4
+
+=== build (05:12:54 UTC) ===
+inputs linked into /tmp/texpilot-raw {
+ "annotated_textile_fabric": "/kaggle/input/annotated-textile-fabric-image-dataset",
+ "biodegradable_fabrics": "/kaggle/input/biodegradable-fabrics-dataset",
+ "wfdd": "/kaggle/input/datasets/hodinhtrieu/the-woven-fabric-defect-detection-wfdd",
+ "mvtec": "/kaggle/input/datasets/ipythonx/mvtec-ad",
+ "aitex": "/kaggle/input/datasets/nexuswho/aitex-fabric-image-database",
+ "mendeley_663j": "/kaggle/input/fabric-defects-dataset",
+ "fabric_stain": "/kaggle/input/fabric-stain-dataset"
+}
+SKIP source factory: not found under /tmp/texpilot-raw; upload texpilot-factory
+source wfdd: /tmp/texpilot-raw/wfdd/WFDD
+source mvtec: /tmp/texpilot-raw/mvtec
+source aitex: /tmp/texpilot-raw/aitex
+source fabric_stain: /tmp/texpilot-raw/fabric_stain
+[download] itd: https://huggingface.co/datasets/SimTho/IndustrialTextileDataset/resolve/main/ITD.zip
+[download] itd: extracted 1 archive(s)
+source itd: /tmp/texpilot-raw/itd/ITD/ITD
+[download] raw_fabrid: https://data.mendeley.com/public-files/datasets/db6g85xsyg/files/93e17d48-b5e6-45f7-9064-be84cc5fb91c/file_downloaded
+[download] raw_fabrid: extracted 1 archive(s)
+source raw_fabrid: /tmp/texpilot-raw/raw_fabrid/RAW_FABRID/RAW_FABRID
+[download] mendeley vncdwps24r v5: 7069 files
+  500/7069
+  1000/7069
+  1500/7069
+  2000/7069
+  2500/7069
+  3000/7069
+  3500/7069
+  4000/7069
+  4500/7069
+  5000/7069
+  5500/7069
+  6000/7069
+  6500/7069
+  7000/7069
+source fabrid: /tmp/texpilot-raw/fabrid
+[download] bdfd9: https://data.mendeley.com/public-files/datasets/z49cc7zvfc/files/ce1231c0-4ecc-4f60-a45e-41b1ec1e061e/file_downloaded
+[download] bdfd9: extracted 1 archive(s)
+source bdfd9: /tmp/texpilot-raw/bdfd9
+[download] mendeley 6574nhzm8x v1: 1017 files
+  500/1017
+  1000/1017
+source fabricspot: /tmp/texpilot-raw/fabricspot
+[download] mendeley 4fcvnr77sb v1: 97 files
+source dme: /tmp/texpilot-raw/dme
+[download] msminhas_fabricdefect: https://codeload.github.com/msminhas93/FabricDefect/zip/4407a2986c3669e7b68bff1c84daab0a637e1931
+[download] msminhas_fabricdefect: extracted 1 archive(s)
+source msminhas_fabricdefect: /tmp/texpilot-raw/msminhas_fabricdefect/FabricDefect/FabricDefect-4407a2986c3669e7b68bff1c84daab0a637e1931/FabricDataset
+source mendeley_663j: /tmp/texpilot-raw/mendeley_663j
+source annotated_textile_fabric: /tmp/texpilot-raw/annotated_textile_fabric/FabricsCompositionDataset/FabricsCompositionDataset
+[download] mendeley 3vc56ddjhw v2: 1301 files
+  500/1301
+  1000/1301
+source cottonfabricimagebd: /tmp/texpilot-raw/cottonfabricimagebd
+[download] textileclass7: https://data.mendeley.com/public-files/datasets/m2h53zr39s/files/54b04aca-afe9-4a9c-a41a-b8cf331b95fe/file_downloaded
+[download] textileclass7: extracted 1 archive(s)
+source textileclass7: /tmp/texpilot-raw/textileclass7
+source biodegradable_fabrics: /tmp/texpilot-raw/biodegradable_fabrics
+$ /usr/bin/python3 -m training.fault.dataset.build --raw /tmp/texpilot-raw --out /kaggle/working/texpilot-fabric-v1 --sources wfdd,mvtec,aitex,fabric_stain,itd,raw_fabrid,fabrid,bdfd9,fabricspot,dme,msminhas_fabricdefect,mendeley_663j,annotated_textile_fabric,cottonfabricimagebd,textileclass7,biodegradable_fabrics --synthetic-per-category 40 --phone-copies 2 --seed 2026 --max-side 1024 --overwrite --hard-negative-cap 750
+[index] wfdd: 4101 items (3860 good, 241 defect)
+[index] mvtec: 739 items (593 good, 146 defect)
+[index] aitex: 2423 items (2256 good, 167 defect)
+[index] fabric_stain: 466 items (68 good, 398 defect)
+[index] itd: 5532 items (4903 good, 629 defect)
+[index] raw_fabrid: 709 items (507 good, 202 defect)
+[index] fabrid: 5116 items (1424 good, 3692 defect)
+[index] bdfd9: 1088 items (2 good, 1086 defect)
+[index] fabricspot: 1014 items (36 good, 978 defect)
+[index] dme: 97 items (17 good, 80 defect)
+[index] msminhas_fabricdefect: 24 items (0 good, 24 defect)
+[index] mendeley_663j: 4854 items (3781 good, 1073 defect)
+[index] annotated_textile_fabric: hard negatives capped to 750
+[index] annotated_textile_fabric: 750 items (750 good, 0 defect)
+[index] cottonfabricimagebd: hard negatives capped to 750
+[index] cottonfabricimagebd: 750 items (750 good, 0 defect)
+[index] textileclass7: hard negatives capped to 750
+[index] textileclass7: 750 items (750 good, 0 defect)
+[index] biodegradable_fabrics: hard negatives capped to 750
+[index] biodegradable_fabrics: 750 items (750 good, 0 defect)
+[load] 29163 images with 4 workers (max side 1024)
+  load: 500/29163
+  load: 1000/29163
+  load: 1500/29163
+  load: 2000/29163
+  load: 2500/29163
+  load: 3000/29163
+  load: 3500/29163
+  load: 4000/29163
+  load: 4500/29163
+  load: 5000/29163
+  load: 5500/29163
+  load: 6000/29163
+  load: 6500/29163
+  load: 7000/29163
+  load: 7500/29163
+  load: 8000/29163
+  load: 8500/29163
+  load: 9000/29163
+  load: 9500/29163
+  load: 10000/29163
+  load: 10500/29163
+  load: 11000/29163
+  load: 11500/29163
+  load: 12000/29163
+  load: 12500/29163
+  load: 13000/29163
+  load: 13500/29163
+  load: 14000/29163
+  load: 14500/29163
+  load: 15000/29163
+  load: 15500/29163
+  load: 16000/29163
+  load: 16500/29163
+  load: 17000/29163
+  load: 17500/29163
+  load: 18000/29163
+  load: 18500/29163
+  load: 19000/29163
+  load: 19500/29163
+  load: 20000/29163
+  load: 20500/29163
+  load: 21000/29163
+  load: 21500/29163
+  load: 22000/29163
+  load: 22500/29163
+  load: 23000/29163
+  load: 23500/29163
+  load: 24000/29163
+  load: 24500/29163
+  load: 25000/29163
+  load: 25500/29163
+  load: 26000/29163
+  load: 26500/29163
+  load: 27000/29163
+  load: 27500/29163
+  load: 28000/29163
+  load: 28500/29163
+  load: 29000/29163
+[dedupe] 28801 images (hash <= 4, corr >= 0.9)
+[dedupe] kept 22195, removed 6606
+[caps] aitex: good 2029 -> 400
+[caps] fabricspot: defect 946 -> 500
+[caps] fabrid: defect 2362 -> 1200
+[caps] itd: good 4064 -> 600
+[caps] mendeley_663j: good 1022 -> 300
+[caps] raw_fabrid: good 507 -> 300
+[split] 105 categories, eval_only: ['bdfd9__all', 'mendeley_663j__exp', 'mendeley_663j__moratuwa', 'mendeley_663j__s1280x720', 'mendeley_663j__s640x360', 'msminhas_fabricdefect__all']
+[write] 14308 real images
+[synth] 3960 synthetic defects over 105 categories
+  synth: 500/3960
+  synth: 1000/3960
+  synth: 1500/3960
+  synth: 2000/3960
+  synth: 2500/3960
+  synth: 3000/3960
+  synth: 3500/3960
+[phone] 31072 phone-capture images (12804 train copies)
+  phone: 500/31072
+multiprocessing.pool.RemoteTraceback: 
+"""
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/dist-packages/PIL/ImageFile.py", line 669, in _save
+    fh = fp.fileno()
+         ^^^^^^^^^
+AttributeError: '_idat' object has no attribute 'fileno'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/usr/lib/python3.13/multiprocessing/pool.py", line 125, in worker
+    result = (True, func(*args, **kwds))
+                    ~~~~^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.13/multiprocessing/pool.py", line 48, in mapstar
+    return list(map(*args))
+  File "/kaggle/working/code/scanner/training/fault/dataset/build.py", line 619, in _phone_job
+    save_png(out_img, Path(out_dir) / rel_img)
+    ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/kaggle/working/code/scanner/training/fault/dataset/build.py", line 176, in save_png
+    Image.fromarray(arr).save(tmp, format="PNG", compress_level=6)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/dist-packages/PIL/Image.py", line 2712, in save
+    save_handler(self, fp, filename)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/dist-packages/PIL/PngImagePlugin.py", line 1560, in _save
+    ImageFile._save(
+    ~~~~~~~~~~~~~~~^
+        single_im,
+        ^^^^^^^^^^
+        cast("IO[bytes]", _idat(fp, chunk)),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        [ImageFile._Tile("zip", (0, 0, *single_im.size), 0, rawmode)],
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/usr/local/lib/python3.13/dist-packages/PIL/ImageFile.py", line 673, in _save
+    _encode_tile(im, fp, tile, bufsize, None, exc)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/dist-packages/PIL/ImageFile.py", line 700, in _encode_tile
+    fp.write(data)
+    ~~~~~~~~^^^^^^
+  File "/usr/local/lib/python3.13/dist-packages/PIL/PngImagePlugin.py", line 1165, in write
+    self.chunk(self.fp, b"IDAT", data)
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/dist-packages/PIL/PngImagePlugin.py", line 1152, in putchunk
+    fp.write(byte_data)
+    ~~~~~~~~^^^^^^^^^^^
+OSError: [Errno 28] No space left on device
+"""
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/kaggle/working/code/scanner/training/fault/dataset/build.py", line 1043, in <module>
+    raise SystemExit(main())
+                     ~~~~^^
+  File "/kaggle/working/code/scanner/training/fault/dataset/build.py", line 1035, in main
+    build(cfg)
+    ~~~~~^^^^^
+  File "/kaggle/working/code/scanner/training/fault/dataset/build.py", line 856, in build
+    phone_recs = make_phone(cfg, [r for r in all_recs if r.split != "synth_base"], cats, stats)
+  File "/kaggle/working/code/scanner/training/fault/dataset/build.py", line 683, in make_phone
+    for c, res in zip(new, pool_map(_phone_job, jobs, cfg.workers, cfg, "phone"), strict=True):
+                           ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/kaggle/working/code/scanner/training/fault/dataset/build.py", line 229, in pool_map
+    for i, r in enumerate(pool.imap(fn, jobs, chunksize=chunk), 1):
+                ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.13/multiprocessing/pool.py", line 423, in <genexpr>
+    return (item for chunk in result for item in chunk)
+                              ^^^^^^
+  File "/usr/lib/python3.13/multiprocessing/pool.py", line 873, in next
+    raise value
+OSError: [Errno 28] No space left on device
+STAGE_ERROR build: RuntimeError: command failed (1): ('/usr/bin/python3', '-m', 'training.fault.dataset.build', '--raw')
+
+=== report (06:41:38 UTC) ===
+# Fault model v2 retrain: 20261216-051240-full
+
+Kernel `anastabba/texpilot-retrain-v2`, mode **full**, branch `claude/dataset-retrain`, commit `f8e42b72c529de188572164390843d235e86484c`. Started 2026-12-16T05:12:40+00:00, 89.0 min. GPU: Tesla T4.
+
+Note: first full v2 run: all default sources, hard negatives, 10k iterations
+
+Reference: fault-wfdd-v1 (served) on the WFDD original test split, 444 photos: macro F1 0.871 (pooled over photos, fixed threshold; v2 numbers use the rebuilt split and per-fabric calibration, so compare with the WFDD-only baseline below when it ran).
+
+## Skipped
+
+- source factory: not found under /tmp/texpilot-raw; upload texpilot-factory
+
+## Errors
+
+Stage `build`:
+
+```
+Traceback (most recent call last):
+  File "/kaggle/src/script.py", line 658, in stage
+    yield
+  File "/kaggle/src/script.py", line 820, in build
+    self.run(*args, cwd=self.code)
+    ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "/kaggle/src/script.py", line 689, in run
+    raise RuntimeError(f"command failed ({proc.returncode}): {args[:4]}")
+RuntimeError: command failed (1): ('/usr/bin/python3', '-m', 'training.fault.dataset.build', '--raw')
+```
+
+## Stages
+
+| Stage | Status | Minutes |
+|---|---|---:|
+| setup | ok | 0.23 |
+| build | error | 88.74 |
+

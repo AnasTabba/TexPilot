@@ -4,12 +4,20 @@
 ``weights.pt``), ``selfref`` (zero-shot, needs only ``encoder_file``) or ``memory`` (one factory
 fabric learned from good photos by ``training.fault.enroll``; needs ``encoder_file`` and
 ``memory_file``). Everything else is tested with a stub model.
+
+A ``dinomaly`` folder may also carry per-fabric memory banks (``memory/<fabric>.npz`` with its
+enrolment config beside it as ``memory/<fabric>.json``); a scan for that fabric is scored by its
+bank and judged by the bank's own threshold and ``max_map_median``. The folder contract is in
+``training/fault/EXPORT_FORMAT.md``; ``python -m training.fault.export --check DIR`` checks one.
 """
 
 from __future__ import annotations
 
 import base64
 import json
+import logging
+import os
+import threading
 from pathlib import Path
 
 import numpy as np
@@ -29,6 +37,40 @@ SMALL_REASON = "garment too small for a close-up fault check"
 #: threshold flagged. Those photos are judged against their own level (``relative_z``) instead.
 MAX_REGIONS = 5
 HEATMAP_MAX = 512
+#: Default for config ``relative_z``: 7.5 flags 4.4 % of WFDD good photos (chosen there).
+RELATIVE_Z = 7.5
+#: Short DINOv2 arch names a config may use for ``backbone`` (or ``arch``) -> the Dinomaly name.
+BACKBONE_ALIASES = {
+    "vits14": "dinov2reg_vit_small_14",
+    "vitb14": "dinov2reg_vit_base_14",
+    "vitl14": "dinov2reg_vit_large_14",
+}
+#: Per-fabric memory banks in a model folder: ``memory/<fabric>.npz`` + ``memory/<fabric>.json``.
+MEMORY_DIR = "memory"
+#: Names the fabric whose memory bank (or ``thresholds`` key) every scan uses, over config.
+FABRIC_ENV = "TEXPILOT_FAULT_FABRIC"
+
+log = logging.getLogger(__name__)
+
+
+def normalize_backbone(name: str) -> str:
+    """``vitb14`` -> ``dinov2reg_vit_base_14``; any other name is returned unchanged."""
+    return BACKBONE_ALIASES.get(str(name).strip().lower(), str(name))
+
+
+def _default_threshold(thresholds: dict) -> float:
+    """Config ``thresholds``: the ``default`` key, else the largest (most cautious) value."""
+    if not thresholds:
+        raise ValueError("config 'thresholds' is empty")
+    return float(thresholds["default"] if "default" in thresholds else max(thresholds.values()))
+
+
+def find_memory_banks(model_dir: Path) -> dict[str, tuple[Path, Path]]:
+    """fabric -> (bank .npz, enrolment .json) for every ``memory/<fabric>.npz`` in the folder."""
+    folder = Path(model_dir) / MEMORY_DIR
+    if not folder.is_dir():
+        return {}
+    return {p.stem: (p, p.with_suffix(".json")) for p in sorted(folder.glob("*.npz"))}
 
 
 def _starts(n: int, size: int, stride: int) -> list[int]:
@@ -106,7 +148,7 @@ def _per_tile(score_tiles):
 
 
 class FaultDetector:
-    def __init__(self, model_dir: Path, device):
+    def __init__(self, model_dir: Path, device, fabric: str | None = None):
         model_dir = Path(model_dir)
         if not model_dir.is_dir():
             raise FileNotFoundError(f"fault model folder not found: {model_dir}")
@@ -121,19 +163,87 @@ class FaultDetector:
         self.model_dir = model_dir
         self.device = device
         self.version = str(cfg["version"])
-        if self.method == "dinomaly":
-            self.backbone = cfg["backbone"]
-        else:
-            self.backbone = cfg.get("backbone", "dinov2reg_vit_base_14")
+        backbone = cfg.get("backbone", cfg.get("arch"))
+        if backbone is None and self.method == "dinomaly":
+            raise ValueError(f"dinomaly config needs 'backbone' (or 'arch'): {model_dir}")
+        self.backbone = normalize_backbone(backbone or "dinov2reg_vit_base_14")
         self.image_size = int(cfg["image_size"])
-        thresholds = cfg["thresholds"]
-        default = thresholds["default"] if "default" in thresholds else max(thresholds.values())
-        self.threshold = float(default)
+        self.thresholds = {str(k): float(v) for k, v in cfg["thresholds"].items()}
+        self.threshold = _default_threshold(self.thresholds)
         gate = cfg.get("max_map_median")
         self.max_map_median = None if gate is None else float(gate)
-        self.relative_z = float(cfg.get("relative_z", 7.5))
+        self.relative_z = float(cfg.get("relative_z", RELATIVE_Z))
         self._cfg = cfg
+        self.banks = find_memory_banks(model_dir) if self.method == "dinomaly" else {}
+        self._bank_nets: dict[str, object] = {}
+        self._bank_cfgs: dict[str, dict] = {}
+        self._bank_lock = threading.Lock()  # scans run in a thread pool; load each bank once
+        chosen = (
+            fabric or os.environ.get(FABRIC_ENV) or (cfg.get("memory") or {}).get("default_fabric")
+        )
+        # Fabric choice is a dinomaly-folder feature; an enrolled ``memory`` folder is one fabric.
+        self.fabric = self._check_fabric(chosen) if chosen and self.method == "dinomaly" else None
+        trained_on = cfg.get("trained_on") or {}
+        #: What this folder is, for logs and the scan's model id (``version``, ``+fabric=``).
+        self.info = {
+            "version": self.version,
+            "format": int(cfg.get("format", 1)),
+            "method": self.method,
+            "backbone": self.backbone,
+            "trained_on": trained_on.get("manifest_sha256"),
+            "categories": list(cfg.get("categories", [])),
+            "fabrics": sorted(self.banks),
+            "fabric": self.fabric,
+        }
         self.model = self._load_model()
+        log.info("fault model %s", json.dumps(self.info))
+
+    def _known_fabric(self, name: str) -> bool:
+        return name in self.banks or (name in self.thresholds and name != "default")
+
+    def _check_fabric(self, name: str) -> str:
+        """A fabric must name a memory bank or a ``thresholds`` key of this folder."""
+        name = str(name)
+        if self._known_fabric(name):
+            return name
+        known = sorted(self.banks) + sorted(k for k in self.thresholds if k != "default")
+        raise ValueError(f"fault fabric {name!r} not in {self.model_dir} (known: {known})")
+
+    def bank_config(self, fabric: str) -> dict:
+        """The enrolment config of one memory bank (threshold, gate, params), read once."""
+        if fabric not in self._bank_cfgs:
+            _, sidecar = self.banks[fabric]
+            if not sidecar.is_file():
+                raise FileNotFoundError(f"fault model file missing: {sidecar}")
+            bank = json.loads(sidecar.read_text())
+            if "thresholds" not in bank:
+                raise ValueError(f"memory bank config needs 'thresholds': {sidecar}")
+            self._bank_cfgs[fabric] = bank
+        return self._bank_cfgs[fabric]
+
+    def _load_bank(self, fabric: str):
+        """The ``FabricMemory`` of one fabric's bank (anything with ``score_tiles``). Banks with
+        the same layers share one encoder (``memory.encoder_file``: timm DINOv2 ViT-B/14 reg4)."""
+        from training.fault.methods.memory import FabricMemory
+
+        bank = self.bank_config(fabric)
+        mem_cfg = self._cfg.get("memory") or {}
+        rel = mem_cfg.get("encoder_file") or bank.get("encoder_file")
+        if not rel:
+            raise ValueError(f"memory banks need 'memory.encoder_file' in {self.model_dir}")
+        encoder = self.model_dir / rel
+        if not encoder.is_file():
+            raise FileNotFoundError(f"fault model file missing: {encoder}")
+        params = dict(bank.get("params", {}))
+        if "layers" in params:
+            params["layers"] = tuple(params["layers"])
+        net = FabricMemory(encoder_file=str(encoder), device=str(self.device), **params)
+        for other in self._bank_nets.values():
+            if getattr(other, "layers", None) == net.layers and hasattr(other, "_ref"):
+                net._ref = other._ref  # one encoder in memory, not one per fabric
+                break
+        net.load(self.banks[fabric][0])
+        return net
 
     def _load_model(self):
         """Return a callable: HxWx3 uint8 RGB tile -> HxW float anomaly map (same H, W).
@@ -189,10 +299,44 @@ class FaultDetector:
         """One HxW anomaly map per tile, same HxW as the tile (the model resizes internally)."""
         return [np.asarray(self.model(t), np.float32) for t in tiles]
 
+    def _score_bank_tiles(self, fabric: str, tiles: list[np.ndarray]) -> list[np.ndarray]:
+        """``_score_tiles`` with one fabric's memory bank in place of the trained model."""
+        with self._bank_lock:
+            if fabric not in self._bank_nets:
+                self._bank_nets[fabric] = self._load_bank(fabric)
+        score = _per_tile(self._bank_nets[fabric].score_tiles)
+        return [np.asarray(score(t), np.float32) for t in tiles]
+
+    def _rule(self, fabric: str | None):
+        """(threshold, max_map_median, relative_z, model id) for a scan of ``fabric``."""
+        if fabric is None:
+            return self.threshold, self.max_map_median, self.relative_z, self.version
+        if fabric in self.banks:
+            bank = self.bank_config(fabric)
+            gate = bank.get("max_map_median")
+            return (
+                _default_threshold(bank["thresholds"]),
+                None if gate is None else float(gate),
+                float(bank.get("relative_z", self.relative_z)),
+                f"{self.version}+fabric={fabric}",
+            )
+        thr = self.thresholds[fabric]
+        return thr, self.max_map_median, self.relative_z, f"{self.version}+fabric={fabric}"
+
     def detect(
-        self, image: np.ndarray, box: tuple[float, float, float, float] | None
+        self,
+        image: np.ndarray,
+        box: tuple[float, float, float, float] | None,
+        fabric: str | None = None,
     ) -> FaultOutput:
-        thr = self.threshold
+        """Fault check of the box (whole photo when None). ``fabric`` (else the folder's default
+        fabric) picks a memory bank or a per-category threshold; an unknown name falls back to
+        the trained model, so a stale fabric choice never stops a scan."""
+        fabric = fabric or self.fabric
+        if fabric is not None and not self._known_fabric(fabric):
+            log.warning("fault fabric %r not in %s; trained model used", fabric, self.model_dir)
+            fabric = None
+        thr, gate, relative_z, version = self._rule(fabric)
         if box is None:
             box, frac = (0.0, 0.0, 1.0, 1.0), 1.0
         else:
@@ -200,7 +344,7 @@ class FaultDetector:
             frac = (x1 - x0) * (y1 - y0)
             box = (x0, y0, x1, y1)
         if frac < MIN_BOX_FRACTION:
-            return FaultOutput(0.0, False, thr, (), None, self.version, SMALL_REASON)
+            return FaultOutput(0.0, False, thr, (), None, version, SMALL_REASON)
 
         h, w = image.shape[:2]
         bx0, by0, bx1, by1 = box
@@ -219,7 +363,11 @@ class FaultDetector:
             crop = cv2.resize(crop, size, interpolation=cv2.INTER_AREA)
         wh, ww = crop.shape[:2]
         boxes = tile_boxes(wh, ww)
-        maps = self._score_tiles([crop[y0:y1, x0:x1] for x0, y0, x1, y1 in boxes])
+        tiles = [crop[y0:y1, x0:x1] for x0, y0, x1, y1 in boxes]
+        if fabric in self.banks:
+            maps = self._score_bank_tiles(fabric, tiles)
+        else:
+            maps = self._score_tiles(tiles)
         amap = _stitch(maps, boxes, wh, ww)
         if not np.isfinite(amap).all():
             # NaN/inf reached the API as "score": null (the contract says a number) or a fault
@@ -228,13 +376,13 @@ class FaultDetector:
         score = float(amap.max())
         med = float(np.median(amap))
         reference = "trained"
-        if self.max_map_median is not None and med > self.max_map_median:
+        if gate is not None and med > gate:
             reference = "self_relative"
             # A fabric unlike the trained ones: the whole map is raised, so judge each spot against
             # this photo's own level instead. A fault is a spot ``relative_z`` robust deviations
-            # above the photo's median; 7.5 flags 4.4 % of WFDD good photos (chosen there).
+            # above the photo's median. Gate and z come from the folder's config (or the bank's).
             mad = float(np.median(np.abs(amap - med)))
-            thr = med + self.relative_z * 1.4826 * mad
+            thr = med + relative_z * 1.4826 * mad
 
         # Working-crop pixels -> normalised full-photo coordinates.
         fx, fy = cw / ww, ch / wh
@@ -267,7 +415,7 @@ class FaultDetector:
             threshold=thr,
             regions=tuple(regions[:MAX_REGIONS]),
             heatmap_png_b64=_heatmap_b64(image, (cx0, cy0, cx1, cy1), amap, thr),
-            model_version=self.version,
+            model_version=version,
             reference=reference,
         )
 

@@ -1,0 +1,300 @@
+WARNING: itd/itd__type1cam1__phone: 10 defect image(s) had no mask; excluded from pixel metrics
+WARNING: itd/itd__type2cam2: 10 defect image(s) had no mask; excluded from pixel metrics
+WARNING: itd/itd__type2cam2__phone: 10 defect image(s) had no mask; excluded from pixel metrics
+WARNING: itd/itd__type3cam1: 10 defect image(s) had no mask; excluded from pixel metrics
+WARNING: itd/itd__type3cam1__phone: 10 defect image(s) had no mask; excluded from pixel metrics
+WARNING: itd/itd__type4cam2: 10 defect image(s) had no mask; excluded from pixel metrics
+WARNING: itd/itd__type4cam2__phone: 10 defect image(s) had no mask; excluded from pixel metrics
+WARNING: itd/itd__type5cam2: 10 defect image(s) had no mask; excluded from pixel metrics
+WARNING: itd/itd__type5cam2__phone: 10 defect image(s) had no mask; excluded from pixel metrics
+WARNING: itd/itd__type6cam2: 10 defect image(s) had no mask; excluded from pixel metrics
+WARNING: itd/itd__type6cam2__phone: 10 defect image(s) had no mask; excluded from pixel metrics
+WARNING: itd/itd__type7cam2: 10 defect image(s) had no mask; excluded from pixel metrics
+WARNING: itd/itd__type7cam2__phone: 10 defect image(s) had no mask; excluded from pixel metrics
+WARNING: itd/itd__type8cam1: 10 defect image(s) had no mask; excluded from pixel metrics
+WARNING: itd/itd__type8cam1__phone: 10 defect image(s) had no mask; excluded from pixel metrics
+RESULT {"eval": "dinomaly_v2__real", "group": "all", "categories": 46, "n_good": 296, "n_defect": 924, "defect_f1": 0.7992, "auroc": 0.9314, "pixel_auroc": 0.9486, "false_alarms_per_1000": 163.0694, "macro_f1_two_class_pooled": 0.7542}
+RESULT {"eval": "dinomaly_v2__real", "group": "source:aitex", "categories": 14, "n_good": 64, "n_defect": 160, "defect_f1": 0.5418, "auroc": 0.8696, "pixel_auroc": 0.9245, "false_alarms_per_1000": 150.0, "macro_f1_two_class_pooled": 0.5129}
+RESULT {"eval": "dinomaly_v2__real", "group": "not_phone", "categories": 23, "n_good": 148, "n_defect": 462, "defect_f1": 0.8582, "auroc": 0.9498, "pixel_auroc": 0.9615, "false_alarms_per_1000": 109.1097, "macro_f1_two_class_pooled": 0.8154}
+RESULT {"eval": "dinomaly_v2__real", "group": "phone", "categories": 23, "n_good": 148, "n_defect": 462, "defect_f1": 0.7401, "auroc": 0.9131, "pixel_auroc": 0.9357, "false_alarms_per_1000": 217.029, "macro_f1_two_class_pooled": 0.6965}
+RESULT {"eval": "dinomaly_v2__real", "group": "source:itd", "categories": 18, "n_good": 54, "n_defect": 180, "defect_f1": 0.9684, "auroc": 0.9907, "pixel_auroc": null, "false_alarms_per_1000": 166.6667, "macro_f1_two_class_pooled": 0.9248}
+RESULT {"eval": "dinomaly_v2__real", "group": "source:mvtec", "categories": 4, "n_good": 60, "n_defect": 200, "defect_f1": 0.8459, "auroc": 0.9853, "pixel_auroc": 0.9821, "false_alarms_per_1000": 16.6667, "macro_f1_two_class_pooled": 0.7691}
+RESULT {"eval": "dinomaly_v2__real", "group": "source:raw_fabrid", "categories": 2, "n_good": 60, "n_defect": 200, "defect_f1": 0.8989, "auroc": 0.9619, "pixel_auroc": 0.9819, "false_alarms_per_1000": 33.3333, "macro_f1_two_class_pooled": 0.8327}
+RESULT {"eval": "dinomaly_v2__real", "group": "source:wfdd", "categories": 8, "n_good": 58, "n_defect": 184, "defect_f1": 0.8204, "auroc": 0.8716, "pixel_auroc": 0.9656, "false_alarms_per_1000": 283.4821, "macro_f1_two_class_pooled": 0.7426}
+RESULT {"eval": "dinomaly_v2__synthetic", "group": "all", "categories": 24, "n_good": 226, "n_defect": 72, "defect_f1": 0.8191, "auroc": 0.9417, "pixel_auroc": 0.9724, "false_alarms_per_1000": 166.7163, "macro_f1_two_class_pooled": 0.8548}
+RESULT {"eval": "dinomaly_v2__synthetic", "group": "source:aitex", "categories": 10, "n_good": 48, "n_defect": 30, "defect_f1": 0.8364, "auroc": 1.0, "pixel_auroc": 0.9671, "false_alarms_per_1000": 160.0, "macro_f1_two_class_pooled": 0.8549}
+RESULT {"eval": "dinomaly_v2__synthetic", "group": "not_phone", "categories": 12, "n_good": 113, "n_defect": 36, "defect_f1": 0.8393, "auroc": 0.9435, "pixel_auroc": 0.9773, "false_alarms_per_1000": 181.3492, "macro_f1_two_class_pooled": 0.8654}
+RESULT {"eval": "dinomaly_v2__synthetic", "group": "phone", "categories": 12, "n_good": 113, "n_defect": 36, "defect_f1": 0.799, "auroc": 0.9398, "pixel_auroc": 0.9676, "false_alarms_per_1000": 152.0833, "macro_f1_two_class_pooled": 0.8437}
+RESULT {"eval": "dinomaly_v2__synthetic", "group": "source:mvtec", "categories": 4, "n_good": 60, "n_defect": 12, "defect_f1": 0.9143, "auroc": 0.9944, "pixel_auroc": 0.9982, "false_alarms_per_1000": 16.6667, "macro_f1_two_class_pooled": 0.95}
+RESULT {"eval": "dinomaly_v2__synthetic", "group": "source:raw_fabrid", "categories": 2, "n_good": 60, "n_defect": 6, "defect_f1": 0.7619, "auroc": 0.9778, "pixel_auroc": 0.9697, "false_alarms_per_1000": 33.3333, "macro_f1_two_class_pooled": 0.872}
+RESULT {"eval": "dinomaly_v2__synthetic", "group": "source:wfdd", "categories": 8, "n_good": 58, "n_defect": 24, "defect_f1": 0.7643, "auroc": 0.8333, "pixel_auroc": 0.9669, "false_alarms_per_1000": 283.4821, "macro_f1_two_class_pooled": 0.7599}
+WARNING: skipping bdfd9/bdfd9__all: no train or no calib samples
+WARNING: skipping bdfd9/bdfd9__all__phone: no train or no calib samples
+WARNING: skipping itd/itd__type9cam2: no train or no calib samples
+WARNING: skipping itd/itd__type9cam2__phone: no train or no calib samples
+WARNING: skipping texture_ad_cloth/texture_ad_cloth__1: no train or no calib samples
+WARNING: skipping texture_ad_cloth/texture_ad_cloth__10: no train or no calib samples
+WARNING: skipping texture_ad_cloth/texture_ad_cloth__10__phone: no train or no calib samples
+WARNING: skipping texture_ad_cloth/texture_ad_cloth__11: no train or no calib samples
+WARNING: skipping texture_ad_cloth/texture_ad_cloth__11__phone: no train or no calib samples
+WARNING: skipping texture_ad_cloth/texture_ad_cloth__12: no train or no calib samples
+WARNING: skipping texture_ad_cloth/texture_ad_cloth__12__phone: no train or no calib samples
+WARNING: skipping texture_ad_cloth/texture_ad_cloth__13: no train or no calib samples
+WARNING: skipping texture_ad_cloth/texture_ad_cloth__13__phone: no train or no calib samples
+WARNING: skipping texture_ad_cloth/texture_ad_cloth__14: no train or no calib samples
+WARNING: skipping texture_ad_cloth/texture_ad_cloth__14__phone: no train or no calib samples
+WARNING: skipping texture_ad_cloth/texture_ad_cloth__15: no train or no calib samples
+WARNING: skipping texture_ad_cloth/texture_ad_cloth__15__phone: no train or no calib samples
+WARNING: skipping texture_ad_cloth/texture_ad_cloth__1__phone: no train or no calib samples
+WARNING: skipping texture_ad_cloth/texture_ad_cloth__2: no train or no calib samples
+WARNING: skipping texture_ad_cloth/texture_ad_cloth__2__phone: no train or no calib samples
+WARNING: skipping texture_ad_cloth/texture_ad_cloth__3: no train or no calib samples
+WARNING: skipping texture_ad_cloth/texture_ad_cloth__3__phone: no train or no calib samples
+WARNING: skipping texture_ad_cloth/texture_ad_cloth__4: no train or no calib samples
+WARNING: skipping texture_ad_cloth/texture_ad_cloth__4__phone: no train or no calib samples
+WARNING: skipping texture_ad_cloth/texture_ad_cloth__5: no train or no calib samples
+WARNING: skipping texture_ad_cloth/texture_ad_cloth__5__phone: no train or no calib samples
+WARNING: skipping texture_ad_cloth/texture_ad_cloth__6: no train or no calib samples
+WARNING: skipping texture_ad_cloth/texture_ad_cloth__6__phone: no train or no calib samples
+WARNING: skipping texture_ad_cloth/texture_ad_cloth__7: no train or no calib samples
+WARNING: skipping texture_ad_cloth/texture_ad_cloth__7__phone: no train or no calib samples
+WARNING: skipping texture_ad_cloth/texture_ad_cloth__8: no train or no calib samples
+WARNING: skipping texture_ad_cloth/texture_ad_cloth__8__phone: no train or no calib samples
+WARNING: skipping texture_ad_cloth/texture_ad_cloth__9: no train or no calib samples
+WARNING: skipping texture_ad_cloth/texture_ad_cloth__9__phone: no train or no calib samples
+WARNING: skipping zd001/zd001__zd001_fd: no train or no calib samples
+WARNING: skipping zd001/zd001__zd001_fd__phone: no train or no calib samples
+WARNING: skipping zd001/zd001__zd001_specialized_test_sets: no train or no calib samples
+WARNING: skipping zd001/zd001__zd001_specialized_test_sets__phone: no train or no calib samples
+
+=== export (23:03:32 UTC) ===
+RESULT {"stage": "export", "valid": true, "bytes": 596260468}
+
+=== export_memory (23:04:23 UTC) ===
+SKIP memory banks: no factory photos attached (texpilot-factory)
+
+=== evaluate_memory (23:04:23 UTC) ===
+WARNING: skipping bdfd9/bdfd9__all: no train or no calib samples
+WARNING: skipping bdfd9/bdfd9__all__phone: no train or no calib samples
+WARNING: skipping itd/itd__type9cam2: no train or no calib samples
+WARNING: skipping itd/itd__type9cam2__phone: no train or no calib samples
+WARNING: skipping texture_ad_cloth/texture_ad_cloth__1: no train or no calib samples
+WARNING: skipping texture_ad_cloth/texture_ad_cloth__10: no train or no calib samples
+WARNING: skipping texture_ad_cloth/texture_ad_cloth__10__phone: no train or no calib samples
+WARNING: skipping texture_ad_cloth/texture_ad_cloth__11: no train or no calib samples
+WARNING: skipping texture_ad_cloth/texture_ad_cloth__11__phone: no train or no calib samples
+WARNING: skipping texture_ad_cloth/texture_ad_cloth__12: no train or no calib samples
+WARNING: skipping texture_ad_cloth/texture_ad_cloth__12__phone: no train or no calib samples
+WARNING: skipping texture_ad_cloth/texture_ad_cloth__13: no train or no calib samples
+WARNING: skipping texture_ad_cloth/texture_ad_cloth__13__phone: no train or no calib samples
+WARNING: skipping texture_ad_cloth/texture_ad_cloth__14: no train or no calib samples
+WARNING: skipping texture_ad_cloth/texture_ad_cloth__14__phone: no train or no calib samples
+WARNING: skipping texture_ad_cloth/texture_ad_cloth__15: no train or no calib samples
+WARNING: skipping texture_ad_cloth/texture_ad_cloth__15__phone: no train or no calib samples
+WARNING: skipping texture_ad_cloth/texture_ad_cloth__1__phone: no train or no calib samples
+WARNING: skipping texture_ad_cloth/texture_ad_cloth__2: no train or no calib samples
+WARNING: skipping texture_ad_cloth/texture_ad_cloth__2__phone: no train or no calib samples
+WARNING: skipping texture_ad_cloth/texture_ad_cloth__3: no train or no calib samples
+WARNING: skipping texture_ad_cloth/texture_ad_cloth__3__phone: no train or no calib samples
+WARNING: skipping texture_ad_cloth/texture_ad_cloth__4: no train or no calib samples
+WARNING: skipping texture_ad_cloth/texture_ad_cloth__4__phone: no train or no calib samples
+WARNING: skipping texture_ad_cloth/texture_ad_cloth__5: no train or no calib samples
+WARNING: skipping texture_ad_cloth/texture_ad_cloth__5__phone: no train or no calib samples
+WARNING: skipping texture_ad_cloth/texture_ad_cloth__6: no train or no calib samples
+WARNING: skipping texture_ad_cloth/texture_ad_cloth__6__phone: no train or no calib samples
+WARNING: skipping texture_ad_cloth/texture_ad_cloth__7: no train or no calib samples
+WARNING: skipping texture_ad_cloth/texture_ad_cloth__7__phone: no train or no calib samples
+WARNING: skipping texture_ad_cloth/texture_ad_cloth__8: no train or no calib samples
+WARNING: skipping texture_ad_cloth/texture_ad_cloth__8__phone: no train or no calib samples
+WARNING: skipping texture_ad_cloth/texture_ad_cloth__9: no train or no calib samples
+WARNING: skipping texture_ad_cloth/texture_ad_cloth__9__phone: no train or no calib samples
+WARNING: skipping zd001/zd001__zd001_fd: no train or no calib samples
+WARNING: skipping zd001/zd001__zd001_fd__phone: no train or no calib samples
+WARNING: skipping zd001/zd001__zd001_specialized_test_sets: no train or no calib samples
+WARNING: skipping zd001/zd001__zd001_specialized_test_sets__phone: no train or no calib samples
+--- Logging error ---
+Traceback (most recent call last):
+  File "/usr/lib/python3.13/logging/__init__.py", line 1154, in emit
+    stream.write(msg + self.terminator)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/dist-packages/wandb/sdk/lib/console_capture.py", line 184, in write_with_callbacks
+    n = orig_write(s)
+  File "/kaggle/src/script.py", line 180, in write
+    self.log.write(text)
+    ~~~~~~~~~~~~~~^^^^^^
+ValueError: I/O operation on closed file.
+Call stack:
+  File "/kaggle/src/script.py", line 1192, in <module>
+    Pipeline().run_all()
+  File "/kaggle/src/script.py", line 1010, in run_all
+    step()
+  File "/kaggle/src/script.py", line 776, in evaluate_memory
+    self.bench(method, samples, f"memory_k{k}__{view}", "per_category")
+  File "/kaggle/src/script.py", line 727, in bench
+    rows = run_benchmark(method, samples, out, mode=mode)["rows"]
+  File "/kaggle/working/code/scanner/training/fault/bench.py", line 226, in run_benchmark
+    fit(parts["train"])
+  File "/kaggle/working/code/scanner/training/fault/bench.py", line 216, in fit
+    method.fit(tiles)
+  File "/kaggle/working/code/scanner/training/fault/methods/memory.py", line 95, in fit
+    tok = self._tokens(tiles)  # (B, L, P, D)
+  File "/kaggle/working/code/scanner/training/fault/methods/memory.py", line 83, in _tokens
+    out.append(self._ref._tokens(x).float())
+  File "/kaggle/working/code/scanner/training/fault/methods/selfref.py", line 97, in _tokens
+    self._model = self._build()
+  File "/kaggle/working/code/scanner/training/fault/methods/selfref.py", line 89, in _build
+    model = timm.create_model(ENCODER, **kwargs).to(self.device).eval()
+  File "/usr/local/lib/python3.13/dist-packages/timm/models/_factory.py", line 175, in create_model
+    model = create_fn(
+  File "/usr/local/lib/python3.13/dist-packages/timm/models/vision_transformer.py", line 4047, in vit_base_patch14_reg4_dinov2
+    model = _create_vision_transformer(
+  File "/usr/local/lib/python3.13/dist-packages/timm/models/vision_transformer.py", line 3218, in _create_vision_transformer
+    return build_model_with_cfg(
+  File "/usr/local/lib/python3.13/dist-packages/timm/models/_builder.py", line 459, in build_model_with_cfg
+    load_pretrained(
+  File "/usr/local/lib/python3.13/dist-packages/timm/models/_builder.py", line 228, in load_pretrained
+    state_dict = load_state_dict_from_hf(pretrained_loc, weights_only=True, cache_dir=cache_dir)
+  File "/usr/local/lib/python3.13/dist-packages/timm/models/_hub.py", line 238, in load_state_dict_from_hf
+    cached_safe_file = hf_hub_download(
+  File "/usr/local/lib/python3.13/dist-packages/huggingface_hub/utils/_validators.py", line 89, in _inner_fn
+    return fn(*args, **kwargs)
+  File "/usr/local/lib/python3.13/dist-packages/huggingface_hub/utils/_http.py", line 266, in _inner
+    return fn(*args, **kwargs)
+  File "/usr/local/lib/python3.13/dist-packages/huggingface_hub/file_download.py", line 1047, in hf_hub_download
+    return _hf_hub_download_to_cache_dir(
+  File "/usr/local/lib/python3.13/dist-packages/huggingface_hub/file_download.py", line 1117, in _hf_hub_download_to_cache_dir
+    (url_to_download, etag, commit_hash, expected_size, xet_file_data, head_call_error) = _get_metadata_or_catch_error(
+  File "/usr/local/lib/python3.13/dist-packages/huggingface_hub/file_download.py", line 1762, in _get_metadata_or_catch_error
+    metadata = get_hf_file_metadata(
+  File "/usr/local/lib/python3.13/dist-packages/huggingface_hub/utils/_validators.py", line 89, in _inner_fn
+    return fn(*args, **kwargs)
+  File "/usr/local/lib/python3.13/dist-packages/huggingface_hub/file_download.py", line 1669, in get_hf_file_metadata
+    response = _httpx_follow_hub_redirects_with_backoff(
+  File "/usr/local/lib/python3.13/dist-packages/huggingface_hub/utils/_http.py", line 761, in _httpx_follow_hub_redirects_with_backoff
+    hf_raise_for_status(response)
+  File "/usr/local/lib/python3.13/dist-packages/huggingface_hub/utils/_http.py", line 830, in hf_raise_for_status
+    _warn_on_warning_headers(response)
+  File "/usr/local/lib/python3.13/dist-packages/huggingface_hub/utils/_http.py", line 993, in _warn_on_warning_headers
+    logger.warning(message)
+Message: 'Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.'
+Arguments: ()
+WARNING: aitex/aitex__02__phone: 1 defect image(s) had no mask; excluded from pixel metrics
+WARNING: itd/itd__type10cam2: 10 defect image(s) had no mask; excluded from pixel metrics
+WARNING: itd/itd__type10cam2__phone: 10 defect image(s) had no mask; excluded from pixel metrics
+WARNING: itd/itd__type1cam1: 10 defect image(s) had no mask; excluded from pixel metrics
+WARNING: itd/itd__type1cam1__phone: 10 defect image(s) had no mask; excluded from pixel metrics
+WARNING: itd/itd__type2cam2: 10 defect image(s) had no mask; excluded from pixel metrics
+WARNING: itd/itd__type2cam2__phone: 10 defect image(s) had no mask; excluded from pixel metrics
+WARNING: itd/itd__type3cam1: 10 defect image(s) had no mask; excluded from pixel metrics
+WARNING: itd/itd__type3cam1__phone: 10 defect image(s) had no mask; excluded from pixel metrics
+WARNING: itd/itd__type4cam2: 10 defect image(s) had no mask; excluded from pixel metrics
+WARNING: itd/itd__type4cam2__phone: 10 defect image(s) had no mask; excluded from pixel metrics
+WARNING: itd/itd__type5cam2: 10 defect image(s) had no mask; excluded from pixel metrics
+WARNING: itd/itd__type5cam2__phone: 10 defect image(s) had no mask; excluded from pixel metrics
+WARNING: itd/itd__type6cam2: 10 defect image(s) had no mask; excluded from pixel metrics
+WARNING: itd/itd__type6cam2__phone: 10 defect image(s) had no mask; excluded from pixel metrics
+WARNING: itd/itd__type7cam2: 10 defect image(s) had no mask; excluded from pixel metrics
+WARNING: itd/itd__type7cam2__phone: 10 defect image(s) had no mask; excluded from pixel metrics
+WARNING: itd/itd__type8cam1: 10 defect image(s) had no mask; excluded from pixel metrics
+WARNING: itd/itd__type8cam1__phone: 10 defect image(s) had no mask; excluded from pixel metrics
+RESULT {"eval": "memory_k1__real", "group": "all", "categories": 46, "n_good": 296, "n_defect": 924, "defect_f1": 0.5686, "auroc": 0.8965, "pixel_auroc": 0.9346, "false_alarms_per_1000": 81.1594, "macro_f1_two_class_pooled": 0.5139}
+RESULT {"eval": "memory_k1__real", "group": "source:aitex", "categories": 14, "n_good": 64, "n_defect": 160, "defect_f1": 0.3577, "auroc": 0.788, "pixel_auroc": 0.8936, "false_alarms_per_1000": 125.0, "macro_f1_two_class_pooled": 0.396}
+RESULT {"eval": "memory_k1__real", "group": "not_phone", "categories": 23, "n_good": 148, "n_defect": 462, "defect_f1": 0.6017, "auroc": 0.9523, "pixel_auroc": 0.9528, "false_alarms_per_1000": 8.6957, "macro_f1_two_class_pooled": 0.5701}
+RESULT {"eval": "memory_k1__real", "group": "phone", "categories": 23, "n_good": 148, "n_defect": 462, "defect_f1": 0.5355, "auroc": 0.8408, "pixel_auroc": 0.9164, "false_alarms_per_1000": 153.6232, "macro_f1_two_class_pooled": 0.457}
+RESULT {"eval": "memory_k1__real", "group": "source:itd", "categories": 18, "n_good": 54, "n_defect": 180, "defect_f1": 0.811, "auroc": 0.9667, "pixel_auroc": null, "false_alarms_per_1000": 74.0741, "macro_f1_two_class_pooled": 0.771}
+RESULT {"eval": "memory_k1__real", "group": "source:mvtec", "categories": 4, "n_good": 60, "n_defect": 200, "defect_f1": 0.3116, "auroc": 0.907, "pixel_auroc": 0.9616, "false_alarms_per_1000": 16.6667, "macro_f1_two_class_pooled": 0.3858}
+RESULT {"eval": "memory_k1__real", "group": "source:raw_fabrid", "categories": 2, "n_good": 60, "n_defect": 200, "defect_f1": 0.3222, "auroc": 0.9027, "pixel_auroc": 0.9735, "false_alarms_per_1000": 0.0, "macro_f1_two_class_pooled": 0.3852}
+RESULT {"eval": "memory_k1__real", "group": "source:wfdd", "categories": 8, "n_good": 58, "n_defect": 184, "defect_f1": 0.5826, "auroc": 0.9219, "pixel_auroc": 0.9832, "false_alarms_per_1000": 72.9167, "macro_f1_two_class_pooled": 0.6043}
+RESULT {"eval": "memory_k1__synthetic", "group": "all", "categories": 24, "n_good": 226, "n_defect": 72, "defect_f1": 0.6402, "auroc": 0.9296, "pixel_auroc": 0.9777, "false_alarms_per_1000": 68.75, "macro_f1_two_class_pooled": 0.8209}
+RESULT {"eval": "memory_k1__synthetic", "group": "source:aitex", "categories": 10, "n_good": 48, "n_defect": 30, "defect_f1": 0.6981, "auroc": 0.9433, "pixel_auroc": 0.973, "false_alarms_per_1000": 100.0, "macro_f1_two_class_pooled": 0.8203}
+RESULT {"eval": "memory_k1__synthetic", "group": "not_phone", "categories": 12, "n_good": 113, "n_defect": 36, "defect_f1": 0.7464, "auroc": 0.9722, "pixel_auroc": 0.9843, "false_alarms_per_1000": 16.6667, "macro_f1_two_class_pooled": 0.8893}
+RESULT {"eval": "memory_k1__synthetic", "group": "phone", "categories": 12, "n_good": 113, "n_defect": 36, "defect_f1": 0.5339, "auroc": 0.887, "pixel_auroc": 0.9711, "false_alarms_per_1000": 120.8333, "macro_f1_two_class_pooled": 0.754}
+RESULT {"eval": "memory_k1__synthetic", "group": "source:mvtec", "categories": 4, "n_good": 60, "n_defect": 12, "defect_f1": 0.45, "auroc": 0.9056, "pixel_auroc": 0.9904, "false_alarms_per_1000": 16.6667, "macro_f1_two_class_pooled": 0.746}
+RESULT {"eval": "memory_k1__synthetic", "group": "source:raw_fabrid", "categories": 2, "n_good": 60, "n_defect": 6, "defect_f1": 0.5, "auroc": 0.9056, "pixel_auroc": 0.914, "false_alarms_per_1000": 0.0, "macro_f1_two_class_pooled": 0.7339}
+RESULT {"eval": "memory_k1__synthetic", "group": "source:wfdd", "categories": 8, "n_good": 58, "n_defect": 24, "defect_f1": 0.6979, "auroc": 0.9306, "pixel_auroc": 0.9931, "false_alarms_per_1000": 72.9167, "macro_f1_two_class_pooled": 0.8316}
+
+=== baseline_wfdd_only (23:15:46 UTC) ===
+SKIP baseline: BASELINE=off; the 0.871 reference is reported instead
+
+=== report (23:15:46 UTC) ===
+# Fault model v2 retrain: 20261215-223516-smoke
+
+Kernel `anastabba/texpilot-retrain-v2`, mode **smoke**, branch `claude/dataset-retrain`, commit `00a3617ed4b32ab0a9da2b82969b8e89989d2bed`. Started 2026-12-15T22:35:16+00:00, 40.5 min. GPU: Tesla T4.
+
+Note: first smoke run of the v2 retrain pipeline
+
+## Dataset
+
+84 fabrics from 8 sources (aitex, bdfd9, itd, mvtec, raw_fabrid, texture_ad_cloth, wfdd, zd001). Train 613, calib 347, test good 508, real defects 1896, synthetic defects 72. Built in 5.5 min. Full counts: stats.json and DATASET_CARD.md.
+
+## Training: fault-texpilot-v2
+
+613 of 613 good photos (3708 tiles, 46 fabrics), 200 iterations, 4.2 min, GPU peak 7.37 GiB.
+
+## Results
+
+Threshold per fabric at 0.5 % false alarms on held-out good photos (bench.py). Defect F1, AUROC and false alarms are means over fabrics; two-class macro F1 is pooled over photos (the measure of the served model's 0.871).
+
+| Evaluation | Group | Fabrics | Good | Defect | Defect F1 | AUROC | False alarms /1000 | Macro F1 (2-class) |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| dinomaly_v2__real | all | 46 | 296 | 924 | 0.799 | 0.931 | 163.069 | 0.754 |
+| dinomaly_v2__real | source:aitex | 14 | 64 | 160 | 0.542 | 0.870 | 150.000 | 0.513 |
+| dinomaly_v2__real | not_phone | 23 | 148 | 462 | 0.858 | 0.950 | 109.110 | 0.815 |
+| dinomaly_v2__real | phone | 23 | 148 | 462 | 0.740 | 0.913 | 217.029 | 0.697 |
+| dinomaly_v2__real | source:itd | 18 | 54 | 180 | 0.968 | 0.991 | 166.667 | 0.925 |
+| dinomaly_v2__real | source:mvtec | 4 | 60 | 200 | 0.846 | 0.985 | 16.667 | 0.769 |
+| dinomaly_v2__real | source:raw_fabrid | 2 | 60 | 200 | 0.899 | 0.962 | 33.333 | 0.833 |
+| dinomaly_v2__real | source:wfdd | 8 | 58 | 184 | 0.820 | 0.872 | 283.482 | 0.743 |
+| dinomaly_v2__synthetic | all | 24 | 226 | 72 | 0.819 | 0.942 | 166.716 | 0.855 |
+| dinomaly_v2__synthetic | source:aitex | 10 | 48 | 30 | 0.836 | 1.000 | 160.000 | 0.855 |
+| dinomaly_v2__synthetic | not_phone | 12 | 113 | 36 | 0.839 | 0.944 | 181.349 | 0.865 |
+| dinomaly_v2__synthetic | phone | 12 | 113 | 36 | 0.799 | 0.940 | 152.083 | 0.844 |
+| dinomaly_v2__synthetic | source:mvtec | 4 | 60 | 12 | 0.914 | 0.994 | 16.667 | 0.950 |
+| dinomaly_v2__synthetic | source:raw_fabrid | 2 | 60 | 6 | 0.762 | 0.978 | 33.333 | 0.872 |
+| dinomaly_v2__synthetic | source:wfdd | 8 | 58 | 24 | 0.764 | 0.833 | 283.482 | 0.760 |
+| memory_k1__real | all | 46 | 296 | 924 | 0.569 | 0.896 | 81.159 | 0.514 |
+| memory_k1__real | source:aitex | 14 | 64 | 160 | 0.358 | 0.788 | 125.000 | 0.396 |
+| memory_k1__real | not_phone | 23 | 148 | 462 | 0.602 | 0.952 | 8.696 | 0.570 |
+| memory_k1__real | phone | 23 | 148 | 462 | 0.535 | 0.841 | 153.623 | 0.457 |
+| memory_k1__real | source:itd | 18 | 54 | 180 | 0.811 | 0.967 | 74.074 | 0.771 |
+| memory_k1__real | source:mvtec | 4 | 60 | 200 | 0.312 | 0.907 | 16.667 | 0.386 |
+| memory_k1__real | source:raw_fabrid | 2 | 60 | 200 | 0.322 | 0.903 | 0.000 | 0.385 |
+| memory_k1__real | source:wfdd | 8 | 58 | 184 | 0.583 | 0.922 | 72.917 | 0.604 |
+| memory_k1__synthetic | all | 24 | 226 | 72 | 0.640 | 0.930 | 68.750 | 0.821 |
+| memory_k1__synthetic | source:aitex | 10 | 48 | 30 | 0.698 | 0.943 | 100.000 | 0.820 |
+| memory_k1__synthetic | not_phone | 12 | 113 | 36 | 0.746 | 0.972 | 16.667 | 0.889 |
+| memory_k1__synthetic | phone | 12 | 113 | 36 | 0.534 | 0.887 | 120.833 | 0.754 |
+| memory_k1__synthetic | source:mvtec | 4 | 60 | 12 | 0.450 | 0.906 | 16.667 | 0.746 |
+| memory_k1__synthetic | source:raw_fabrid | 2 | 60 | 6 | 0.500 | 0.906 | 0.000 | 0.734 |
+| memory_k1__synthetic | source:wfdd | 8 | 58 | 24 | 0.698 | 0.931 | 72.917 | 0.832 |
+
+Reference: fault-wfdd-v1 (served) on the WFDD original test split, 444 photos: macro F1 0.871 (pooled over photos, fixed threshold; v2 numbers use the rebuilt split and per-fabric calibration, so compare with the WFDD-only baseline below when it ran).
+
+## Exported model
+
+`model/fault-texpilot-v2` (596 MB), default threshold 0.4175 (0.5 % false alarms on 1012 calibration tiles of 347 good photos, tiled as the scanner does), unfamiliar-fabric gate 0.2543, memory banks none, validation passed.
+
+## Skipped
+
+- source factory: not found under /tmp/texpilot-raw; upload texpilot-factory
+- source fabric_stain: not found under /tmp/texpilot-raw; attach Kaggle dataset priemshpathirana/fabric-stain-dataset
+- source fabrid: not found under /tmp/texpilot-raw
+- source fabricspot: not found under /tmp/texpilot-raw
+- source dme: not found under /tmp/texpilot-raw
+- source mendeley_663j: not found under /tmp/texpilot-raw; attach Kaggle dataset nexuswho/fabric-defects-dataset
+- memory banks: no factory photos attached (texpilot-factory)
+- baseline: BASELINE=off; the 0.871 reference is reported instead
+
+## Stages
+
+| Stage | Status | Minutes |
+|---|---|---:|
+| setup | ok | 0.26 |
+| build | ok | 12.93 |
+| train | ok | 4.29 |
+| evaluate | ok | 10.8 |
+| export | ok | 0.84 |
+| export_memory | ok | 0.0 |
+| evaluate_memory | ok | 11.39 |
+| baseline_wfdd_only | ok | 0.0 |
+
