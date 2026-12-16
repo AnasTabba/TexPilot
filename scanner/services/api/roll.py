@@ -63,16 +63,27 @@ def calibrate_from_weave(
     count_tolerance: float = Form(default=0.03),
     warp_axis: str = Form(default="y"),
     expected_mm_per_px: float | None = Form(default=None),
+    approx_frame_width_mm: float | None = Form(default=None),
 ) -> WeaveScaleResult:
     """The scale of a photo of woven cloth, from the finished ends and picks per inch on its
-    spec sheet: no card needed. Give both counts for a checked answer. Give the rig's
-    calibrated scale as ``expected_mm_per_px`` to check that the camera has not moved."""
+    spec sheet: no card needed. Give both counts for a checked answer. A rough scale is
+    required, because a photo alone cannot tell threads from a beat pattern: either the rig's
+    calibrated ``expected_mm_per_px`` (which also checks that the camera has not moved) or
+    ``approx_frame_width_mm``, the photo's width on the cloth to within about 25 %."""
     if ends_per_inch is None and picks_per_inch is None:
         raise HTTPException(status_code=422, detail="give ends_per_inch, picks_per_inch or both")
     if not 0.0 <= count_tolerance <= 0.3:
         raise HTTPException(status_code=422, detail="count_tolerance must be between 0 and 0.3")
     if expected_mm_per_px is not None and not 0.001 <= expected_mm_per_px <= 10.0:
         raise HTTPException(status_code=422, detail="expected_mm_per_px must be 0.001 to 10")
+    if approx_frame_width_mm is not None and not 1.0 <= approx_frame_width_mm <= 10000.0:
+        raise HTTPException(status_code=422, detail="approx_frame_width_mm must be 1 to 10000")
+    if expected_mm_per_px is None and approx_frame_width_mm is None:
+        raise HTTPException(
+            status_code=422,
+            detail="give approx_frame_width_mm (rough photo width on the cloth) or "
+            "expected_mm_per_px",
+        )
     data = image.file.read()
     try:
         check_upload(data, "image")
@@ -85,6 +96,7 @@ def calibrate_from_weave(
                 count_tolerance=count_tolerance,
                 warp_axis=warp_axis,
                 expected_mm_per_px=expected_mm_per_px,
+                approx_frame_width_mm=approx_frame_width_mm,
             )
         )
     except ValueError as e:

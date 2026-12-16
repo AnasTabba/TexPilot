@@ -39,9 +39,13 @@ card's ArUco marker: mm per pixel from the four corners, refused if the sides di
 sheet gives the finished ends and picks per inch, and the photo shows how many pixels one thread
 takes, measured the way the flatbed spec scan measures it (`threads.py`). With both counts, warp
 and weft give two independent scales that must agree, which catches a wrong count, a harmonic of
-the weave, and a tilted camera. Threads finer than about 3 pixels are refused, because they show
-a false beat pattern rather than threads; the tell is strong power near the pixel limit. Given
-the rig's calibrated scale, it doubles as a check that the camera has not moved.
+the weave, and a tilted camera. It needs a rough scale to start from: how wide the photo is on
+the cloth, to within about 25 %, or the rig's calibrated scale. Threads finer than the camera can
+resolve make a beat pattern, and on fresh test photos no test on the photo alone told that
+pattern from real threads, so each direction is only searched near the spacing the rough scale
+predicts. Threads finer than 3 pixels are refused, and so are spacings under 3.9 pixels when the
+rough scale leaves room for finer threads. Given the rig's calibrated scale, it doubles as a
+check that the camera has not moved.
 `POST /api/v1/roll/calibrate-weave`.
 
 **Four-point rules** (`fourpoint.py`), from the D5430 text: 1/2/3/4 points for ≤3, ≤6, ≤9, >9 in
@@ -120,14 +124,22 @@ regions per photo (mean error −1.6, −0.4, +3.1, +10.2, +23.1 points per 30 m
 here is 252 photos, so a fault model needs well under one false region per hundred photos for a
 trustworthy roll grade. That is a measurable target for the retrained model.
 
-**Scale from the weave** (`scripts/eval_weave_scale.py`, synthetic cloth: 6 weaves, 1.8 to 20
-pixels per thread, clean and degraded). Of 72 photos whose threads the photo can resolve (3 pixels
-or more each), all 72 gave the right scale (true value within two reported uncertainties) and none
-was refused. Of 36 with threads too fine, 33 were refused, 1 was right, and 2 were wrong by about
-60 %: blurred 1.8-pixel satin and basket weaves whose beat pattern passed both checks. Giving the
-expected scale rules those out. Synthetic cloth is regular, so its 0.01 % median error says
-nothing about real cloth; the declared count's tolerance (3 % by default) is the honest
-uncertainty.
+**Scale from the weave** (`scripts/eval_weave_scale.py`, synthetic cloth, every photo given a
+rough width guess off by a random 0.8 to 1.25 times). On 360 random held-out photos never used
+while tuning (random weave, 150 to 320 ppi, 1.5 to 16 pixels per thread, ±5° tilt, uneven
+spacing, thick yarns, noise, and blur, JPEG and uneven light on 60 %): of 329 whose threads the
+photo can resolve, 314 gave the right scale (true value within two reported uncertainties), 15
+were refused and none was wrong; all 31 with threads too fine were refused. On the 108-photo tuning
+grid: 61 right, 11 refused, 0 wrong; all 36 too fine refused. The refusals are mostly threads 3 to
+4 pixels apart, the price of never handing back a beat pattern.
+
+The first version worked from the photo alone. On the tuning grid it looked perfect after one
+fix, but on the first 120 held-out photos it refused 9 clear, coarse cloths as "too fine" and
+accepted 2 of 10 too-fine ones with the scale 25 % to 95 % wrong. Over 240 photos, neither a
+near-limit power test nor a harmonic test separated beats from threads, and some beats passed
+the warp/weft check, so the rough scale became a requirement. Synthetic cloth is regular, so the
+0.05 % median error says nothing about real cloth; the declared count's tolerance (3 % by default)
+is the honest uncertainty.
 
 **Photo placement.** Real photos are not placed exactly: a hand-held phone is off by centimetres,
 the scale drifts with the camera's height, operators keep a retake. With exact fault boxes, the
@@ -158,7 +170,8 @@ left out of the denominator and counts against coverage.
 - The defect type (needed for the hole rule) only exists once the naming classifier is wired in.
 - Face side only; hidden faults are invisible to a camera.
 - Scale from the weave is checked only on synthetic cloth so far; real cloth is less regular and
-  its finished counts drift from the spec sheet.
+  its finished counts drift from the spec sheet. It needs a rough photo width (within about 25 %)
+  and refuses threads closer than about 4 pixels unless that guess rules out finer ones.
 - The cause rules give the likely machine or process. A person confirms it at the machine.
 
 ## API
@@ -192,7 +205,8 @@ p_value}], `gaps` [{start_mm, end_mm}], `borderline_defects`, `frames_not_inspec
 `frames_self_relative`, `notes`.
 
 `POST /api/v1/roll/calibrate-weave` (multipart `image`, `ends_per_inch` and/or `picks_per_inch`,
-optional `count_tolerance` 0.03, `warp_axis` "y", `expected_mm_per_px`) → {mm_per_px,
+`approx_frame_width_mm` (rough photo width on the cloth, 1 to 10000) or `expected_mm_per_px`
+(required: one of the two), optional `count_tolerance` 0.03, `warp_axis` "y") → {mm_per_px,
 rel_uncertainty, image_px, frame_mm, source: "weave", thread_period_px, cross_checked, skew_deg,
 agrees_with_expected, note}. Use it as a photo's `scale` with `source: "weave"`.
 
