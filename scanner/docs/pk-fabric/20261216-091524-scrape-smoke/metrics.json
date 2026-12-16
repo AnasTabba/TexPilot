@@ -1,0 +1,12 @@
+{
+ "run_id": "20261216-091524-scrape-smoke",
+ "config": {
+  "branch": "claude/pk-fabric",
+  "commit": "12969ee205dc95ba0ca574817beb4f716a7aa86b",
+  "mode": "smoke",
+  "note": "first try: one catalogue page and 40 photos per shop",
+  "run_id": "20261216-091524-scrape-smoke",
+  "stage": "scrape"
+ },
+ "photos": 211
+}
