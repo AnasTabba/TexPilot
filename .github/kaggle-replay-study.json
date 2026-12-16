@@ -1,1 +1,1 @@
-{"mode": "smoke", "note": "pipeline check of the replay study"}
+{"mode": "full", "n": "50", "note": "full replay study"}
