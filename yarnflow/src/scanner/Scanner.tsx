@@ -72,7 +72,7 @@ const FABRIC_KEY = "yf-scanner-fault-fabric";
 function savedFabric(): string | null {
   try { return localStorage.getItem(FABRIC_KEY); } catch { return null; }
 }
-/** "wfdd__grey_cloth" -> "wfdd · grey cloth": the scanner's names, readable. */
+/** "wfdd__grey_cloth" -> "wfdd, grey cloth": the scanner's names, readable. */
 const fabricLabel = (name: string) => name.replace(/__/g, ", ").replace(/[_-]+/g, " ");
 
 /** A sentence with one value set in peach: the template holds "{n}" where the value goes. */

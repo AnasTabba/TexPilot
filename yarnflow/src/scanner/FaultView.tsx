@@ -101,7 +101,7 @@ export default function FaultView({ photoUrl, heatmapB64, regions, hints, tone, 
               : t(`${count} areas marked, strongest is 1`, `${count} حصے نشان زد، سب سے نمایاں 1 ہے`)}
           {looks.length > 0 && (
             <span className="fault-view-hints">
-              {" · "}
+              {t(", ", "، ")}
               {looks.length === 1
                 ? t("1 place to look at", "دیکھنے کے لیے 1 جگہ")
                 : t(`${looks.length} places to look at`, `دیکھنے کے لیے ${looks.length} جگہیں`)}
