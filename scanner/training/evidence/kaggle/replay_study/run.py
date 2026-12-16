@@ -17,6 +17,7 @@ Writes replay_study.md and replay_study.json. CPU only.
 from __future__ import annotations
 
 import json
+import math
 import os
 import subprocess
 import sys
@@ -39,7 +40,7 @@ def setting(key: str, default: str) -> str:
 BRANCH = setting("branch", "claude/research-core")
 COMMIT = setting("commit", "")
 SMOKE = setting("mode", "full") == "smoke"
-N = 12 if SMOKE else int(setting("n", "50"))
+N = 12 if SMOKE else int(setting("n", "40"))
 MVTEC_TEXTURES = ["carpet", "grid", "leather", "tile", "wood"]
 FAR = 0.001
 
@@ -139,6 +140,10 @@ def run_category(paths, dino):
     fp_s = [replay.fingerprint(im) for im in stored]
     ph_s = np.stack([rs.phash(im) for im in stored])
     dn_s = dino(stored) if dino else None
+    n_s = len(fp_s)
+    honest = np.array(
+        [replay.match(fp_s[i], fp_s[j]) for i in range(n_s) for j in range(i + 1, n_s)]
+    )
     res = {}
     for t in rs.TRANSFORMS:
         queries = [rs.alter(im, t, (paths[i], t)) for i, im in enumerate(stored)]
@@ -150,7 +155,7 @@ def run_category(paths, dino):
         res[t] = {"phash": ph, "weave": sift}
         if dino:
             res[t]["dinov2"] = dino(queries) @ dn_s.T
-    return res
+    return res, honest
 
 
 def main():
@@ -164,6 +169,7 @@ def main():
     print("datasets:", {k: len(v) for k, v in data.items()}, flush=True)
     dino = Dino() if setting("dino", "1") != "0" else None  # 0: local runs without the model
     scores = {}  # (dataset, cat) -> transform -> method -> matrix
+    honest = {}  # (dataset, cat) -> inliers between different stored photos
     for ds, samples in data.items():
         cats = sorted({s.category for s in samples})
         for cat in cats[:1] if SMOKE else cats:
@@ -171,7 +177,12 @@ def main():
             rng = np.random.default_rng(2026)
             pick = [goods[i] for i in rng.choice(len(goods), min(N, len(goods)), replace=False)]
             t1 = time.time()
-            scores[(ds, cat)] = run_category(pick, dino)
+            scores[(ds, cat)], honest[(ds, cat)] = run_category(pick, dino)
+            np.savez_compressed(
+                WORK / f"replay_study_scores_{ds}_{cat}.npz",
+                honest=honest[(ds, cat)],
+                **{f"{t}__{m}": v for t, by in scores[(ds, cat)].items() for m, v in by.items()},
+            )
             print(f"CATEGORY {ds}/{cat}: {len(pick)} photos, {time.time() - t1:.0f} s", flush=True)
 
     # Weave cut-off from MVTec negatives (all alterations pooled), at most FAR flagged.
@@ -181,6 +192,30 @@ def main():
         cut = int(np.quantile(neg, 1 - FAR, method="higher")) + 1
     else:
         cut = 25
+
+    # Per-fabric cut-off: alpha x the most agreeing features between two different stored photos
+    # of that fabric (known at enrolment, no replays needed), alpha chosen on MVTec.
+    def fabric_cut(key, alpha):
+        h = honest[key]
+        return max(rs.MIN_CUT, int(math.ceil(alpha * (h.max() if len(h) else 0))))
+
+    def pooled(ds, alpha):
+        caught, flagged = [], []
+        for key, r in scores.items():
+            if key[0] != ds:
+                continue
+            for by in r.values():
+                c, f = rs.caught_at(by["weave"], fabric_cut(key, alpha))
+                caught.append(c)
+                flagged.append(f)
+        return (float(np.mean(caught)), float(np.mean(flagged))) if caught else (None, None)
+
+    alpha = rs.ALPHAS[-1]
+    for a in rs.ALPHAS:
+        _, f = pooled("mvtec", a)
+        if f is not None and f <= FAR:
+            alpha = a
+            break
     rows = []
     for (ds, cat), r in scores.items():
         for t, by_m in r.items():
@@ -189,6 +224,9 @@ def main():
                 row = dict(dataset=ds, category=cat, alteration=t, method=m, n=len(sc), **ev)
                 if m == "weave":
                     row["caught_at_cut"], row["honest_flagged_at_cut"] = rs.caught_at(sc, cut)
+                    fc = fabric_cut((ds, cat), alpha)
+                    row["fabric_cut"] = fc
+                    row["caught_fabric"], row["honest_flagged_fabric"] = rs.caught_at(sc, fc)
                 rows.append(row)
 
     def mean(sel, key):
@@ -203,7 +241,9 @@ def main():
         f"{(time.time() - t0) / 60:.1f} min.",
         "",
         f"Weave cut-off chosen on MVTec AD textures: {cut} agreeing features "
-        f"(at most {FAR:.1%} of honest pairs flagged there).",
+        f"(at most {FAR:.1%} of honest pairs flagged there). Per-fabric cut-off: {alpha:g} x the "
+        "most features any two different stored photos of that fabric share (at least "
+        f"{rs.MIN_CUT}), the factor chosen on MVTec AD the same way.",
         "",
     ]
     for ds in ("mvtec", "wfdd"):
@@ -214,8 +254,9 @@ def main():
             f"## {ds.upper()} ({role}), mean over categories",
             "",
             "| Alteration | Method | AUROC | Caught at 0.1 % false flags | Top-1 source | "
-            "Caught at the fixed cut-off | Honest flagged at the cut-off |",
-            "|---|---|---|---|---|---|---|",
+            "Caught, one cut-off | Honest flagged, one cut-off | Caught, per-fabric cut-off | "
+            "Honest flagged, per-fabric |",
+            "|---|---|---|---|---|---|---|---|---|",
         ]
         for t in rs.TRANSFORMS:
             for m in ("phash", "dinov2", "weave"):
@@ -229,14 +270,15 @@ def main():
                 lines.append(
                     f"| {t} | {m} | {f(mean(sel, 'auroc'), False)} | "
                     f"{f(mean(sel, 'caught_at_far'))} | {f(mean(sel, 'top1'))} | "
-                    f"{f(mean(sel, 'caught_at_cut'))} | {f(mean(sel, 'honest_flagged_at_cut'))} |"
+                    f"{f(mean(sel, 'caught_at_cut'))} | {f(mean(sel, 'honest_flagged_at_cut'))} | "
+                    f"{f(mean(sel, 'caught_fabric'))} | {f(mean(sel, 'honest_flagged_fabric'))} |"
                 )
         lines.append("")
     md = "\n".join(lines)
     print(md, flush=True)
     (WORK / "replay_study.md").write_text(md + "\n")
     (WORK / "replay_study.json").write_text(
-        json.dumps(dict(commit=commit, smoke=SMOKE, n=N, cut=cut, rows=rows), indent=1)
+        json.dumps(dict(commit=commit, smoke=SMOKE, n=N, cut=cut, alpha=alpha, rows=rows), indent=1)
     )
 
 

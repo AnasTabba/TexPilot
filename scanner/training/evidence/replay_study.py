@@ -23,6 +23,10 @@ import zlib
 
 import numpy as np
 
+#: Per-fabric cut-off: factor on the most features two different stored photos share, and a floor.
+ALPHAS = (1.0, 1.25, 1.5, 2.0, 3.0)
+MIN_CUT = 12
+
 TRANSFORMS = ("crop", "turn_zoom", "tilt", "light", "jpeg_blur", "screen", "all")
 
 
