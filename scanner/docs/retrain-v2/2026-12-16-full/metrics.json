@@ -1,0 +1,125 @@
+{
+  "run_id": "20261216-051240-full",
+  "kernel": "anastabba/texpilot-retrain-v2",
+  "started_utc": "2026-12-16T05:12:40+00:00",
+  "config": {
+    "mode": "full",
+    "branch": "claude/dataset-retrain",
+    "commit": "f8e42b72c529de188572164390843d235e86484c",
+    "sources": "default",
+    "iters": 10000,
+    "synth_per_category": 40,
+    "phone_copies": 2,
+    "max_side": 1024,
+    "limit_per_source": 0,
+    "hard_negative_cap": 750,
+    "download_max_mb": 0,
+    "holdout_sources": [
+      "factory",
+      "fabrid"
+    ],
+    "memory_shots": [
+      1,
+      4,
+      16
+    ],
+    "baseline": "auto",
+    "max_train_tiles": 24000,
+    "budget_hours": 11.0,
+    "clean_eval_max": 0,
+    "gpus": 1,
+    "download": true,
+    "note": "first full v2 run: all default sources, hard negatives, 10k iterations"
+  },
+  "reference": {
+    "model": "fault-wfdd-v1 (served)",
+    "dataset": "WFDD original test split, 444 photos",
+    "macro_f1_two_class": 0.871,
+    "real_uploads_check_by_eye": {
+      "photos": 125,
+      "fallback": 121
+    },
+    "note": "pooled over photos, fixed threshold; v2 numbers use the rebuilt split and per-fabric calibration, so compare with the WFDD-only baseline below when it ran"
+  },
+  "stages": {
+    "setup": {
+      "status": "ok",
+      "minutes": 0.23
+    },
+    "build": {
+      "status": "error",
+      "error": "RuntimeError: command failed (1): ('/usr/bin/python3', '-m', 'training.fault.dataset.build', '--raw')",
+      "minutes": 88.74
+    },
+    "report": {
+      "status": "ok",
+      "minutes": 0.05
+    }
+  },
+  "results": {},
+  "skipped": [
+    {
+      "what": "source factory",
+      "why": "not found under /tmp/texpilot-raw; upload texpilot-factory"
+    }
+  ],
+  "errors": [
+    {
+      "stage": "build",
+      "traceback": "Traceback (most recent call last):\n  File \"/kaggle/src/script.py\", line 658, in stage\n    yield\n  File \"/kaggle/src/script.py\", line 820, in build\n    self.run(*args, cwd=self.code)\n    ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^\n  File \"/kaggle/src/script.py\", line 689, in run\n    raise RuntimeError(f\"command failed ({proc.returncode}): {args[:4]}\")\nRuntimeError: command failed (1): ('/usr/bin/python3', '-m', 'training.fault.dataset.build', '--raw')\n"
+    }
+  ],
+  "code": {
+    "repo": "https://github.com/AnasTabba/TexPilot.git",
+    "branch": "claude/dataset-retrain",
+    "commit": "f8e42b72c529de188572164390843d235e86484c",
+    "local": false
+  },
+  "gpu": "Tesla T4",
+  "elapsed_minutes": 89.0,
+  "inputs": {
+    "annotated_textile_fabric": "/kaggle/input/annotated-textile-fabric-image-dataset",
+    "biodegradable_fabrics": "/kaggle/input/biodegradable-fabrics-dataset",
+    "wfdd": "/kaggle/input/datasets/hodinhtrieu/the-woven-fabric-defect-detection-wfdd",
+    "mvtec": "/kaggle/input/datasets/ipythonx/mvtec-ad",
+    "aitex": "/kaggle/input/datasets/nexuswho/aitex-fabric-image-database",
+    "mendeley_663j": "/kaggle/input/fabric-defects-dataset",
+    "fabric_stain": "/kaggle/input/fabric-stain-dataset"
+  },
+  "sources_used": [
+    "wfdd",
+    "mvtec",
+    "aitex",
+    "fabric_stain",
+    "itd",
+    "raw_fabrid",
+    "fabrid",
+    "bdfd9",
+    "fabricspot",
+    "dme",
+    "msminhas_fabricdefect",
+    "mendeley_663j",
+    "annotated_textile_fabric",
+    "cottonfabricimagebd",
+    "textileclass7",
+    "biodegradable_fabrics"
+  ],
+  "dataset": {
+    "bytes": 20720374199,
+    "images_dropped": "19.3 GB is over the output limit; manifest kept"
+  },
+  "headline": [
+    {
+      "model": "v1 served (reference)",
+      "defects": "WFDD original test split, 444 photos",
+      "defect_f1": null,
+      "macro_f1_two_class": 0.871,
+      "auroc": null,
+      "clean_photos": "real phone uploads",
+      "clean_n": 125,
+      "clean_false_alarm_rate": null,
+      "check_by_eye_rate": 0.968
+    }
+  ],
+  "finished_utc": "2026-12-16T06:41:41+00:00"
+}
