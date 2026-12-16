@@ -65,9 +65,8 @@ fault-v2: $(VENV) ## Download the retrained fault model v2 (~550 MB) into models
 # publish-pk-fabric workflow (.github/workflows/publish-pk-fabric.yml) copies it from its Actions
 # artifact to this release asset and prints the SHA-256 in its log and summary.
 PK_FABRIC_URL ?= https://github.com/AnasTabba/TexPilot/releases/download/pk-fabric-2026-12-16-full/pk-fabric-v1-20261216-171343-train-full.tar.gz
-# >>> FILL IN from the publish-pk-fabric workflow's summary once it has run. While empty, the
-# download is not verified (the target prints its hash to compare by hand).
-PK_FABRIC_SHA256 ?=
+# From the publish-pk-fabric workflow's log (the pack is byte-for-byte the same on every run).
+PK_FABRIC_SHA256 ?= e1c29eb0955a38386bbbb8e9f1adff5343bebb3fc9e7613df3ab2e3794eddee9
 # Served when the folder is there (api-scanner and the Modal recipe); otherwise local_fabric.
 PK_FABRIC_DIR := models/pk-fabric-v1
 
