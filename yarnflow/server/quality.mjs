@@ -87,6 +87,7 @@ export const approvalHandlers = {
       const claim = await claimView(db, request.object_id, request.workspace_id);
       return { objectType: 'claim', objectId: claim.id, label: claim.lot_reference, currency: request.currency, evidence: { claim, issues: await issuesOf(db, claim.inspection_id) }, proposed: { status: 'open', claimMinor: claim.calculated_minor } };
     },
+    makers: async (db, request) => inspectionMakers(db, (await one(db, 'SELECT inspection_id FROM claims WHERE id=?', request.object_id)).inspection_id),
   },
   escalation: {
     async approve(db, member, request, { now }) {
@@ -98,8 +99,28 @@ export const approvalHandlers = {
       return decisionQueries(db, member, { inspectionId: request.payload.inspectionId, side: 'rejected', expectedStatus: 'escalated', nextStatus: 'dismissed', dismissOutcome: 're_inspect', reason }, now);
     },
     describe: describeInspection,
+    makers: (db, request) => inspectionMakers(db, request.payload.inspectionId),
   },
 };
+
+/**
+ * Maker-checker: everyone who recorded part of an inspection (created it, added an issue or a photo,
+ * edited or submitted it) is a maker, and a maker may not decide it, whatever their role. The audit
+ * trail supplies who edited or submitted, so no schema change is needed.
+ */
+export async function inspectionMakers(db, inspectionId) {
+  const rows = await all(db, `SELECT created_by AS id FROM qc_inspections WHERE id=?
+    UNION SELECT created_by FROM qc_issues WHERE inspection_id=?
+    UNION SELECT created_by FROM qc_photos WHERE inspection_id=? OR issue_id IN (SELECT id FROM qc_issues WHERE inspection_id=?)
+    UNION SELECT actor_id FROM erp_audit_events WHERE (record_id=? AND action IN ('inspection.submitted','inspection.edited'))
+      OR (action='issue.edited' AND record_id IN (SELECT id FROM qc_issues WHERE inspection_id=?))`,
+  inspectionId, inspectionId, inspectionId, inspectionId, inspectionId, inspectionId);
+  return new Set(rows.map(row => row.id).filter(Boolean));
+}
+export const OWN_INSPECTION = 'You worked on this inspection, so another person must decide it.';
+async function notMaker(db, member, inspectionId) {
+  if ((await inspectionMakers(db, inspectionId)).has(member.user_id)) fail(403, OWN_INSPECTION);
+}
 
 /** A decision that lost its race (or a lot identity conflict inside the same batch) leaves nothing behind; say which. */
 async function decisionFailed(error, db, inspectionId, column) {
@@ -335,6 +356,7 @@ export async function qualityApi(request, env, member, path, data) {
     const inspection = await inspectionRow(db, id, w);
     if (!inspection) fail(404, 'Inspection not found.');
     if (inspection.report_status !== 'pending') fail(409, 'This report was already decided or has nothing to accept.');
+    await notMaker(db, member, id);
     try {
       const lot = accept ? await one(db, 'SELECT reference,unit FROM qc_lots WHERE id=?', inspection.lot_id) : null;
       await db.batch([...await decisionQueries(db, member, { inspectionId: id, side: 'report', expectedStatus: 'pending', nextStatus: accept ? 'accepted' : 'returned', reason: why, intervention }, now),
@@ -354,6 +376,7 @@ export async function qualityApi(request, env, member, path, data) {
     const inspection = await inspectionRow(db, id, w);
     if (!inspection) fail(404, 'Inspection not found.');
     if (inspection.rejection_status !== 'pending') fail(409, 'This rejection was already decided or escalated.');
+    await notMaker(db, member, id);
     const move = (nextStatus, extra = {}) => decisionQueries(db, member, { inspectionId: id, side: 'rejected', expectedStatus: 'pending', nextStatus, reason: why, intervention, ...extra }, now);
     let statements;
     if (decision === 'dismiss') {
@@ -555,6 +578,9 @@ export async function qualityApi(request, env, member, path, data) {
     if (!OUTCOMES.includes(data.outcome)) fail(422, 'Choose return, replacement or claim.');
     const claim = await claimView(db, id, w);
     if (!claim) fail(404, 'Claim not found.');
+    // The person who confirmed the rejection (and so raised the claim) or worked on its inspection does not settle it.
+    if ((await one(db, 'SELECT created_by FROM claims WHERE id=?', id)).created_by === member.user_id) fail(403, 'You raised this claim, so another person must decide it.');
+    await notMaker(db, member, claim.inspection_id);
     const adjusted = data.adjustedMinor === undefined ? null : integer(data.adjustedMinor, 'Adjusted amount', 0, 1_000_000_000_000), changedAmount = adjusted !== null && adjusted !== claim.calculated_minor;
     if (changedAmount !== (data.reason !== undefined)) fail(422, changedAmount ? 'An adjusted amount needs a reason of at least 5 characters.' : 'A reason is recorded only with an adjusted amount.');
     const why = changedAmount ? reasonOf(data.reason, 'Adjustment reason') : null, amount = changedAmount ? adjusted : claim.calculated_minor;

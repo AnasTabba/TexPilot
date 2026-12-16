@@ -8,7 +8,7 @@ const changed='The item changed since this request was raised. Reload and review
 const decided='This request was already decided. Reload.';
 const rows=(f,table)=>f.sql.prepare(`SELECT * FROM ${table} ORDER BY rowid`).all();
 async function fixture(){
- const f=await portalFixture(), db=f.env.DB, admin=await f.member('Anas');
+ const f=await portalFixture(), db=f.env.DB, admin=await f.member('Anas'), checker=await f.member('Zuhair');
  f.sql.exec('CREATE TABLE marker(v TEXT CHECK(v=\'approved\'))');
  const handlers={escalation:{approve:async db=>[query(db,"INSERT INTO marker VALUES('approved')")],reject:async()=>[],describe:async(db,r)=>({objectType:r.object_type,objectId:r.object_id,label:'Test escalation',currency:r.currency,evidence:{photos:['photo-id'],issues:['Issue']},proposed:r.payload})}};
  async function call(path=base,body,as=admin,map=handlers){
@@ -16,8 +16,9 @@ async function fixture(){
   catch(e){if(e instanceof ErpProblem)return {status:e.status,data:{error:e.message}};throw e;}
  }
  async function raise(overrides={}){const request={id:crypto.randomUUID(),type:'escalation',objectType:'qc_inspection',objectId:crypto.randomUUID(),amount:0,threshold:null,unit:'none',payload:{disposition:'hold'},...overrides};await db.batch(approvalQueries(db,admin,request,Date.now()));return request.id;}
- const decide=(id,decision='approve',reason,as=admin,map=handlers)=>call(base+'/decide',{id,decision,...(reason===undefined?{}:{reason})},as,map);
- return {...f,db,admin,handlers,call,raise,decide};
+ // Requests are raised by Anas; by default another admin decides them (maker-checker).
+ const decide=(id,decision='approve',reason,as=checker,map=handlers)=>call(base+'/decide',{id,decision,...(reason===undefined?{}:{reason})},as,map);
+ return {...f,db,admin,checker,handlers,call,raise,decide};
 }
 test('at or above the threshold waits for admin; below is final',async()=>{
  const f=await fixture();f.sql.prepare("INSERT INTO thresholds(workspace_id,type,value,currency,created_by,created_at,updated_by,updated_at) VALUES(?,'claim',100,'PKR',?,1,?,1)").run(f.workspaceId,f.adminId,f.adminId);
@@ -28,7 +29,7 @@ test('at or above the threshold waits for admin; below is final',async()=>{
 test('admin approves once; the effect, the decision and the audit row land together',async()=>{
  const f=await fixture(),id=await f.raise();assert.equal((await f.decide(id)).status,200);
  const r=rows(f,'approval_requests')[0],a=rows(f,'erp_audit_events').at(-1);
- assert.equal(rows(f,'marker').length,1);assert.equal(r.status,'approved');assert.equal(r.decided_by,f.adminId);assert.equal(r.created_by,f.adminId);assert.ok(r.decided_at);assert.equal(a.action,'approval.approved');assert.deepEqual(JSON.parse(a.old_json),{status:'pending'});assert.deepEqual(JSON.parse(a.new_json),{status:'approved'});assert.equal(a.object_type,'approval');
+ assert.equal(rows(f,'marker').length,1);assert.equal(r.status,'approved');assert.equal(r.decided_by,f.checker.user_id);assert.equal(r.created_by,f.adminId);assert.ok(r.decided_at);assert.equal(a.action,'approval.approved');assert.deepEqual(JSON.parse(a.old_json),{status:'pending'});assert.deepEqual(JSON.parse(a.new_json),{status:'approved'});assert.equal(a.object_type,'approval');
  assert.deepEqual(await f.decide(id),{status:409,data:{error:decided}});assert.equal(rows(f,'marker').length,1);
 });
 test('a rejection needs a reason and has no effect',async()=>{
@@ -42,7 +43,7 @@ test('only admins list or decide approvals',async()=>{
 });
 test('a failing effect rolls the decision back',async()=>{
  const f=await fixture(),id=await f.raise(),before=rows(f,'erp_audit_events');const handlers={escalation:{...f.handlers.escalation,approve:async db=>[query(db,"INSERT INTO marker VALUES('approved')"),query(db,"INSERT INTO marker VALUES('invalid')")]}};
- assert.deepEqual(await f.decide(id,'approve',undefined,f.admin,handlers),{status:409,data:{error:changed}});assert.equal(rows(f,'approval_requests')[0].status,'pending');assert.equal(rows(f,'marker').length,0);assert.deepEqual(rows(f,'erp_audit_events'),before);
+ assert.deepEqual(await f.decide(id,'approve',undefined,f.checker,handlers),{status:409,data:{error:changed}});assert.equal(rows(f,'approval_requests')[0].status,'pending');assert.equal(rows(f,'marker').length,0);assert.deepEqual(rows(f,'erp_audit_events'),before);
 });
 test('two admins deciding at once: exactly one decision lands',async()=>{
  const f=await fixture(),id=await f.raise(),fahad=await f.member('Fahad');const [a,b]=await Promise.all([f.decide(id),f.decide(id,'approve',undefined,fahad)]);

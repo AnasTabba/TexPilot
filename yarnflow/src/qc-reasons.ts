@@ -113,7 +113,8 @@ export const OUTCOME_TEXT: Record<Outcome, Pair> = {
 export type FailureCode = ErrorCode | 'TRANSPORT' | 'STALE_SESSION' | 'ABORTED' | 'BAD_RESPONSE' | 'UNKNOWN_OUTCOME';
 export const ERROR_TEXT: Record<FailureCode, Pair> = {
   UNAUTHENTICATED: ['Your session ended. Sign in again; nothing was decided.', 'آپ کا سیشن ختم ہو گیا۔ دوبارہ سائن اِن کریں؛ کوئی فیصلہ نہیں ہوا۔'],
-  FORBIDDEN: ['Your role cannot do this.', 'آپ کا کردار یہ کام نہیں کر سکتا۔'],
+  // Also the maker-checker refusal: the person who worked on a sample does not review it.
+  FORBIDDEN: ['You cannot do this: your role does not allow it, or you worked on this sample and another person must review it.', 'آپ یہ نہیں کر سکتے: یا تو آپ کا کردار اس کی اجازت نہیں دیتا، یا آپ نے اس نمونے پر کام کیا ہے اور جائزہ کسی اور کو لینا ہوگا۔'],
   NOT_FOUND: ['This record was not found in your workspace.', 'یہ ریکارڈ آپ کے ورک اسپیس میں نہیں ملا۔'],
   MALFORMED_REQUEST: ['The request could not be read. Refresh and try again.', 'درخواست پڑھی نہیں جا سکی۔ ریفریش کر کے دوبارہ کوشش کریں۔'],
   METHOD_NOT_ALLOWED: ['This action is not available.', 'یہ عمل دستیاب نہیں۔'],

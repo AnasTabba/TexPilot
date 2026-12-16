@@ -121,6 +121,12 @@ export async function approvalsApi(request, env, member, path, data, handlers) {
       const decisionReason = decision === 'reject' || data.reason !== undefined ? reason(data.reason) : null;
       const handler = handlers[row.type];
       if (typeof handler?.[decision] !== 'function') fail(409, APPROVAL_CHANGED);
+      // Maker-checker: the admin who raised a request (or worked on the record it decides) cannot approve it.
+      // Rejecting your own request is allowed: it only withdraws it. There is no single-admin exception.
+      if (decision === 'approve') {
+        if (row.requested_by === member.user_id) fail(403, 'You raised this request, so another admin must approve it.');
+        if (typeof handler.makers === 'function' && (await handler.makers(db, approvalRow(row))).has(member.user_id)) fail(403, 'You worked on this record, so another admin must approve it.');
+      }
       const now = Date.now(), status = decision === 'approve' ? 'approved' : 'rejected';
       try {
         const effects = await handler[decision](db, member, approvalRow(row), { reason: decisionReason, now });
