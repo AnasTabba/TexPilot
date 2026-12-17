@@ -64,7 +64,7 @@ New since 15 Dec:
 | Home "Caught before cutting" card (counts this phone's rolls) | `yarnflow/src/home-rolls.tsx` |
 | Roll grading service (server side) | `POST /api/v1/roll/grade`, `/roll/calibrate` in `scanner/` |
 | Security: PBKDF2 PIN hashes, forced change of starting/admin-set/weak PINs, lockout, maker-checker, headers. Read before touching sign-in | `yarnflow/SECURITY.md`, `server/auth.mjs`, `tests/security.test.mjs` |
-| Change PIN for anyone signed in (profile, and the /scan menu); idle lock after 15 min without use (`IDLE_LOCK_MINUTES`) | `yarnflow/src/shared/SignIn.tsx`, `src/shared/idle-lock.ts`, `IdleLock.tsx`, `tests/idle-lock.test.ts` |
+| Change PIN for anyone signed in (profile, and the /scan menu); idle lock after 15 min without use (`IDLE_LOCK_MINUTES`); after the lock the same person gets back the open form and what they typed (never a PIN; another person's sign-in deletes it) | `yarnflow/src/shared/SignIn.tsx`, `src/shared/idle-lock.ts`, `IdleLock.tsx`, `src/shared/kept-draft.ts` (`useKeptDraft`), `tests/idle-lock.test.ts`, `tests/kept-draft.test.ts` |
 | Pick the fault fabric per scan (`fault_fabric` on POST /api/v1/scan, GET /api/v1/fabrics) | `scanner/services/api/`, `yarnflow/src/scanner/` |
 | Rough photo width (cm) for thread-count scale on rolls | `yarnflow/src/scanner/roll/` |
 | PIN asked again before a decision (inspection, rejection, claim, approval, dispatch, stock issue); wrong PINs count toward lockout, admins are told when an account locks | `yarnflow/server/pin-check.mjs`, `e2e/dispatch-pin.spec.ts`, `SECURITY.md` |
