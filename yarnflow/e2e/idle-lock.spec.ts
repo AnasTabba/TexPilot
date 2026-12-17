@@ -90,3 +90,15 @@ test('scanner: after an idle lock, a later sign-out does not reopen on the locke
   await expect(page.locator('.yf-people')).toBeVisible();
   await expect(page.getByText('Locked because nobody used it for 15 minutes')).toHaveCount(0);
 });
+
+for (const path of ['/', '/scan']) test(`a tab reopened after the idle time locks at once, on the same person's PIN pad (${path})`, async ({ page }) => {
+  await page.clock.install();
+  await signIn(page);
+  await page.goto(path);
+  await expect(page.locator('.tp-signin')).toHaveCount(0);
+  await page.goto('about:blank');
+  await page.clock.fastForward('16:00');
+  await page.goto(path);
+  await expect(page.getByText('Locked because nobody used it for 15 minutes')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Anas', level: 1 })).toBeVisible();
+});

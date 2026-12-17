@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { LockKeyhole } from 'lucide-react';
 import { useLanguage } from './i18n';
@@ -12,7 +12,9 @@ import { createIdleLock, IDLE_LOCK_MINUTES, IDLE_WARNING_SECONDS, LAST_ACTIVE_KE
 export function useIdleLock(enabled: boolean, onLock: () => void): number | null {
   const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
   const lockRef = useRef(onLock);
-  useEffect(() => { lockRef.current = onLock; }, [onLock]);
+  // A layout effect ahead of the lock's own: a tab reopened long after its last use locks in the same commit that
+  // signs it in, and must call this render's onLock (which knows the name), not the one from before the sign-in.
+  useLayoutEffect(() => { lockRef.current = onLock; }, [onLock]);
   // A layout effect, so a screen reopened long after its last use locks before it is ever painted.
   useLayoutEffect(() => {
     if (!enabled) return;

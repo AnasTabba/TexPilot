@@ -44,7 +44,9 @@ export default function ScannerApp() {
         return;
       }
       const session = await inventoryRequest<Session>('/auth/session', undefined, signal);
-      if (isCurrent() && !pendingSignOut()) setScreen({ view: 'scanner', session });
+      // A session is open again (signed in here, or in another tab and picked up here): any idle lock is over, so a
+      // later sign-out opens on the names, not on the locked person's PIN pad with the idle line.
+      if (isCurrent() && !pendingSignOut()) { setLockedName(''); setScreen({ view: 'scanner', session }); }
     } catch (error) {
       if (!isCurrent()) return;
       if ((error instanceof InventoryError && error.status === 401) || pendingSignOut()) {
@@ -98,9 +100,6 @@ export default function ScannerApp() {
   // A roll being inspected is kept on the phone; a single fabric result on screen is not.
   const signedInName = screen.view === 'scanner' ? screen.session.name : '';
   const idleSeconds = useIdleLock(signedInName !== '', () => { setLockedName(signedInName); void signOut(); });
-  // Once anyone is signed in again (here, or in another tab and picked up here), the lock is over: a later
-  // sign-out opens on the names, not on this person's PIN pad with the idle line.
-  useEffect(() => { if (signedInName) setLockedName(''); }, [signedInName]);
 
   function open(next: typeof mode) {
     setMode(next);
