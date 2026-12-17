@@ -161,15 +161,42 @@ Business actions, admin changes to people, PIN changes, and wrong PINs and locks
 A finished roll inspection is sent from the phone to `POST /api/rolls` and kept as a record (`roll_inspections`, migration
 0035). Who: a quality inspector, a supervisor or an admin (an admin needs no intervention reason here: the upload is the
 phone's automatic send of the admin's own inspection, not a decision on someone else's work); every other role gets 403.
-The row's inspector is the signed-in person; a shared phone sends only that person's own rolls. Checks before anything is
-written: finished rolls only, never a sample roll; at most 200 photos and 500 defects; each photo a JPEG of at most 60 KB
-(checked by its first bytes); the body without photos at most 1 MB; a linked stock batch must be in the caller's factory.
-The same id twice answers the saved row (safe retries); another factory's id answers 409 and never its row. Photos go to
-photo storage under `rolls/<factory>/<roll>/<stop>.jpg` and are served only after the factory-scoped lookup. There is no
-delete or edit route, and database triggers refuse a delete or any change except marking a row replaced, once, by a
-correction (a new row that names the one it replaces). Each save writes `roll.saved` or `roll.corrected` to the audit
-trail. A database without the table answers 503 `ROLLS_NOT_READY` on every roll route before writing anything; the phone
-keeps the roll queued. Tests: `tests/rolls.test.mjs`, and the roll probes in `tests/idor.test.mjs`.
+Every signed-in role may read the factory's rolls (the batch page and Home show them). A roll belongs to the person who
+saved it: the row's inspector is the signed-in person, a roll in another person's name is refused (403
+`ROLL_OTHER_INSPECTOR`; the phone keeps it for them), and only that person gets the row back on a retry or may correct it.
+Checks before anything is written: finished rolls only, never a sample roll; at most 200 photos and 500 defects; each
+photo a JPEG of at most 60 KB (checked by its first bytes); the body without photos at most 1 MB; a linked stock batch
+must be in the caller's factory. The grade, score, fault count and flagged metres are worked out on the server from the
+roll, not taken from the phone's summary. Photos go to photo storage under `rolls/<factory>/<roll>/<send>/<stop>.jpg` and
+are served only after the factory-scoped lookup. There is no delete or edit route, and database triggers refuse a delete,
+an `INSERT OR REPLACE`, or any change except marking a row replaced, once, by the correction that names it. Each save
+writes `roll.saved` or `roll.corrected` to the audit trail. A database without the table answers 503 `ROLLS_NOT_READY` on
+every roll route before writing anything; the phone keeps the roll queued. Tests: `tests/rolls.test.mjs`,
+`tests/roll-sync.test.ts`, the roll probes in `tests/idor.test.mjs`, and `e2e/roll-sync.spec.ts`.
+
+**Adversarial review (17 Dec 2026).** Each problem below has a test that failed before the fix.
+
+| Checked | Result |
+|---|---|
+| Roles on every route; factory scoping of reads, photos, batch, correction target | Fine (IDOR probes, section 3.10) |
+| Another person of the factory sends a roll id already saved (it is printed in the roll's QR label) | **Fixed:** was 200 with the other person's row, so their phone marked a roll saved that was not; now 409, message only |
+| Correcting another person's roll | **Fixed:** any inspector could replace a colleague's record (say a reject with an A); now 403 `ROLL_NOT_YOURS` |
+| A roll sent in another person's name (forged name in the report and PDF; a shared phone that changed hands mid-run) | **Fixed:** refused; the phone's uploader also stops once its person signs out |
+| Grade and counts in the list, Home and audit | **Fixed:** were the phone's summary, so a request could list a reject as A; now worked out on the server (same arithmetic as the phone, checked by a test) |
+| Body contents | **Fixed:** the body stored whatever was sent; now only a roll's own fields, each of its kind (enums, finite numbers, 1e400 refused), strings at most 2000 characters, depth at most 8. The device that draws a factory roll checks it again and drops a server grade that does not parse |
+| Two sends of one id at once from two people | **Fixed:** the losing send's photos overwrote the saved row's; each send now has its own photo keys, and a refused send's photos are deleted |
+| `INSERT OR REPLACE` | **Fixed in 0035 (never applied):** it rewrote a kept row without firing the delete trigger. Also: a new row starts unreplaced, a correction names an unreplaced row of its factory, and a replacement mark must name the row that corrects it, so the chain cannot branch or loop |
+| A malformed `%` escape in a roll or photo address | **Fixed:** was a 500; now 422 |
+| Request size (streamed, cut at 18 MB), photo size and type (JPEG magic bytes, served as `image/jpeg` with `nosniff`, `private,no-store`), photo key and stop id patterns (no path traversal), photos only through the scoped lookup, POST behind the Origin check | Fine |
+| A roll id of another factory | 409, never its row. Ids are global keys, so another factory that reads a label could take an id first and block that roll's save; only matters once the app hosts several factories (section 3.10) |
+| Text in the report and PDF | Fine: React escapes text, jsPDF writes text only, links use server-built paths and `encodeURIComponent`, photos come back as base64 data URLs |
+| Sample rolls; a database without the table | Fine: a sample is refused (and never queued by the phone); 503 before any read or write that matters |
+
+Still open: one inspector can fill photo storage with many rolls (as with other uploads; no per-person quota); the phone's
+finished time is taken as given. Record tables guarded only by delete and update triggers (for example
+`approval_requests`) share the `INSERT OR REPLACE` gap in SQLite with recursive triggers off (the default). No route uses
+`REPLACE`, so only someone with direct database access could use it; closing it needs a migration per table. Not checked
+table by table.
 
 ### 3.10 Record ownership across factories: IDOR audit (new)
 
@@ -190,7 +217,7 @@ Each request takes its factory from the session: a staff session gives the perso
 | Buyer portal (`buyer-portal.mjs`) | `/buyer/*` | invoice, quote revision, dispatch, PO | Own buyer and factory. **Fixed:** drafts (finding 1) |
 | Supplier portal (`supplier-portal.mjs`, portal part of `procurement.mjs`) | `/portal/*` | RFQ, bid, order, dispatch | Own supplier and factory |
 | Integration API (`integration.mjs`) | `/integration/v1/*` (token) | supplier, buyer, RFQ, quote | Refuses when there is more than one factory |
-| Roll inspections (`rolls.mjs`, new) | `POST /rolls`, `GET /rolls`, `/rolls/:id`, `/rolls/:id/photos/:stop` | roll, stock batch, roll it corrects | Scoped. A batch or roll of another factory answers 404; reusing another factory's roll id answers 409 |
+| Roll inspections (`rolls.mjs`, new) | `POST /rolls`, `GET /rolls`, `/rolls/:id`, `/rolls/:id/photos/:stop` | roll, stock batch, roll it corrects | Scoped. A batch or roll of another factory answers 404; reusing another factory's (or another person's) roll id answers 409 (section 3.9a) |
 
 **Findings and fixes.** No route let one factory read or change another factory's record. No route let one buyer or supplier reach another's. Two smaller holes are fixed, each with a test that failed before the fix:
 
