@@ -146,9 +146,10 @@ function probes(a) {
     P('Bea Admin', `/lookup?code=YF:${a.finishedLotId}`),
     // Roll inspections: read by id, a photo, the batch's list; save onto A's batch, reuse A's roll id, correct A's roll.
     P('Bea Admin', `/rolls/${a.rollId}`), P('Bea Admin', `/rolls/${a.rollId}/photos/stop-0`), P('Bea Admin', `/rolls?lot=${a.finishedLotId}`),
-    P('Bushra', '/rolls', rollRequest({ lot: { id: a.finishedLotId, code: a.finishedBatch } })),
-    P('Bushra', '/rolls', a.rollBody, reused),
-    P('Bushra', '/rolls', (() => { const at = Date.now(); return rollRequest({ id: `${a.rollId}.${at}`, finishedAt: at, supersedes: a.rollId }); })()),
+    // Sent with no inspector name, which goes with whoever sends it, so every role reaches the factory checks.
+    P('Bushra', '/rolls', rollRequest({ lot: { id: a.finishedLotId, code: a.finishedBatch }, inspector: '' })),
+    P('Bushra', '/rolls', { ...a.rollBody, roll: { ...a.rollBody.roll, inspector: '' } }, reused),
+    P('Bushra', '/rolls', (() => { const at = Date.now(); return rollRequest({ id: `${a.rollId}.${at}`, finishedAt: at, supersedes: a.rollId, inspector: '' }); })()),
     // QC v1.
     P('Bilal', '/erp/qc/lots', { id: uuid(), orderId: a.orderId, shipmentId: a.shipmentId, productId: a.productId, reference: 'LOT-B1', quantityMilli: 1000, arrivedAt: Date.now() - 1000 }),
     P('Bilal', '/erp/qc/lots', { id: a.lotId, orderId: a.orderId, shipmentId: a.shipmentId, productId: a.productId, reference: 'LOT-B2', quantityMilli: 1000, arrivedAt: Date.now() - 1000 }, reused),

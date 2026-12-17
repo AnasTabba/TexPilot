@@ -28,7 +28,14 @@ CREATE TABLE IF NOT EXISTS roll_inspections (
 CREATE INDEX IF NOT EXISTS roll_inspections_lot ON roll_inspections(workspace_id, lot_id);
 CREATE INDEX IF NOT EXISTS roll_inspections_finished ON roll_inspections(workspace_id, finished_at);
 -- A saved roll is a record: never deleted, never rewritten. The one change allowed is marking it replaced by a
--- correction, once (superseded_by from empty to an id).
+-- correction, once (superseded_by from empty to the id of the row that names it in supersedes, in the same factory).
+-- INSERT OR REPLACE would delete and rewrite a row without firing the delete trigger, so an insert of an id that is
+-- already saved is refused too. A new row starts unreplaced, and a correction names an unreplaced row of its own
+-- factory, so the chain of corrections is a single line that cannot branch or loop.
+CREATE TRIGGER IF NOT EXISTS roll_inspections_no_replace BEFORE INSERT ON roll_inspections
+WHEN NEW.superseded_by IS NOT NULL OR EXISTS (SELECT 1 FROM roll_inspections WHERE id=NEW.id)
+  OR (NEW.supersedes IS NOT NULL AND NOT EXISTS (SELECT 1 FROM roll_inspections WHERE id=NEW.supersedes AND workspace_id=NEW.workspace_id AND superseded_by IS NULL))
+BEGIN SELECT RAISE(ABORT, 'Saved roll inspections are kept; finish a corrected copy instead.'); END;
 CREATE TRIGGER IF NOT EXISTS roll_inspections_no_delete BEFORE DELETE ON roll_inspections
 BEGIN SELECT RAISE(ABORT, 'Saved roll inspections are kept; finish a corrected copy instead.'); END;
 CREATE TRIGGER IF NOT EXISTS roll_inspections_no_rewrite BEFORE UPDATE ON roll_inspections
@@ -39,4 +46,5 @@ WHEN OLD.superseded_by IS NOT NULL OR NEW.superseded_by IS NULL
   OR NEW.defect_count IS NOT OLD.defect_count OR NEW.flagged_m IS NOT OLD.flagged_m OR NEW.body IS NOT OLD.body
   OR NEW.inspector_user_id IS NOT OLD.inspector_user_id OR NEW.finished_at IS NOT OLD.finished_at OR NEW.created_at IS NOT OLD.created_at
   OR NEW.supersedes IS NOT OLD.supersedes
+  OR NOT EXISTS (SELECT 1 FROM roll_inspections WHERE id=NEW.superseded_by AND supersedes=OLD.id AND workspace_id=OLD.workspace_id)
 BEGIN SELECT RAISE(ABORT, 'Saved roll inspections are kept; finish a corrected copy instead.'); END;

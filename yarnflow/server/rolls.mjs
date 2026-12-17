@@ -10,10 +10,14 @@
 //   GET  /api/rolls/<id>                     one roll with its body, for the report on any device (follows corrections)
 //   GET  /api/rolls/<id>/photos/<stop id>    one stop's thumbnail
 //
-// Refusals that an id of another factory can cause (404, 409) carry the message only, like every other route
-// (SECURITY.md 3.10). Every read and write is scoped to the signed-in person's factory (workspace). A live database that has not had
-// migration 0035 yet answers 503 ROLLS_NOT_READY on every route, before anything is written; the phone keeps the
-// roll queued and says only that it is waiting to save.
+// Refusals that an id of another factory or another person can cause (404, 409) carry the message only, like every
+// other route (SECURITY.md 3.10). A roll belongs to the person who saved it: only they may save it again or correct it,
+// and a roll in another person's name is refused (a shared phone signs in as one person at a time). The grade, score,
+// fault count and flagged metres are worked out here from the roll, so the list never disagrees with the report; the
+// stored body keeps only a roll's own fields, checked for kind and size (SECURITY.md 3.9a). Every read and write is
+// scoped to the signed-in person's factory (workspace). A live database that has not had migration 0035 yet answers
+// 503 ROLLS_NOT_READY on every route, before anything is written; the phone keeps the roll queued and says only that
+// it is waiting to save.
 import { audit, fail, json, recordId } from './erp-utils.mjs';
 
 const ROLES = ['quality_inspector', 'supervisor', 'admin'];
@@ -23,6 +27,10 @@ const ROLL_ID = /^[A-Za-z0-9][A-Za-z0-9-]{7,63}(\.\d{1,16})?$/;
 const STOP_ID = /^[A-Za-z0-9][A-Za-z0-9-]{0,63}$/;
 const GRADES = ['A', 'B', 'C', 'R'];
 const origin = id => id.split('.')[0];
+/** A path part, decoded; a malformed escape is a bad id, not a server error. */
+function part(value) {
+  try { return decodeURIComponent(value); } catch { fail(422, 'Use a valid roll ID.', 'ROLL_INVALID'); }
+}
 const missingTable = error => /no such table:? ?\S*roll_inspections/i.test(String(error?.message ?? error));
 
 /** Run a roll route; a database without the roll table answers a clear 503 instead of a 500. */
@@ -56,9 +64,10 @@ async function route(request, env, member, path, url) {
   }
   const photo = /^\/api\/rolls\/([^/]+)\/photos\/([^/]+)$/.exec(path);
   if (photo) {
-    const row = await one(db, w, rollId(decodeURIComponent(photo[1])));
+    const row = await one(db, w, rollId(part(photo[1])));
     if (!row) fail(404, 'This roll was not found in your factory.');
-    const stopId = decodeURIComponent(photo[2]);
+    const stopId = part(photo[2]);
+    if (!STOP_ID.test(stopId)) fail(404, 'This photo was not found.');
     const stop = (JSON.parse(row.body).stops ?? []).find(s => s?.id === stopId);
     if (!stop?.photoKey) fail(404, 'This photo was not found.');
     if (!env.BUCKET) fail(503, 'Photo storage is unavailable.');
@@ -68,10 +77,14 @@ async function route(request, env, member, path, url) {
   }
   const single = /^\/api\/rolls\/([^/]+)$/.exec(path);
   if (single) {
-    let row = await one(db, w, rollId(decodeURIComponent(single[1])));
+    let row = await one(db, w, rollId(part(single[1])));
     if (!row) fail(404, 'This roll was not found in your factory.');
-    // Opened by the phone's roll id: show its latest saved version.
-    for (let hop = 0; row.superseded_by && hop < 50; hop++) row = await one(db, w, row.superseded_by) ?? row;
+    // Opened by the phone's roll id: show its latest saved version (the database keeps the chain a single line).
+    for (let hop = 0; row.superseded_by && hop < 50; hop++) {
+      const next = await one(db, w, row.superseded_by);
+      if (!next) break;
+      row = next;
+    }
     const body = JSON.parse(row.body);
     const base = `/api/rolls/${encodeURIComponent(row.id)}/photos/`;
     body.stops = (body.stops ?? []).map(({ photoKey, ...stop }) => ({ ...stop, photo: photoKey ? base + encodeURIComponent(stop.id) : '' }));
@@ -124,6 +137,76 @@ function plain(value, label, max, min = 0) {
   return value.trim();
 }
 
+// What a roll may hold, as the phone writes it (src/scanner/roll/roll-store.ts). Anything else is dropped.
+const ROLL_KEYS = ['id', 'sample', 'rollNo', 'fabric', 'lengthM', 'width', 'widthUnit', 'fieldCm', 'limits', 'inspectedM', 'status', 'inspector',
+  'createdAt', 'updatedAt', 'finishedAt', 'stops', 'defects', 'scale', 'machines', 'graded', 'lot', 'faultFabric'];
+const STOP_KEYS = ['id', 'metre', 'photo', 'ratio', 'regions', 'scanId', 'at', 'modelVersion', 'frameMm', 'relUncertainty', 'scaleSource', 'faultChecked', 'reference'];
+const DEFECT_KEYS = ['id', 'stopId', 'region', 'metre', 'type', 'points', 'suggested', 'sizeCm', 'source', 'status'];
+const pick = (value, keys) => Object.fromEntries(keys.filter(k => value[k] !== undefined).map(k => [k, value[k]]));
+const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/;
+/** Free-form parts of a roll (the server grade, the scale, the machines): plain JSON, not deeper than 8, every number
+ * finite (1e400 parses as Infinity), every string at most 2000 characters, every list at most 6000 items (a linear yard each, on the longest roll). */
+function bounded(value, depth = 1) {
+  if (depth > 8) return false;
+  if (value === null || typeof value === 'boolean') return true;
+  if (typeof value === 'number') return Number.isFinite(value);
+  if (typeof value === 'string') return value.length <= 2000 && !CONTROL.test(value);
+  if (Array.isArray(value)) return value.length <= 6000 && value.every(v => bounded(v, depth + 1));
+  if (!isObject(value)) return false;
+  const keys = Object.keys(value);
+  return keys.length <= 64 && keys.every(k => k.length <= 64 && bounded(value[k], depth + 1));
+}
+const optional = (value, check) => value === undefined || check(value);
+const text = (value, max) => typeof value === 'string' && value.length <= max && !CONTROL.test(value);
+const whole = (value, min, max) => Number.isSafeInteger(value) && value >= min && value <= max;
+
+function cleanStop(stop, seen) {
+  if (!isObject(stop) || typeof stop.id !== 'string' || !STOP_ID.test(stop.id) || seen.has(stop.id) || !finite(stop.metre, 0, 5000)
+    || !optional(stop.ratio, v => finite(v, 0.01, 100)) || !optional(stop.scanId, v => text(v, 200)) || !optional(stop.at, v => whole(v, 0, 8.64e15))
+    || !optional(stop.regions, v => Array.isArray(v) && v.length <= 200 && v.every(r => isObject(r) && Array.isArray(r.box) && r.box.length === 4
+      && r.box.every(n => finite(n, -10, 10)) && finite(r.score, -1e6, 1e6)))
+    || !['modelVersion', 'frameMm', 'relUncertainty', 'scaleSource', 'faultChecked', 'reference'].every(k => bounded(stop[k] ?? null, 3))) invalid('a photo stop');
+  seen.add(stop.id);
+  const clean = pick(stop, STOP_KEYS);
+  if (clean.regions) clean.regions = clean.regions.map(r => ({ box: r.box, score: r.score }));
+  return clean;
+}
+function cleanDefect(defect) {
+  if (!isObject(defect) || !text(defect.id, 64) || !defect.id || !finite(defect.metre, 0, 5000)
+    || !optional(defect.stopId, v => text(v, 64)) || !optional(defect.region, v => whole(v, 0, 1000))
+    || !(defect.type === null || defect.type === undefined || (typeof defect.type === 'string' && /^[a-z_]{1,32}$/.test(defect.type)))
+    || !(defect.points === null || defect.points === undefined || whole(defect.points, 1, 4)) || !optional(defect.suggested, v => whole(v, 1, 4))
+    || !optional(defect.sizeCm, v => finite(v, 0, 100000)) || !optional(defect.source, v => ['ai', 'hand'].includes(v))
+    || !['open', 'confirmed', 'dismissed'].includes(defect.status)) invalid('a defect');
+  return pick(defect, DEFECT_KEYS);
+}
+
+// The 4-point score of a roll, as the phone works it out (src/scanner/roll/roll-summary.ts summarize, roll-score.ts,
+// roll-tally.ts flaggedMetres; tests/roll-sync.test.ts checks they agree), so the factory's list and Home use the
+// same numbers as the report, whatever the request's summary says.
+const METRES_PER_YARD = 0.9144, CM_PER_INCH = 2.54, CUT_PER_FAULT_M = 0.25;
+export function scoreRoll(roll) {
+  const confirmed = roll.defects.filter(d => d.status === 'confirmed' && d.points).sort((a, b) => a.metre - b.metre);
+  const byYard = new Map();
+  for (const d of confirmed) { const yard = Math.floor(Math.max(0, d.metre) / METRES_PER_YARD); byYard.set(yard, (byYard.get(yard) ?? 0) + d.points); }
+  let points = 0;
+  for (const p of byYard.values()) points += Math.min(4, p);
+  const inspectedM = roll.inspectedM ?? roll.lengthM;
+  const inches = roll.widthUnit === 'in' ? roll.width : roll.width / CM_PER_INCH;
+  const yards = inspectedM / METRES_PER_YARD, cm = inches * CM_PER_INCH;
+  const per100yd2 = yards > 0 && inches > 0 ? (points * 3600) / (yards * inches) : 0;
+  const per100m2 = inspectedM > 0 && cm > 0 ? (points * 10000) / (inspectedM * cm) : 0;
+  const { a, b, c } = roll.limits;
+  const grade = per100yd2 <= a ? 'A' : per100yd2 <= b ? 'B' : per100yd2 <= c ? 'C' : 'R';
+  const spans = confirmed.map(d => {
+    const len = Math.max(CUT_PER_FAULT_M, (d.sizeCm ?? 0) / 100);
+    return [Math.max(0, d.metre - len / 2), Math.min(roll.lengthM, d.metre + len / 2)];
+  }).sort((x, y) => x[0] - y[0]);
+  let flaggedM = 0, end = -Infinity;
+  for (const [from, to] of spans) { if (to <= end) continue; flaggedM += to - Math.max(from, end); end = to; }
+  return { grade, per100m2, per100yd2, defects: confirmed.length, flaggedM };
+}
+
 /** A stop's thumbnail: a JPEG data URL of at most 60 KB. */
 function thumbnail(value) {
   const match = typeof value === 'string' ? /^data:image\/jpeg;base64,([A-Za-z0-9+/]+={0,2})$/.exec(value) : null;
@@ -150,6 +233,14 @@ async function save(request, env, member) {
   if (roll.id !== origin(id)) invalid('id');
   if (supersedes && (origin(supersedes) !== origin(id) || supersedes === id || !id.includes('.'))) invalid('the roll it replaces');
   const rollNo = plain(roll.rollNo, 'roll number', 80, 1), fabric = plain(roll.fabric ?? '', 'fabric', 120);
+  // The record names the signed-in person. A roll in someone else's name stays on the phone for them (a shared phone
+  // whose person changed while a send was running); a roll with no name goes with whoever sends it.
+  const inspector = plain(roll.inspector ?? '', 'inspector', 80);
+  if (inspector && inspector !== String(member.name ?? '').trim()) fail(403, 'This roll was inspected by someone else. It is sent when they sign in on this phone.', 'ROLL_OTHER_INSPECTOR');
+  if (!finite(roll.fieldCm, 0, 10000) || !isObject(roll.limits) || !['a', 'b', 'c'].every(k => finite(roll.limits[k], 0.001, 100000))) invalid('buyer limits');
+  if (!whole(roll.createdAt, 0, 8.64e15) || !whole(roll.updatedAt, 0, 8.64e15)) invalid('times');
+  if (!optional(roll.faultFabric, v => text(v, 120)) || !optional(roll.scale, v => bounded(v)) || !optional(roll.graded, v => isObject(v) && bounded(v))
+    || !optional(roll.machines, v => Array.isArray(v) && v.length <= 50 && bounded(v))) invalid('scanner details');
   if (!finite(roll.lengthM, 0.001, 5000)) invalid('length');
   if (!(roll.inspectedM === null || finite(roll.inspectedM, 0, roll.lengthM))) invalid('length inspected');
   if (!finite(roll.width, 0.001, 1000) || !['in', 'cm'].includes(roll.widthUnit)) invalid('width');
@@ -162,41 +253,50 @@ async function save(request, env, member) {
   if (roll.lot != null) {
     if (!isObject(roll.lot)) invalid('stock batch');
     lot = { id: roll.lot.id == null ? null : recordId(roll.lot.id), code: plain(roll.lot.code, 'stock batch', 80, 1) };
+    if (roll.lot.product != null) lot.product = plain(roll.lot.product, 'stock batch', 120);
   }
-  // Photos out of the body: each one goes to photo storage under the factory's own key; the body keeps the key.
-  const photos = [], seen = new Set();
+  const defects = roll.defects.map(cleanDefect);
+  // Photos out of the body: each one goes to photo storage under the factory's own key; the body keeps the key. The key
+  // has this send's own random part, so a send that loses a race (or is refused) never writes over a saved row's photo.
+  const photos = [], seen = new Set(), send = [...crypto.getRandomValues(new Uint8Array(8))].map(b => b.toString(16).padStart(2, '0')).join('');
   const stops = roll.stops.map(stop => {
-    if (!isObject(stop) || typeof stop.id !== 'string' || !STOP_ID.test(stop.id) || seen.has(stop.id) || !finite(stop.metre, 0, 5000)) invalid('a photo stop');
-    seen.add(stop.id);
-    const { photo, photoKey: _ignored, ...rest } = stop;
+    const { photo, ...rest } = cleanStop(stop, seen);
     if (photo === '' || photo == null) return { ...rest, photo: '' };
-    const key = `rolls/${w}/${id}/${stop.id}.jpg`;
+    const key = `rolls/${w}/${id}/${send}/${stop.id}.jpg`;
     photos.push({ key, bytes: thumbnail(photo) });
     return { ...rest, photo: '', photoKey: key };
   });
-  const body = JSON.stringify({ ...roll, stops });
+  const clean = { ...pick(roll, ROLL_KEYS), inspector: String(member.name ?? '').trim(), limits: { a: roll.limits.a, b: roll.limits.b, c: roll.limits.c },
+    stops, defects, ...(lot ? { lot } : {}) };
+  if (!lot) delete clean.lot;
+  const score = scoreRoll(clean);
+  const body = JSON.stringify(clean);
   if (new TextEncoder().encode(body).length > ROLL_LIMITS.bodyBytes) fail(413, 'This roll is too large to save.', 'ROLL_TOO_LARGE');
 
   // Same id again: this factory's own retry answers the saved row; another factory's id is refused (it is never shown).
   // This is also the first read of the table, so a database without it stops here, before any photo is written.
+  // Only the person who saved it gets the row back: anyone else (who may have read the id off the roll's QR label) is
+  // refused like another factory, so a phone is never told that someone else's roll is its own.
   const existing = await one(db, w, id);
-  if (existing) return json({ roll: item(existing) });
+  if (existing && existing.inspector_user_id === member.user_id) return json({ roll: item(existing) });
+  if (existing) fail(409, 'This roll id is already used. Nothing was saved.');
   if (await db.prepare('SELECT 1 AS taken FROM roll_inspections WHERE id=?').bind(id).first()) fail(409, 'This roll id is already used. Nothing was saved.');
   if (lot?.id && !await db.prepare('SELECT id FROM lots WHERE id=? AND workspace_id=?').bind(lot.id, w).first()) fail(404, 'This stock batch was not found in your factory.');
   if (supersedes) {
     const before = await one(db, w, supersedes);
     if (!before) fail(404, 'The roll this corrects was not found in your factory.');
+    if (before.inspector_user_id !== member.user_id) fail(403, 'Only the person who saved this roll can correct it.', 'ROLL_NOT_YOURS');
     if (before.superseded_by) fail(409, 'This roll was already corrected from another phone. Nothing was saved.', 'ROLL_REPLACED');
   }
   if (!env.BUCKET && photos.length) fail(503, 'Photo storage is unavailable. The roll stays on the phone.');
   for (const p of photos) await env.BUCKET.put(p.key, p.bytes, { httpMetadata: { contentType: 'image/jpeg' } });
   const now = Date.now();
-  const detail = { number: rollNo, ...(lot ? { batch: lot.code, lot: lot.id } : {}), grade: summary.grade, ...(supersedes ? { replaces: supersedes } : {}) };
+  const detail = { number: rollNo, ...(lot ? { batch: lot.code, lot: lot.id } : {}), grade: score.grade, ...(supersedes ? { replaces: supersedes } : {}) };
   try {
     await db.batch([
       db.prepare(`INSERT INTO roll_inspections(id,workspace_id,lot_id,lot_code,roll_no,fabric,length_m,inspected_m,points_per_100m2,points_per_100yd2,grade,defect_count,flagged_m,body,inspector_user_id,finished_at,created_at,supersedes,superseded_by)
-        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,NULL)`).bind(id, w, lot?.id ?? null, lot?.code ?? '', rollNo, fabric, roll.lengthM, roll.inspectedM, summary.per100m2, summary.per100yd2,
-        summary.grade, summary.defects, summary.flaggedM, body, member.user_id, roll.finishedAt, now, supersedes),
+        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,NULL)`).bind(id, w, lot?.id ?? null, lot?.code ?? '', rollNo, fabric, roll.lengthM, roll.inspectedM, score.per100m2, score.per100yd2,
+        score.grade, score.defects, score.flaggedM, body, member.user_id, roll.finishedAt, now, supersedes),
       ...(supersedes ? [
         db.prepare('UPDATE roll_inspections SET superseded_by=? WHERE id=? AND workspace_id=? AND superseded_by IS NULL').bind(id, supersedes, w),
         db.prepare("SELECT json('!') WHERE changes()=0"),
@@ -205,11 +305,12 @@ async function save(request, env, member) {
     ]);
   } catch (error) {
     if (missingTable(error)) throw error;
-    // Two sends of the same roll at once: the first one saved it.
-    const raced = await one(db, w, id);
-    if (raced) return json({ roll: item(raced) });
+    // Nothing of this send was saved, so its photos go (no row names their keys).
     for (const p of photos) await env.BUCKET.delete(p.key).catch(() => {});
-    if (supersedes) fail(409, 'This roll was already corrected from another phone. Nothing was saved.', 'ROLL_REPLACED');
+    // Two sends of the same roll at once from the same person: the first one saved it.
+    const raced = await one(db, w, id);
+    if (raced && raced.inspector_user_id === member.user_id) return json({ roll: item(raced) });
+    if (supersedes && !raced) fail(409, 'This roll was already corrected from another phone. Nothing was saved.', 'ROLL_REPLACED');
     fail(409, 'This roll id is already used. Nothing was saved.');
   }
   return json({ roll: item(await one(db, w, id)) }, 201);
