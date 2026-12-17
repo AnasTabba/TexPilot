@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { apiPost } from "./helpers";
+import { apiPost, signInChoosingPin } from "./helpers";
 
 // Every control on every screen does what it says. Stock lives in the shared database of the dev
 // server, reset to the demo's opening stock before each test; the scanner's model answer is a fixture
@@ -88,7 +88,8 @@ test.describe("desktop", () => {
     await expect(page.locator(".yf-member", { hasText: "Bilal" })).toContainText("Supervisor");
     const other = await browser.newContext({ ...options.contextOptions, baseURL: info.project.use.baseURL, viewport: { width: 1440, height: 900 }, serviceWorkers: "block" });
     const bilal = await other.newPage();
-    await signIn(bilal, "Bilal", "1357");
+    // An admin-set PIN is temporary: Bilal chooses their own before anything opens.
+    await signInChoosingPin(bilal, "Bilal", "1357", "8024");
     await expect(bilal.locator(".live-sidebar .yf-me")).toContainText("Supervisor");
     await expect(bilal.getByRole("navigation", { name: "Main navigation" }).getByRole("button", { name: /^Team/ })).toHaveCount(0);
     await page.goto("/#/inventory");
