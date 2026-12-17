@@ -9,6 +9,11 @@ All work goes to `main`; Anas asked on 16 Dec for one branch and automatic deplo
 branches (`claude/fyp-upgrades` and the others) were merged into `main` and deleted. Do not
 create branches; commit small, tested changes straight to `main`.
 
+Exception: while `claude/fyp-upgrades` is ahead of `main`, it holds tested work that waits for
+Anas's yes to go live (17 Dec: PIN before approvals, idle-lock fixes, access audit, faster first
+load). To try it, `git fetch origin claude/fyp-upgrades && git checkout claude/fyp-upgrades`.
+Don't push to it; it is folded into `main` when Anas says yes.
+
 Where each version runs:
 
 | Link | Serves | Updates when |
@@ -62,6 +67,11 @@ New since 15 Dec:
 | Change PIN for anyone signed in (profile, and the /scan menu); idle lock after 15 min without use (`IDLE_LOCK_MINUTES`) | `yarnflow/src/shared/SignIn.tsx`, `src/shared/idle-lock.ts`, `IdleLock.tsx`, `tests/idle-lock.test.ts` |
 | Pick the fault fabric per scan (`fault_fabric` on POST /api/v1/scan, GET /api/v1/fabrics) | `scanner/services/api/`, `yarnflow/src/scanner/` |
 | Rough photo width (cm) for thread-count scale on rolls | `yarnflow/src/scanner/roll/` |
+| PIN asked again before a decision (inspection, rejection, claim, approval, dispatch, stock issue); wrong PINs count toward lockout, admins are told when an account locks | `yarnflow/server/pin-check.mjs`, `e2e/dispatch-pin.spec.ts`, `SECURITY.md` |
+| Access audit: a second factory's records are refused on every route; buyers never see draft quotes | `yarnflow/tests/idor.test.mjs`, `server/buyer-portal.mjs`, `SECURITY.md` 3.10 |
+| Roll saves always build on the latest roll, so a late grade can't drop a photo | `yarnflow/src/scanner/roll/roll-keeper.ts`, `tests/roll-keeper.test.ts` |
+| Fabric names for people ("Denim 3/1"), chosen per scan | `yarnflow/src/scanner/fault-fabric.ts`, `FabricChoice.tsx` |
+| Screens load on first use (smaller first download). New screens: import them lazily like the others | `yarnflow/src/LiveApp.tsx` (`lazyScreen`), `src/shared/lazy-screen.tsx`, `vite-screen-styles.ts`, `e2e/lazy-screens.spec.ts` |
 | Daily UI log and before/after screens | `.orca/FYP_UPGRADE_PLAN.md` (UI log), `.orca/ui/<date>/` |
 
 Enrol a fabric (needs the DINOv2 ViT-B/14 reg4 encoder file that a `selfref` fault folder uses):
