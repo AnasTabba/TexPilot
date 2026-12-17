@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type CSSProperties } from 'react';
+import { useKeptDraft } from './shared/kept-draft';
 import { AlertCircle, BellRing, Check, CheckCircle2, ClipboardCheck, Factory, LoaderCircle, RotateCcw } from 'lucide-react';
 import { errorMessage } from './shared/forms';
 import { useLanguage } from './shared/i18n';
@@ -52,12 +53,12 @@ export function AttentionWidget({ member, onChanged, queue }: { member: Member; 
   const { canAct, hidden, data, loadError, load, total } = queue;
   const isAdmin = member.role === 'admin';
   const [error, setError] = useState(''), [notice, setNotice] = useState('');
-  const [reason, setReason] = useState('');
+  const [reason, setReason] = useKeptDraft(`attention/reason`, '');
   const [busyId, setBusyId] = useState('');
-  const [rejecting, setRejecting] = useState<{ id: string; text: string } | null>(null);
+  const [rejecting, setRejecting] = useKeptDraft<{ id: string; text: string } | null>(`attention/rejecting`, null);
   const [producing, setProducing] = useState<ProductionJob | null>(null);
   // The decision made here can be undone from this card until another decision replaces it.
-  const [last, setLast] = useState<{ inspectionId: string; decision: 'accept' | 'reject' } | null>(null), [undoing, setUndoing] = useState(false), [undoText, setUndoText] = useState('');
+  const [last, setLast] = useKeptDraft<{ inspectionId: string; decision: 'accept' | 'reject' } | null>(`attention/last`, null), [undoing, setUndoing] = useKeptDraft(`attention/undoing`, false), [undoText, setUndoText] = useKeptDraft(`attention/undoText`, '');
 
   // The workspace (stock, balances) refreshes first, then this card reads the new queue.
   async function changed(message: string) {
@@ -124,7 +125,7 @@ export function AttentionWidget({ member, onChanged, queue }: { member: Member; 
           <small className="att-muted">{t('Accepted stock goes back out of raw material. Refused if it has already moved or been used.', 'قبول شدہ اسٹاک خام مال سے واپس ہوگا۔ اگر یہ حرکت یا استعمال ہو چکا ہو تو منظور نہیں ہوگا۔')}</small>
           <div className="att-row-actions">
             <button type="submit" className="button primary" disabled={undoText.trim().length < 3 || !!busyId}>{t('Undo decision', 'فیصلہ واپس لیں')}</button>
-            <button type="button" className="button" disabled={!!busyId} onClick={() => setUndoing(false)}>{t('Cancel', 'منسوخ کریں')}</button>
+            <button type="button" className="button" disabled={!!busyId} onClick={() => { setUndoing(false); setUndoText(''); }}>{t('Cancel', 'منسوخ کریں')}</button>
           </div>
         </form>}
     </div>}

@@ -24,8 +24,9 @@ export default function ToProduction({ lotId, batch, productName, rawGrams, mode
   const dialog = useRef<HTMLDialogElement>(null);
   const id = useRef(crypto.randomUUID());
   const finishing = mode === 'finish';
-  const [kg, setKg] = useState(kgText(rawGrams)), [note, setNote] = useState(''), [reason, setReason] = useState('');
+  const [kg, setKg] = useKeptDraft(`production.${mode}:${lotId}/kg`, kgText(rawGrams)), [note, setNote] = useKeptDraft(`production.${mode}:${lotId}/note`, ''), [reason, setReason] = useKeptDraft(`production.${mode}:${lotId}/reason`, '');
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [reviewing, setReviewing] = useState(false);
+  const forget = useForgetKept(), kept = `production.${mode}:${lotId}`;
   // Every problem at once, with the server's own rules (stock-validation.ts); shown after the first blocked attempt and kept up to date.
   const [checked, setChecked] = useState(false), [attempt, setAttempt] = useState(0);
   const problems = productionProblems({ kg, availableGrams: rawGrams, finishing, note, isAdmin, reason });
@@ -49,6 +50,7 @@ export default function ToProduction({ lotId, batch, productName, rawGrams, mode
     setBusy(true); setError('');
     try {
       await portal(finishing ? '/stock/finish' : '/stock/production', { id: id.current, lotId, grams, ...(text ? { note: text } : {}), ...(isAdmin ? { interventionReason: why } : {}) });
+      forget(kept);
       await onDone(finishing
         ? t(`${kgText(grams)} kg of batch ${batch} moved to finished stock.`, `بیچ ${batch} کے ${kgText(grams)} کلوگرام تیار اسٹاک میں منتقل ہو گئے۔`)
         : t(`${kgText(grams)} kg of batch ${batch} sent to production.`, `بیچ ${batch} کے ${kgText(grams)} کلوگرام پیداوار کے لیے بھیج دیے گئے۔`));
@@ -57,7 +59,7 @@ export default function ToProduction({ lotId, batch, productName, rawGrams, mode
     } finally { setBusy(false); }
   }
 
-  return <dialog ref={dialog} className="inspect-arrival to-production" aria-labelledby="to-production-title" onClose={onClose}
+  return <dialog ref={dialog} className="inspect-arrival to-production" aria-labelledby="to-production-title" onClose={() => { forget(kept); onClose(); }}
     onCancel={e => { if (busy) e.preventDefault(); }} onClick={e => { if (e.target === e.currentTarget && !busy) dialog.current?.close(); }}>
     <form className="inspect-arrival-form" onSubmit={submit} noValidate>
       <header><h2 id="to-production-title">{finishing ? t('Finish production', 'پیداوار مکمل کریں') : t('Send to production', 'پیداوار کے لیے بھیجیں')}</h2>

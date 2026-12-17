@@ -1,4 +1,5 @@
 import { useEffect, useId, useState, type FormEvent } from 'react';
+import { useKeptDraft } from './shared/kept-draft';
 import { ChevronRight, Info, ScanLine } from 'lucide-react';
 import { useLanguage } from './shared/i18n';
 import { CUT_PER_FAULT_M, readRollTally, type RollTally } from './scanner/inspection';
@@ -31,8 +32,8 @@ export function HomeRolls() {
   const { t } = useLanguage();
   const [tally, setTally] = useState<RollTally | null>(null);
   const [price, setPrice] = useState<number | null>(savedPrice);
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState('');
+  const [editing, setEditing] = useKeptDraft(`home.roll-price/editing`, false);
+  const [draft, setDraft] = useKeptDraft(`home.roll-price/draft`, '');
   const [bad, setBad] = useState(false);
   const id = useId();
 
@@ -62,11 +63,11 @@ export function HomeRolls() {
     const v = Number(draft.replace(/,/g, '').trim());
     if (!(v > 0 && v < 1000000)) { setBad(true); return; }
     try { localStorage.setItem(PRICE_KEY, String(v)); } catch { /* this visit only */ }
-    setPrice(v); setEditing(false);
+    setPrice(v); setEditing(false); setDraft('');
   }
   function remove() {
     try { localStorage.removeItem(PRICE_KEY); } catch { /* nothing kept */ }
-    setPrice(null); setEditing(false);
+    setPrice(null); setEditing(false); setDraft('');
   }
 
   const cut = String(CUT_PER_FAULT_M);
@@ -95,7 +96,7 @@ export function HomeRolls() {
           <input id={`${id}-price`} inputMode="decimal" dir="ltr" value={draft} onChange={e => { setDraft(e.target.value); setBad(false); }} placeholder="640"
             autoComplete="off" aria-invalid={bad || undefined} aria-describedby={bad ? `${id}-price-err` : undefined} autoFocus />
           <button type="submit" className="hr-pill is-ink">{t('Save', 'محفوظ کریں')}</button>
-          <button type="button" className="hr-pill" onClick={() => setEditing(false)}>{t('Cancel', 'منسوخ')}</button>
+          <button type="button" className="hr-pill" onClick={() => { setEditing(false); setDraft(''); }}>{t('Cancel', 'منسوخ')}</button>
         </div>
         {bad && <small id={`${id}-price-err`} className="hr-error">{t('Enter a price above zero.', 'صفر سے زیادہ قیمت لکھیں۔')}</small>}
         {price && <button type="button" className="hr-link" onClick={remove}>{t('Remove the price', 'قیمت ہٹائیں')}</button>}
