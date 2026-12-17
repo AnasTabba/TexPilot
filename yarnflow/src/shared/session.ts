@@ -69,6 +69,9 @@ export const markPendingSignOut = () => { try { localStorage.setItem(PENDING_SIG
 /** An idle lock tells this browser's other tabs (they share its session), so they lock the same way and keep their open forms. */
 export const IDLE_LOCK_KEY = 'yarnflow.idleLock';
 export const announceIdleLock = () => { try { localStorage.setItem(IDLE_LOCK_KEY, `${Date.now()}:${Math.random()}`); } catch { /* The other tabs still lock on their own timer. */ } };
+/** A sign-out chosen by hand (not an idle lock) tells this browser's other tabs, so a tab that is already locked deletes its kept drafts too. */
+export const SIGNED_OUT_KEY = 'yarnflow.signedOut';
+export const announceSignOut = () => { try { localStorage.setItem(SIGNED_OUT_KEY, `${Date.now()}:${Math.random()}`); } catch { /* The other tabs keep their drafts until someone signs in there. */ } };
 export const clearPendingSignOut = () => { try { localStorage.removeItem(PENDING_SIGN_OUT_KEY); } catch { /* Nothing more this tab can do. */ } };
 export function postLogout() {
   return fetch('/api/auth/logout', {

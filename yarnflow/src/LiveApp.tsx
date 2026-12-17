@@ -40,7 +40,7 @@ import CommandPalette, { type PaletteItem } from './CommandPalette';
 import './BarcodeScanner?styles';
 import { AttachScan, type ScanResult } from './scanner/inspection';
 import { LotRolls } from './lot-rolls';
-import { announceIdleLock, clearPendingSignOut, IDLE_LOCK_KEY, markPendingSignOut, pendingSignOut, postLogout, PENDING_SIGN_OUT_KEY } from './shared/session';
+import { announceIdleLock, announceSignOut, clearPendingSignOut, IDLE_LOCK_KEY, markPendingSignOut, pendingSignOut, postLogout, PENDING_SIGN_OUT_KEY, SIGNED_OUT_KEY } from './shared/session';
 import { Cone, materialHue } from './Cone';
 import { EmptyState, RowCard, Sheet, StatusTag } from './shared/ui';
 import { PARTLY_DISPATCHED_LABEL, STOCK_STATUS_LABEL, inFilter, lotStockStatus, type NextStepKey } from './stock-status';
@@ -421,6 +421,8 @@ export default function LiveApp() {
     logoutRequest.current = request;
     return request;
   }, [purgeQCDrafts]);
+  // The person chose to sign out: tell the other tabs first, so one that is already locked deletes its drafts too.
+  const signOutByHand = () => { announceSignOut(); void signOut(); };
   useEffect(() => { workspaceIdRef.current = state?.workspace.id ?? ''; }, [state?.workspace.id]);
   // Another tab signed out or the workspace changed: drop this tab's status and drafts, never send
   // an old actor's upload. This is a local action, so an offline sign-out still hides the screen.
@@ -430,6 +432,8 @@ export default function LiveApp() {
   useEffect(() => {
     const lock = (event: StorageEvent) => {
       if (event.key === PENDING_SIGN_OUT_KEY && event.newValue === '1' && !sessionLocked.current) void signOut(false, true, true);
+      // A sign-out by hand in another tab also reaches a tab that is already locked (idle): its drafts go too.
+      if (event.key === SIGNED_OUT_KEY && event.newValue) forgetAllKept(keptStorage());
     };
     window.addEventListener('storage', lock);
     return () => window.removeEventListener('storage', lock);
@@ -719,7 +723,7 @@ export default function LiveApp() {
   const barSection = (id: string | undefined) => shown.find(section => section.id === id) || stockSection;
   const moreIsActive = !phonePrimaryIds.includes(page);
   const moreSections = shown.filter(section => !phonePrimaryIds.includes(section.id));
-  const whoAmI = <div className="yf-me"><button className="yf-me-open" onClick={() => navigate('profile')} ><Avatar name={me.name} /><span><strong>{me.name}</strong><span>{t(...roleLabel[me.role])}</span></span><span className="yf-sr-only">{t('Open my profile', 'میری پروفائل کھولیں')}</span></button><button className="live-icon-button yf-signout" onClick={() => { if (window.confirm(t('Sign out of Yarnflow?', 'کیا آپ یارن فلو سے سائن آؤٹ کرنا چاہتے ہیں؟'))) void signOut(); }} aria-label={`${t('Sign out')} ${me.name}`} title={t("Sign out")}><LogOut size={20} aria-hidden="true" /><span>{t('Sign out', 'سائن آؤٹ')}</span></button></div>;
+  const whoAmI = <div className="yf-me"><button className="yf-me-open" onClick={() => navigate('profile')} ><Avatar name={me.name} /><span><strong>{me.name}</strong><span>{t(...roleLabel[me.role])}</span></span><span className="yf-sr-only">{t('Open my profile', 'میری پروفائل کھولیں')}</span></button><button className="live-icon-button yf-signout" onClick={() => { if (window.confirm(t('Sign out of Yarnflow?', 'کیا آپ یارن فلو سے سائن آؤٹ کرنا چاہتے ہیں؟'))) signOutByHand(); }} aria-label={`${t('Sign out')} ${me.name}`} title={t("Sign out")}><LogOut size={20} aria-hidden="true" /><span>{t('Sign out', 'سائن آؤٹ')}</span></button></div>;
   // Settings is the admin screen; everyone else's settings (language) live on their profile.
   const settingsPage = 'app-settings';
   const unread = inbox.unread;
@@ -743,7 +747,7 @@ export default function LiveApp() {
         </div></section>)}
         <section className="mm-group" aria-label={t('Account', 'اکاؤنٹ')}><h3 aria-hidden="true">{t('Account', 'اکاؤنٹ')}</h3><div className="mm-grid">
           <button type="button" className="mm-tile" aria-current={page === settingsPage ? 'page' : undefined} onClick={() => navigate(settingsPage)}><span className="mm-icon"><Settings size={24} aria-hidden="true" /></span><span className="mm-label">{t('Settings', 'ترتیبات')}</span></button>
-          <button type="button" className="mm-tile is-signout" onClick={() => { setMoreOpen(false); if (window.confirm(t('Sign out of TexPilot?', 'کیا آپ ٹیکس پائلٹ سے سائن آؤٹ کرنا چاہتے ہیں؟'))) void signOut(); }}><span className="mm-icon"><LogOut size={24} aria-hidden="true" /></span><span className="mm-label">{t('Sign out', 'سائن آؤٹ')}</span></button>
+          <button type="button" className="mm-tile is-signout" onClick={() => { setMoreOpen(false); if (window.confirm(t('Sign out of TexPilot?', 'کیا آپ ٹیکس پائلٹ سے سائن آؤٹ کرنا چاہتے ہیں؟'))) signOutByHand(); }}><span className="mm-icon"><LogOut size={24} aria-hidden="true" /></span><span className="mm-label">{t('Sign out', 'سائن آؤٹ')}</span></button>
         </div></section>
       </nav>
     </Sheet>

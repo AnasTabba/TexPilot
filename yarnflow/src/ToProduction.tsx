@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { useForgetKept, useKeptDraft } from './shared/kept-draft';
+import { useForgetKept, useKeptDraft, useKeptRequestId } from './shared/kept-draft';
 import { CheckCheck, CheckCircle2, Factory, LoaderCircle, TriangleAlert } from 'lucide-react';
 import { Field, FormProblems, ProblemList, errorMessage } from './shared/forms';
 import { ActionBar, KeyFacts, NumberWithUnit } from './shared/ui';
@@ -22,18 +22,19 @@ export const kgText = (grams: number) => String(grams / 1000);
 export default function ToProduction({ lotId, batch, productName, rawGrams, mode = 'start', isAdmin, onClose, onDone }: Props) {
   const { t, language } = useLanguage();
   const dialog = useRef<HTMLDialogElement>(null);
-  const id = useRef(crypto.randomUUID());
   const finishing = mode === 'finish';
   const [kg, setKg] = useKeptDraft(`production.${mode}:${lotId}/kg`, kgText(rawGrams)), [note, setNote] = useKeptDraft(`production.${mode}:${lotId}/note`, ''), [reason, setReason] = useKeptDraft(`production.${mode}:${lotId}/reason`, '');
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [reviewing, setReviewing] = useState(false);
   const forget = useForgetKept(), kept = `production.${mode}:${lotId}`;
+  // Kept with the sheet's draft, so a send whose answer was lost, sent again after an idle lock, moves the stock once.
+  const [id, renewId] = useKeptRequestId(`${kept}/requestId`);
   // Every problem at once, with the server's own rules (stock-validation.ts); shown after the first blocked attempt and kept up to date.
   const [checked, setChecked] = useState(false), [attempt, setAttempt] = useState(0);
   const problems = productionProblems({ kg, availableGrams: rawGrams, finishing, note, isAdmin, reason });
   const review = () => { if (problems.length) { setChecked(true); setReviewing(false); setAttempt(value => value + 1); return; } setReviewing(true); setError(''); };
   useEffect(() => { const d = dialog.current; if (d && !d.open) d.showModal(); }, []);
   // Any change to the values makes a new request id, so an edited request is never mistaken for the old one.
-  const edit = (change: () => void) => { id.current = crypto.randomUUID(); change(); };
+  const edit = (change: () => void) => { renewId(); change(); };
   const quick = (share: number) => kgText(share === 1 ? rawGrams : Math.floor(rawGrams * share));
   const shares: [string, number][] = [['25%', 0.25], ['50%', 0.5], [t('All', 'سب'), 1]];
 
@@ -49,7 +50,7 @@ export default function ToProduction({ lotId, batch, productName, rawGrams, mode
     if (isAdmin && why.length < 5) { setError(t('Give a reason of at least 5 characters for this admin action.', 'ایڈمن کارروائی کی کم از کم 5 حروف کی وجہ لکھیں۔')); return; }
     setBusy(true); setError('');
     try {
-      await portal(finishing ? '/stock/finish' : '/stock/production', { id: id.current, lotId, grams, ...(text ? { note: text } : {}), ...(isAdmin ? { interventionReason: why } : {}) });
+      await portal(finishing ? '/stock/finish' : '/stock/production', { id, lotId, grams, ...(text ? { note: text } : {}), ...(isAdmin ? { interventionReason: why } : {}) });
       forget(kept);
       await onDone(finishing
         ? t(`${kgText(grams)} kg of batch ${batch} moved to finished stock.`, `بیچ ${batch} کے ${kgText(grams)} کلوگرام تیار اسٹاک میں منتقل ہو گئے۔`)
@@ -95,13 +96,14 @@ export interface ReverseControlProps {
   keepAs?: string;
 }
 
-/** A secondary button that opens an inline form: the reason is required and the effect is shown first. The request id changes whenever the reason changes, and stays the same when a failed save is retried, so one reversal is never applied twice. */
+/** A secondary button that opens an inline form: the reason is required and the effect is shown first. The request id changes whenever the reason changes, and stays the same when a failed save is retried (after an idle lock too, with `keepAs`), so one reversal is never applied twice. */
 export function ReverseControl({ label, impact, confirm, isAdmin, minLength = 3, adminIntervention = false, run, keepAs }: ReverseControlProps) {
   const { t, language } = useLanguage();
   const [open, setOpen] = useKeptDraft(keepAs ? `${keepAs}/open` : null, false), [why, setWhy] = useKeptDraft(keepAs ? `${keepAs}/why` : null, ''), [busy, setBusy] = useState(false), [error, setError] = useState('');
   const forget = useForgetKept();
-  const id = useRef(crypto.randomUUID());
-  const close = () => { setOpen(false); setWhy(''); setError(''); id.current = crypto.randomUUID(); forget(keepAs); };
+  // The id is kept only while the form is open (this control stays mounted as a button on every row).
+  const [id, renewId] = useKeptRequestId(keepAs && open ? `${keepAs}/requestId` : null);
+  const close = () => { setOpen(false); setWhy(''); setError(''); renewId(); forget(keepAs); };
   async function submit(event: FormEvent) {
     event.preventDefault(); if (busy) return;
     const reason = why.trim();
@@ -109,14 +111,14 @@ export function ReverseControl({ label, impact, confirm, isAdmin, minLength = 3,
     const asIntervention = isAdmin && adminIntervention ? textProblem(why, ['The reason', 'وجہ'], 5, 1000, 'multiline') : null;
     if (asIntervention) { setError(t('An admin reversal needs a reason of at least 5 characters.', 'ایڈمن کو الٹنے کے لیے کم از کم 5 حروف کی وجہ لکھنی ہوگی۔')); return; }
     setBusy(true); setError('');
-    try { await run({ id: id.current, reason, ...(isAdmin ? { interventionReason: reason } : {}) }); close(); }
+    try { await run({ id, reason, ...(isAdmin ? { interventionReason: reason } : {}) }); close(); }
     catch (caught) { setError(errorMessage(caught, language)); }
     finally { setBusy(false); }
   }
   if (!open) return <button className="button" type="button" onClick={() => setOpen(true)}>{label}</button>;
   return <form className="reverse-form live-panel" onSubmit={event => void submit(event)} aria-label={label} noValidate>
     <p className="live-muted">{impact}</p>
-    <Field>{t('Reason for this reversal', 'اس الٹنے کی وجہ')}<textarea rows={2} maxLength={500} value={why} onChange={event => { id.current = crypto.randomUUID(); setWhy(event.target.value); }} required /></Field>
+    <Field>{t('Reason for this reversal', 'اس الٹنے کی وجہ')}<textarea rows={2} maxLength={500} value={why} onChange={event => { renewId(); setWhy(event.target.value); }} required /></Field>
     {error && <p className="live-error" role="alert"><TriangleAlert size={18} aria-hidden="true" />{error}</p>}
     <div className="live-actions"><button className="button primary" disabled={busy}>{busy ? <LoaderCircle className="live-spinning" size={20} aria-hidden="true" /> : null}{busy ? t('Saving…', 'محفوظ ہو رہا ہے…') : confirm}</button><button className="button" type="button" disabled={busy} onClick={close}>{t('Cancel', 'منسوخ کریں')}</button></div>
   </form>;

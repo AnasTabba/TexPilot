@@ -10,7 +10,9 @@ import { createContext, createElement, useCallback, useContext, useEffect, useSt
  *   `keepOnly` deletes every other person's entries as soon as someone signs in.
  * - An explicit sign-out deletes all entries (`forgetAllKept`); only the idle lock keeps them.
  * - A field named like a PIN, password, secret or token is never written.
- * - Saving or cancelling a form deletes its entries (`forgetKept`, or AsyncForm's `kept` prop).
+ * - Saving or cancelling a form deletes its entries (`forgetKept`, or AsyncForm's `kept` prop), and only its own:
+ *   two forms that can be open together never share a form key, and no form key is the start of another's
+ *   (`sales.invoice:<id>/payment` beside `sales.invoice:<id>/credit`, never `sales.invoice:<id>` for both).
  * sessionStorage belongs to one tab and is gone when the tab closes.
  */
 
@@ -123,6 +125,21 @@ export function useKeptDraft<T>(key: string | null, initial: T | (() => T), keep
     writeKept(keptStorage(), { workspaceId, userId }, key, keep && !keep(value) ? base : value, base);
   }, [workspaceId, userId, key, value, JSON.stringify(base)]); // eslint-disable-line react-hooks/exhaustive-deps
   return [value, setValue];
+}
+
+/**
+ * A form's request (idempotency) id, kept under `key` (`<form>/requestId`) with the form's draft. A send whose answer
+ * was lost, sent again after an idle lock, then reuses the id and the server saves it once. The id is kept from the
+ * first render (useKeptDraft would not keep it: a value equal to its first one counts as nothing typed), and the
+ * form's Save or Cancel forgets it with the rest of the draft. `renew()` draws a new id (the form's request changed).
+ * Mount the hook in the form itself, so each opening of the form starts a new request. Null keeps nothing.
+ */
+export function useKeptRequestId(key: string | null): [string, () => void] {
+  const [fresh] = useState(() => crypto.randomUUID());
+  const [id, setId] = useKeptDraft(key, '');
+  useEffect(() => { if (!id) setId(fresh); }, [id, fresh, setId]);
+  const renew = useCallback(() => setId(crypto.randomUUID()), [setId]);
+  return [id || fresh, renew];
 }
 
 /** The kept value under `key` as the component first renders, read once and never written (see Team limits). */

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { useKeptDraft } from './shared/kept-draft';
+import { useKeptDraft, useKeptRequestId } from './shared/kept-draft';
 import { Ban, Building2, ClipboardList, ExternalLink, Lock, Mail, Pencil, Phone, Plus, RefreshCw, Scale, ShieldCheck, Star, Truck } from 'lucide-react';
 import { inventoryRequest as api, can, type Member } from './inventory-client';
 import { AsyncForm, Field, errorMessage } from './shared/forms';
@@ -303,7 +303,7 @@ const CRITERIA = [
 ] as const;
 type Criterion = typeof CRITERIA[number]['key'];
 function RateSupplier({ member, supplier, onSaved, onCancel }: { member: Member; supplier: Supplier; onSaved: (message?: string) => Promise<void>; onCancel: () => void }) {
- const { t } = useLanguage(); const [id] = useState(crypto.randomUUID());
+ const { t } = useLanguage(); const [id] = useKeptRequestId(`procurement.rate:${supplier.id}/requestId`);
  const [scores, setScores] = useKeptDraft<Record<Criterion, number>>(`procurement.rate:${supplier.id}/scores`, { delivery: 0, quality: 0, terms: 0 }), [hover, setHover] = useState<Partial<Record<Criterion, number>>>({});
  const [comment, setComment] = useKeptDraft(`procurement.rate:${supplier.id}/comment`, ''), [intervention, setIntervention] = useKeptDraft(`procurement.rate:${supplier.id}/intervention`, '');
  return <AsyncForm title={t('Rate supplier', 'سپلائر کی ریٹنگ دیں')} detail={supplier.name} submit={t('Save rating', 'ریٹنگ محفوظ کریں')} kept={`procurement.rate:${supplier.id}`} onCancel={onCancel} note={t('Ratings stay in the supplier history and cannot be edited afterwards.', 'ریٹنگ سپلائر کی تاریخ میں محفوظ رہے گی اور بعد میں بدلی نہیں جا سکتی۔')} onSubmit={async () => {
