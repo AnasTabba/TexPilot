@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { signIn } from './helpers';
+import { origin, seededLot, signIn } from './helpers';
 
 // An idle lock signs the person out. When the same person signs back in, the form they had open comes back with what
 // they typed; another person on the same phone never sees it, and a PIN is never kept. The idle minutes run on
@@ -72,4 +72,39 @@ test('Cancel deletes the draft', async ({ page }) => {
   expect(await kept(page)).not.toContain('Bilal Draft');
   await page.getByRole('button', { name: 'Add a person', exact: true }).click();
   await expect(addPerson(page).getByLabel('Name', { exact: true })).toHaveValue('');
+});
+
+// The production sheet comes back after the lock with the note typed in it, and with the stock as it is now.
+async function openFinishSheet(page: Page) {
+  const { lot } = await seededLot(page, 'LOT-1023');
+  await page.goto(`/#/inventory/${lot.id}`);
+  await page.getByRole('button', { name: 'Mark finished', exact: true }).first().click();
+  const sheet = page.getByRole('dialog', { name: 'Finish production' });
+  await expect(sheet).toContainText('2100 kg');
+  await sheet.getByLabel('Note (optional)').fill('Cones counted twice');
+  return { lot, sheet };
+}
+
+test('an open production sheet and its note come back for the same person after an idle lock', async ({ page }) => {
+  await page.clock.install();
+  await signIn(page);
+  const { sheet } = await openFinishSheet(page);
+  await lock(page);
+  await unlock(page);
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByLabel('Note (optional)')).toHaveValue('Cones counted twice');
+});
+
+test('a production sheet is not reopened on stock that moved on while the phone was locked', async ({ page }) => {
+  await page.clock.install();
+  await signIn(page);
+  const { lot, sheet } = await openFinishSheet(page);
+  await lock(page);
+  // While the phone is locked, another admin finishes the whole batch from another device.
+  expect((await page.request.post('/api/auth/login', { data: { name: 'Fahad', pin: '2468' }, headers: { Origin: origin } })).ok()).toBeTruthy();
+  const finished = await page.request.post('/api/erp/stock/finish', { data: { id: crypto.randomUUID(), lotId: lot.id, grams: 2100000, interventionReason: 'Finished on the other line' }, headers: { Origin: origin } });
+  expect(finished.ok(), await finished.text()).toBeTruthy();
+  await unlock(page);
+  await expect(page.getByRole('button', { name: 'Sign out Anas' })).toBeVisible();
+  await expect(sheet).toHaveCount(0);
 });

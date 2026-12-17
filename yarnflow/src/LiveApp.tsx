@@ -507,7 +507,13 @@ export default function LiveApp() {
     if (validAction(kept.action)) setAction(kept.action);
     const arrival = kept.arrivalId ? state.qcArrivals?.find(candidate => candidate.id === kept.arrivalId) : undefined;
     if (arrival) setInspecting(arrival);
-    if (validJob(kept.producing) && state.lots.some(lot => lot.id === kept.producing!.lotId)) setProducing(kept.producing);
+    // The production sheet reopens only while it could still be opened, with the stock as it is now (someone may have moved it meanwhile).
+    const job = validJob(kept.producing) ? kept.producing : null, lot = job && state.lots.find(candidate => candidate.id === job.lotId);
+    if (job && lot && lot.quality === 'approved' && (state.member.role === 'supervisor' || state.member.role === 'admin')) {
+      const grams = state.balances.filter(b => b.lot_id === lot.id && b.stage === (job.mode === 'finish' ? 'wip' : 'raw')).reduce((sum, b) => sum + b.grams, 0);
+      const started = job.mode !== 'finish' && state.balances.some(b => b.lot_id === lot.id && b.stage !== 'raw' && b.grams > 0);
+      if (grams > 0 && !started) setProducing({ ...job, batch: lot.batch, rawGrams: grams });
+    }
   }, [draftOwner]); // eslint-disable-line react-hooks/exhaustive-deps
   const idleSeconds = useIdleLock(signedInName !== '', lockIdle);
   useEffect(() => { const update = () => { setMoreOpen(false); const alias = aliases[location.hash.split('/')[1]]; if (alias) setView(alias[1]); setRoute(routeFromHash()); setHash(location.hash); setSelectedId(lotFromHash()); setAction(null); setLabelScanOpen(false); }; window.addEventListener('hashchange', update); return () => window.removeEventListener('hashchange', update); }, []);
