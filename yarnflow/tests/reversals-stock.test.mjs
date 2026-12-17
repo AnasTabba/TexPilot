@@ -138,7 +138,7 @@ async function sold() {
 async function dispatched({ f, orderId, lotId }, amount = 5000) {
   const created = await f.call('/erp/dispatch', { id: uuid(), orderId, lotId, quantityMilli: amount, grams: amount, cartons: 0, cones: 0 }, 'Danish');
   assert.equal(created.status, 201, created.text);
-  assert.equal((await f.call('/erp/dispatch/requests/decide', { requestId: created.data.requestId, decision: 'approve' }, 'Sana')).status, 200);
+  assert.equal((await f.call('/erp/dispatch/requests/decide', { pin: PIN, requestId: created.data.requestId, decision: 'approve' }, 'Sana')).status, 200);
   const sent = await f.call('/erp/dispatch/dispatched', { dispatchId: created.data.dispatch.id }, 'Danish');
   assert.equal(sent.status, 201, sent.text);
   return created.data.dispatch.id;
@@ -189,11 +189,11 @@ test('a batch produced from raw stock ships from its finished grams only, and st
   assert.equal(grams(f, lotId, 'finished'), 5900);
   const first = await request(5000);
   assert.equal(first.status, 201, first.text);
-  assert.equal((await f.call('/erp/dispatch/requests/decide', { requestId: first.data.requestId, decision: 'approve' }, 'Sana')).status, 200);
+  assert.equal((await f.call('/erp/dispatch/requests/decide', { pin: PIN, requestId: first.data.requestId, decision: 'approve' }, 'Sana')).status, 200);
   assert.equal((await f.call('/erp/dispatch/dispatched', { dispatchId: first.data.dispatch.id }, 'Danish')).status, 201);
   assert.equal(grams(f, lotId, 'finished'), 900);
   const second = await request(1000);
-  assert.equal((await f.call('/erp/dispatch/requests/decide', { requestId: second.data.requestId, decision: 'approve' }, 'Sana')).status, 200);
+  assert.equal((await f.call('/erp/dispatch/requests/decide', { pin: PIN, requestId: second.data.requestId, decision: 'approve' }, 'Sana')).status, 200);
   const short = await f.call('/erp/dispatch/dispatched', { dispatchId: second.data.dispatch.id }, 'Danish');
   assert.equal(short.status, 409, 'only the finished grams can leave');
   assert.equal(grams(f, lotId, 'finished'), 900);

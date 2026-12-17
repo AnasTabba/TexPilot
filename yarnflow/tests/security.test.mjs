@@ -212,27 +212,30 @@ test('maker-checker: an admin cannot approve a request they raised; another admi
   assert.equal((await f.call('/erp/approvals/decide', { pin: PIN, id: withdrawn.id, decision: 'reject', reason: 'Raised by mistake' }, 'Anas')).status, 200);
 });
 
+// A decision with no PIN, a malformed one and a wrong one decides nothing; the right PIN decides (answering decidedStatus).
+async function pinNeeded(f, path, body, as, undecided, decidedStatus = 200) {
+  const missing = await f.call(path, body, as);
+  assert.equal(missing.status, 422, path); assert.equal(missing.data.code, 'PIN_REQUIRED');
+  assert.equal(missing.data.error, 'Enter your 4-digit PIN to confirm this decision.');
+  assert.equal((await f.call(path, { ...body, pin: '24a8' }, as)).status, 422, 'a PIN is four digits');
+  assert.ok(undecided(), `${path}: nothing decided without a PIN`);
+  assert.equal(f.user(as).failed_attempts, 0, 'a missing PIN is not a guess');
+  const wrong = await f.call(path, { ...body, pin: '1357' }, as);
+  assert.equal(wrong.status, 403, path); assert.equal(wrong.data.code, 'PIN_WRONG');
+  assert.equal(wrong.data.error, 'That PIN is not right. Nothing was decided.');
+  assert.ok(undecided(), `${path}: nothing decided with a wrong PIN`);
+  assert.equal(f.user(as).failed_attempts, 1, 'a wrong decision PIN counts like a wrong sign-in');
+  const right = await f.call(path, { ...body, pin: PIN }, as);
+  assert.equal(right.status, decidedStatus, `${path}: ${right.text}`);
+  assert.ok(!undecided(), `${path}: decided with the right PIN`);
+  assert.equal(f.user(as).failed_attempts, 0, 'the right PIN clears the count');
+}
+
 test('PIN re-entry: every maker-checker decision needs the PIN again; a missing or wrong PIN decides nothing', async () => {
   const f = await fixture();
   const { inspectionId } = await f.submitted({ acceptedMilli: 80000, rejectedMilli: 20000 });
   const inspection = () => f.sql.prepare('SELECT report_status,rejection_status FROM qc_inspections WHERE id=?').get(inspectionId);
-  async function needsPin(path, body, as, undecided) {
-    const missing = await f.call(path, body, as);
-    assert.equal(missing.status, 422, path); assert.equal(missing.data.code, 'PIN_REQUIRED');
-    assert.equal(missing.data.error, 'Enter your 4-digit PIN to confirm this decision.');
-    assert.equal((await f.call(path, { ...body, pin: '24a8' }, as)).status, 422, 'a PIN is four digits');
-    assert.ok(undecided(), `${path}: nothing decided without a PIN`);
-    assert.equal(f.user(as).failed_attempts, 0, 'a missing PIN is not a guess');
-    const wrong = await f.call(path, { ...body, pin: '1357' }, as);
-    assert.equal(wrong.status, 403, path); assert.equal(wrong.data.code, 'PIN_WRONG');
-    assert.equal(wrong.data.error, 'That PIN is not right. Nothing was decided.');
-    assert.ok(undecided(), `${path}: nothing decided with a wrong PIN`);
-    assert.equal(f.user(as).failed_attempts, 1, 'a wrong decision PIN counts like a wrong sign-in');
-    const right = await f.call(path, { ...body, pin: PIN }, as);
-    assert.equal(right.status, 200, `${path}: ${right.text}`);
-    assert.ok(!undecided(), `${path}: decided with the right PIN`);
-    assert.equal(f.user(as).failed_attempts, 0, 'the right PIN clears the count');
-  }
+  const needsPin = (path, body, as, undecided) => pinNeeded(f, path, body, as, undecided);
   await needsPin('/erp/qc/reports/decide', { inspectionId, decision: 'accept' }, 'Saima', () => inspection().report_status === 'pending');
   await needsPin('/erp/qc/rejections/decide', { inspectionId, decision: 'confirm' }, 'Saima', () => inspection().rejection_status === 'pending');
   const claim = f.sql.prepare('SELECT id FROM claims WHERE inspection_id=?').get(inspectionId);
@@ -245,6 +248,56 @@ test('PIN re-entry: every maker-checker decision needs the PIN again; a missing 
   await needsPin('/erp/approvals/decide', { id: request.id, decision: 'approve' }, 'Fahad', () => approval() === 'pending');
   // The PIN never reaches the audit trail.
   assert.equal(f.sql.prepare("SELECT COUNT(*) AS n FROM erp_audit_events WHERE detail_json LIKE '%pin%' OR old_json LIKE '%pin%' OR new_json LIKE '%pin%'").get().n, 0);
+});
+
+test('PIN re-entry: approving or holding a dispatch and deciding a stock issue need the PIN again', async () => {
+  const f = await fixture();
+  for (const [name, role] of [['Sana', 'sales_manager'], ['Danish', 'dispatch']]) await f.person(name, role);
+  const quote = await f.acceptedQuote();
+  const sale = await f.call('/erp/sales/sales', { id: crypto.randomUUID(), revisionId: quote.revisionId }, 'Sana');
+  assert.equal(sale.status, 201, sale.text);
+  const lotId = await f.addFinished({ grams: 20_000 });
+  const row = (sql, ...args) => f.sql.prepare(sql).get(...args);
+  const requested = async () => {
+    const made = await f.call('/erp/dispatch', { id: crypto.randomUUID(), orderId: sale.data.order.id, lotId, quantityMilli: 1000, grams: 1000, cartons: 0, cones: 0 }, 'Danish');
+    assert.equal(made.status, 201, made.text);
+    return made.data;
+  };
+  const waiting = id => () => row('SELECT status FROM dispatches WHERE id=?', id).status === 'pending_approval';
+  // The sales manager approves a dispatch, and holds another with a term and a reason.
+  const toApprove = await requested();
+  await pinNeeded(f, '/erp/dispatch/requests/decide', { requestId: toApprove.requestId, decision: 'approve' }, 'Sana', waiting(toApprove.dispatch.id));
+  assert.equal(row('SELECT status FROM dispatches WHERE id=?', toApprove.dispatch.id).status, 'approved');
+  const toHold = await requested();
+  await pinNeeded(f, '/erp/dispatch/requests/decide', { requestId: toHold.requestId, decision: 'hold', term: 'payment_overdue', reason: 'Invoice is overdue' }, 'Sana', waiting(toHold.dispatch.id));
+  assert.equal(row('SELECT status FROM dispatches WHERE id=?', toHold.dispatch.id).status, 'on_hold');
+  // The supervisor accepts a stock issue with a correction (the stock moves only with the right PIN), and rejects another.
+  const issue = async () => {
+    const raised = await f.call('/erp/dispatch/stock-issues', { id: crypto.randomUUID(), lotId, stage: 'finished', kind: 'shortage', differenceGrams: 500, description: 'Recount found less yarn than the ledger' }, 'Danish');
+    assert.equal(raised.status, 201, raised.text);
+    return raised.data.issue.id;
+  };
+  const open = id => () => row('SELECT status FROM stock_issues WHERE id=?', id).status === 'open';
+  const grams = () => row("SELECT grams FROM balances WHERE lot_id=? AND stage='finished'", lotId).grams;
+  const accepted = await issue(), before = grams();
+  await pinNeeded(f, '/erp/dispatch/stock-issues/decide', { id: accepted, decision: 'accept', correctionGrams: -500, reason: 'Verified shortage after recount' }, 'Saima', () => open(accepted)() && grams() === before);
+  assert.equal(grams(), before - 500);
+  const rejected = await issue();
+  await pinNeeded(f, '/erp/dispatch/stock-issues/decide', { id: rejected, decision: 'reject', reason: 'Recount found no discrepancy' }, 'Saima', open(rejected));
+  // Above the threshold an accepted issue waits for an admin: nothing is parked for approval without the PIN.
+  f.setThreshold('dispatch_stock_issue', 100);
+  const gated = await issue(), approvals = () => row("SELECT COUNT(*) AS n FROM approval_requests WHERE object_id=?", gated).n;
+  await pinNeeded(f, '/erp/dispatch/stock-issues/decide', { id: gated, decision: 'accept', reason: 'Verified shortage after recount' }, 'Saima', () => open(gated)() && approvals() === 0, 202);
+  assert.equal(row('SELECT status FROM stock_issues WHERE id=?', gated).status, 'pending_approval');
+  // A wrong PIN here counts toward the same lock as sign-in.
+  const locking = await requested();
+  for (let i = 1; i < 5; i++) assert.equal((await f.call('/erp/dispatch/requests/decide', { requestId: locking.requestId, decision: 'approve', pin: '1357' }, 'Sana')).status, 403);
+  const locked = await f.call('/erp/dispatch/requests/decide', { requestId: locking.requestId, decision: 'approve', pin: '1357' }, 'Sana');
+  assert.equal(locked.status, 429); assert.equal(locked.data.code, 'PIN_LOCKED');
+  assert.equal((await f.login('Sana', PIN)).status, 429, 'the same lock stops sign-in');
+  assert.ok(waiting(locking.dispatch.id)());
+  // The PIN never reaches the audit trail.
+  assert.equal(row("SELECT COUNT(*) AS n FROM erp_audit_events WHERE detail_json LIKE '%pin%' OR old_json LIKE '%pin%' OR new_json LIKE '%pin%'").n, 0);
 });
 
 test('PIN re-entry: wrong decision PINs lock the account exactly like wrong sign-ins', async () => {

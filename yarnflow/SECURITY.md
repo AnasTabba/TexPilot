@@ -94,12 +94,22 @@ A second person must check every decision, and this applies to admins too:
 The server refuses these with **403** and a plain message ("You worked on this inspection, so another person must decide it."), translated into Urdu in the app. An admin may still **reject** their own approval request, because that only withdraws it.
 
 **PIN re-entry before each of these decisions (new).** The four routes above (`/erp/qc/reports/decide`, `/erp/qc/rejections/decide`, `/erp/qc/claims/decide`, `/erp/approvals/decide`) need the person's PIN again in the request (`pin`), for every decision on them, approve or reject. Someone who picks up a phone that is still signed in cannot decide in that person's name.
+
+The same check covers two decisions that are outside maker-checker:
+
+| Decision | Route | Why it is a decision |
+|---|---|---|
+| Approve or hold a dispatch (sales manager) | `/erp/dispatch/requests/decide` | It decides whether goods may leave for the buyer: approval is what lets the dispatcher send the batch out, and a hold stops it with a term and a reason. |
+| Accept or reject a stock issue (supervisor) | `/erp/dispatch/stock-issues/decide` | It decides whether a reported shortage or mismatch is real: accepting can change the stock at once (a correction), or park the correction for an admin above a threshold; rejecting closes the issue. |
+
+Left out on purpose, because they carry out or report something rather than decide it: requesting or re-requesting a dispatch (`/erp/dispatch`, `/request`), the sales manager's hold notice (`/hold-notices`, a request that the dispatcher then acknowledges), the dispatcher's acknowledgement of that notice (`/hold`), sending an approved dispatch out (`/dispatched`, only possible after the approval above), undoing a dispatch before delivery (`/dispatched/reverse`, a reasoned correction like a stock adjustment), confirming delivery (`/delivered`) and raising a stock issue (`/stock-issues`). The admin's decision on a parked stock-issue correction already goes through `/erp/approvals/decide`.
+
 - The check comes after the request is validated and after maker-checker, just before anything is written (`decisionPin` in `server/pin-check.mjs`). It is the same counted check as sign-in, so a wrong PIN counts toward the same lock.
 - Missing or malformed PIN: **422**, code `PIN_REQUIRED`. Wrong PIN: **403**, code `PIN_WRONG`, "That PIN is not right. Nothing was decided." Locked, or this wrong PIN set the lock: **429**, code `PIN_LOCKED`, with the lock message. Nothing is decided in any of these cases. The error answers now carry `code` next to `error` when the server sets one.
 - The PIN is not stored, audited or put in any notification.
-- In the app, `inventoryRequest` (`src/shared/session.ts`, `PIN_DECISIONS`) sends these four routes through a small PIN sheet (`PinConfirmHost` in `src/shared/SignIn.tsx`, mounted in `LiveApp`). It uses the sign-in number pad, in English and Urdu. A wrong PIN keeps the sheet open and says so; a lock shows the lock message until the sheet is closed; Cancel decides nothing ("Nothing was decided. The PIN was not entered."). Any other refusal (already decided, maker-checker, offline) closes the sheet and shows where the decision was made, as before. No screen had to change.
+- In the app, `inventoryRequest` (`src/shared/session.ts`, `PIN_DECISIONS`) sends these six routes through a small PIN sheet (`PinConfirmHost` in `src/shared/SignIn.tsx`, mounted in `LiveApp`). It uses the sign-in number pad, in English and Urdu. A wrong PIN keeps the sheet open and says so; a lock shows the lock message until the sheet is closed; Cancel decides nothing ("Nothing was decided. The PIN was not entered."). Any other refusal (already decided, maker-checker, offline) closes the sheet and shows where the decision was made, as before. No screen had to change.
 - QC v2 keeps its own PIN step (`POST /api/qc/v2/reauth`, a short-lived proof bound to the payload, used for model releases; the app has a client call for it but no screen asks for it yet). The decisions above reuse its server check (the counted `checkPin`) but send the PIN with the decision itself, because a proof needs a store of its own and this change adds no table.
-- Not covered: the dispatch approval (`/erp/dispatch/requests/decide`) and stock-issue decisions (`/erp/dispatch/stock-issues/decide`), which are outside maker-checker today.
+- The dispatch approval and the stock-issue decision are still outside maker-checker (for example, an admin who stepped in to raise a stock issue may also decide it); only the PIN is new there.
 
 There is no exception for a factory with a single admin. That is a decision for the owner (section 5).
 
@@ -171,7 +181,7 @@ Business actions, admin changes to people, PIN changes, and wrong PINs and locks
 ## 6. Next steps (not done)
 
 1. **Pepper**: an HMAC of the PIN with a Worker secret before PBKDF2. A stolen database alone would then be useless for PINs.
-2. ~~**PIN re-entry** before approvals outside QC v2~~: done for the four maker-checker decisions (section 3.4). Possible follow-up: the dispatch and stock-issue decisions.
+2. ~~**PIN re-entry** before approvals outside QC v2~~: done for the four maker-checker decisions and for the dispatch approval and stock-issue decisions (section 3.4).
 3. ~~**Idle auto-lock**~~ and ~~**Change PIN**~~: done (section 3.1). Possible follow-up: keep the values of an open form across an idle lock for the same person.
 4. ~~**Alert admins** when an account locks, and keep a log of failed sign-ins~~: done (section 3.1). Not logged: sign-in attempts with a name that does not exist.
 5. **6-digit PINs** for admins.
@@ -189,11 +199,11 @@ Business actions, admin changes to people, PIN changes, and wrong PINs and locks
 - lockout (name variants, parallel guesses, escalation, hard lock, admin reset);
 - the IP limit;
 - maker-checker on inspections and approvals;
-- PIN re-entry on all four decision routes (missing, malformed, wrong and right PIN; nothing decided without it; no PIN in the audit trail) and its lock (wrong decision PINs lock the account, the right PIN is refused while locked, sign-in is locked too);
+- PIN re-entry on all six decision routes (missing, malformed, wrong and right PIN; nothing decided without it; no PIN in the audit trail): the four maker-checker routes, and approving and holding a dispatch, accepting a stock issue with a correction (no stock moves without the PIN), accepting one that waits for an admin (nothing parked without it) and rejecting one; and its lock (wrong decision PINs lock the account, the right PIN is refused while locked, sign-in is locked too);
 - wrong PINs and locks in the audit trail, and the lock notice to every admin;
 - the headers file, and `nosniff` plus `no-store` on every JSON API answer (including the scanner pass-through's refusals and answers);
 - the scanner pass-through.
 
 `tests/idle-lock.test.ts` covers the idle lock with fake timers: the countdown, activity, never during a scan or upload, a phone that wakes late, a stale or future stored time, and the write tracker.
 
-`tests/approvals.test.mjs` and `tests/rbac.test.mjs` cover approvals and roles; every test that decides sends the fixture PIN (`PIN` in `tests/portal-fixture.mjs`). `e2e/inventory.spec.ts` drives the "Choose your own PIN" screen in a real browser, and `e2e/procurement.spec.ts` drives the decision PIN sheet (a wrong PIN, then the right one).
+`tests/approvals.test.mjs` and `tests/rbac.test.mjs` cover approvals and roles; every test that decides sends the fixture PIN (`PIN` in `tests/portal-fixture.mjs`). `e2e/inventory.spec.ts` drives the "Choose your own PIN" screen in a real browser, `e2e/procurement.spec.ts` drives the decision PIN sheet (a wrong PIN, then the right one), and `e2e/dispatch-pin.spec.ts` drives it on a stock-issue decision (Cancel and a wrong PIN decide nothing, the right PIN decides). The dispatch approval has no e2e because the test database has no sale order; the server tests cover it.

@@ -31,9 +31,9 @@ const balance = (f, lotId) => one(f, "SELECT grams FROM balances WHERE lot_id=? 
   const dispatch = created.data.dispatch;
   assert.equal(dispatch.status, 'pending_approval');
   assert.equal(balance(f, lotId), 10000);
-  const denied = await f.call('/erp/dispatch/requests/decide', { requestId: created.data.requestId, decision: 'approve' }, 'Danish');
+  const denied = await f.call('/erp/dispatch/requests/decide', { pin: PIN, requestId: created.data.requestId, decision: 'approve' }, 'Danish');
   assert.equal(denied.status, 403);
-  const approved = await f.call('/erp/dispatch/requests/decide', { requestId: created.data.requestId, decision: 'approve' }, 'Sana');
+  const approved = await f.call('/erp/dispatch/requests/decide', { pin: PIN, requestId: created.data.requestId, decision: 'approve' }, 'Sana');
   assert.equal(approved.status, 200, approved.text);
   assert.equal(approved.data.dispatch.status, 'approved');
   assert.equal(balance(f, lotId), 10000);
@@ -49,11 +49,11 @@ const balance = (f, lotId) => one(f, "SELECT grams FROM balances WHERE lot_id=? 
 test('holds require reasons, terms and sales-manager notices; held requests can be resubmitted', async () => {
   const { f, lotId, request } = await setup();
   const created = await request();
-  let decided = await f.call('/erp/dispatch/requests/decide', { requestId: created.data.requestId, decision: 'hold', term: 'other', reason: 'no' }, 'Sana');
+  let decided = await f.call('/erp/dispatch/requests/decide', { pin: PIN, requestId: created.data.requestId, decision: 'hold', term: 'other', reason: 'no' }, 'Sana');
   assert.equal(decided.status, 422);
-  decided = await f.call('/erp/dispatch/requests/decide', { requestId: created.data.requestId, decision: 'hold', term: 'weather', reason: 'Weather exception for buyer' }, 'Sana');
+  decided = await f.call('/erp/dispatch/requests/decide', { pin: PIN, requestId: created.data.requestId, decision: 'hold', term: 'weather', reason: 'Weather exception for buyer' }, 'Sana');
   assert.equal(decided.status, 422);
-  decided = await f.call('/erp/dispatch/requests/decide', { requestId: created.data.requestId, decision: 'hold', term: 'payment_overdue', reason: 'Invoice is overdue' }, 'Sana');
+  decided = await f.call('/erp/dispatch/requests/decide', { pin: PIN, requestId: created.data.requestId, decision: 'hold', term: 'payment_overdue', reason: 'Invoice is overdue' }, 'Sana');
   assert.equal(decided.status, 200, decided.text);
   assert.equal(decided.data.dispatch.status, 'on_hold');
   assert.equal(balance(f, lotId), 10000);
@@ -65,7 +65,7 @@ test('holds require reasons, terms and sales-manager notices; held requests can 
 test('approved dispatch holds need a sales-manager notice before dispatch can acknowledge it', async () => {
   const { f, request } = await setup();
   const created = await request();
-  await f.call('/erp/dispatch/requests/decide', { requestId: created.data.requestId, decision: 'approve' }, 'Sana');
+  await f.call('/erp/dispatch/requests/decide', { pin: PIN, requestId: created.data.requestId, decision: 'approve' }, 'Sana');
   const noNotice = await f.call('/erp/dispatch/hold', { dispatchId: created.data.dispatch.id, reason: 'Terms are not met' }, 'Danish');
   assert.equal(noNotice.status, 409);
   const notice = await f.call('/erp/dispatch/hold-notices', { dispatchId: created.data.dispatch.id, term: 'terms_not_met', message: 'Buyer has not signed the revised terms' }, 'Sana');
@@ -80,14 +80,14 @@ test('short stock and unapproved requests never deduct stock; delivery metadata 
   const { f, lotId, request } = await setup();
   const created = await request({}, 11000);
   assert.equal(created.status, 201, created.text);
-  await f.call('/erp/dispatch/requests/decide', { requestId: created.data.requestId, decision: 'approve' }, 'Sana');
+  await f.call('/erp/dispatch/requests/decide', { pin: PIN, requestId: created.data.requestId, decision: 'approve' }, 'Sana');
   const sent = await f.call('/erp/dispatch/dispatched', { dispatchId: created.data.dispatch.id }, 'Danish');
   assert.equal(sent.status, 409);
   assert.equal(sent.data.error, 'Stock is short or does not match. Raise a stock issue to the supervisor.');
   assert.equal(one(f, 'SELECT status FROM dispatches WHERE id=?', created.data.dispatch.id).status, 'approved');
   assert.equal(balance(f, lotId), 10000);
   const delivery = await request({}, 1000);
-  await f.call('/erp/dispatch/requests/decide', { requestId: delivery.data.requestId, decision: 'approve' }, 'Sana');
+  await f.call('/erp/dispatch/requests/decide', { pin: PIN, requestId: delivery.data.requestId, decision: 'approve' }, 'Sana');
   const dispatched = await f.call('/erp/dispatch/dispatched', { dispatchId: delivery.data.dispatch.id }, 'Danish');
   assert.equal(dispatched.status, 201, dispatched.text);
   const proof = await f.call('/erp/dispatch/delivered', { dispatchId: delivery.data.dispatch.id, deliveryProof: 'Signed DC 4411' }, 'Danish');
@@ -101,7 +101,7 @@ test('stock issues snapshot both gates and apply one adjustment only after one a
   f.setThreshold('inventory_adjustment', 1000);
   const issue = await f.call('/erp/dispatch/stock-issues', { id: uuid(), lotId, stage: 'finished', kind: 'shortage', differenceGrams: 2000, description: 'Recount found less yarn than ledger' }, 'Danish');
   assert.equal(issue.status, 201, issue.text);
-  const decision = await f.call('/erp/dispatch/stock-issues/decide', { id: issue.data.issue.id, decision: 'accept', correctionGrams: -2000, reason: 'Verified shortage after recount' }, 'Saima');
+  const decision = await f.call('/erp/dispatch/stock-issues/decide', { pin: PIN, id: issue.data.issue.id, decision: 'accept', correctionGrams: -2000, reason: 'Verified shortage after recount' }, 'Saima');
   assert.equal(decision.status, 202, decision.text);
   assert.equal(balance(f, lotId), 10000);
   const approval = one(f, "SELECT * FROM approval_requests WHERE type='dispatch_stock_issue'");
@@ -123,8 +123,8 @@ test('threshold boundaries gate exactly, reason is required, and only supervisor
   f.setThreshold('dispatch_stock_issue', 1000);
   const issue = await f.call('/erp/dispatch/stock-issues', { id: uuid(), lotId, stage: 'finished', kind: 'mismatch', differenceGrams: 1000, description: 'Scale and log do not match' }, 'Danish');
   assert.equal(issue.status, 201);
-  assert.equal((await f.call('/erp/dispatch/stock-issues/decide', { id: issue.data.issue.id, decision: 'accept' }, 'Saima')).status, 422);
-  const pending = await f.call('/erp/dispatch/stock-issues/decide', { id: issue.data.issue.id, decision: 'accept', correctionGrams: -2000, reason: 'Verified mismatch after recount' }, 'Saima');
+  assert.equal((await f.call('/erp/dispatch/stock-issues/decide', { pin: PIN, id: issue.data.issue.id, decision: 'accept' }, 'Saima')).status, 422);
+  const pending = await f.call('/erp/dispatch/stock-issues/decide', { pin: PIN, id: issue.data.issue.id, decision: 'accept', correctionGrams: -2000, reason: 'Verified mismatch after recount' }, 'Saima');
   assert.equal(pending.status, 202);
   assert.equal((await f.call('/erp/dispatch/stock-issues', undefined, 'Saima')).status, 200);
   assert.equal((await f.call('/erp/dispatch/stock-issues', undefined, 'Danish')).status, 403);
@@ -159,12 +159,12 @@ test('rejected stock issues need a reason; an issue-only gate works without a co
   f.setThreshold('dispatch_stock_issue', 1000);
   const issue = async differenceGrams => f.call('/erp/dispatch/stock-issues', { id: uuid(), lotId, stage: 'finished', kind: 'shortage', differenceGrams, description: 'Count differs from the stock register' }, 'Danish');
   const gated = await issue(1000);
-  const approvalWait = await f.call('/erp/dispatch/stock-issues/decide', { id: gated.data.issue.id, decision: 'accept', reason: 'Verified shortage without changing the ledger' }, 'Saima');
+  const approvalWait = await f.call('/erp/dispatch/stock-issues/decide', { pin: PIN, id: gated.data.issue.id, decision: 'accept', reason: 'Verified shortage without changing the ledger' }, 'Saima');
   assert.equal(approvalWait.status, 202);
   assert.equal(balance(f, lotId), 10000);
   const rejected = await issue(100);
-  assert.equal((await f.call('/erp/dispatch/stock-issues/decide', { id: rejected.data.issue.id, decision: 'reject' }, 'Saima')).status, 422);
-  const final = await f.call('/erp/dispatch/stock-issues/decide', { id: rejected.data.issue.id, decision: 'reject', reason: 'Recount found no discrepancy' }, 'Saima');
+  assert.equal((await f.call('/erp/dispatch/stock-issues/decide', { pin: PIN, id: rejected.data.issue.id, decision: 'reject' }, 'Saima')).status, 422);
+  const final = await f.call('/erp/dispatch/stock-issues/decide', { pin: PIN, id: rejected.data.issue.id, decision: 'reject', reason: 'Recount found no discrepancy' }, 'Saima');
   assert.equal(final.status, 200, final.text);
   assert.equal(final.data.issue.status, 'rejected');
 });
@@ -172,7 +172,7 @@ test('rejected stock issues need a reason; an issue-only gate works without a co
 test('a pending hold notice blocks dispatching and deducts nothing', async () => {
   const { f, lotId, request } = await setup();
   const created = await request();
-  await f.call('/erp/dispatch/requests/decide', { requestId: created.data.requestId, decision: 'approve' }, 'Sana');
+  await f.call('/erp/dispatch/requests/decide', { pin: PIN, requestId: created.data.requestId, decision: 'approve' }, 'Sana');
   const notice = await f.call('/erp/dispatch/hold-notices', { dispatchId: created.data.dispatch.id, term: 'terms_not_met', message: 'Buyer has not signed the revised terms' }, 'Sana');
   assert.equal(notice.status, 201, notice.text);
   assert.equal((await f.call('/erp/dispatch/dispatched', { dispatchId: created.data.dispatch.id }, 'Danish')).status, 409);
@@ -193,8 +193,8 @@ test('admin on dispatch and stock-issue routes needs an intervention reason, sto
   const { f, lotId, request } = await setup();
   const created = await request();
   const dispatchId = created.data.dispatch.id;
-  assert.equal((await f.call('/erp/dispatch/requests/decide', { requestId: created.data.requestId, decision: 'approve' }, 'Anas')).status, 422);
-  assert.equal((await f.call('/erp/dispatch/requests/decide', { requestId: created.data.requestId, decision: 'approve', interventionReason: 'Sales manager is away today' }, 'Anas')).status, 200);
+  assert.equal((await f.call('/erp/dispatch/requests/decide', { pin: PIN, requestId: created.data.requestId, decision: 'approve' }, 'Anas')).status, 422);
+  assert.equal((await f.call('/erp/dispatch/requests/decide', { pin: PIN, requestId: created.data.requestId, decision: 'approve', interventionReason: 'Sales manager is away today' }, 'Anas')).status, 200);
   assert.equal((await f.call('/erp/dispatch/dispatched', { dispatchId }, 'Anas')).status, 422);
   const sent = await f.call('/erp/dispatch/dispatched', { dispatchId, interventionReason: 'Dispatch clerk is away today' }, 'Anas');
   assert.equal(sent.status, 201, sent.text);
@@ -204,7 +204,7 @@ test('admin on dispatch and stock-issue routes needs an intervention reason, sto
   f.setThreshold('dispatch_stock_issue', 1000);
   const issue = await f.call('/erp/dispatch/stock-issues', { ...issueBody, interventionReason: 'Clerk is away today' }, 'Anas');
   assert.equal(issue.status, 201, issue.text);
-  const decide = { id: issue.data.issue.id, decision: 'accept', correctionGrams: -2000, reason: 'Verified shortage after recount' };
+  const decide = { pin: PIN, id: issue.data.issue.id, decision: 'accept', correctionGrams: -2000, reason: 'Verified shortage after recount' };
   assert.equal((await f.call('/erp/dispatch/stock-issues/decide', decide, 'Anas')).status, 422);
   const pending = await f.call('/erp/dispatch/stock-issues/decide', { ...decide, interventionReason: 'Supervisor is away today' }, 'Anas');
   assert.equal(pending.status, 202, pending.text);
@@ -225,7 +225,7 @@ test('GET /dispatch lists one row per dispatch even when the order has several l
 test('hold-notice reminders stop once the dispatch is dispatched', async () => {
   const { f, request } = await setup();
   const created = await request(), id = created.data.dispatch.id;
-  await f.call('/erp/dispatch/requests/decide', { requestId: created.data.requestId, decision: 'approve' }, 'Sana');
+  await f.call('/erp/dispatch/requests/decide', { pin: PIN, requestId: created.data.requestId, decision: 'approve' }, 'Sana');
   const stale = () => f.sql.prepare("INSERT INTO dispatch_requests(id,workspace_id,dispatch_id,kind,status,term,message,requested_by,created_by,created_at,updated_at) VALUES(?,?,?,'hold_notice','pending','terms_not_met','Buyer has not signed',?,?,1,1)")
     .run(uuid(), f.workspaceId, id, f.adminId, f.adminId);
   const later = Date.now() + 100 * 3600000;

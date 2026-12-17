@@ -16,7 +16,10 @@ export class InventoryError extends Error {
  * Decisions that need the person's PIN again (PIN re-entry, SECURITY.md 3.4). The server refuses them
  * without the right PIN, and a wrong PIN counts toward the sign-in lock.
  */
-export const PIN_DECISIONS: ReadonlySet<string> = new Set(['/erp/qc/reports/decide', '/erp/qc/rejections/decide', '/erp/qc/claims/decide', '/erp/approvals/decide']);
+export const PIN_DECISIONS: ReadonlySet<string> = new Set([
+  '/erp/qc/reports/decide', '/erp/qc/rejections/decide', '/erp/qc/claims/decide', '/erp/approvals/decide',
+  '/erp/dispatch/requests/decide', '/erp/dispatch/stock-issues/decide',
+]);
 /** Asks for the PIN, then runs send with it; it settles with send's answer, or rejects when the sheet is closed. */
 export type PinAsker = <T>(send: (pin: string) => Promise<T>) => Promise<T>;
 let pinAsker: PinAsker | null = null;
