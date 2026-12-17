@@ -133,3 +133,36 @@ test('a daily report sent again after an idle lock reuses its request id', async
   expect(ids).toHaveLength(2);
   expect(ids[1]).toBe(ids[0]);
 });
+
+// A kept choice that is no longer on the list (a buyer suspended while the phone was locked) is not restored: the select
+// would show the first approved buyer while the form still held the suspended one.
+test('a new invoice restored after an idle lock never keeps a buyer suspended meanwhile', async ({ page }) => {
+  await page.clock.install();
+  await signIn(page, 'Sana');
+  const staff = { headers: { Origin: origin } };
+  for (const [company, email] of [['Alpha Knits', 'alpha@example.com'], ['Beta Mills', 'beta@example.com']]) {
+    const registered = await page.request.post('/api/buyer/register', { data: { company, contactName: 'Ali Raza', email, phone: '+923001234567', city: 'Lahore', password: 'Str0ng-pass-1234' }, ...staff });
+    expect(registered.ok(), await registered.text()).toBeTruthy();
+  }
+  const buyers = async () => (await (await page.request.get('/api/erp/sales/buyers/summary')).json()).buyers as { id: string; name: string; version: number }[];
+  for (const buyer of await buyers()) expect((await page.request.post('/api/erp/sales/buyers/review', { data: { id: buyer.id, status: 'active', version: buyer.version }, ...staff })).ok()).toBeTruthy();
+  const alpha = 'Alpha Knits', beta = 'Beta Mills';
+  await page.goto('/#/invoices');
+  await page.getByRole('button', { name: 'New invoice', exact: true }).click();
+  const form = page.getByRole('form', { name: 'New invoice' });
+  await form.getByLabel('Buyer', { exact: true }).selectOption({ label: beta });
+  await lock(page);
+  // While the phone is locked, Beta Mills is suspended from another device.
+  expect((await page.request.post('/api/auth/login', { data: { name: 'Sana', pin: '2468' }, ...staff })).ok()).toBeTruthy();
+  const suspended = (await buyers()).find(buyer => buyer.name === beta)!;
+  expect((await page.request.post('/api/erp/sales/buyers/review', { data: { id: suspended.id, status: 'suspended', version: suspended.version, reason: 'Payments overdue for months' }, ...staff })).ok()).toBeTruthy();
+  await unlock(page);
+  await expect(form).toBeVisible();
+  const alphaId = (await buyers()).find(buyer => buyer.name === alpha)!.id;
+  await expect(form.getByLabel('Buyer', { exact: true })).toHaveValue(alphaId);
+  await form.getByLabel('Quantity', { exact: true }).fill('5');
+  await form.getByLabel(/^Rate per unit/).fill('1200');
+  const sent = page.waitForRequest(request => request.method() === 'POST' && request.url().includes('/invoices/generate'));
+  await form.getByRole('button', { name: 'Issue invoice', exact: true }).click();
+  expect(JSON.parse((await sent).postData() || '{}').buyerId).toBe(alphaId);
+});

@@ -53,8 +53,9 @@ export function InvoiceGenerator({ member, buyers, products, currency, taxRateBp
   const approved = buyers.filter(buyer => buyer.status === 'active');
   const [id] = useState(() => crypto.randomUUID());
   // A prefilled buyer or material that is no longer selectable falls back to the first option, so the controlled selects stay valid.
-  const [buyerId, setBuyerId] = useKeptDraft(`sales.new-invoice/buyerId`, approved.some(buyer => buyer.id === prefill?.buyerId) ? prefill!.buyerId : approved[0]?.id ?? ''),
-    [productId, setProductId] = useKeptDraft(`sales.new-invoice/productId`, products.some(product => product.id === prefill?.productId) ? prefill!.productId : products[0]?.id ?? '');
+  // The same holds for one kept across an idle lock (a buyer suspended meanwhile): the select would show another buyer than the one sent.
+  const [buyerId, setBuyerId] = useKeptDraft(`sales.new-invoice/buyerId`, approved.some(buyer => buyer.id === prefill?.buyerId) ? prefill!.buyerId : approved[0]?.id ?? '', id => approved.some(buyer => buyer.id === id)),
+    [productId, setProductId] = useKeptDraft(`sales.new-invoice/productId`, products.some(product => product.id === prefill?.productId) ? prefill!.productId : products[0]?.id ?? '', id => products.some(product => product.id === id));
   const [quantity, setQuantity] = useKeptDraft(`sales.new-invoice/quantity`, prefill?.quantity ?? ''), [unit, setUnit] = useKeptDraft(`sales.new-invoice/unit`, prefill?.unit ?? 'kg'), [rate, setRate] = useKeptDraft(`sales.new-invoice/rate`, prefill?.rate ?? '');
   const [invoiceCurrency, setInvoiceCurrency] = useKeptDraft(`sales.new-invoice/invoiceCurrency`, prefill?.currency ?? currency);
   const [preset, setPreset] = useKeptDraft<typeof termPresets[number]['id']>(`sales.new-invoice/preset`, prefill ? (termPresets.find(item => item.terms === prefill.paymentTerms)?.id ?? 'other') : 'net30');
