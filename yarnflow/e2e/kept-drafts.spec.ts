@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { apiPost, origin, seededLot, signIn } from './helpers';
+import { apiPost, origin, seededLot, signIn, signOutAs } from './helpers';
 
 // An idle lock signs the person out. When the same person signs back in, the form they had open comes back with what
 // they typed; another person on the same phone never sees it, and a PIN is never kept. The idle minutes run on
@@ -265,3 +265,22 @@ test('a buyer rating sent again after an idle lock reuses its request id', async
   expect(ids[1]).toBe(ids[0]);
 });
 
+// Tabs share one session. A sign-out in another tab while this one is locked still deletes this tab's drafts.
+test('an explicit sign-out in another tab deletes this locked tab\'s drafts', async ({ page, context }) => {
+  await signIn(page);
+  await startAddPerson(page, 'Bilal Draft');
+  await page.evaluate(() => localStorage.setItem('yarnflow.lastActive', String(Date.now() - 20 * 60_000)));
+  const other = await context.newPage();
+  await other.goto('/');
+  await expect(other.getByText('Locked because nobody used it for 15 minutes')).toBeVisible();
+  await page.bringToFront();
+  await expect(page.getByText('Locked because nobody used it for 15 minutes')).toBeVisible();
+  expect(await kept(page)).toContain('Bilal Draft');
+  // The same person opens the other tab and signs out there.
+  await other.bringToFront();
+  await unlock(other);
+  other.once('dialog', dialog => void dialog.accept());
+  await signOutAs(other);
+  await expect(other.getByRole('button', { name: /^Anas\b/ })).toBeVisible();
+  await expect.poll(() => kept(page)).not.toContain('Bilal Draft');
+});
