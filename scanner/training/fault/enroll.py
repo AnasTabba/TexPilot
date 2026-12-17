@@ -4,8 +4,10 @@
         --out models/fabrics/denim-3x1 photos/denim/*.jpg
 
 Every photo must show good cloth only, flat, filling the frame. Photos are tiled exactly as the
-scanner tiles a flat-fabric scan. Every ``--holdout``-th photo is kept out of the memory and used to
-set the threshold, so the threshold is measured on good cloth the memory never saw. A photo of a
+scanner tiles a flat-fabric scan. The photos are split into ``--holdout`` folds; each photo is
+scored by a memory built from the other folds, so the threshold is measured on good cloth that
+memory never saw, every photo counts towards it, and the served memory then holds all of them. A
+photo is judged by its hottest tile, as the scanner judges it. A photo of a
 different fabric raises the whole map; ``max_map_median`` catches that and the scanner falls back
 to its per-photo rule ("check by eye") instead of trusting this fabric's threshold.
 """
@@ -29,6 +31,10 @@ FAR = 0.005
 MEDIAN_GATE = 2.0
 #: Headroom over the held-out threshold; few held-out tiles make the top quantile optimistic.
 MARGIN = 1.10
+#: ``crossfold`` (default): every photo calibrates once, scored by a memory built from the other
+#: folds, and the served memory holds all photos. ``holdout``: every Nth photo only calibrates
+#: (the earlier rule, which left 3 calibration photos out of 12).
+CALIBRATIONS = ("crossfold", "holdout")
 
 
 def photo_tiles(image: np.ndarray) -> list[np.ndarray]:
@@ -51,6 +57,19 @@ def photo_tiles(image: np.ndarray) -> list[np.ndarray]:
     return out
 
 
+def crossfold(n: int, holdout: int) -> list[tuple[list[int], list[int]]]:
+    """(memory, held-out) index pairs: photo i is held out in fold ``i % holdout``, so every photo
+    is scored once by a memory that never saw it (at least two folds)."""
+    if n < MIN_PHOTOS:
+        raise ValueError(f"enrolment needs at least {MIN_PHOTOS} good photos, got {n}")
+    k = max(2, min(holdout, n))
+    out = []
+    for f in range(k):
+        held = [i for i in range(n) if i % k == f]
+        out.append(([i for i in range(n) if i % k != f], held))
+    return out
+
+
 def split_photos(n: int, holdout: int) -> tuple[list[int], list[int]]:
     """Indices (memory, calibration): every ``holdout``-th photo calibrates, at least one each."""
     if n < MIN_PHOTOS:
@@ -69,6 +88,7 @@ def enroll(
     holdout: int = 4,
     params: dict | None = None,
     audit: bool = True,
+    calibration: str = "crossfold",
 ) -> dict:
     """Build the memory, calibrate on held-out photos, write ``config.json`` + memory. Returns the
     config. ``method`` may be passed in (tests use a stub encoder).
@@ -94,15 +114,29 @@ def enroll(
                 "the others; check them and take more photos of good cloth"
             )
         images = [images[i] for i in kept]
-    mem_idx, cal_idx = split_photos(len(images), holdout)
-    net.fit([t for i in mem_idx for t in photo_tiles(images[i])])
+    if calibration not in CALIBRATIONS:
+        raise ValueError(f"calibration must be one of {CALIBRATIONS}, got {calibration!r}")
+    tiles = [photo_tiles(im) for im in images]
+    if calibration == "holdout":
+        mem_idx, cal_idx = split_photos(len(images), holdout)
+        folds = [(mem_idx, cal_idx)]
+    else:
+        mem_idx = list(range(len(images)))
+        folds = crossfold(len(images), holdout)
+        cal_idx = [i for _, held in folds for i in held]
 
-    tile_max, medians = [], []
-    for i in cal_idx:
-        maps = net.score_tiles(photo_tiles(images[i]))
-        tile_max += [float(np.max(m)) for m in maps]
-        medians.append(float(np.median(np.stack(maps))))
-    thr = threshold_at_far(np.array(tile_max), FAR) * MARGIN
+    photo_max, medians, n_tiles = [], [], 0
+    for fit_idx, held in folds:
+        net.fit([t for i in fit_idx for t in tiles[i]])
+        for i in held:
+            maps = net.score_tiles(tiles[i])
+            n_tiles += len(maps)
+            # the scanner stitches by per-pixel max, so a photo scores its hottest tile
+            photo_max.append(max(float(np.max(m)) for m in maps))
+            medians.append(float(np.median(np.stack(maps))))
+    if calibration == "crossfold":
+        net.fit([t for ts in tiles for t in ts])  # the served memory holds every photo
+    thr = threshold_at_far(np.array(photo_max), FAR) * MARGIN
 
     out_dir = Path(out_dir)
     net.save(out_dir)
@@ -120,8 +154,12 @@ def enroll(
             "photos": photos_given,
             "photos_used": len(images),
             "memory_photos": len(mem_idx),
+            "calibration": calibration,
             "calibration_photos": len(cal_idx),
-            "calibration_tiles": len(tile_max),
+            "calibration_tiles": n_tiles,
+            # A threshold set on n clean photos can't be shown to false-alarm on fewer than about
+            # 1 in n + 1 new clean photos, whatever FAR says; more photos lower this floor.
+            "false_alarm_floor": round(1.0 / (len(cal_idx) + 1), 4),
             "far": FAR,
             "margin": MARGIN,
             "audit": audit_info,
@@ -140,7 +178,13 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--name", required=True, help="short fabric name, e.g. denim-3x1")
     ap.add_argument("--encoder", required=True, help="DINOv2 ViT-B/14 reg4 weights file")
     ap.add_argument("--out", required=True, type=Path, help="output folder for the fault model")
-    ap.add_argument("--holdout", type=int, default=4, help="every Nth photo calibrates (default 4)")
+    ap.add_argument("--holdout", type=int, default=4, help="calibration folds (default 4)")
+    ap.add_argument(
+        "--calibration",
+        choices=CALIBRATIONS,
+        default="crossfold",
+        help="crossfold: every photo calibrates once (default); holdout: every Nth photo only",
+    )
     ap.add_argument("--rotations", action="store_true", help="add rotated copies to the memory")
     ap.add_argument(
         "--no-audit",
@@ -157,6 +201,7 @@ def main(argv: list[str] | None = None) -> None:
         holdout=args.holdout,
         params={"rotations": args.rotations},
         audit=not args.no_audit,
+        calibration=args.calibration,
     )
     print(json.dumps(cfg, indent=2))
 

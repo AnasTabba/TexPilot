@@ -108,6 +108,33 @@ def test_split_photos_keeps_both_sides():
         enroll_mod.split_photos(2, 4)
 
 
+def test_crossfold_scores_every_photo_once_by_a_memory_that_never_saw_it():
+    folds = enroll_mod.crossfold(10, 4)
+    assert len(folds) == 4
+    held = sorted(i for _, h in folds for i in h)
+    assert held == list(range(10))
+    for fit, h in folds:
+        assert not set(fit) & set(h) and sorted(fit + h) == list(range(10))
+    assert len(enroll_mod.crossfold(3, 4)) == 3
+    assert len(enroll_mod.crossfold(5, 1)) == 2  # never a fold that holds every photo
+    with pytest.raises(ValueError):
+        enroll_mod.crossfold(2, 4)
+
+
+def test_holdout_calibration_is_still_available(memory, tmp_path):
+    enc = tmp_path / "encoder.pt"
+    enc.write_bytes(b"x")
+    photos = [_cloth(i, size=600) for i in range(8)]
+    cfg = enroll_mod.enroll(
+        photos, tmp_path / "h", "h", str(enc), method=memory, audit=False, calibration="holdout"
+    )
+    info = cfg["enrolment"]
+    assert info["calibration"] == "holdout"
+    assert (info["memory_photos"], info["calibration_photos"]) == (6, 2)
+    with pytest.raises(ValueError, match="calibration"):
+        enroll_mod.enroll(photos, tmp_path / "x", "x", str(enc), method=memory, calibration="no")
+
+
 def test_photo_tiles_match_the_scanner_tiling():
     tiles = enroll_mod.photo_tiles(_cloth(1, size=900))
     assert tiles and all(t.shape == (TILE, TILE, 3) for t in tiles)
@@ -122,7 +149,10 @@ def test_enroll_writes_a_folder_the_scanner_can_load(memory, tmp_path):
     out = tmp_path / "fabric"
     photos = [_cloth(i, size=600) for i in range(8)]
     cfg = enroll_mod.enroll(photos, out, "grey-test", str(enc), method=memory)
-    assert cfg["method"] == "memory" and cfg["enrolment"]["calibration_photos"] == 2
+    info = cfg["enrolment"]
+    assert cfg["method"] == "memory" and info["calibration"] == "crossfold"
+    assert info["calibration_photos"] == info["memory_photos"] == 8  # every photo, both ways
+    assert info["false_alarm_floor"] == pytest.approx(1 / 9, abs=1e-4)
     saved = json.loads((out / "config.json").read_text())
     assert saved == cfg and (out / MEMORY_FILE).is_file()
 
