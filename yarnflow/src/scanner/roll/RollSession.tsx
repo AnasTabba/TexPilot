@@ -10,6 +10,7 @@ import { ScoreCard, SamplePill, SubHeader } from './roll-parts';
 import { LotPicker } from './LotPicker';
 import { boxLengthCm } from './roll-score';
 import { newId, thumbnail, type Defect, type Roll, type Stop } from './roll-store';
+import type { SaveRoll } from './roll-keeper';
 import { fmtM, summarize, TYPE_EN, TYPE_UR } from './roll-summary';
 import { SAMPLE_MODEL, SAMPLE_SHOTS, sampleGrade } from './sample-roll';
 import { coverageOf, findingText, frameOf, useServerGrade, withScanner } from './roll-grade';
@@ -29,7 +30,7 @@ function nextMetre(roll: Roll): number {
 export default function RollSession({ t, roll, save, go, onSample }: {
   t: T;
   roll: Roll;
-  save: (next: Roll) => void;
+  save: SaveRoll;
   go: (hash: string) => void;
   onSample: () => void;
 }) {
@@ -52,8 +53,6 @@ export default function RollSession({ t, roll, save, go, onSample }: {
   const [needWidth, setNeedWidth] = useState<{ file: File; stopId: string } | null>(null);
   const [widthCm, setWidthCm] = useState('');
   const [widthTried, setWidthTried] = useState(false);
-  const latestRoll = useRef(roll);
-  latestRoll.current = roll;
   const widthAsk = useRef<HTMLFormElement>(null);
   // The new photo scrolls itself into view first; then bring the question up so it is not missed.
   useEffect(() => {
@@ -76,17 +75,16 @@ export default function RollSession({ t, roll, save, go, onSample }: {
   const open = roll.status === 'open';
 
   function addStop(stop: Stop, extra: Partial<Roll> = {}) {
-    // The roll as it is now, not as it was when the scan started: marks confirmed meanwhile are kept.
-    const base = latestRoll.current;
-    // The photo's own width on the cloth when the card or the weave gave it; else the roll's estimate.
-    const acrossCm = frameOf(base, stop).mm[0] / 10;
-    const defects: Defect[] = stop.regions.map((r, i) => {
-      const sizeCm = Math.round(boxLengthCm(r.box, acrossCm, stop.ratio) * 10) / 10;
-      return { id: newId(), stopId: stop.id, region: i, metre: stop.metre, type: null, points: null, suggested: suggest(sizeCm, null), sizeCm, source: 'ai', status: 'open' };
+    // Onto the roll as it is now, not as it was when the scan started: marks confirmed and grades saved meanwhile stay.
+    save(base => {
+      // The photo's own width on the cloth when the card or the weave gave it; else the roll's estimate.
+      const acrossCm = frameOf(base, stop).mm[0] / 10;
+      const defects: Defect[] = stop.regions.map((r, i) => {
+        const sizeCm = Math.round(boxLengthCm(r.box, acrossCm, stop.ratio) * 10) / 10;
+        return { id: newId(), stopId: stop.id, region: i, metre: stop.metre, type: null, points: null, suggested: suggest(sizeCm, null), sizeCm, source: 'ai', status: 'open' };
+      });
+      return { ...base, ...extra, stops: [...base.stops, stop], defects: [...base.defects, ...defects], updatedAt: Date.now() };
     });
-    const next = { ...base, ...extra, stops: [...base.stops, stop], defects: [...base.defects, ...defects], updatedAt: Date.now() };
-    latestRoll.current = next;
-    save(next);
     requestAnimationFrame(() => latest.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   }
 
@@ -107,7 +105,7 @@ export default function RollSession({ t, roll, save, go, onSample }: {
         ? withScanner(endpoint => calibrateWeave(endpoint, file, { ends: scale.endsPerInch, picks: scale.picksPerInch, approxWidthMm: scale.approxWidthMm }, controller.signal))
           .catch(e => roughScaleMissing(e) ? 'need-width' as const : null)
         : Promise.resolve(null);
-      const fabric = latestRoll.current.faultFabric ?? null;
+      const fabric = roll.faultFabric ?? null;
       const check = (name: string | null) => withScanner(endpoint => scanRollPhoto(endpoint, file, name, controller.signal));
       let result: ScanResult;
       let fabricGone = false;
@@ -117,10 +115,11 @@ export default function RollSession({ t, roll, save, go, onSample }: {
         if (!fabric || !fabricRefused(e) || controller.signal.aborted) throw e;
         // The scanner no longer knows the fabric picked at setup: this roll goes back to Auto, and the photo is
         // checked again straight away so nothing is lost.
-        const { faultFabric: _gone, ...rest } = latestRoll.current;
-        const next = { ...rest, updatedAt: Date.now() };
-        latestRoll.current = next;
-        save(next);
+        save(now => {
+          if (now.faultFabric !== fabric) return now;
+          const { faultFabric: _gone, ...rest } = now;
+          return { ...rest, updatedAt: Date.now() };
+        });
         if (savedFabric() === fabric) rememberFabric(null);
         fabricGone = true;
         result = await check(null);
@@ -170,25 +169,26 @@ export default function RollSession({ t, roll, save, go, onSample }: {
     if (!(cm >= 1 && cm <= 1000) || scale?.mode !== 'weave') return;
     const pending = needWidth;
     const next = { ...scale, approxWidthMm: cm * 10 };
-    save({ ...roll, scale: next, updatedAt: Date.now() });
+    save(now => now.scale?.mode === 'weave' ? { ...now, scale: { ...now.scale, approxWidthMm: next.approxWidthMm }, updatedAt: Date.now() } : now);
     setNeedWidth(null); setWidthTried(false);
     if (!pending) return;
     setNote(t('Counting the threads in that photo again…', 'اس تصویر میں دھاگے دوبارہ گنے جا رہے ہیں…'));
     try {
       const woven = await withScanner(endpoint => calibrateWeave(endpoint, pending.file, { ends: next.endsPerInch, picks: next.picksPerInch, approxWidthMm: next.approxWidthMm }));
-      const now = latestRoll.current;
-      const stop = now.stops.find(s => s.id === pending.stopId);
-      if (!stop) return;
-      const measuredStop: Stop = { ...stop, frameMm: woven.frame_mm, relUncertainty: woven.rel_uncertainty, scaleSource: 'weave' };
       const acrossCm = woven.frame_mm[0] / 10;
-      // Sizes of the marks the inspector has not touched yet follow the measured scale.
-      const defects = now.defects.map(d => {
-        const r = d.region != null ? stop.regions[d.region] : undefined;
-        if (d.stopId !== stop.id || d.source !== 'ai' || d.status !== 'open' || d.points != null || !r) return d;
-        const sizeCm = Math.round(boxLengthCm(r.box, acrossCm, stop.ratio) * 10) / 10;
-        return { ...d, sizeCm, suggested: suggest(sizeCm, d.type) };
+      save(now => {
+        const stop = now.stops.find(s => s.id === pending.stopId);
+        if (!stop) return now;
+        const measuredStop: Stop = { ...stop, frameMm: woven.frame_mm, relUncertainty: woven.rel_uncertainty, scaleSource: 'weave' };
+        // Sizes of the marks the inspector has not touched yet follow the measured scale.
+        const defects = now.defects.map(d => {
+          const r = d.region != null ? stop.regions[d.region] : undefined;
+          if (d.stopId !== stop.id || d.source !== 'ai' || d.status !== 'open' || d.points != null || !r) return d;
+          const sizeCm = Math.round(boxLengthCm(r.box, acrossCm, stop.ratio) * 10) / 10;
+          return { ...d, sizeCm, suggested: suggest(sizeCm, d.type) };
+        });
+        return { ...now, stops: now.stops.map(s => s.id === stop.id ? measuredStop : s), defects, updatedAt: Date.now() };
       });
-      save({ ...now, stops: now.stops.map(s => s.id === stop.id ? measuredStop : s), defects, updatedAt: Date.now() });
       setNote(t('Measured from the threads. The next photos will be too.', 'دھاگوں سے ناپ لیا گیا۔ اگلی تصاویر بھی ایسے ہی ناپی جائیں گی۔'));
     } catch {
       setNote(t('Width saved. The threads could not be counted in that photo, so its size is the estimate.', 'چوڑائی محفوظ ہو گئی۔ اس تصویر میں دھاگے نہیں گنے جا سکے، اس لیے اس کا سائز اندازہ ہے۔'));
@@ -213,17 +213,17 @@ export default function RollSession({ t, roll, save, go, onSample }: {
   }
 
   function updateDefect(next: Defect) {
-    save({ ...roll, defects: roll.defects.map(d => d.id === next.id ? next : d), updatedAt: Date.now() });
+    save(now => ({ ...now, defects: now.defects.map(d => d.id === next.id ? next : d), updatedAt: Date.now() }));
   }
   function addByHand() {
     const d: Defect = { id: newId(), metre: metreOk ? metreNumber : 0, type: null, points: null, suggested: 1, source: 'hand', status: 'open' };
-    save({ ...roll, defects: [...roll.defects, d], updatedAt: Date.now() });
+    save(now => ({ ...now, defects: [...now.defects, d], updatedAt: Date.now() }));
     requestAnimationFrame(() => document.getElementById(`df-${d.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
   }
   function finish() {
     const m = Number(inspected);
     if (!(m > 0 && m <= roll.lengthM)) return;
-    save({ ...roll, status: 'done', inspectedM: m, finishedAt: Date.now(), updatedAt: Date.now() });
+    save(now => ({ ...now, status: 'done', inspectedM: m, finishedAt: Date.now(), updatedAt: Date.now() }));
     go(`#rolls/${roll.id}/report`);
   }
   function step(by: number) {
@@ -328,7 +328,7 @@ export default function RollSession({ t, roll, save, go, onSample }: {
             )
           ) : (
             <div className="sc-actions">
-              <button type="button" className="sc-pill is-pale" onClick={() => save({ ...roll, status: 'open', inspectedM: null, finishedAt: null, updatedAt: Date.now() })}>
+              <button type="button" className="sc-pill is-pale" onClick={() => save(now => ({ ...now, status: 'open', inspectedM: null, finishedAt: null, updatedAt: Date.now() }))}>
                 {t('Reopen', 'دوبارہ کھولیں')}
               </button>
               <button type="button" className="sc-pill is-ink" onClick={() => go(`#rolls/${roll.id}/report`)}>
@@ -338,8 +338,10 @@ export default function RollSession({ t, roll, save, go, onSample }: {
           )}
           </div>
           <LotPicker t={t} value={roll.lot ?? null} onChange={lot => {
-            const { lot: _old, ...rest } = roll;
-            save({ ...rest, ...(lot ? { lot } : {}), updatedAt: Date.now() });
+            save(now => {
+              const { lot: _old, ...rest } = now;
+              return { ...rest, ...(lot ? { lot } : {}), updatedAt: Date.now() };
+            });
           }} />
         </div>
 
@@ -453,7 +455,7 @@ export default function RollSession({ t, roll, save, go, onSample }: {
               {hand.map((d, i) => (
                 <DefectCard key={`${d.id}-${d.status}`} t={t} defect={d} number={i + 1} lengthM={roll.lengthM}
                   highlight={active === d.id} onChange={updateDefect}
-                  onRemove={() => save({ ...roll, defects: roll.defects.filter(x => x.id !== d.id), updatedAt: Date.now() })} />
+                  onRemove={() => save(now => ({ ...now, defects: now.defects.filter(x => x.id !== d.id), updatedAt: Date.now() }))} />
               ))}
             </section>
           )}
