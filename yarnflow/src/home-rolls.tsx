@@ -26,11 +26,13 @@ function Rupees({ value }: { value: number }) {
   return <><span className="hr-unit">Rs</span> <bdi>{exact}</bdi></>;
 }
 
-/** Home's "Caught before cutting": what the rolls inspected on this phone add up to. Real rolls only, never the
+/** Home's "Caught before cutting": what the rolls inspected add up to, saved to the factory from any phone plus this
+ * phone's own. When the factory cannot answer it counts this phone's rolls, and says so. Real rolls only, never the
  * sample. With none yet, one calm line that opens a new roll. */
 export function HomeRolls() {
   const { t } = useLanguage();
   const [tally, setTally] = useState<RollTally | null>(null);
+  const [factory, setFactory] = useState(false);
   const [price, setPrice] = useState<number | null>(savedPrice);
   const [editing, setEditing] = useKeptDraft(`home.roll-price/editing`, false);
   const [draft, setDraft] = useKeptDraft(`home.roll-price/draft`, '');
@@ -39,7 +41,10 @@ export function HomeRolls() {
 
   useEffect(() => {
     let live = true;
-    const read = () => { void readRollTally().then(v => { if (live) setTally(v); }).catch(() => { if (live) setTally({ rolls: 0, metres: 0, faults: 0, flaggedM: 0 }); }); };
+    const read = () => {
+      void readRollTally().then(v => { if (live) { setTally(v.tally); setFactory(v.factory); } })
+        .catch(() => { if (live) { setTally({ rolls: 0, metres: 0, faults: 0, flaggedM: 0 }); setFactory(false); } });
+    };
     read();
     // Back from inspecting a roll in the other tab: count again.
     const again = () => { if (!document.hidden) read(); };
@@ -71,13 +76,14 @@ export function HomeRolls() {
   }
 
   const cut = String(CUT_PER_FAULT_M);
+  const scope = factory ? t('Whole factory', 'پوری فیکٹری') : t('On this phone', 'اس فون پر');
   // The rupee figure uses the metres as shown, so the sum on the card adds up.
   const shownM = Number(metres(tally.flaggedM).replace(/,/g, ''));
   const value = price ? shownM * price : null;
   return <section className="hr hr-card" aria-labelledby={`${id}-title`}>
     <div className="home-figures-head">
       <h2 id={`${id}-title`}>{t('Caught before cutting', 'کٹائی سے پہلے پکڑی گئیں')}</h2>
-      <span className="hf-period">{t('On this phone', 'اس فون پر')}</span>
+      <span className="hf-period">{scope}</span>
     </div>
     <dl className="hr-figures">
       <div><dt>{t('Rolls inspected', 'جانچے گئے رول')}</dt><dd dir="ltr">{whole(tally.rolls)}</dd></div>
@@ -109,7 +115,7 @@ export function HomeRolls() {
       <p>{t(`Metres flagged = ${cut} m of cloth around each confirmed fault, or the fault’s measured length if that is longer. Where those stretches overlap, they count once.`,
         `نشان زد میٹر = ہر تصدیق شدہ خرابی کے گرد ${cut} میٹر کپڑا، یا خرابی کی ناپی گئی لمبائی اگر وہ زیادہ ہو۔ جہاں یہ حصے ایک دوسرے پر آئیں، ایک ہی بار گنے جاتے ہیں۔`)}</p>
       <p className="hr-formula">
-        <span>{t('On this phone', 'اس فون پر')}</span>
+        <span>{scope}</span>
         <bdi>{t(`${whole(tally.faults)} faults: ${metres(tally.flaggedM)} m`, `${whole(tally.faults)} خرابیاں: ${metres(tally.flaggedM)} میٹر`)}</bdi>
         {price && value !== null && <bdi dir="ltr">{metres(tally.flaggedM)} m × Rs {whole(price)} = Rs {new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 }).format(value)}</bdi>}
       </p>

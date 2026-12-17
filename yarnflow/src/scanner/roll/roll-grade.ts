@@ -108,13 +108,14 @@ export type GradeState = 'idle' | 'grading' | 'offline';
 
 /** TexPilot's grade for this roll, asked again (after a short pause) whenever the photos or marks change.
  * The answer is saved with the roll, so it survives a reload and no signal. */
-export function useServerGrade(roll: Roll, save: SaveRoll) {
+/** `enabled` false (a roll shown read-only from the factory) never asks TexPilot again; it shows the stored grade. */
+export function useServerGrade(roll: Roll, save: SaveRoll, enabled = true) {
   const request = useMemo(() => buildGradeRequest(roll), [roll]);
   const key = useMemo(() => request ? gradeKey(request) : null, [request]);
   const [state, setState] = useState<GradeState>('idle');
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    if (roll.sample || !request || !key || roll.graded?.key === key) { setState('idle'); return; }
+    if (!enabled || roll.sample || !request || !key || roll.graded?.key === key) { setState('idle'); return; }
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       setState('grading');

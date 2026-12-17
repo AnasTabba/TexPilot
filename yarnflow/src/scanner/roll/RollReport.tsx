@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Download, LoaderCircle, Pencil, QrCode, Share2, Trash2 } from 'lucide-react';
+import { Check, CloudUpload, Download, LoaderCircle, Pencil, QrCode, RefreshCw, Share2, Trash2 } from 'lucide-react';
 import type { RollFinding } from '../scanner-client';
 import RollMap, { defectItems } from './RollMap';
 import { RollListen } from './RollListen';
@@ -10,15 +10,19 @@ import type { Roll } from './roll-store';
 import type { SaveRoll } from './roll-keeper';
 import { fmt, fmtM, karachiDateTime, summarize } from './roll-summary';
 import { rollPdfFile, shareRollFile } from './roll-share';
+import { useRollSave } from './roll-sync';
 import { coverageOf, findingText, lettersFor, pct, span, useServerGrade, verdictWord } from './roll-grade';
 import { CoverageCard, FindingCards, GradeNote, LetterDisc, RepeatZoom, ServerDefectRow, serverItems, SourceSwitch, type Source } from './roll-grade-parts';
 
 type T = (en: string, ur?: string) => string;
 
-/** The finished roll: grade first, then the map, the defects and the report to share. */
-export default function RollReport({ t, roll, go, save, onDelete }: { t: T; roll: Roll; go: (hash: string) => void; save: SaveRoll; onDelete: () => void }) {
+/** The finished roll: grade first, then the map, the defects and the report to share. `readOnly`: a roll saved to the
+ * factory from another phone, opened here; it cannot be edited, reopened or deleted on this device. */
+export default function RollReport({ t, roll, go, save, onDelete, inspector, readOnly = false }: {
+  t: T; roll: Roll; go: (hash: string) => void; save: SaveRoll; onDelete: () => void; inspector: string; readOnly?: boolean;
+}) {
   const s = useMemo(() => summarize(roll), [roll]);
-  const { current: graded, state: gradeState, retry: regrade } = useServerGrade(roll, save);
+  const { current: graded, state: gradeState, retry: regrade } = useServerGrade(roll, save, !readOnly);
   const [chosen, setChosen] = useState<Source | null>(null);
   const [finding, setFinding] = useState<RollFinding | null>(null);
   const serverReady = !!graded && graded.report.grade.verdict !== 'INSUFFICIENT_COVERAGE';
@@ -63,12 +67,15 @@ export default function RollReport({ t, roll, go, save, onDelete }: { t: T; roll
   const comma = t(', ', '، ');
   return (
     <div className="rl-report">
-      <SubHeader t={t} back={() => go(`#rolls/${roll.id}`)} backLabel={t('Back to the roll', 'رول پر واپس')}
+      <SubHeader t={t} back={() => go(readOnly ? '#rolls' : `#rolls/${roll.id}`)} backLabel={readOnly ? t('All rolls', 'تمام رول') : t('Back to the roll', 'رول پر واپس')}
         title={t('Roll report', 'رول رپورٹ')} end={roll.sample ? <SamplePill t={t} /> : null} />
 
       <div className="rl-report-grid">
         <header className="rl-report-head">
           <p className="sc-meta">{t('Roll', 'رول')} <bdi>{roll.rollNo}</bdi>{roll.fabric ? <>{comma}<bdi>{roll.fabric}</bdi></> : null}{roll.lot ? <>{comma}{t('Batch', 'بیچ')} <bdi>{roll.lot.code}</bdi></> : null}{comma}<bdi dir="ltr">{time}</bdi></p>
+          {readOnly
+            ? <p className="rl-save" data-state="saved"><Check size={16} aria-hidden="true" />{t('Saved to the factory. Read-only on this device.', 'فیکٹری میں محفوظ۔ اس ڈیوائس پر صرف دیکھنے کے لیے۔')}</p>
+            : <SaveLine t={t} roll={roll} inspector={inspector} />}
           {graded && <SourceSwitch t={t} source={source} onSource={v => { setChosen(v); setActive(null); setFinding(null); }} />}
           {source === 'server' && g && letters ? (
             <div className="rl-report-hero is-server" data-verdict={g.verdict}>
@@ -197,11 +204,11 @@ export default function RollReport({ t, roll, go, save, onDelete }: { t: T; roll
               <span className="sc-row-icon" aria-hidden="true"><QrCode size={19} /></span>
               <span className="sc-row-text"><strong>{t('Print roll label', 'رول لیبل پرنٹ کریں')}</strong><small>{t('QR, grade and score, to stick on the roll', 'QR، گریڈ اور اسکور، رول پر لگانے کے لیے')}</small></span>
             </button>}
-            <button type="button" className="sc-row" onClick={() => go(`#rolls/${roll.id}`)}>
+            {!readOnly && <button type="button" className="sc-row" onClick={() => go(`#rolls/${roll.id}`)}>
               <span className="sc-row-icon" aria-hidden="true"><Pencil size={19} /></span>
               <span className="sc-row-text"><strong>{roll.status === 'open' ? t('Back to inspecting', 'جانچ پر واپس') : t('Open the roll', 'رول کھولیں')}</strong><small>{t(`${roll.stops.length} photos`, `${roll.stops.length} تصاویر`)}</small></span>
-            </button>
-            {confirmDelete ? (
+            </button>}
+            {readOnly ? null : confirmDelete ? (
               <div className="sc-note">
                 <Trash2 size={18} aria-hidden="true" />
                 <span>{t('Delete this roll from the phone? This cannot be undone.', 'یہ رول فون سے حذف کریں؟ یہ واپس نہیں ہو سکتا۔')}
@@ -222,4 +229,27 @@ export default function RollReport({ t, roll, go, save, onDelete }: { t: T; roll
       </div>
     </div>
   );
+}
+
+/** One quiet line under the title: saved to the factory, or waiting. Never a banner: the roll is safe on the phone. */
+function SaveLine({ t, roll, inspector }: { t: T; roll: Roll; inspector: string }) {
+  const { state, retry } = useRollSave(roll, inspector);
+  if (state.kind === 'none') return roll.sample && roll.status === 'done'
+    ? <p className="rl-save">{t('Sample rolls stay on this phone.', 'نمونے کے رول اسی فون پر رہتے ہیں۔')}</p> : null;
+  if (state.kind === 'saved') return <p className="rl-save" data-state="saved"><Check size={16} aria-hidden="true" />{t('Saved to the factory', 'فیکٹری میں محفوظ')}</p>;
+  if (state.kind === 'saving') return <p className="rl-save"><LoaderCircle size={16} className="spin" aria-hidden="true" />{t('Saving to the factory…', 'فیکٹری میں محفوظ ہو رہا ہے…')}</p>;
+  if (state.kind === 'waiting') return <p className="rl-save"><CloudUpload size={16} aria-hidden="true" />{state.pause === 'not-ready'
+    ? t('Waiting to save to the factory. The roll is safe on this phone.', 'فیکٹری میں محفوظ ہونے کا انتظار۔ رول اس فون پر محفوظ ہے۔')
+    : state.pause === 'signed-out' ? t('Waiting to save: sign in again to send it.', 'محفوظ ہونے کا انتظار: بھیجنے کے لیے دوبارہ سائن اِن کریں۔')
+    : t('Waiting for signal to save', 'محفوظ کرنے کے لیے سگنل کا انتظار')}</p>;
+  const why = state.status === 403 ? t('your role cannot save rolls to the factory.', 'آپ کا کردار رول فیکٹری میں محفوظ نہیں کر سکتا۔')
+    : state.status === 404 ? t('its stock batch or earlier copy is not in this factory.', 'اس کا اسٹاک بیچ یا پچھلی کاپی اس فیکٹری میں نہیں۔')
+    : state.status === 409 ? t('it was already corrected from another phone.', 'اسے پہلے ہی کسی اور فون سے درست کیا جا چکا ہے۔')
+    : state.code === 'ROLL_TOO_LARGE' ? t('it has too many photos or marks.', 'اس میں بہت زیادہ تصاویر یا نشان ہیں۔')
+    : t('the factory did not accept it.', 'فیکٹری نے اسے قبول نہیں کیا۔');
+  return <p className="rl-save" data-state="refused">
+    <CloudUpload size={16} aria-hidden="true" />
+    <span>{t('Not saved to the factory:', 'فیکٹری میں محفوظ نہیں ہوا:')} {why} {t('It stays on this phone.', 'یہ اس فون پر رہے گا۔')}</span>
+    <button type="button" className="sc-pill is-pale is-small" onClick={retry}><RefreshCw size={16} aria-hidden="true" />{t('Try again', 'دوبارہ کوشش کریں')}</button>
+  </p>;
 }

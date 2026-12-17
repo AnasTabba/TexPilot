@@ -568,3 +568,9 @@ html[dir="rtl"] .sc-status.is-off:has(.sc-status-actions) { padding: 12px 16px 1
 .rl-scan-problem svg { flex: none; margin-top: 2px; color: var(--peach-ink); }
 .rl-scan .sc-actions > .sc-pill { flex: 1 1 0; }
 @media (min-width: 980px) { .rl-scan-view { aspect-ratio: 16 / 9; } .rl-scan-frame { width: 34%; } }
+
+/* Saved to the factory, or waiting: one quiet line under the report's title (roll-sync.ts). */
+.rl-save { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 2px 0 0; color: var(--ink-3); font-size: 14px; line-height: 1.4; }
+.rl-save svg { flex: none; }
+.rl-save[data-state="saved"] { color: var(--ok); }
+.rl-save[data-state="refused"] span { flex: 1 1 200px; color: var(--ink-2); }

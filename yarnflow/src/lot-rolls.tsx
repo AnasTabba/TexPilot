@@ -7,15 +7,19 @@ import './lot-rolls.css';
 const one = (n: number) => new Intl.NumberFormat('en', { maximumFractionDigits: 1, minimumFractionDigits: 1 }).format(n);
 const metres = (n: number) => new Intl.NumberFormat('en', { maximumFractionDigits: 1 }).format(n);
 
-/** The batch page's "Rolls inspected": fabric rolls on this phone that the inspector linked to this stock batch,
- * with the grade counted on the phone. Rolls live only on the phone, so with none linked here nothing shows. */
+/** The batch page's "Rolls inspected": fabric rolls linked to this stock batch, saved to the factory from any phone and
+ * on this phone, with the grade counted on the phone that inspected them. When the factory cannot answer (no signal, or
+ * rolls cannot be saved there yet) it lists this phone's rolls, as before. With none linked, nothing shows. */
 export function LotRolls({ lot }: { lot: { id: string; batch: string } }) {
   const { t, language } = useLanguage();
   const [rolls, setRolls] = useState<LotRoll[]>([]);
+  const [factory, setFactory] = useState(false);
 
   useEffect(() => {
     let live = true;
-    const read = () => { void readLotRolls(lot).then(v => { if (live) setRolls(v); }).catch(() => { if (live) setRolls([]); }); };
+    const read = () => {
+      void readLotRolls(lot).then(v => { if (live) { setRolls(v.rolls); setFactory(v.factory); } }).catch(() => { if (live) { setRolls([]); setFactory(false); } });
+    };
     read();
     // Back from the scanner tab after linking or grading a roll: read again.
     const again = () => { if (!document.hidden) read(); };
@@ -29,7 +33,9 @@ export function LotRolls({ lot }: { lot: { id: string; batch: string } }) {
   const gradeText = (g: LotRoll['grade']) => g === 'R' ? t('Reject', 'مسترد') : g;
   return <section className="bp-card lr" aria-labelledby={`lr-${lot.id}`}>
     <h3 id={`lr-${lot.id}`}>{t('Rolls inspected', 'جانچے گئے رول')}<span>{rolls.length}</span></h3>
-    <p className="lr-sub">{t('Fabric rolls linked to this batch on this phone.', 'اس فون پر اس بیچ سے جڑے کپڑے کے رول۔')}</p>
+    <p className="lr-sub">{factory
+      ? t('Fabric rolls linked to this batch, saved to the factory from any phone.', 'اس بیچ سے جڑے کپڑے کے رول، کسی بھی فون سے فیکٹری میں محفوظ۔')
+      : t('Fabric rolls linked to this batch on this phone.', 'اس فون پر اس بیچ سے جڑے کپڑے کے رول۔')}</p>
     <ul className="lr-list">
       {rolls.map(r => <li key={r.id}>
         <a className="lr-roll" href={`/scan#rolls/${encodeURIComponent(r.id)}${r.status === 'done' ? '/report' : ''}`}>
