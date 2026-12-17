@@ -6,6 +6,7 @@ import { readPhoto } from './photos.mjs';
 import { movementQueries } from './stock-ledger.mjs';
 import { reversalQueries } from './receiving.mjs';
 import { sha256 } from './auth.mjs';
+import { decisionPin } from './pin-check.mjs';
 
 const SEVERITIES = ['minor', 'major', 'critical'], LOT_STATUSES = ['awaiting_inspection', 'under_review', 'settled'], INSPECTION_STATUSES = ['draft', 'submitted'];
 const QUANTITY = 'More than the uninspected quantity.';
@@ -349,7 +350,7 @@ export async function qualityApi(request, env, member, path, data) {
   }
   if (path === base + '/reports/decide') {
     const intervention = role(member, data, 'supervisor');
-    keys(data, ['inspectionId', 'decision', 'reason', 'interventionReason']);
+    keys(data, ['inspectionId', 'decision', 'reason', 'interventionReason', 'pin']);
     const id = recordId(data.inspectionId), accept = data.decision === 'accept';
     if (!accept && data.decision !== 'reject') fail(422, 'Choose accept or reject.');
     const why = accept && data.reason === undefined ? null : reasonOf(data.reason);
@@ -357,6 +358,7 @@ export async function qualityApi(request, env, member, path, data) {
     if (!inspection) fail(404, 'Inspection not found.');
     if (inspection.report_status !== 'pending') fail(409, 'This report was already decided or has nothing to accept.');
     await notMaker(db, member, id);
+    await decisionPin(db, member, data, now);
     try {
       const lot = accept ? await one(db, 'SELECT reference,unit FROM qc_lots WHERE id=?', inspection.lot_id) : null;
       await db.batch([...await decisionQueries(db, member, { inspectionId: id, side: 'report', expectedStatus: 'pending', nextStatus: accept ? 'accepted' : 'returned', reason: why, intervention }, now),
@@ -367,7 +369,7 @@ export async function qualityApi(request, env, member, path, data) {
   }
   if (path === base + '/rejections/decide') {
     const intervention = role(member, data, 'supervisor');
-    keys(data, ['inspectionId', 'decision', 'dismissOutcome', 'reason', 'interventionReason']);
+    keys(data, ['inspectionId', 'decision', 'dismissOutcome', 'reason', 'interventionReason', 'pin']);
     const id = recordId(data.inspectionId), decision = data.decision;
     if (!['confirm', 'dismiss', 'escalate'].includes(decision)) fail(422, 'Choose confirm, dismiss or escalate.');
     if (data.dismissOutcome !== undefined && (decision !== 'dismiss' || !['re_inspect', 'accept_with_deviation'].includes(data.dismissOutcome))) fail(422, 'Choose re_inspect or accept_with_deviation for a dismissal.');
@@ -377,6 +379,7 @@ export async function qualityApi(request, env, member, path, data) {
     if (!inspection) fail(404, 'Inspection not found.');
     if (inspection.rejection_status !== 'pending') fail(409, 'This rejection was already decided or escalated.');
     await notMaker(db, member, id);
+    await decisionPin(db, member, data, now);
     const move = (nextStatus, extra = {}) => decisionQueries(db, member, { inspectionId: id, side: 'rejected', expectedStatus: 'pending', nextStatus, reason: why, intervention, ...extra }, now);
     let statements;
     if (decision === 'dismiss') {
@@ -573,7 +576,7 @@ export async function qualityApi(request, env, member, path, data) {
   }
   if (path === base + '/claims/decide') {
     role(member, data, 'admin');
-    keys(data, ['id', 'outcome', 'adjustedMinor', 'reason']);
+    keys(data, ['id', 'outcome', 'adjustedMinor', 'reason', 'pin']);
     const id = recordId(data.id);
     if (!OUTCOMES.includes(data.outcome)) fail(422, 'Choose return, replacement or claim.');
     const claim = await claimView(db, id, w);
@@ -585,6 +588,7 @@ export async function qualityApi(request, env, member, path, data) {
     if (changedAmount !== (data.reason !== undefined)) fail(422, changedAmount ? 'An adjusted amount needs a reason of at least 5 characters.' : 'A reason is recorded only with an adjusted amount.');
     const why = changedAmount ? reasonOf(data.reason, 'Adjustment reason') : null, amount = changedAmount ? adjusted : claim.calculated_minor;
     if (claim.status !== 'open') fail(409, claim.status === 'pending_approval' ? 'This claim is waiting for admin approval.' : 'This claim was already decided.');
+    await decisionPin(db, member, data, now);
     // The purchase manager's notice carries the final outcome and amount, so it reads the currency before the batch.
     const { currency } = await settingsOf(db, w), label = `${claim.lot_reference} · ${data.outcome} · ${currency} ${(amount / 100).toFixed(2)}`;
     try {

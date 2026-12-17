@@ -67,7 +67,7 @@ async function fixture() {
   async function received(grams = 10000) {
     portal ??= await portalFixture(sql);
     const { lotId, inspectionId } = await portal.submitted({ acceptedMilli: grams, lotQuantityMilli: grams });
-    assert.equal((await portal.call('/erp/qc/reports/decide', { inspectionId, decision: 'accept' }, 'Saima')).status, 200);
+    assert.equal((await portal.call('/erp/qc/reports/decide', { pin: PIN, inspectionId, decision: 'accept' }, 'Saima')).status, 200);
     return { lot: { id: lotId } };
   }
   // Only produced (finished) stock can be dispatched; this enters a finished-goods batch of exactly `grams`.

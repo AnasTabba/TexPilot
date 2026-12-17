@@ -35,6 +35,7 @@ export const eventTitle: Record<string, [string, string]> = {
   'qc.report_waiting': ['QC report waiting for acceptance', 'QC رپورٹ قبولیت کی منتظر ہے'],
   'user.added': ['Team member added', 'ٹیم میں نیا رکن شامل ہوا'],
   'user.removed': ['Team member removed', 'ٹیم سے رکن ہٹایا گیا'],
+  'user.locked': ['Account locked after wrong PINs', 'غلط پن کی وجہ سے اکاؤنٹ بند ہو گیا'],
   'supplier.rated': ['Supplier rated', 'سپلائر کی درجہ بندی ہوئی'],
   reminder: ['Reminder: still waiting', 'یاددہانی: اب بھی منتظر ہے'],
 };

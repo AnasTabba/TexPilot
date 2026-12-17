@@ -26,6 +26,11 @@ test('audit sentences name the team member that was changed', () => {
   assert.equal(auditSentence(event('user.renamed', { detail_json: '{"from":"bilal dispatch","to":"Bilal Khan"}' }), 'en'), 'Anas renamed bilal dispatch to Bilal Khan');
   assert.equal(auditSentence(event('user.created', { detail_json: '{"name":"Saleem","role":"supervisor"}' }), 'en'), 'Anas added Saleem to the team');
   assert.equal(auditSentence(event('user.deactivated'), 'en'), 'Anas deactivated a team member');
+  // Wrong PINs and locks are written by the system, about the account (pin-check.mjs).
+  const system = { actor_id: 'system:pin-check', actor_name: null, actor_role: 'system', object_type: 'user' };
+  assert.equal(auditSentence(event('user.pin_failed', { ...system, detail_json: '{"name":"Saima","where":"sign-in","attempts":2}' }), 'en'), 'A wrong PIN was typed for Saima');
+  assert.equal(auditSentence(event('user.locked', { ...system, detail_json: '{"name":"Saima","where":"decision","attempts":5,"minutes":5}' }), 'ur'), 'بہت زیادہ غلط پن کی وجہ سے Saima کا اکاؤنٹ بند ہو گیا');
+  assert.equal(auditActor(event('user.locked', system), 'en'), 'System');
 });
 
 test('system and outside actors are named, never shown as a dash', () => {

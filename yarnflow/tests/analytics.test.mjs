@@ -1,14 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { portalFixture } from './portal-fixture.mjs';
+import { portalFixture, PIN } from './portal-fixture.mjs';
 import { noteSale } from '../server/sales.mjs';
 
 const UUID = () => crypto.randomUUID(), DAY = 86400000;
 const bill = (f, path, as) => f.call(path, undefined, as);
 const settle = async (f, inspectionId) => {
   const inspection = f.sql.prepare('SELECT accepted_milli FROM qc_inspections WHERE id=?').get(inspectionId);
-  if (inspection.accepted_milli > 0) assert.ok((await f.call('/erp/qc/reports/decide', { inspectionId, decision: 'accept' }, 'Saima')).status < 300);
-  const confirmed = await f.call('/erp/qc/rejections/decide', { inspectionId, decision: 'confirm' }, 'Saima');
+  if (inspection.accepted_milli > 0) assert.ok((await f.call('/erp/qc/reports/decide', { pin: PIN, inspectionId, decision: 'accept' }, 'Saima')).status < 300);
+  const confirmed = await f.call('/erp/qc/rejections/decide', { pin: PIN, inspectionId, decision: 'confirm' }, 'Saima');
   assert.ok(confirmed.status < 300, confirmed.text);
   return f.sql.prepare('SELECT id FROM claims WHERE inspection_id=?').get(inspectionId).id;
 };
@@ -100,7 +100,7 @@ test('admin analytics cover every module and user activity', async () => {
   await f.insertPO({ supplierId }); // purchasing: one award in PKR, 12,500,000 minor
   const reviewed = await f.submitted({ acceptedMilli: 80000, rejectedMilli: 20000 }); // settled lot + one raw receipt of 80,000 g
   const claimId = await settle(f, reviewed.inspectionId); // rejected 20,000 milli at the 125,000 rate → 2,500,000
-  assert.equal((await f.call('/erp/qc/claims/decide', { id: claimId, outcome: 'claim' }, 'Anas')).status, 200);
+  assert.equal((await f.call('/erp/qc/claims/decide', { pin: PIN, id: claimId, outcome: 'claim' }, 'Anas')).status, 200);
   const finishedLotId = await f.addFinished({ grams: 10000 });
   const productId = f.sql.prepare('SELECT product_id FROM lots WHERE id=?').get(finishedLotId).product_id;
   for (const [stage, grams] of [['cops', 3000], ['wip', 1500]]) {
@@ -168,9 +168,9 @@ test('each role sees only its analytics', async () => {
 test('QC analytics count returned then re-inspected quantities once', async () => {
   const f = await portalFixture();
   const original = await f.submitted({ acceptedMilli: 100000 });
-  assert.equal((await f.call('/erp/qc/reports/decide', { inspectionId: original.inspectionId, decision: 'reject', reason: 'Accepted side needs a clearer photo review' }, 'Saima')).status, 200);
+  assert.equal((await f.call('/erp/qc/reports/decide', { pin: PIN, inspectionId: original.inspectionId, decision: 'reject', reason: 'Accepted side needs a clearer photo review' }, 'Saima')).status, 200);
   const replacement = await f.submitted({ acceptedMilli: 100000, lotId: original.lotId });
-  assert.equal((await f.call('/erp/qc/reports/decide', { inspectionId: replacement.inspectionId, decision: 'accept' }, 'Saima')).status, 200);
+  assert.equal((await f.call('/erp/qc/reports/decide', { pin: PIN, inspectionId: replacement.inspectionId, decision: 'accept' }, 'Saima')).status, 200);
   const now = Date.now();
   const admin = await bill(f, `/erp/analytics/admin?from=${now - DAY}&to=${now + DAY}`, 'Anas');
   assert.equal(admin.status, 200, admin.text);
@@ -217,7 +217,7 @@ test('PO and claim totals stay in their source currency after a settings change'
   await f.insertPO({ supplierId, priceMinor: 125000, quantityMilli: 100000 }); // PKR terms, 12,500,000 total
   const pkr = await f.submitted({ rejectedMilli: 20000 }); // the mill's own PKR PO: 12,500,000,000 in total
   const pkrClaimId = await settle(f, pkr.inspectionId); // PKR claim: 20,000 milli at the 125,000 rate → 2,500,000 PKR
-  await f.call('/erp/qc/claims/decide', { id: pkrClaimId, outcome: 'claim' }, 'Anas'); // decided while the factory and the PO both read PKR
+  await f.call('/erp/qc/claims/decide', { pin: PIN, id: pkrClaimId, outcome: 'claim' }, 'Anas'); // decided while the factory and the PO both read PKR
   assert.equal((await f.call('/erp/admin/settings', { key: 'currency', value: 'USD' }, 'Anas')).status, 200);
   // A USD-termed PO on the books, with a shipment so the USD rejection can ride the QC flow.
   const usdOrder = UUID(), usdRfq = UUID(), usdBid = UUID(), usdShipment = UUID(), now = Date.now();
@@ -241,7 +241,7 @@ test('PO and claim totals stay in their source currency after a settings change'
   assert.equal((await f.call('/erp/qc/issues', { id: UUID(), inspectionId, type: 'Shade variation', severity: 'major', description: 'Dye lot differs from the approved sample' }, 'Qasim')).status, 201);
   assert.equal((await f.call('/erp/qc/inspections/submit', { id: inspectionId }, 'Qasim')).status, 200);
   const usdClaimId = await settle(f, inspectionId); // USD claim: 20,000 milli at the 90,000 rate → 1,800,000 USD
-  await f.call('/erp/qc/claims/decide', { id: usdClaimId, outcome: 'claim' }, 'Anas'); // decided while the factory and the PO both read USD
+  await f.call('/erp/qc/claims/decide', { pin: PIN, id: usdClaimId, outcome: 'claim' }, 'Anas'); // decided while the factory and the PO both read USD
   assert.equal((await f.call('/erp/admin/settings', { key: 'currency', value: 'EUR' }, 'Anas')).status, 200, 'no open bid, unaccepted quotation or unpaid invoice blocks the move');
   const admin = await bill(f, `/erp/analytics/admin?from=${from}&to=${to}`, 'Anas');
   assert.deepEqual([...admin.data.purchasing.totalsByCurrency].sort((x, y) => x.currency.localeCompare(y.currency)), [

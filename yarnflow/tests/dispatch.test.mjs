@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { portalFixture } from './portal-fixture.mjs';
+import { portalFixture, PIN } from './portal-fixture.mjs';
 import { remindersScheduled } from '../server/notify.mjs';
 
 const uuid = () => crypto.randomUUID();
@@ -108,8 +108,8 @@ test('stock issues snapshot both gates and apply one adjustment only after one a
   const payload = JSON.parse(approval.payload_json);
   assert.deepEqual(payload.gates, { dispatch: { amount: 2000, threshold: 1000, required: true }, inventory: { amount: 2000, threshold: 1000, required: true } });
   const a = await Promise.all([
-    f.call('/erp/approvals/decide', { id: approval.id, decision: 'approve' }, 'Anas'),
-    f.call('/erp/approvals/decide', { id: approval.id, decision: 'approve' }, 'Fahad'),
+    f.call('/erp/approvals/decide', { pin: PIN, id: approval.id, decision: 'approve' }, 'Anas'),
+    f.call('/erp/approvals/decide', { pin: PIN, id: approval.id, decision: 'approve' }, 'Fahad'),
   ]);
   assert.deepEqual(a.map(x => x.status).sort(), [200, 409]);
   assert.equal(balance(f, lotId), 8000);
@@ -135,7 +135,7 @@ test('threshold boundaries gate exactly, reason is required, and only supervisor
 test('raw and legacy stock cannot be sale-dispatched and failed requests leave no dispatch record', async () => {
   const { f, sale } = await setup();
   const context = await f.submitted({ acceptedMilli: 1000, lotQuantityMilli: 1000 });
-  const accepted = await f.call('/erp/qc/reports/decide', { inspectionId: context.inspectionId, decision: 'accept' }, 'Saima');
+  const accepted = await f.call('/erp/qc/reports/decide', { pin: PIN, inspectionId: context.inspectionId, decision: 'accept' }, 'Saima');
   assert.equal(accepted.status, 200, accepted.text);
   const body = lotId => ({ id: uuid(), orderId: sale.order.id, lotId, quantityMilli: 1000, grams: 1000 });
   const raw = await f.call('/erp/dispatch', body(context.lotId), 'Danish');
@@ -209,7 +209,7 @@ test('admin on dispatch and stock-issue routes needs an intervention reason, sto
   const pending = await f.call('/erp/dispatch/stock-issues/decide', { ...decide, interventionReason: 'Supervisor is away today' }, 'Anas');
   assert.equal(pending.status, 202, pending.text);
   const approval = one(f, "SELECT id FROM approval_requests WHERE type='dispatch_stock_issue'");
-  assert.equal((await f.call('/erp/approvals/decide', { id: approval.id, decision: 'approve' }, 'Fahad')).status, 200);
+  assert.equal((await f.call('/erp/approvals/decide', { pin: PIN, id: approval.id, decision: 'approve' }, 'Fahad')).status, 200);
   assert.equal(one(f, "SELECT intervention_reason AS r FROM erp_audit_events WHERE action LIKE 'inventory.%' OR action LIKE 'adjustment%' ORDER BY created_at DESC LIMIT 1")?.r, 'Supervisor is away today');
 });
 

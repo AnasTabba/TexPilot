@@ -198,7 +198,7 @@ test.describe("desktop", () => {
     await expect(page.locator(".yf-flow")).toContainText("6,739");
     const pending = (await (await page.request.get("/api/erp/approvals?type=inventory_adjustment")).json()).approvals;
     expect(pending).toHaveLength(1);
-    await apiPost(page, "/erp/approvals/decide", { id: pending[0].id, decision: "approve" });
+    await apiPost(page, "/erp/approvals/decide", { id: pending[0].id, decision: "approve", pin: "2468" });
     await page.reload();
     await expect(page.locator(".yf-flow")).toContainText("6,733");
 

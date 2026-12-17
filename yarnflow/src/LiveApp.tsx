@@ -26,7 +26,7 @@ import { DispatchScreens, DISPATCH_SECTIONS } from './DispatchScreens';
 import { SupervisorScreens, SUPERVISOR_SECTIONS } from './SupervisorScreens';
 import Review from './Review';
 import { parseHash } from './routes.ts';
-import SignIn, { Avatar } from './shared/SignIn';
+import SignIn, { Avatar, PinConfirmHost } from './shared/SignIn';
 import { IdleWarning, useIdleLock } from './shared/IdleLock';
 import Team, { permissionInfo } from './Team';
 import Procurement from './Procurement';
@@ -713,5 +713,6 @@ export default function LiveApp() {
   <CommandPalette items={paletteItems} open={paletteOpen} onOpenChange={setPaletteOpen} />
   <NoticeToast notice={toast} onDismiss={dismissToast} />
   <IdleWarning secondsLeft={idleSeconds} />
+  <PinConfirmHost name={me.name} />
   </div>;
 }

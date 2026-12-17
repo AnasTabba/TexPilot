@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { HARD_LOCKED, PIN_ITERATIONS, countAttempt, hashPin, sameText, staleHash, verifyPin, weakPin } from '../server/auth.mjs';
 import { inventoryApi } from '../server/inventory.mjs';
-import { portalFixture } from './portal-fixture.mjs';
+import { portalFixture, PIN } from './portal-fixture.mjs';
 
 const ORIGIN = 'https://yarnflow.test';
 let address = 0;
@@ -183,13 +183,13 @@ test('maker-checker: whoever worked on an inspection cannot decide it, even as a
   assert.equal((await f.call('/erp/qc/inspections', { id: inspectionId, lotId, acceptedMilli: 5000, rejectedMilli: 0, ...why }, 'Anas')).status, 201);
   assert.equal((await f.upload({ id: crypto.randomUUID(), inspectionId, ...why }, 'Anas')).status, 201);
   assert.equal((await f.call('/erp/qc/inspections/submit', { id: inspectionId, ...why }, 'Anas')).status, 200);
-  const own = await f.call('/erp/qc/reports/decide', { inspectionId, decision: 'accept', ...why }, 'Anas');
+  const own = await f.call('/erp/qc/reports/decide', { pin: PIN, inspectionId, decision: 'accept', ...why }, 'Anas');
   assert.equal(own.status, 403);
   assert.equal(own.data.error, 'You worked on this inspection, so another person must decide it.');
   assert.equal(f.sql.prepare('SELECT report_status FROM qc_inspections WHERE id=?').get(inspectionId).report_status, 'pending');
-  assert.equal((await f.call('/erp/qc/reports/decide', { inspectionId, decision: 'reject', reason: 'Checking my own work', ...why }, 'Anas')).status, 403);
+  assert.equal((await f.call('/erp/qc/reports/decide', { pin: PIN, inspectionId, decision: 'reject', reason: 'Checking my own work', ...why }, 'Anas')).status, 403);
   // Another admin, or the supervisor, may decide it.
-  assert.equal((await f.call('/erp/qc/reports/decide', { inspectionId, decision: 'accept', ...why }, 'Fahad')).status, 200);
+  assert.equal((await f.call('/erp/qc/reports/decide', { pin: PIN, inspectionId, decision: 'accept', ...why }, 'Fahad')).status, 200);
 });
 
 test('maker-checker: an admin cannot approve a request they raised; another admin can, and withdrawing is allowed', async () => {
@@ -204,12 +204,129 @@ test('maker-checker: an admin cannot approve a request they raised; another admi
   };
   const request = await adjust();
   assert.equal(request.requested_by, f.adminId);
-  const own = await f.call('/erp/approvals/decide', { id: request.id, decision: 'approve', interventionReason: 'Approving my own request' }, 'Anas');
+  const own = await f.call('/erp/approvals/decide', { pin: PIN, id: request.id, decision: 'approve', interventionReason: 'Approving my own request' }, 'Anas');
   assert.equal(own.status, 403);
   assert.equal(own.data.error, 'You raised this request, so another admin must approve it.');
-  assert.equal((await f.call('/erp/approvals/decide', { id: request.id, decision: 'approve' }, 'Fahad')).status, 200);
+  assert.equal((await f.call('/erp/approvals/decide', { pin: PIN, id: request.id, decision: 'approve' }, 'Fahad')).status, 200);
   const withdrawn = await adjust();
-  assert.equal((await f.call('/erp/approvals/decide', { id: withdrawn.id, decision: 'reject', reason: 'Raised by mistake' }, 'Anas')).status, 200);
+  assert.equal((await f.call('/erp/approvals/decide', { pin: PIN, id: withdrawn.id, decision: 'reject', reason: 'Raised by mistake' }, 'Anas')).status, 200);
+});
+
+test('PIN re-entry: every maker-checker decision needs the PIN again; a missing or wrong PIN decides nothing', async () => {
+  const f = await fixture();
+  const { inspectionId } = await f.submitted({ acceptedMilli: 80000, rejectedMilli: 20000 });
+  const inspection = () => f.sql.prepare('SELECT report_status,rejection_status FROM qc_inspections WHERE id=?').get(inspectionId);
+  async function needsPin(path, body, as, undecided) {
+    const missing = await f.call(path, body, as);
+    assert.equal(missing.status, 422, path); assert.equal(missing.data.code, 'PIN_REQUIRED');
+    assert.equal(missing.data.error, 'Enter your 4-digit PIN to confirm this decision.');
+    assert.equal((await f.call(path, { ...body, pin: '24a8' }, as)).status, 422, 'a PIN is four digits');
+    assert.ok(undecided(), `${path}: nothing decided without a PIN`);
+    assert.equal(f.user(as).failed_attempts, 0, 'a missing PIN is not a guess');
+    const wrong = await f.call(path, { ...body, pin: '1357' }, as);
+    assert.equal(wrong.status, 403, path); assert.equal(wrong.data.code, 'PIN_WRONG');
+    assert.equal(wrong.data.error, 'That PIN is not right. Nothing was decided.');
+    assert.ok(undecided(), `${path}: nothing decided with a wrong PIN`);
+    assert.equal(f.user(as).failed_attempts, 1, 'a wrong decision PIN counts like a wrong sign-in');
+    const right = await f.call(path, { ...body, pin: PIN }, as);
+    assert.equal(right.status, 200, `${path}: ${right.text}`);
+    assert.ok(!undecided(), `${path}: decided with the right PIN`);
+    assert.equal(f.user(as).failed_attempts, 0, 'the right PIN clears the count');
+  }
+  await needsPin('/erp/qc/reports/decide', { inspectionId, decision: 'accept' }, 'Saima', () => inspection().report_status === 'pending');
+  await needsPin('/erp/qc/rejections/decide', { inspectionId, decision: 'confirm' }, 'Saima', () => inspection().rejection_status === 'pending');
+  const claim = f.sql.prepare('SELECT id FROM claims WHERE inspection_id=?').get(inspectionId);
+  await needsPin('/erp/qc/claims/decide', { id: claim.id, outcome: 'return' }, 'Anas', () => f.sql.prepare('SELECT status FROM claims WHERE id=?').get(claim.id).status === 'open');
+  f.setThreshold('inventory_adjustment', 1000);
+  const lotId = await f.addFinished({ grams: 50_000 }), adjustment = crypto.randomUUID();
+  assert.ok((await f.call('/erp/stock/adjustments', { id: adjustment, lotId, stage: 'finished', kind: 'write_off', deltaGrams: -5000, reason: 'Water damage in store', interventionReason: 'Supervisor is off today' }, 'Anas')).status < 300);
+  const request = f.sql.prepare('SELECT id FROM approval_requests WHERE object_id=?').get(adjustment);
+  const approval = () => f.sql.prepare('SELECT status FROM approval_requests WHERE id=?').get(request.id).status;
+  await needsPin('/erp/approvals/decide', { id: request.id, decision: 'approve' }, 'Fahad', () => approval() === 'pending');
+  // The PIN never reaches the audit trail.
+  assert.equal(f.sql.prepare("SELECT COUNT(*) AS n FROM erp_audit_events WHERE detail_json LIKE '%pin%' OR old_json LIKE '%pin%' OR new_json LIKE '%pin%'").get().n, 0);
+});
+
+test('PIN re-entry: wrong decision PINs lock the account exactly like wrong sign-ins', async () => {
+  const f = await fixture();
+  f.setThreshold('inventory_adjustment', 1000);
+  const lotId = await f.addFinished({ grams: 50_000 }), adjustment = crypto.randomUUID();
+  assert.ok((await f.call('/erp/stock/adjustments', { id: adjustment, lotId, stage: 'finished', kind: 'write_off', deltaGrams: -5000, reason: 'Water damage in store', interventionReason: 'Supervisor is off today' }, 'Anas')).status < 300);
+  const request = f.sql.prepare('SELECT id FROM approval_requests WHERE object_id=?').get(adjustment);
+  const decide = pin => f.call('/erp/approvals/decide', { id: request.id, decision: 'approve', pin }, 'Fahad');
+  for (let i = 1; i < 5; i++) assert.equal((await decide('1357')).status, 403, `wrong PIN ${i}`);
+  const locked = await decide('1357');
+  assert.equal(locked.status, 429); assert.equal(locked.data.code, 'PIN_LOCKED'); assert.match(locked.data.error, /^Too many wrong PINs\. Try again in \d+ min\.$/);
+  const stillLocked = await decide(PIN);
+  assert.equal(stillLocked.status, 429, 'the right PIN does not decide while locked'); assert.equal(stillLocked.data.code, 'PIN_LOCKED');
+  assert.equal(f.sql.prepare('SELECT status FROM approval_requests WHERE id=?').get(request.id).status, 'pending');
+  assert.equal((await f.login('Fahad', PIN)).status, 429, 'the same lock stops sign-in');
+  // Once the lock time has passed, the right PIN decides and clears the count.
+  f.sql.prepare("UPDATE users SET locked_until=? WHERE name='Fahad'").run(Date.now() - 1);
+  assert.equal((await decide(PIN)).status, 200);
+  assert.equal(f.user('Fahad').failed_attempts, 0);
+});
+
+test('wrong PINs and locks go to the audit trail (never the PIN), and every admin is told when an account locks', async () => {
+  const f = await fixture();
+  await f.person('Saima', 'supervisor');
+  const saima = f.user('Saima');
+  const rows = action => f.sql.prepare('SELECT * FROM erp_audit_events WHERE action=? AND record_id=? ORDER BY created_at,rowid').all(action, saima.id);
+  const told = () => f.sql.prepare("SELECT u.name,n.object_type,n.object_id,n.label FROM notifications n JOIN users u ON u.id=n.user_id WHERE n.event='user.locked' ORDER BY u.name").all().map(row => ({ ...row }));
+  for (let i = 1; i <= 4; i++) assert.equal((await f.login('Saima', '1357')).status, 401);
+  assert.equal(rows('user.pin_failed').length, 4); assert.equal(rows('user.locked').length, 0); assert.deepEqual(told(), []);
+  const first = rows('user.pin_failed')[0];
+  assert.deepEqual(JSON.parse(first.detail_json), { name: 'Saima', where: 'sign-in', attempts: 1 });
+  assert.equal(first.actor_id, 'system:pin-check'); assert.equal(first.actor_role, 'system'); assert.equal(first.object_type, 'user');
+  assert.equal((await f.login('Saima', '1357')).status, 429);
+  const [lock] = rows('user.locked');
+  assert.deepEqual(JSON.parse(lock.detail_json), { name: 'Saima', where: 'sign-in', attempts: 5, minutes: 5 });
+  assert.deepEqual(told(), ['Anas', 'Fahad', 'Zuhair'].map(name => ({ name, object_type: 'user', object_id: saima.id, label: 'Saima' })));
+  // While locked no PIN is checked, so nothing more is written.
+  assert.equal((await f.login('Saima', '1357')).status, 429);
+  assert.equal(rows('user.pin_failed').length, 5); assert.equal(rows('user.locked').length, 1);
+  // The PIN typed is never stored.
+  assert.equal(f.sql.prepare("SELECT COUNT(*) AS n FROM erp_audit_events WHERE detail_json LIKE '%1357%' OR detail_json LIKE '%2468%'").get().n, 0);
+  // A wrong PIN on the change-PIN screen or before a decision is recorded the same way, with where it was typed.
+  f.sql.prepare("UPDATE users SET failed_attempts=0,locked_until=0 WHERE name='Saima'").run();
+  assert.equal((await f.call('/auth/pin', { currentPin: '1357', newPin: '8642' }, 'Saima')).status, 403);
+  const { inspectionId } = await f.submitted({ acceptedMilli: 1000 });
+  assert.equal((await f.call('/erp/qc/reports/decide', { inspectionId, decision: 'accept', pin: '1357' }, 'Saima')).status, 403);
+  assert.deepEqual(rows('user.pin_failed').slice(-2).map(row => JSON.parse(row.detail_json).where), ['pin-change', 'decision']);
+  // The hard lock says that an admin must reset the PIN.
+  f.sql.prepare("UPDATE users SET failed_attempts=49,locked_until=0 WHERE name='Saima'").run();
+  assert.equal((await f.login('Saima', '1357')).status, 429);
+  assert.deepEqual(JSON.parse(rows('user.locked').at(-1).detail_json), { name: 'Saima', where: 'sign-in', attempts: 50, untilReset: true });
+});
+
+test('API headers: every JSON answer says nosniff and no-store, whichever handler made it', async () => {
+  const { default: worker } = await import('../server/cloudflare.mjs');
+  const f = await fixture();
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response('{"ok":true}', { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=3600' } });
+  try {
+    const ask = (path, init = {}, env = f.env) => worker.fetch(new Request(ORIGIN + '/api' + path, { ...init, headers: { Origin: ORIGIN, 'Content-Type': 'application/json', 'CF-Connecting-IP': '198.51.100.7', ...init.headers } }), env);
+    const login = await ask('/auth/login', { method: 'POST', body: JSON.stringify({ name: 'Anas', pin: PIN }) });
+    assert.equal(login.status, 200); assert.match(login.headers.get('Set-Cookie') ?? '', /^yf_session=[a-f\d]{64}; Path=\/; HttpOnly; SameSite=Strict/, 'the sign-in cookie survives');
+    const cookie = login.headers.get('Set-Cookie').split(';')[0];
+    const answers = {
+      'sign-in': login,
+      'people (public)': await ask('/auth/people'),
+      'workspace (signed in)': await ask('/workspace', { headers: { Cookie: cookie } }),
+      'unknown route': await ask('/no-such-route', { headers: { Cookie: cookie } }),
+      'QC v2 without a session': await ask('/qc/v2/samples'),
+      'scanner, cross-site': await ask('/v1/scan', { method: 'POST', body: '{}', headers: { Origin: 'https://evil.test', Cookie: cookie } }),
+      'scanner, signed out': await ask('/v1/scan', { method: 'POST', body: '{}' }),
+      'scanner, not connected': await ask('/v1/scan', { method: 'POST', body: '{}', headers: { Cookie: cookie } }),
+      'scanner answer (it asked for caching)': await ask('/v1/scan', { method: 'POST', body: '{}', headers: { Cookie: cookie } }, { ...f.env, TEXPILOT_API_URL: 'https://scanner.test' }),
+    };
+    for (const [what, answer] of Object.entries(answers)) {
+      assert.match(answer.headers.get('Content-Type') ?? '', /json/, what);
+      assert.equal(answer.headers.get('X-Content-Type-Options'), 'nosniff', what);
+      assert.equal(answer.headers.get('Cache-Control'), 'no-store', what);
+    }
+    assert.deepEqual(Object.values(answers).map(answer => answer.status), [200, 200, 200, 404, 401, 403, 401, 503, 200]);
+  } finally { globalThis.fetch = realFetch; }
 });
 
 test('deploy headers: the static site sends a CSP and the usual hardening headers; the scanner pass-through refuses other sites', async () => {
