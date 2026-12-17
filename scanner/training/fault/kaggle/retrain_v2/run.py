@@ -373,6 +373,17 @@ def few_shot(samples, k: int):
     return [s for s in samples if s.split != "train" or s.path in keep]
 
 
+def photo_calibrated(rows: list[dict]) -> list[dict]:
+    """Bench rows re-read at their photo-calibrated operating point (empty if not recorded)."""
+    out = []
+    for r in rows:
+        op = (r.get("operating_points") or {}).get("photo")
+        if op is None:
+            return []
+        out.append({**r, **op})
+    return out
+
+
 def two_class(row: dict) -> dict:
     """Confusion counts of one bench row (defect recall and false alarms per 1000 good)."""
     n_good, n_defect = row["n_good"], row["n_defect"]
@@ -1041,6 +1052,16 @@ class Pipeline:
         self.rows[tag] = rows
         for g, summary in block["groups"].items():
             self.result({"eval": tag, "group": g, **summary})
+        # The same scores judged at a threshold set on calib good *photos* rather than tiles:
+        # the unit a photo is decided by, so its false alarms should sit near FAR.
+        photo = photo_calibrated(rows)
+        if photo:
+            self.metrics["results"][f"{tag}__photo_calibrated"] = {
+                "minutes": 0.0,
+                "groups": {
+                    g: summarize(r) for g, r in group_rows(photo, self.cfg.holdout_sources).items()
+                },
+            }
         self.save_progress()
         return rows
 

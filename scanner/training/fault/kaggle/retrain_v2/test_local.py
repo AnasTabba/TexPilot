@@ -505,3 +505,18 @@ def test_ci_kernel_suffix_picks_a_sibling_notebook(tmp_path, monkeypatch):
         run_cfg.write_text(json.dumps({"kernel": bad}))
         with pytest.raises(SystemExit):
             ci.select_kernel(run_cfg)
+
+
+def test_photo_calibrated_rows_take_the_photo_operating_point():
+    run = load("retrain_run_photo", HERE / "run.py")
+    row = {
+        "category": "aitex__a", "f1": 0.2, "recall": 0.9, "false_alarms_per_1000": 80.0,
+        "threshold": 0.3, "n_good": 50, "n_defect": 10,
+        "operating_points": {"photo": {"threshold": 0.4, "f1": 0.5, "recall": 0.7,
+                                       "false_alarms_per_1000": 20.0}},
+    }  # fmt: skip
+    (out,) = run.photo_calibrated([row])
+    assert (out["threshold"], out["recall"], out["false_alarms_per_1000"]) == (0.4, 0.7, 20.0)
+    assert out["n_good"] == 50
+    assert run.photo_calibrated([{**row, "operating_points": {}}]) == []
+    assert run.photo_calibrated([{k: v for k, v in row.items() if k != "operating_points"}]) == []

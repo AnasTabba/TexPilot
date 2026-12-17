@@ -15,7 +15,8 @@ from training.fault.data import Sample  # noqa: E402
 ROW_KEYS = {
     "dataset", "category", "method", "mode", "perturbation", "auroc", "ap", "pixel_auroc",
     "pixel_ap", "aupro", "f1", "recall", "precision", "false_alarms_per_1000", "fa_ci95",
-    "n_good", "n_defect", "threshold", "latency_ms", "tiles_per_image",
+    "n_good", "n_defect", "threshold", "latency_ms", "tiles_per_image", "operating_points",
+    "calibration", "calib_photos",
 }  # fmt: skip
 
 
@@ -215,3 +216,45 @@ def test_category_without_calib_is_skipped(tmp_path, capsys):
     rows = run_benchmark(FakeMethod(), samples, tmp_path / "s.json")["rows"]
     assert [r["category"] for r in rows] == ["carpet"]
     assert "grid" in capsys.readouterr().out
+
+
+class FakeNoise(FakeMethod):
+    """Map = mean of the tile's red channel, so every tile of a noise photo scores about the same
+    and a photo of N tiles gets N chances to cross a tile-level threshold."""
+
+    name = "fake_noise"
+
+    def score_tiles(self, tiles: list) -> list:
+        return [np.full((8, 8), float(t[..., 0].mean()), np.float32) for t in tiles]
+
+
+def test_photo_calibration_matches_the_unit_a_photo_is_judged_by(tmp_path):
+    rng = np.random.default_rng(0)
+    out: list[Sample] = []
+    for split, n in (("train", 2), ("calib", 40), ("test", 60)):
+        for i in range(n):
+            img = rng.integers(0, 256, (800, 800, 3), dtype=np.uint8)
+            out.append(
+                Sample(_write(tmp_path / split / f"g{i}.png", img), 0, None, "c", "f", split)
+            )
+    bad = rng.integers(0, 256, (800, 800, 3), dtype=np.uint8)
+    bad[:300, :300] = 255
+    out.append(Sample(_write(tmp_path / "test" / "bad.png", bad), 1, None, "c", "f", "test"))
+
+    tile = run_benchmark(FakeNoise(), out, tmp_path / "t.json")["rows"][0]
+    photo = run_benchmark(FakeNoise(), out, tmp_path / "p.json", calibration="photo")["rows"][0]
+
+    assert tile["calibration"] == "tile" and photo["calibration"] == "photo"
+    assert tile["calib_photos"] == 40
+    ops = tile["operating_points"]
+    assert set(ops) == {"tile", "photo"}
+    assert ops["tile"]["threshold"] == pytest.approx(tile["threshold"])
+    assert ops["photo"]["threshold"] == pytest.approx(photo["threshold"])
+    assert ops["photo"]["threshold"] >= ops["tile"]["threshold"]
+    assert photo["false_alarms_per_1000"] <= tile["false_alarms_per_1000"]
+    assert photo["recall"] == 1.0  # the white corner still stands out
+
+
+def test_unknown_calibration_is_rejected(tmp_path):
+    with pytest.raises(ValueError, match="calibration"):
+        run_benchmark(FakeMethod(), [], tmp_path / "x.json", calibration="bogus")
