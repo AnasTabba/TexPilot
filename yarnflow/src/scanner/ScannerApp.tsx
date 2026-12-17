@@ -5,8 +5,13 @@ import SignIn, { ChangePin } from '../shared/SignIn';
 import { IdleWarning, useIdleLock } from '../shared/IdleLock';
 import { clearPendingSignOut, InventoryError, inventoryRequest, markPendingSignOut, pendingSignOut, postLogout, PENDING_SIGN_OUT_KEY, roleLabel, type Role } from '../shared/session';
 import Scanner from './Scanner';
-import SpecScan from './SpecScan';
-import RollApp from './roll/RollApp';
+// The fabric scanner opens first; yarn count and roll inspection (#rolls) load their code when first opened.
+// Their CSS stays in the first download, in its old order (vite-screen-styles.ts).
+import './SpecScan?styles';
+import './roll/RollApp?styles';
+import { lazyScreen } from '../shared/lazy-screen';
+const SpecScan = lazyScreen(() => import('./SpecScan'));
+const RollApp = lazyScreen(() => import('./roll/RollApp'));
 
 type Session = { name: string; role: Role };
 type Screen = { view: 'loading' | 'sign-in' | 'unavailable' | 'signing-out' } | { view: 'scanner'; session: Session };

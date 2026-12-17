@@ -20,7 +20,8 @@ type Threshold = { type: string; value: number; currency: string | null; updated
 type ThresholdHistory = { type: string; old_value: number | null; new_value: number; old_currency: string | null; new_currency: string | null; changed_by_name: string; changed_at: number };
 
 /** Sections this screen serves. User management lives in Team; role modules are not ported. */
-export const ADMIN_SECTIONS = ['approvals', 'thresholds', 'claims', 'admin-activity', 'reports', 'analytics', 'settings'];
+import { ADMIN_SECTIONS } from './screen-sections';
+export { ADMIN_SECTIONS };
 
 const types = ['purchase', 'inventory_adjustment', 'claim', 'dispatch_stock_issue'];
 const thresholdName: Record<string, [string, string]> = { purchase: ['Purchase threshold', 'خریداری کی حد'], inventory_adjustment: ['Inventory adjustment', 'اسٹاک کی تبدیلی'], claim: ['Claim threshold', 'دعوے کی حد'], dispatch_stock_issue: ['Dispatch stock issue', 'ڈسپیچ اسٹاک مسئلہ'] };
