@@ -3,7 +3,6 @@ import { clearReportingCache } from './AnalyticsKit';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AsyncForm, Field, errorMessage, type FormProblem } from './shared/forms';
 import { ArrowRight, ScanLine, Boxes, CheckCheck, ClipboardList, Factory, Plus, Printer, RefreshCw, ShieldCheck, WifiOff, X, CheckCircle2, TriangleAlert, Bell, Settings, Menu, Truck, Search, ChevronRight, ArrowRightLeft, ClipboardCheck, ScanBarcode, LogOut } from 'lucide-react';
-import QRCode from 'qrcode';
 import { QualityBadge, movedName, when, yarnName } from './WorkspaceDashboard';
 import { moveIcon } from './icons';
 import { Dashboard, Notifications, type Inbox, type Notice } from './Notifications';
@@ -13,25 +12,31 @@ import AppSettings from './AppSettings';
 import { portal } from './PortalCommon';
 import { EmptyIso } from './shared/iso/EmptyIso';
 import { APP_SETTINGS, CHAT, COMMON, NAV, PROFILE, type Section } from './roles';
-import Chat from './Chat';
-import Inspections from './Inspections';
-import IncomingFabricQC from './IncomingFabricQC';
+// The screens below load their code when first opened (see lazyScreen further down). Each `?styles` import
+// keeps that screen's CSS in the first download, at the place its import always stood, so the override
+// layers (warm-*.css, polish.css) still come last and win (vite-screen-styles.ts).
+import './Chat?styles';
+import './Inspections?styles';
+import './IncomingFabricQC?styles';
 import { clearQCDrafts } from './qc-client';
 import { qcDrafts } from './qc-drafts';
-import InspectArrival, { type Arrival } from './InspectArrival';
+import './InspectArrival?styles';
+import type { Arrival } from './InspectArrival';
 import ToProduction, { ReverseControl, type ProductionJob } from './ToProduction';
-import AdminScreens, { ADMIN_SECTIONS } from './AdminScreens';
-import { SalesScreens, SALES_SECTIONS } from './SalesScreens';
-import { DispatchScreens, DISPATCH_SECTIONS } from './DispatchScreens';
-import { SupervisorScreens, SUPERVISOR_SECTIONS } from './SupervisorScreens';
-import Review from './Review';
+import './AdminScreens?styles';
+import './SalesScreens?styles';
+import './DispatchScreens?styles';
+import './SupervisorScreens?styles';
+import './Review?styles';
+import { ADMIN_SECTIONS, DISPATCH_SECTIONS, SALES_SECTIONS, SUPERVISOR_SECTIONS } from './screen-sections';
 import { parseHash } from './routes.ts';
 import SignIn, { Avatar, PinConfirmHost } from './shared/SignIn';
 import { IdleWarning, useIdleLock } from './shared/IdleLock';
-import Team, { permissionInfo } from './Team';
-import Procurement from './Procurement';
+import './Team?styles';
+import './Procurement?styles';
+import { permissionInfo } from './permission-info';
 import CommandPalette, { type PaletteItem } from './CommandPalette';
-import BarcodeScanner from './BarcodeScanner';
+import './BarcodeScanner?styles';
 import { AttachScan, type ScanResult } from './scanner/inspection';
 import { LotRolls } from './lot-rolls';
 import { clearPendingSignOut, markPendingSignOut, pendingSignOut, postLogout, PENDING_SIGN_OUT_KEY } from './shared/session';
@@ -42,6 +47,21 @@ import { adjustProblems, finishedProblems, inspectionProblems, productProblems }
 import { phoneBarIds } from './stock-nav';
 import './stock-shell.css';
 import { roleLabel, can, gramsFromKg, InventoryError, inventoryRequest as api, stageName, timestamp, weight, type Permission, type Role, type StockLot, type StockMovement, type StockStage, type WorkspaceState } from './inventory-client';
+import { lazyScreen } from './shared/lazy-screen';
+// Screens other than Home, Stock and a batch load their code the first time they open: a phone on weak
+// data then downloads only what the first page needs. The service worker still saves every file for offline.
+const Chat = lazyScreen(() => import('./Chat'));
+const Inspections = lazyScreen(() => import('./Inspections'));
+const IncomingFabricQC = lazyScreen(() => import('./IncomingFabricQC'));
+const InspectArrival = lazyScreen(() => import('./InspectArrival'));
+const AdminScreens = lazyScreen(() => import('./AdminScreens'));
+const SalesScreens = lazyScreen(() => import('./SalesScreens'));
+const DispatchScreens = lazyScreen(() => import('./DispatchScreens'));
+const SupervisorScreens = lazyScreen(() => import('./SupervisorScreens').then(module => ({ default: module.SupervisorScreens })));
+const Review = lazyScreen(() => import('./Review'));
+const Team = lazyScreen(() => import('./Team'));
+const Procurement = lazyScreen(() => import('./Procurement'));
+const BarcodeScanner = lazyScreen(() => import('./BarcodeScanner'));
 
 type FormType = 'product' | 'finished' | 'adjust' | 'inspection';
 type Action = { type: FormType; lotId?: string; productId?: string };
@@ -191,7 +211,7 @@ function LotDetail({ lot, state, onAction, onProduce, onFinish, onDispatch, onCh
       setEvidenceError('');
     } catch (error) { setEvidenceError(errorMessage(error)); } finally { setEvidenceBusy(false); }
   }
-  useEffect(() => { let alive = true; QRCode.toDataURL(`YF:${lot.id}`, { width: 240, margin: 2, errorCorrectionLevel: 'M' }).then(value => { if (alive) setQr(value); }).catch(() => setQrError(t("Could not generate the QR image. Refresh to try again."))); return () => { alive = false; }; }, [lot.id]);
+  useEffect(() => { let alive = true; import('qrcode').then(({ default: QRCode }) => QRCode.toDataURL(`YF:${lot.id}`, { width: 240, margin: 2, errorCorrectionLevel: 'M' })).then(value => { if (alive) setQr(value); }).catch(() => setQrError(t("Could not generate the QR image. Refresh to try again."))); return () => { alive = false; }; }, [lot.id]);
   const lotMoves = state.movements.filter(m => m.lot_id === lot.id);
   const lotBalances = state.balances.filter(b => b.lot_id === lot.id);
   const at = (...stages: StockStage[]) => lotBalances.filter(b => stages.includes(b.stage)).reduce((sum, b) => sum + b.grams, 0);

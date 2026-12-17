@@ -11,8 +11,8 @@ import { useLanguage } from './shared/i18n';
 import { ReverseControl } from './ToProduction';
 import { ChoiceTiles, EmptyState, ErrorState, LoadingLines, RowCard, Section, Step, Steps, Tabs, LoadingCards } from './shared/ui';
 
-export const SUPERVISOR_SECTIONS = ['requests', 'report'] as const;
-export type SupervisorSection = (typeof SUPERVISOR_SECTIONS)[number];
+import type { SupervisorSection } from './screen-sections';
+export { SUPERVISOR_SECTIONS, type SupervisorSection } from './screen-sections';
 
 type StockQuery = { id: string; product_name: string; quantity_milli: number | null; question: string; status: string; available_grams: number | null; answer: string | null; asked_by_name: string; void_reason: string | null; voided_at: number | null };
 type StockIssue = { id: string; lot_id: string; lot_batch: string; product_name: string; stage: 'raw' | 'finished'; kind: string; difference_grams: number; description: string; status: string; decision_reason: string | null; created_at: number };

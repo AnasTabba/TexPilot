@@ -34,7 +34,7 @@ type SalesSettings = { currency: string; tax_rate_bp: number; invoice_format: st
 type Analytics = { period?: ReportingPeriod; byPeriod: { period: string; currency: string; totalMinor: number }[]; byBuyer: { buyer: string; currency: string; totalMinor: number }[]; byProduct: { product: string | null; currency: string; totalMinor: number }[]; paymentStatus: Record<string, number>; overdueByCurrency: { currency: string; overdueMinor: number }[] };
 
 /** Sections this screen renders; LiveApp routes these to SalesScreens for the sales manager and admin. */
-export const SALES_SECTIONS = ['dashboard', 'buyers', 'buyer-rfqs', 'invoices', 'dispatch-requests', 'analytics'];
+export { SALES_SECTIONS } from './screen-sections';
 
 const owner = ['sales_manager'] as const;
 const dateInput = (time: number) => new Date(time + 5 * 60 * 60_000).toISOString().slice(0, 10);

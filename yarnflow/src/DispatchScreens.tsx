@@ -73,7 +73,7 @@ function DispatchDetail({ row, member, call }: { row: Dispatch; member: Member; 
 }
 
 /** Sections this screen renders; LiveApp routes these to DispatchScreens for the dispatch role and admin. */
-export const DISPATCH_SECTIONS = ['dashboard', 'new-dispatch', 'dispatches', 'history'];
+export { DISPATCH_SECTIONS } from './screen-sections';
 
 const statusTabs = [
   { id: 'all', en: 'All', ur: 'سب' }, { id: 'pending_approval', en: 'Needs approval', ur: 'منظوری درکار' },
