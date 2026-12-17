@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useForgetKept, useKeptDraft } from './shared/kept-draft';
 import { CheckCheck, RefreshCw, TriangleAlert, CircleCheck, CircleX, Package, MessageSquare } from 'lucide-react';
 import './erp.css';
 import './supervisor-screens.css';
@@ -52,19 +53,24 @@ export const dateOnly = (value: number) => new Intl.DateTimeFormat('en-GB', { ti
 
 export function SupervisorScreens({ section, member, tab = '', itemId = '' }: { section: SupervisorSection; member: Member; state?: WorkspaceState; tab?: string; itemId?: string }) {
   const { t } = useLanguage();
-  const [error, setError] = useState(''), [notice, setNotice] = useState(''), [busy, setBusy] = useState(false), [intervention, setIntervention] = useState(''), [loaded, setLoaded] = useState(false);
+  const [error, setError] = useState(''), [notice, setNotice] = useState(''), [busy, setBusy] = useState(false), [loaded, setLoaded] = useState(false);
+  // What the supervisor types is kept across an idle lock for the same person (kept-draft.ts), and dropped once sent.
+  const [intervention, setIntervention] = useKeptDraft('supervisor.intervention', '');
+  const forget = useForgetKept();
   const stepIn = member.role === 'admin' ? { interventionReason: intervention } : {};
   const [queries, setQueries] = useState<StockQuery[]>([]), [issues, setIssues] = useState<StockIssue[]>([]), [thresholds, setThresholds] = useState<Threshold | null>(null);
-  const [queryDrafts, setQueryDrafts] = useState<Record<string, { kg: string; answer: string }>>({});
-  const [issueDrafts, setIssueDrafts] = useState<Record<string, { correctionKg: string; reason: string }>>({});
-  const [fromDate, setFromDate] = useState(() => `${dayInFactory(Date.now()).slice(0, 7)}-01`);
-  const [toDate, setToDate] = useState(() => dayInFactory(Date.now()));
+  const [queryDrafts, setQueryDrafts] = useKeptDraft<Record<string, { kg: string; answer: string }>>('supervisor.queries', {});
+  const [issueDrafts, setIssueDrafts] = useKeptDraft<Record<string, { correctionKg: string; reason: string }>>('supervisor.issues', {});
+  const [fromDate, setFromDate] = useKeptDraft('supervisor.report/from', () => `${dayInFactory(Date.now()).slice(0, 7)}-01`);
+  const [toDate, setToDate] = useKeptDraft('supervisor.report/to', () => dayInFactory(Date.now()));
   const [draft, setDraft] = useState<ReportDraft | null>(null), [savedReports, setSavedReports] = useState<SavedReport[]>([]);
-  const [reportStep, setReportStep] = useState(0);
-  const [flags, setFlags] = useState<Record<string, { selected: boolean; note: string }>>({});
-  const [reportNote, setReportNote] = useState(''), [reportId, setReportId] = useState(() => crypto.randomUUID());
+  const [reportStep, setReportStep] = useKeptDraft('supervisor.report/step', 0);
+  const [flags, setFlags] = useKeptDraft<Record<string, { selected: boolean; note: string }>>('supervisor.report/flags', {});
+  const [reportNote, setReportNote] = useKeptDraft('supervisor.report/note', '');
+  // The report id is kept with a previewed report, so a send whose answer was lost resends the same id after a lock.
+  const [reportId, setReportId] = useKeptDraft(reportStep === 1 ? 'supervisor.report/id' : null, () => crypto.randomUUID());
   // A correction replaces a voided report: its period and note are copied, and the submitted report names what it corrects.
-  const [correcting, setCorrecting] = useState<SavedReport | null>(null);
+  const [correcting, setCorrecting] = useKeptDraft<SavedReport | null>('supervisor.report/correcting', null);
 
   const loadRequests = useCallback(async () => {
     const [q, i] = await Promise.all([
@@ -80,6 +86,8 @@ export function SupervisorScreens({ section, member, tab = '', itemId = '' }: { 
     setError(''); setNotice(''); setLoaded(false);
     void loadCurrent().catch(caught => setError(errorMessage(caught))).finally(() => setLoaded(true));
   }, [loadCurrent]);
+  // Back after an idle lock with a previewed report: fetch the items again and keep the flags already set.
+  useEffect(() => { if (section === 'report' && reportStep === 1) void previewReport(true); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!itemId) return;
     requestAnimationFrame(() => document.getElementById(itemId)?.scrollIntoView({ block: 'center' }));
@@ -108,6 +116,7 @@ export function SupervisorScreens({ section, member, tab = '', itemId = '' }: { 
     event.preventDefault(); const values = queryDrafts[query.id] || { kg: '', answer: '' };
     await finish(async () => {
       await portal('/stock/queries/answer', { id: query.id, availableGrams: kgToGrams(values.kg, { allowZero: true }), ...(values.answer.trim() ? { answer: values.answer.trim() } : {}), ...stepIn });
+      setQueryDrafts(({ [query.id]: _sent, ...rest }) => rest);
       await loadRequests();
     }, t('Stock query answered.', 'اسٹاک کی درخواست کا جواب دے دیا گیا۔'));
   }
@@ -117,6 +126,7 @@ export function SupervisorScreens({ section, member, tab = '', itemId = '' }: { 
       // Only an accepted issue can carry a stock correction; the server ignores one sent with a rejection.
       const correctionGrams = decision === 'accept' && values.correctionKg.trim() ? kgToGrams(values.correctionKg, { signed: true }) : undefined;
       const result = await portal<{ pendingApproval?: boolean }>('/dispatch/stock-issues/decide', { id: issue.id, decision, reason: values.reason, ...(correctionGrams === undefined ? {} : { correctionGrams }), ...stepIn });
+      setIssueDrafts(({ [issue.id]: _decided, ...rest }) => rest);
       await loadRequests();
       if (result.pendingApproval) return t('The decision and stock correction are waiting for admin approval.', 'فیصلہ اور اسٹاک کی درستگی ایڈمن کی منظوری کے منتظر ہیں۔');
     }, t(decision === 'accept' ? 'Stock issue accepted.' : 'Stock issue rejected.', decision === 'accept' ? 'اسٹاک کا مسئلہ قبول کیا گیا۔' : 'اسٹاک کا مسئلہ مسترد کیا گیا۔'));
@@ -137,7 +147,7 @@ export function SupervisorScreens({ section, member, tab = '', itemId = '' }: { 
       const flagged = [...draft.confirmedRejections.map(row => ({ objectType: 'inspection', objectId: row.id })), ...draft.escalations.map(row => ({ objectType: 'inspection', objectId: row.id })), ...draft.adjustments.map(row => ({ objectType: 'adjustment', objectId: row.id }))]
         .flatMap(item => { const value = flags[keyOf(item.objectType, item.objectId)]; return value?.selected ? [{ ...item, note: value.note }] : []; });
       await portal('/stock/reports', { id: reportId, ...bounds, flagged, note: reportNote, ...(correcting ? { supersedes: correcting.id } : {}), ...stepIn });
-      setDraft(null); setFlags({}); setReportNote(''); setReportId(crypto.randomUUID()); setCorrecting(null); setReportStep(0); await loadReports();
+      setDraft(null); setFlags({}); setReportNote(''); setReportId(crypto.randomUUID()); setCorrecting(null); setReportStep(0); forget('supervisor.report'); await loadReports();
     }, t('Report submitted and saved.', 'رپورٹ جمع اور محفوظ ہو گئی۔'));
   }
 
@@ -157,7 +167,7 @@ export function SupervisorScreens({ section, member, tab = '', itemId = '' }: { 
   const reversalControl = (item: Adjustment) => {
     if (item.status !== 'applied' || item.compensates_id || draft?.adjustments.some(other => other.compensates_id === item.id)) return null;
     const amount = weight(Math.abs(item.delta_grams)), stage = t(stageName[item.stage as 'raw'] || item.stage, stageUr[item.stage] || item.stage);
-    return <ReverseControl label={t('Reverse adjustment', 'درستگی الٹیں')} confirm={t('Reverse adjustment', 'درستگی الٹیں')} isAdmin={member.role === 'admin'} minLength={5}
+    return <ReverseControl keepAs={`supervisor.reverse:${item.id}`} label={t('Reverse adjustment', 'درستگی الٹیں')} confirm={t('Reverse adjustment', 'درستگی الٹیں')} isAdmin={member.role === 'admin'} minLength={5}
       impact={item.delta_grams < 0 ? t(`Puts ${amount} kg back into ${stage}, batch ${item.batch}.`, `بیچ ${item.batch} کے ${amount} کلوگرام واپس ${stage} میں جائیں گے۔`) : t(`Takes ${amount} kg out of ${stage}, batch ${item.batch}.`, `بیچ ${item.batch} سے ${amount} کلوگرام ${stage} سے نکل جائیں گے۔`)}
       run={async ({ id, reason, interventionReason }) => {
         const result = await portal<{ pendingApproval?: boolean }>('/stock/adjustments', { id, lotId: item.lot_id, stage: item.stage, kind: item.delta_grams < 0 ? 'adjustment' : 'write_off', deltaGrams: -item.delta_grams, reason, compensatesId: item.id, ...(interventionReason ? { interventionReason } : {}) });
@@ -172,7 +182,7 @@ export function SupervisorScreens({ section, member, tab = '', itemId = '' }: { 
     <h3>{query.product_name}{query.quantity_milli !== null && `, ${quantity(query.quantity_milli)} kg`}</h3><p>{query.question}</p><p>{query.asked_by_name}, <StatusTag status={query.status} /></p>
     {query.status === 'answered' ? <>
       <p style={query.void_reason ? { textDecoration: 'line-through' } : undefined}>{t('Available', 'دستیاب')}: {weight(query.available_grams || 0)} kg{query.answer ? `, ${query.answer}` : ''}</p>
-      {query.void_reason ? <p className="live-error">{t('Voided', 'منسوخ')}: {query.void_reason}</p> : <ReverseControl label={t('Void answer', 'جواب منسوخ کریں')} confirm={t('Void answer', 'جواب منسوخ کریں')} isAdmin={member.role === 'admin'}
+      {query.void_reason ? <p className="live-error">{t('Voided', 'منسوخ')}: {query.void_reason}</p> : <ReverseControl keepAs={`supervisor.void-answer:${query.id}`} label={t('Void answer', 'جواب منسوخ کریں')} confirm={t('Void answer', 'جواب منسوخ کریں')} isAdmin={member.role === 'admin'}
         impact={t('The answer is struck through and kept on record. Sales can ask the question again.', 'جواب پر لکیر لگ جائے گی اور ریکارڈ میں رہے گا۔ سیلز دوبارہ سوال کر سکتی ہے۔')}
         run={async ({ id, reason, interventionReason }) => { await portal('/stock/queries/void', { id, queryId: query.id, reason, ...(interventionReason ? { interventionReason } : {}) }); await loadRequests(); setNotice(t('Answer voided. Sales can ask again.', 'جواب منسوخ ہو گیا۔ سیلز دوبارہ پوچھ سکتی ہے۔')); }} />}
     </> : <form onSubmit={event => void answer(query, event)} aria-label={t('Answer stock query', 'اسٹاک کی درخواست کا جواب')}>
@@ -290,7 +300,7 @@ function SavedReportView({ report, isAdmin, correcting, onVoid, onCorrect }: { r
     <p style={struck}>{t('Snapshot', 'خلاصہ')}: {content.confirmedRejections.length} {t('confirmed rejections', 'تصدیق شدہ مسترد مقداریں')}, {content.escalations.length} {t('escalations', 'ایڈمن کو بھیجی گئی')}, {content.adjustments.length} {t('adjustments', 'درستگیاں')}</p>
     {report.flagged.map(item => <p key={`${item.objectType}:${item.objectId}`} style={struck}><strong>{t('Flagged', 'نشان زد')}: </strong>{item.objectType === 'adjustment' ? t('Adjustment', 'درستگی') : t('Inspection', 'معائنہ')}, {item.objectId}, {item.note}</p>)}
     {report.voided && <p className="live-error">{t('Voided', 'منسوخ')}: {report.voided.reason}, {report.voided.by}, {dateTime(report.voided.at)}</p>}
-    {!report.voided && <ReverseControl label={t('Void report', 'رپورٹ منسوخ کریں')} confirm={t('Void report', 'رپورٹ منسوخ کریں')} isAdmin={isAdmin}
+    {!report.voided && <ReverseControl keepAs={`supervisor.void-report:${report.id}`} label={t('Void report', 'رپورٹ منسوخ کریں')} confirm={t('Void report', 'رپورٹ منسوخ کریں')} isAdmin={isAdmin}
       impact={t('The report stays on record, struck through. Its figures are not deleted.', 'رپورٹ ریکارڈ میں رہے گی، لکیر کے ساتھ۔ اس کے اعداد حذف نہیں ہوں گے۔')} run={onVoid} />}
     {report.voided && !correcting && <button className="button" type="button" onClick={onCorrect}>{t('Submit corrected report', 'درست شدہ رپورٹ جمع کریں')}</button>}
   </article>;

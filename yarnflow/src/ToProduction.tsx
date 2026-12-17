@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useForgetKept, useKeptDraft } from './shared/kept-draft';
 import { CheckCheck, CheckCircle2, Factory, LoaderCircle, TriangleAlert } from 'lucide-react';
 import { Field, FormProblems, ProblemList, errorMessage } from './shared/forms';
 import { ActionBar, KeyFacts, NumberWithUnit } from './shared/ui';
@@ -88,14 +89,17 @@ export interface ReverseControlProps {
   /** When the admin's reason is also sent as `interventionReason`, the server checks it as one (5–1000 characters). Opt in per route after checking the server handler. */
   adminIntervention?: boolean;
   run: (request: { id: string; reason: string; interventionReason?: string }) => Promise<void>; // throws on failure
+  /** Keeps the open form and its reason across an idle lock for the same person, under this key (kept-draft.ts). */
+  keepAs?: string;
 }
 
 /** A secondary button that opens an inline form: the reason is required and the effect is shown first. The request id changes whenever the reason changes, and stays the same when a failed save is retried, so one reversal is never applied twice. */
-export function ReverseControl({ label, impact, confirm, isAdmin, minLength = 3, adminIntervention = false, run }: ReverseControlProps) {
+export function ReverseControl({ label, impact, confirm, isAdmin, minLength = 3, adminIntervention = false, run, keepAs }: ReverseControlProps) {
   const { t, language } = useLanguage();
-  const [open, setOpen] = useState(false), [why, setWhy] = useState(''), [busy, setBusy] = useState(false), [error, setError] = useState('');
+  const [open, setOpen] = useKeptDraft(keepAs ? `${keepAs}/open` : null, false), [why, setWhy] = useKeptDraft(keepAs ? `${keepAs}/why` : null, ''), [busy, setBusy] = useState(false), [error, setError] = useState('');
+  const forget = useForgetKept();
   const id = useRef(crypto.randomUUID());
-  const close = () => { setOpen(false); setWhy(''); setError(''); id.current = crypto.randomUUID(); };
+  const close = () => { setOpen(false); setWhy(''); setError(''); id.current = crypto.randomUUID(); forget(keepAs); };
   async function submit(event: FormEvent) {
     event.preventDefault(); if (busy) return;
     const reason = why.trim();

@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { useKeptDraft } from './shared/kept-draft';
 import { inventoryRequest as api, type Member, type Role } from './inventory-client';
 import { AsyncForm, Field } from './shared/forms';
 import { InterventionField } from './PortalCommon';
@@ -19,13 +20,15 @@ interface CorrectionProps {
   onSaved: (message?: string) => Promise<void>;
   onCancel: () => void;
   children?: ReactNode;
+  /** Keeps the open form and its reasons across an idle lock for the same person, under this key (kept-draft.ts). */
+  keepAs?: string;
 }
 
 /** A reversal the server records as a new row with a reason. Nothing the user typed is erased. */
-export function CorrectionForm({ member, title, effect, submit, owners, path, payload, requestField = 'id', onSaved, onCancel, children }: CorrectionProps) {
+export function CorrectionForm({ member, title, effect, submit, owners, path, payload, requestField = 'id', onSaved, onCancel, children, keepAs }: CorrectionProps) {
   const { t } = useLanguage();
-  const [requestId] = useState(() => crypto.randomUUID()), [reason, setReason] = useState(''), [intervention, setIntervention] = useState('');
-  return <AsyncForm title={title} detail={effect} submit={submit} onCancel={onCancel}
+  const [requestId] = useState(() => crypto.randomUUID()), [reason, setReason] = useKeptDraft(keepAs ? `${keepAs}/reason` : null, ''), [intervention, setIntervention] = useKeptDraft(keepAs ? `${keepAs}/intervention` : null, '');
+  return <AsyncForm title={title} detail={effect} submit={submit} kept={keepAs} onCancel={onCancel}
     note={t('The original record stays in the history with this reason beside it.', 'اصل ریکارڈ اس وجہ کے ساتھ تاریخ میں رہتا ہے۔')}
     onSubmit={async () => {
       await api(path, { [requestField]: requestId, ...payload(), reason, ...(intervention ? { interventionReason: intervention } : {}) });
@@ -39,7 +42,7 @@ export function CorrectionForm({ member, title, effect, submit, owners, path, pa
 
 /** A button that opens the correction form in place. */
 export function Correction({ label, ...form }: Omit<CorrectionProps, 'onCancel'> & { label: string }) {
-  const [shown, setShown] = useState(false);
+  const [shown, setShown] = useKeptDraft(form.keepAs ? `${form.keepAs}/shown` : null, false);
   if (!shown) return <button className="button" onClick={() => setShown(true)}>{label}</button>;
   return <CorrectionForm {...form} onCancel={() => setShown(false)} />;
 }

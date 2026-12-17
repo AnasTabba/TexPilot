@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useKeptDraft } from './shared/kept-draft';
 import { AsyncForm, Field } from './shared/forms';
 import { useLanguage } from './shared/i18n';
 import { InterventionField, money } from './PortalCommon';
@@ -52,15 +53,15 @@ export function InvoiceGenerator({ member, buyers, products, currency, taxRateBp
   const approved = buyers.filter(buyer => buyer.status === 'active');
   const [id] = useState(() => crypto.randomUUID());
   // A prefilled buyer or material that is no longer selectable falls back to the first option, so the controlled selects stay valid.
-  const [buyerId, setBuyerId] = useState(approved.some(buyer => buyer.id === prefill?.buyerId) ? prefill!.buyerId : approved[0]?.id ?? ''),
-    [productId, setProductId] = useState(products.some(product => product.id === prefill?.productId) ? prefill!.productId : products[0]?.id ?? '');
-  const [quantity, setQuantity] = useState(prefill?.quantity ?? ''), [unit, setUnit] = useState(prefill?.unit ?? 'kg'), [rate, setRate] = useState(prefill?.rate ?? '');
-  const [invoiceCurrency, setInvoiceCurrency] = useState(prefill?.currency ?? currency);
-  const [preset, setPreset] = useState<typeof termPresets[number]['id']>(prefill ? (termPresets.find(item => item.terms === prefill.paymentTerms)?.id ?? 'other') : 'net30');
-  const [terms, setTerms] = useState(prefill?.paymentTerms ?? 'Net 30 days'), [creditDays, setCreditDays] = useState(prefill?.creditDays ?? '30');
-  const [specifications, setSpecifications] = useState(prefill?.specifications ?? ''), [delivery, setDelivery] = useState(prefill?.delivery ?? ''), [intervention, setIntervention] = useState('');
+  const [buyerId, setBuyerId] = useKeptDraft(`sales.new-invoice/buyerId`, approved.some(buyer => buyer.id === prefill?.buyerId) ? prefill!.buyerId : approved[0]?.id ?? ''),
+    [productId, setProductId] = useKeptDraft(`sales.new-invoice/productId`, products.some(product => product.id === prefill?.productId) ? prefill!.productId : products[0]?.id ?? '');
+  const [quantity, setQuantity] = useKeptDraft(`sales.new-invoice/quantity`, prefill?.quantity ?? ''), [unit, setUnit] = useKeptDraft(`sales.new-invoice/unit`, prefill?.unit ?? 'kg'), [rate, setRate] = useKeptDraft(`sales.new-invoice/rate`, prefill?.rate ?? '');
+  const [invoiceCurrency, setInvoiceCurrency] = useKeptDraft(`sales.new-invoice/invoiceCurrency`, prefill?.currency ?? currency);
+  const [preset, setPreset] = useKeptDraft<typeof termPresets[number]['id']>(`sales.new-invoice/preset`, prefill ? (termPresets.find(item => item.terms === prefill.paymentTerms)?.id ?? 'other') : 'net30');
+  const [terms, setTerms] = useKeptDraft(`sales.new-invoice/terms`, prefill?.paymentTerms ?? 'Net 30 days'), [creditDays, setCreditDays] = useKeptDraft(`sales.new-invoice/creditDays`, prefill?.creditDays ?? '30');
+  const [specifications, setSpecifications] = useKeptDraft(`sales.new-invoice/specifications`, prefill?.specifications ?? ''), [delivery, setDelivery] = useKeptDraft(`sales.new-invoice/delivery`, prefill?.delivery ?? ''), [intervention, setIntervention] = useKeptDraft(`sales.new-invoice/intervention`, '');
   const initialType = typeFor(products.find(product => product.id === productId));
-  const [typeChoice, setTypeChoice] = useState(initialType.choice), [typeText, setTypeText] = useState(initialType.text);
+  const [typeChoice, setTypeChoice] = useKeptDraft(`sales.new-invoice/typeChoice`, initialType.choice), [typeText, setTypeText] = useKeptDraft(`sales.new-invoice/typeText`, initialType.text);
 
   const choosePreset = (value: string) => {
     const found = termPresets.find(item => item.id === value) ?? termPresets[2];
@@ -92,7 +93,7 @@ export function InvoiceGenerator({ member, buyers, products, currency, taxRateBp
   </section>;
 
   return <AsyncForm title={t('New invoice', 'نئی انوائس')} detail={t('Creates a locked invoice for an approved buyer. Numbering and GST follow the sales settings.', 'کسی منظور شدہ خریدار کے لیے مقفل انوائس بناتا ہے۔ نمبر اور جی ایس ٹی سیلز سیٹنگز کے مطابق ہوں گے۔')}
-    submit={t('Issue invoice', 'انوائس جاری کریں')} onCancel={onCancel} note={t('An issued invoice is locked. Corrections are made with credit notes.', 'جاری انوائس مقفل ہوتی ہے۔ اصلاح کریڈٹ نوٹ سے ہوتی ہے۔')}
+    submit={t('Issue invoice', 'انوائس جاری کریں')} kept="sales.new-invoice" onCancel={onCancel} note={t('An issued invoice is locked. Corrections are made with credit notes.', 'جاری انوائس مقفل ہوتی ہے۔ اصلاح کریڈٹ نوٹ سے ہوتی ہے۔')}
     onSubmit={async () => {
       if (typeChoice === 'other' && !typeText.trim()) throw new Error(t('Enter the material type, or choose a preset.', 'مواد کی قسم درج کریں، یا کوئی پری سیٹ چنیں۔'));
       // The type is saved to the material first, so the invoice line takes it at issue time. Changing it is audited.

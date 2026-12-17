@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useKeptDraft } from './shared/kept-draft';
 import { LoadingCards } from './shared/ui';
 import { Plus, RefreshCw, TriangleAlert } from 'lucide-react';
 import { AsyncForm, Field } from './shared/forms';
@@ -18,11 +19,13 @@ type Props = { member: Member; section: string; tab: string; id: string; navigat
 /** One dispatch: its steps and the actions for its status. Mounted with `key={row.id}`, so its drafts start empty for each dispatch. */
 function DispatchDetail({ row, member, call }: { row: Dispatch; member: Member; call: (path: string, data: unknown, done: string, next?: string) => Promise<void> }) {
   const { t } = useLanguage();
-  const [dispatchVehicle, setDispatchVehicle] = useState(''), [dispatchTransporter, setDispatchTransporter] = useState('');
-  const [proof, setProof] = useState(''), [holdReason, setHoldReason] = useState('');
-  const [issueDescription, setIssueDescription] = useState(''), [issueGrams, setIssueGrams] = useState(''), [issueKind, setIssueKind] = useState<'shortage' | 'mismatch'>('shortage');
-  const [issueIntervention, setIssueIntervention] = useState(''), [intervention, setIntervention] = useState('');
+  const [dispatchVehicle, setDispatchVehicle] = useKeptDraft(`dispatch.row:${row.id}/dispatchVehicle`, ''), [dispatchTransporter, setDispatchTransporter] = useKeptDraft(`dispatch.row:${row.id}/dispatchTransporter`, '');
+  const [proof, setProof] = useKeptDraft(`dispatch.row:${row.id}/proof`, ''), [holdReason, setHoldReason] = useKeptDraft(`dispatch.row:${row.id}/holdReason`, '');
+  const [issueDescription, setIssueDescription] = useKeptDraft(`dispatch.row:${row.id}/issueDescription`, ''), [issueGrams, setIssueGrams] = useKeptDraft(`dispatch.row:${row.id}/issueGrams`, ''), [issueKind, setIssueKind] = useKeptDraft<'shortage' | 'mismatch'>(`dispatch.row:${row.id}/issueKind`, 'shortage');
+  const [issueIntervention, setIssueIntervention] = useKeptDraft(`dispatch.row:${row.id}/issueIntervention`, ''), [intervention, setIntervention] = useKeptDraft(`dispatch.row:${row.id}/intervention`, '');
   const adminIntervention = (value: string) => member.role === 'admin' && value ? { interventionReason: value } : {};
+  // A stock issue typed before an idle lock opens its section again.
+  const [issueOpen] = useState(() => !!(issueDescription || issueGrams));
   // Steps up to the current one are reached. A held dispatch shows only its request time; the later steps wait.
   const current = row.status === 'on_hold' ? 0 : steps.indexOf(row.status as typeof steps[number]);
   const stepTimes = [row.created_at, null, row.dispatched_at, row.delivered_at];
@@ -34,32 +37,32 @@ function DispatchDetail({ row, member, call }: { row: Dispatch; member: Member; 
     {row.status === 'on_hold' && <p className="live-warning"><StatusTag status="on_hold" />, {row.hold_reason}</p>}
     {(row.vehicle || row.transporter) && <p>{t('Vehicle', 'گاڑی')}: {row.vehicle || '—'}, {t('Transporter', 'ٹرانسپورٹر')}: {row.transporter || '—'}</p>}
     {row.status === 'delivered' && row.delivery_proof && <p>{t('Delivery proof', 'ترسیل کا ثبوت')}: {row.delivery_proof}</p>}
-    {row.status === 'on_hold' && <AsyncForm title={t('Re-request dispatch approval', 'ڈسپیچ کی منظوری دوبارہ مانگیں')} submit={t('Re-request approval', 'دوبارہ منظوری مانگیں')}
+    {row.status === 'on_hold' && <AsyncForm title={t('Re-request dispatch approval', 'ڈسپیچ کی منظوری دوبارہ مانگیں')} submit={t('Re-request approval', 'دوبارہ منظوری مانگیں')} kept={`dispatch.row:${row.id}`}
       onSubmit={() => call('/request', { dispatchId: row.id, ...adminIntervention(intervention) }, 'Approval requested again.')}>
       <InterventionField member={member} owners={['dispatch']} value={intervention} onChange={setIntervention} />
     </AsyncForm>}
-    {row.status === 'approved' && row.hold_notice_id && <AsyncForm title={t('A sales manager sent a hold notice', 'سیلز مینیجر نے روکنے کا نوٹس بھیجا')} submit={t('Place dispatch on hold', 'ڈسپیچ روکیں')}
+    {row.status === 'approved' && row.hold_notice_id && <AsyncForm title={t('A sales manager sent a hold notice', 'سیلز مینیجر نے روکنے کا نوٹس بھیجا')} submit={t('Place dispatch on hold', 'ڈسپیچ روکیں')} kept={`dispatch.row:${row.id}`}
       onSubmit={() => call('/hold', { dispatchId: row.id, noticeId: row.hold_notice_id, reason: holdReason, ...adminIntervention(intervention) }, 'Dispatch placed on hold.')}>
       <ReasonField label={t('Reason', 'وجہ')} value={holdReason} onChange={setHoldReason} />
       <InterventionField member={member} owners={['dispatch']} value={intervention} onChange={setIntervention} />
     </AsyncForm>}
-    {row.status === 'approved' && <AsyncForm title={t('Record dispatch', 'روانگی درج کریں')} submit={t('Mark dispatched', 'روانہ درج کریں')}
+    {row.status === 'approved' && <AsyncForm title={t('Record dispatch', 'روانگی درج کریں')} submit={t('Mark dispatched', 'روانہ درج کریں')} kept={`dispatch.row:${row.id}`}
       onSubmit={() => call('/dispatched', { dispatchId: row.id, vehicle: dispatchVehicle, transporter: dispatchTransporter, ...adminIntervention(intervention) }, 'Dispatch recorded; finished stock was deducted.')}>
       <Field>{t('Vehicle', 'گاڑی')}<input value={dispatchVehicle} onChange={event => setDispatchVehicle(event.target.value)} maxLength={100} /></Field>
       <Field>{t('Transporter', 'ٹرانسپورٹر')}<input value={dispatchTransporter} onChange={event => setDispatchTransporter(event.target.value)} maxLength={100} /></Field>
       <InterventionField member={member} owners={['dispatch']} value={intervention} onChange={setIntervention} />
     </AsyncForm>}
-    {row.status === 'dispatched' && <AsyncForm title={t('Confirm delivery', 'ترسیل کی تصدیق')} submit={t('Mark delivered', 'پہنچائی گئی درج کریں')}
+    {row.status === 'dispatched' && <AsyncForm title={t('Confirm delivery', 'ترسیل کی تصدیق')} submit={t('Mark delivered', 'پہنچائی گئی درج کریں')} kept={`dispatch.row:${row.id}`}
       onSubmit={() => call('/delivered', { dispatchId: row.id, deliveryProof: proof, ...adminIntervention(intervention) }, 'Delivery confirmed.')}>
       <Field>{t('Delivery proof (optional)', 'ترسیل کا ثبوت (اختیاری)')}<textarea value={proof} onChange={event => setProof(event.target.value)} maxLength={500} /></Field>
       <InterventionField member={member} owners={['dispatch']} value={intervention} onChange={setIntervention} />
     </AsyncForm>}
-    {row.status === 'dispatched' && <ReverseControl label={t('Undo dispatch', 'ڈسپیچ واپس لیں')} confirm={t('Undo dispatch', 'ڈسپیچ واپس لیں')} isAdmin={member.role === 'admin'}
+    {row.status === 'dispatched' && <ReverseControl keepAs={`dispatch.undo:${row.id}`} label={t('Undo dispatch', 'ڈسپیچ واپس لیں')} confirm={t('Undo dispatch', 'ڈسپیچ واپس لیں')} isAdmin={member.role === 'admin'}
       impact={t(`Puts ${kg(row.grams)} back into Finished stock, batch ${row.lot_batch}, and returns this dispatch to approved.`, `بیچ ${row.lot_batch} کا ${kg(row.grams)} واپس تیار اسٹاک میں جائے گا، اور یہ ڈسپیچ منظور شدہ ہو جائے گی۔`)}
       run={async ({ id, reason, interventionReason }) => { await call('/dispatched/reverse', { id, dispatchId: row.id, reason, ...(interventionReason ? { interventionReason } : {}) }, 'Dispatch undone. Its stock is back in finished goods.'); }} />}
-    {['pending_approval', 'approved', 'on_hold'].includes(row.status) && <details className="live-panel">
+    {['pending_approval', 'approved', 'on_hold'].includes(row.status) && <details className="live-panel" open={issueOpen}>
       <summary><TriangleAlert size={18} aria-hidden="true" /> {t('Raise a stock issue', 'اسٹاک کا مسئلہ درج کریں')}</summary>
-      <AsyncForm title={t('Stock shortage or mismatch', 'اسٹاک کی کمی یا فرق')} submit={t('Send issue to supervisor', 'سپروائزر کو بھیجیں')}
+      <AsyncForm title={t('Stock shortage or mismatch', 'اسٹاک کی کمی یا فرق')} submit={t('Send issue to supervisor', 'سپروائزر کو بھیجیں')} kept={`dispatch.row:${row.id}`}
         onSubmit={() => call('/stock-issues', { id: crypto.randomUUID(), dispatchId: row.id, lotId: row.lot_id, stage: 'finished', kind: issueKind, differenceGrams: Math.round(Number(issueGrams) * 1000), description: issueDescription, ...(member.role === 'admin' && issueIntervention ? { interventionReason: issueIntervention } : {}) }, 'Stock issue sent to the supervisor.')}>
         <Field>{t('Issue type', 'مسئلے کی قسم')}<select value={issueKind} onChange={event => setIssueKind(event.target.value as typeof issueKind)}><option value="shortage">{t('Shortage', 'کمی')}</option><option value="mismatch">{t('Mismatch', 'فرق')}</option></select></Field>
         <Field>{t('Difference (kg)', 'فرق (کلوگرام)')}<input type="number" min="0.001" step="0.001" value={issueGrams} onChange={event => setIssueGrams(event.target.value)} required /></Field>
@@ -88,8 +91,8 @@ export function DispatchScreens({ member, section, tab, id, navigate }: Props) {
   const { t } = useLanguage();
   const [rows, setRows] = useState<Dispatch[]>([]), [orders, setOrders] = useState<Order[]>([]), [stock, setStock] = useState<WorkspaceState | null>(null);
   const [busy, setBusy] = useState(true), [error, setError] = useState(''), [notice, setNotice] = useState('');
-  const [orderId, setOrderId] = useState(''), [lotId, setLotId] = useState(''), [quantity, setQuantity] = useState(''), [vehicle, setVehicle] = useState(''), [transporter, setTransporter] = useState('');
-  const [intervention, setIntervention] = useState('');
+  const [orderId, setOrderId] = useKeptDraft(`dispatch.new/orderId`, ''), [lotId, setLotId] = useKeptDraft(`dispatch.new/lotId`, ''), [quantity, setQuantity] = useKeptDraft(`dispatch.new/quantity`, ''), [vehicle, setVehicle] = useKeptDraft(`dispatch.new/vehicle`, ''), [transporter, setTransporter] = useKeptDraft(`dispatch.new/transporter`, '');
+  const [intervention, setIntervention] = useKeptDraft('dispatch.new/intervention', '');
   const allowed = member.role === 'dispatch' || member.role === 'admin';
 
   const load = useCallback(async () => {
@@ -154,7 +157,7 @@ export function DispatchScreens({ member, section, tab, id, navigate }: Props) {
   const newDispatchView = () => <section className="live-panel">
     <h2>{t('Request dispatch approval', 'ڈسپیچ کی منظوری مانگیں')}</h2>
     <p>{t('Only QC-approved finished stock can be dispatched. Stock still in raw or in production appears here once the supervisor marks it finished.', 'صرف کوالٹی منظور شدہ تیار اسٹاک ڈسپیچ ہو سکتا ہے۔ خام یا زیرِ پیداوار اسٹاک سپروائزر کے تیار نشان زد کرنے کے بعد یہاں آئے گا۔')}</p>
-    {orders.length ? <AsyncForm title={t('New dispatch request', 'نئی ڈسپیچ درخواست')} submit={t('Request approval', 'منظوری مانگیں')}
+    {orders.length ? <AsyncForm title={t('New dispatch request', 'نئی ڈسپیچ درخواست')} submit={t('Request approval', 'منظوری مانگیں')} kept="dispatch.new"
       onSubmit={() => call('', { id: crypto.randomUUID(), orderId, lotId, quantityMilli: Math.round(Number(quantity) * 1000), grams: Math.round(Number(quantity) * 1000), vehicle, transporter, ...adminIntervention(intervention) }, 'Dispatch approval requested.', 'dispatches')}>
       <Field>{t('Confirmed sale', 'تصدیق شدہ فروخت')}<select value={orderId} onChange={event => chooseOrder(event.target.value)} required><option value="">{t('Choose a sale', 'فروخت منتخب کریں')}</option>{orders.map(order => <option key={order.id} value={order.id}>{order.reference}, {order.buyer_name}, {kg(order.remaining_milli)} {t('remaining', 'باقی')}</option>)}</select></Field>
       <Field>{t('Finished goods batch', 'تیار مال کا بیچ')}<select value={lotId} onChange={event => setLotId(event.target.value)} required><option value="">{t('Choose QC-approved finished goods', 'کوالٹی منظور شدہ تیار مال منتخب کریں')}</option>{availableLots.map(lot => <option key={lot.id} value={lot.id}>{productName(lot.product_id)}, {lot.batch}, {kg(balances.filter(b => b.lot_id === lot.id && b.stage === 'finished').reduce((sum, b) => sum + b.grams, 0))} {t('finished', 'تیار')}</option>)}</select>

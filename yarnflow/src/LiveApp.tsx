@@ -1,6 +1,6 @@
 import { useLanguage } from './shared/i18n';
 import { clearReportingCache } from './AnalyticsKit';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AsyncForm, Field, errorMessage, type FormProblem } from './shared/forms';
 import { ArrowRight, ScanLine, Boxes, CheckCheck, ClipboardList, Factory, Plus, Printer, RefreshCw, ShieldCheck, WifiOff, X, CheckCircle2, TriangleAlert, Bell, Settings, Menu, Truck, Search, ChevronRight, ArrowRightLeft, ClipboardCheck, ScanBarcode, LogOut } from 'lucide-react';
 import { QualityBadge, movedName, when, yarnName } from './WorkspaceDashboard';
@@ -32,6 +32,7 @@ import { ADMIN_SECTIONS, DISPATCH_SECTIONS, SALES_SECTIONS, SUPERVISOR_SECTIONS 
 import { parseHash } from './routes.ts';
 import SignIn, { Avatar, PinConfirmHost } from './shared/SignIn';
 import { IdleWarning, useIdleLock } from './shared/IdleLock';
+import { forgetAllKept, forgetKept, keepOnly, KeptDrafts, keptStorage, readKept, writeKept, type DraftOwner } from './shared/kept-draft';
 import './Team?styles';
 import './Procurement?styles';
 import { permissionInfo } from './permission-info';
@@ -107,6 +108,16 @@ function rememberOpenForm(action: Action | null, lotId: string) {
     if (action?.type === 'adjust' && action.lotId && action.lotId === lotId) sessionStorage.setItem(OPEN_FORM_KEY(action.lotId), 'adjust');
   } catch { /* Without session storage a refresh simply returns to the batch page; the draft values are still kept. */ }
 }
+// What was open when the idle lock fired, kept for the same person (kept-draft.ts) and reopened after their PIN:
+// the stock form (its typed values are in its own localStorage draft), and the arrival inspection or production
+// sheet (their fields keep their own drafts). Another person's sign-in deletes it unread.
+const LOCKED_SCREEN = 'live.locked-screen';
+type LockedScreen = { action: Action | null; arrivalId: string; producing: ProductionJob | null };
+const FORM_TYPES: readonly string[] = ['product', 'finished', 'adjust', 'inspection'];
+const validAction = (value: unknown): value is Action => !!value && typeof value === 'object' && FORM_TYPES.includes((value as Action).type)
+  && ['lotId', 'productId'].every(field => (value as Record<string, unknown>)[field] === undefined || typeof (value as Record<string, unknown>)[field] === 'string');
+const validJob = (value: unknown): value is ProductionJob => !!value && typeof value === 'object' && ['lotId', 'batch', 'productName'].every(field => typeof (value as Record<string, unknown>)[field] === 'string')
+  && typeof (value as ProductionJob).rawGrams === 'number' && [undefined, 'start', 'finish'].includes((value as ProductionJob).mode);
 function saveFile(name: string, value: unknown) {
   const url = URL.createObjectURL(new Blob([JSON.stringify(value, null, 2)], { type: 'application/json' }));
   const a = document.createElement('a'); a.href = url; a.download = name; a.click();
@@ -167,7 +178,9 @@ function InventoryForm({ action, state, onSaved, onCancel }: { action: Action; s
     : action.type === 'finished' ? finishedProblems({ productId: draft.productId, batch: draft.batch, kg: draft.kg, cartons: draft.cartons, cones: draft.cones, note: draft.note, isAdmin, intervention: draft.intervention })
     : action.type === 'adjust' ? adjustProblems({ lotId: draft.lotId, kg: draft.kg, reason: draft.reason, change: draft.change, stage, availableGrams: available?.grams || 0, isAdmin, intervention: draft.intervention })
     : inspectionProblems({ lotId: draft.lotId, labelText: draft.labelText, note: draft.note });
-  return <AsyncForm title={titles[action.type]} detail={t("Review the entry, then save it for the whole team.")} submit={action.type === 'inspection' ? t("Save inspection") : t("Save entry")} onSubmit={submit} onCancel={onCancel} validate={validate} review={<dl>{summary.map(([label, value]) => <div key={label}><dt>{t(label)}</dt><dd>{value}</dd></div>)}</dl>}>
+  // Cancel and Close drop the draft; leaving the page (or an idle lock) keeps it for this person.
+  const cancel = () => { try { localStorage.removeItem(key); } catch { /* Nothing kept to drop. */ } onCancel(); };
+  return <AsyncForm title={titles[action.type]} detail={t("Review the entry, then save it for the whole team.")} submit={action.type === 'inspection' ? t("Save inspection") : t("Save entry")} onSubmit={submit} onCancel={cancel} validate={validate} review={<dl>{summary.map(([label, value]) => <div key={label}><dt>{t(label)}</dt><dd>{value}</dd></div>)}</dl>}>
     {draftError && <p className="live-error" role="alert">{t("This browser could not save the draft. Keep this form open until you finish.")}</p>}
     {action.type === 'product' && <><Field>{t("Material name")}<input name="name" value={draft.name} onChange={e => set('name', e.target.value)} minLength={2} maxLength={160} placeholder={t("e.g. Cotton combed 30/1")} required /></Field><Field>{t("SKU")}<input name="sku" value={draft.sku} onChange={e => set('sku', e.target.value)} maxLength={80} autoCapitalize="characters" placeholder="e.g. COT-30" required /></Field><Field>{t("Product barcode (optional)")}<input name="barcode" value={draft.barcode} onChange={e => set('barcode', e.target.value)} maxLength={120} autoCapitalize="off" /></Field><p className="live-muted">{t("All weights use kg, stored as whole grams. Each batch gets its own printable QR label.")}</p></>}
     {action.type === 'finished' && <><Field>{t("Material")}<select name="productId" value={draft.productId} onChange={e => set('productId', e.target.value)} required><option value="" disabled>{t("Choose a material")}</option>{state.products.map(p => <option key={p.id} value={p.id}>{p.name}, {p.sku}</option>)}</select></Field><Field>{t("Batch / dye lot")}<input name="batch" value={draft.batch} onChange={e => set('batch', e.target.value)} maxLength={100} required /></Field><div className="live-fields"><Field>{t("Weight (kg)")}<input name="kg" value={draft.kg} onChange={e => set('kg', e.target.value)} dir="ltr" inputMode="decimal" placeholder="0.000" required /></Field><Field>{t("Cartons")}<input name="cartons" value={draft.cartons} onChange={e => set('cartons', e.target.value)} dir="ltr" inputMode="numeric" pattern="[0-9]+" required /></Field><Field>{t("Cones")}<input name="cones" value={draft.cones} onChange={e => set('cones', e.target.value)} dir="ltr" inputMode="numeric" pattern="[0-9]+" required /></Field></div><p className="live-muted">{t("Raw stock arrives when you accept an inspection report. Finished goods are recorded here.")}</p></>}
@@ -284,7 +297,7 @@ function LotDetail({ lot, state, onAction, onProduce, onFinish, onDispatch, onCh
         {(from || to) && <span className="bp-stages">{from && <span>{from}</span>}{from && to && <ArrowRight size={14} aria-hidden="true" className="bp-arrow" />}{to && <span>{to}</span>}</span>}
         <span className="bp-who">{m.actor_name || t('System', 'سسٹم')}, <time dateTime={new Date(m.created_at).toISOString()}>{when.format(m.created_at, language)}</time>{m.cartons || m.cones ? `, ${m.cartons} ${t('cartons', 'کارٹن')}, ${m.cones} ${t('cones', 'کونز')}` : ''}</span>
         {m.note && <span className="bp-note">{isReversal ? t('Reason', 'وجہ') : t('Note', 'نوٹ')}: <bdi>{m.note}</bdi></span>}
-        {reversible && <ReverseControl label={t("Reverse", 'واپس کریں')} confirm={isBatch ? t("Reverse batch entry", 'بیچ کا اندراج واپس کریں') : t("Reverse movement", 'یہ اندراج واپس کریں')} impact={impact} isAdmin={state.member.role === 'admin'} adminIntervention run={async ({ id, reason, interventionReason }) => { await api(isBatch ? '/erp/stock/batches/reverse' : '/erp/stock/transfers/reverse', { id, movementId: m.id, reason, ...(interventionReason ? { interventionReason } : {}) }); await onChanged(isBatch ? t("Batch entry reversed. Its finished stock is taken back out.", 'بیچ کا اندراج واپس ہو گیا۔ اس کا تیار اسٹاک واپس نکال لیا گیا۔') : t("Movement reversed. Stock is back where it was.", 'اندراج واپس ہو گیا۔ اسٹاک پہلی جگہ پر واپس ہے۔')); }} />}
+        {reversible && <ReverseControl keepAs={`lot.reverse:${m.id}`} label={t("Reverse", 'واپس کریں')} confirm={isBatch ? t("Reverse batch entry", 'بیچ کا اندراج واپس کریں') : t("Reverse movement", 'یہ اندراج واپس کریں')} impact={impact} isAdmin={state.member.role === 'admin'} adminIntervention run={async ({ id, reason, interventionReason }) => { await api(isBatch ? '/erp/stock/batches/reverse' : '/erp/stock/transfers/reverse', { id, movementId: m.id, reason, ...(interventionReason ? { interventionReason } : {}) }); await onChanged(isBatch ? t("Batch entry reversed. Its finished stock is taken back out.", 'بیچ کا اندراج واپس ہو گیا۔ اس کا تیار اسٹاک واپس نکال لیا گیا۔') : t("Movement reversed. Stock is back where it was.", 'اندراج واپس ہو گیا۔ اسٹاک پہلی جگہ پر واپس ہے۔')); }} />}
       </div>
       <span className="bp-kg" dir="ltr">{kgOf}<small> kg</small></span>
     </li>;
@@ -387,6 +400,9 @@ export default function LiveApp() {
     sessionLocked.current = true; requestSequence.current++; clearReportingCache();
     setMoreOpen(false); setState(null); setAuthNeeded(true); setLoading(false); setRefreshing(false);
     setError(''); setNotice(''); setAction(null); setHistory([]); setMoreHistory(true);
+    setInspecting(null); setProducing(null);
+    // Drafts are kept only across an idle lock (preserveRoute, this tab). An explicit sign-out, here or in another tab, drops them all.
+    if (!preserveRoute || remote) forgetAllKept(keptStorage());
     setLabelScanOpen(false); setMatches([]); setQuery(''); setPaletteOpen(false); setIntegration(''); setInbox({ notifications: [], unread: 0 }); inboxSeen.current = null; workspaceSnapshot.current = ''; setToast(null);
     if (!preserveRoute) location.hash = '/dashboard';
     // Remember the sign-out until the server confirms it: an offline request leaves the session
@@ -436,6 +452,8 @@ export default function LiveApp() {
       // Start (or confirm) the QC draft session before its screen can render; a changed actor or
       // workspace purges earlier drafts and bumps the generation they were captured under.
       qcDrafts().begin({ actorId: result.member.user_id, workspaceId: result.workspace.id });
+      // Shared phones: drafts kept across an idle lock belong to one person. Anyone else's are deleted before any screen reads them.
+      keepOnly(keptStorage(), { workspaceId: result.workspace.id, userId: result.member.user_id });
       if (snapshot !== workspaceSnapshot.current) { workspaceSnapshot.current = snapshot; setState(result); }
       setAuthNeeded(false); setSessionEnded(false); setSavedAt(Date.now()); setError('');
       // The inbox rides the same refresh; a failed read keeps the last count rather than blocking the workspace.
@@ -468,9 +486,29 @@ export default function LiveApp() {
   const signedInId = state?.member.user_id;
   useEffect(() => { if (signedInId) void portal<{ unread: number }>('/chat/unread').then(chat => setChatUnread(current => current === chat.unread ? current : chat.unread), () => {}); }, [signedInId]);
   // Shared phones: after IDLE_LOCK_MINUTES with no touch, key or scroll, sign out and ask for the PIN
-  // again. The page (route) is kept so the person returns to it; anything typed in an open form is lost.
+  // again. Kept for the same person (same user id, same workspace) when they sign back in: the page (route), the
+  // form or sheet that was open (LOCKED_SCREEN) and what was typed in it (useKeptDraft, in this tab's
+  // sessionStorage; the stock form's own localStorage draft). Never a PIN. Another person's sign-in deletes all of it
+  // unread (keepOnly in refresh), an explicit sign-out deletes it, and a form's save or Cancel deletes its draft.
+  // Lost: photos chosen in a form (QC draft photos are purged at every sign-out) and a fabric scan result.
   const signedInName = state && !authNeeded ? state.member.name : '';
-  const lockIdle = useCallback(() => { setLockedName(signedInName); setSessionEnded(false); void signOut(false, true); }, [signedInName, signOut]);
+  const draftOwner = useMemo<DraftOwner | null>(() => state && !authNeeded ? { workspaceId: state.workspace.id, userId: state.member.user_id } : null, [state?.workspace.id, state?.member.user_id, authNeeded]); // eslint-disable-line react-hooks/exhaustive-deps
+  const lockIdle = useCallback(() => {
+    if (draftOwner && (action || inspecting || producing)) writeKept<LockedScreen | null>(keptStorage(), draftOwner, LOCKED_SCREEN, { action, arrivalId: inspecting?.id ?? '', producing }, null);
+    setLockedName(signedInName); setSessionEnded(false); void signOut(false, true);
+  }, [signedInName, signOut, draftOwner, action, inspecting, producing]);
+  // The same person is back after an idle lock: reopen what they had open. Done once; the entry is then deleted.
+  useEffect(() => {
+    if (!draftOwner || !state) return;
+    const storage = keptStorage();
+    const kept = readKept<LockedScreen | null>(storage, draftOwner, LOCKED_SCREEN, null);
+    if (!kept) return;
+    forgetKept(storage, draftOwner, LOCKED_SCREEN);
+    if (validAction(kept.action)) setAction(kept.action);
+    const arrival = kept.arrivalId ? state.qcArrivals?.find(candidate => candidate.id === kept.arrivalId) : undefined;
+    if (arrival) setInspecting(arrival);
+    if (validJob(kept.producing) && state.lots.some(lot => lot.id === kept.producing!.lotId)) setProducing(kept.producing);
+  }, [draftOwner]); // eslint-disable-line react-hooks/exhaustive-deps
   const idleSeconds = useIdleLock(signedInName !== '', lockIdle);
   useEffect(() => { const update = () => { setMoreOpen(false); const alias = aliases[location.hash.split('/')[1]]; if (alias) setView(alias[1]); setRoute(routeFromHash()); setHash(location.hash); setSelectedId(lotFromHash()); setAction(null); setLabelScanOpen(false); }; window.addEventListener('hashchange', update); return () => window.removeEventListener('hashchange', update); }, []);
   useEffect(() => { const network = () => { setOnline(navigator.onLine); void refresh(true); }; window.addEventListener('online', network); window.addEventListener('offline', network); return () => { window.removeEventListener('online', network); window.removeEventListener('offline', network); }; }, [refresh]);
@@ -676,7 +714,7 @@ export default function LiveApp() {
     <button className="live-icon-button" onClick={() => navigate('notifications')} aria-current={page === 'notifications' ? 'page' : undefined} aria-label={`${t('Notifications', 'اطلاعات')}${unread > 0 ? `, ${unread} ${t('unread', 'نہ پڑھی ہوئی')}` : ''}`} title={t('Notifications', 'اطلاعات')}><Bell size={22} aria-hidden="true" />{unread > 0 && <b className="yf-nav-count" aria-hidden="true">{unread}</b>}</button>
     <button className="live-icon-button yf-profile-shortcut" onClick={() => navigate('profile')} aria-label={t('Open my profile', 'میری پروفائل کھولیں')} title={t('My profile', 'میری پروفائل')}><Avatar name={me.name} /></button>
   </>;
-  return <div className="live-app"><a className="skip-link" href="#live-main" onClick={event => { event.preventDefault(); document.getElementById('live-main')?.focus(); }}>{t("Skip to content")}</a>
+  return <KeptDrafts owner={draftOwner}><div className="live-app"><a className="skip-link" href="#live-main" onClick={event => { event.preventDefault(); document.getElementById('live-main')?.focus(); }}>{t("Skip to content")}</a>
     <aside className="live-sidebar"><div className="yf-rail-head">{brand}</div><div className="live-factory">{workspace.workspace.name}</div><nav aria-label={t("Main navigation")}>{jobGroups(shown.filter(section => section.id !== 'notifications')).map(({ group, items }) => <div className="yf-nav-group" key={group.en}><span className="yf-nav-label" aria-hidden="true">{t(group.en, group.ur)}</span>{items.map(({ id, en, ur, icon: Icon }) => <button key={id} aria-current={page===id?'page':undefined} className={page===id?'active':''} onClick={()=>navigate(id)}><Icon size={19} aria-hidden="true" /><span>{t(en, ur)}</span>{badge(id)}</button>)}</div>)}</nav>{whoAmI}</aside>
     <Sheet open={labelScanOpen} title={t('Scan batch label', 'بیچ کا لیبل اسکین کریں')} onClose={() => { setLabelScanOpen(false); setMatches([]); }}>
       {labelScanOpen && <BarcodeScanner onFound={lookup} />}
@@ -734,5 +772,5 @@ export default function LiveApp() {
   <NoticeToast notice={toast} onDismiss={dismissToast} />
   <IdleWarning secondsLeft={idleSeconds} />
   <PinConfirmHost name={me.name} />
-  </div>;
+  </div></KeptDrafts>;
 }

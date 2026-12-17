@@ -1,4 +1,5 @@
 import { useEffect, useId, useState, type CSSProperties, type FormEvent } from 'react';
+import { useKeptDraft } from './shared/kept-draft';
 import { LoadingCards } from './shared/ui';
 import { ChevronDown, CircleAlert, CircleCheck, KeyRound, LoaderCircle, Plug, RefreshCw, Save } from 'lucide-react';
 import { InventoryError } from './inventory-client';
@@ -117,7 +118,8 @@ function ReadOnly({ settings }: { settings: SettingsData }) {
 
 function SettingsForm({ settings, onSaved }: { settings: SettingsData; onSaved: (result: Loaded) => void }) {
   const { t, language } = useLanguage();
-  const [draft, setDraft] = useState(() => toDraft(settings));
+  // Kept across an idle lock for the same admin until saved; a draft equal to the saved settings is not kept.
+  const [draft, setDraft] = useKeptDraft('tracking.settings', toDraft(settings));
   const [current, setCurrent] = useState(settings);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -172,7 +174,7 @@ export function TrackingSettings({ isAdmin, onStatus }: { isAdmin: boolean; onSt
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [loadError, setLoadError] = useState<unknown>(null);
   const [missing, setMissing] = useState(false);
-  const [open, setOpen] = useState<boolean | null>(null);
+  const [open, setOpen] = useKeptDraft<boolean | null>('tracking.open', null);
   const bodyId = useId();
 
   useEffect(() => {

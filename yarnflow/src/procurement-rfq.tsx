@@ -1,4 +1,5 @@
-import { cloneElement, useEffect, useId, useRef, useState, type FormEvent, type ReactElement } from 'react';
+import { cloneElement, useContext, useEffect, useId, useRef, useState, type FormEvent, type ReactElement } from 'react';
+import { KeptDraftOwner, keptKey, type DraftOwner } from './shared/kept-draft';
 import { CheckCheck, LoaderCircle, TriangleAlert } from 'lucide-react';
 import { inventoryRequest as api, type Member } from './inventory-client';
 import { afterPress, errorMessage } from './shared/forms';
@@ -20,7 +21,9 @@ export function CheckedField({ label, error, hint, id, children, className = '' 
  </div>;
 }
 
-const draftKey = (member: Member) => `yarnflow.rfqDraft.${member.user_id}`;
+// Kept with the other idle-lock drafts (kept-draft.ts): under the workspace and user id, deleted by another person's
+// sign-in and by an explicit sign-out. Without a signed-in owner nothing is kept.
+const draftKey = (owner: DraftOwner | null) => owner ? keptKey(owner, 'procurement.rfq') : null;
 const blank = (categories: SupplierCategory[]): RfqValues => ({ title: '', categoryId: categories[0]?.id || '', specifications: '', qty: '', unit: 'kg', deliveryLocation: '', deadline: localFactoryInput(Date.now() + 2 * 86400000), delivery: localFactoryInput(Date.now() + 14 * 86400000), intervention: '' });
 // The entries stay in this tab (not on the server) until saved, so closing the sheet or reloading never loses them.
 // The request ID and whether it was already sent are kept with them: if the server created the price request but
@@ -28,15 +31,17 @@ const blank = (categories: SupplierCategory[]): RfqValues => ({ title: '', categ
 // record instead of creating a second one.
 interface Draft { values: RfqValues; id: string; sent: boolean }
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-function readDraft(member: Member): Draft | null {
+function readDraft(owner: DraftOwner | null): Draft | null {
+ const key = draftKey(owner);
+ if (!key) return null;
  try {
-  const value = JSON.parse(sessionStorage.getItem(draftKey(member)) ?? 'null') as Partial<Draft> | null;
+  const value = JSON.parse(sessionStorage.getItem(key) ?? 'null') as Partial<Draft> | null;
   if (!value || typeof value !== 'object' || !value.values || typeof value.id !== 'string' || !UUID.test(value.id)) return null;
   const values = value.values as Partial<RfqValues>;
   return RFQ_FIELDS.every(field => typeof values[field] === 'string') ? { values: values as RfqValues, id: value.id, sent: value.sent === true } : null;
  } catch { return null; }
 }
-const writeDraft = (member: Member, draft: Draft | null) => { try { if (draft) sessionStorage.setItem(draftKey(member), JSON.stringify(draft)); else sessionStorage.removeItem(draftKey(member)); } catch { /* Without storage the form still works; entries last while it is open. */ } };
+const writeDraft = (owner: DraftOwner | null, draft: Draft | null) => { const key = draftKey(owner); if (!key) return; try { if (draft) sessionStorage.setItem(key, JSON.stringify(draft)); else sessionStorage.removeItem(key); } catch { /* Without storage the form still works; entries last while it is open. */ } };
 
 /**
  * New price request. The sheet around it carries the only heading and the only Close button.
@@ -44,7 +49,8 @@ const writeDraft = (member: Member, draft: Draft | null) => { try { if (draft) s
  */
 export function RfqForm({ member, categories, labelledBy, onSaved }: { member: Member; categories: SupplierCategory[]; labelledBy: string; onSaved: (id: string) => Promise<void> }) {
  const { language, t } = useLanguage();
- const [restored] = useState(() => readDraft(member));
+ const owner = useContext(KeptDraftOwner);
+ const [restored] = useState(() => readDraft(owner));
  const [id, setId] = useState(() => restored?.id ?? crypto.randomUUID());
  const [values, setValues] = useState<RfqValues>(() => restored?.values ?? blank(categories));
  const [showRestored, setShowRestored] = useState(!!restored);
@@ -58,7 +64,7 @@ export function RfqForm({ member, categories, labelledBy, onSaved }: { member: M
  const fieldId = (field: RfqField) => `${base}-${field}`;
  const message = (problem?: Msg) => problem ? t(problem[0], problem[1]) : undefined;
  const shown = (field: RfqField) => submitted || touched.has(field) ? message(problems[field]) : undefined;
- useEffect(() => { if (edited.size || sent) writeDraft(member, { values, id, sent }); }, [values, edited, member, id, sent]);
+ useEffect(() => { if (edited.size || sent) writeDraft(owner, { values, id, sent }); }, [values, edited, owner, id, sent]);
  const change = (field: RfqField) => (event: { target: { value: string } }) => { const value = event.target.value; setValues(old => ({ ...old, [field]: value })); setEdited(old => old.has(field) ? old : new Set(old).add(field)); setServerError(''); };
  // A field is judged when the person leaves it after typing, not on a blur from an untouched field (that shifted the form under the pointer).
  const leave = (field: RfqField) => () => { if (edited.has(field)) afterPress(() => setTouched(old => old.has(field) ? old : new Set(old).add(field))); };
@@ -69,7 +75,7 @@ export function RfqForm({ member, categories, labelledBy, onSaved }: { member: M
   deadline: t('Bid deadline (PKT)', 'بولی کی آخری تاریخ (پاکستان)'), delivery: t('Requested delivery (PKT)', 'مطلوبہ ترسیل (پاکستان)'), intervention: t('Why you are acting for this role', 'آپ اس کردار کی جگہ کیوں کام کر رہے ہیں'),
  };
  const listed = RFQ_FIELDS.filter(field => problems[field] && (field !== 'intervention' || needsIntervention));
- function startAgain() { const fresh = blank(categories); setValues(fresh); setEdited(new Set()); setTouched(new Set()); setSubmitted(false); setServerError(''); setShowRestored(false); setSent(false); setId(crypto.randomUUID()); writeDraft(member, null); }
+ function startAgain() { const fresh = blank(categories); setValues(fresh); setEdited(new Set()); setTouched(new Set()); setSubmitted(false); setServerError(''); setShowRestored(false); setSent(false); setId(crypto.randomUUID()); writeDraft(owner, null); }
  async function save(event: FormEvent) {
   event.preventDefault(); if (busy) return;
   setSubmitted(true); setServerError('');
@@ -77,7 +83,7 @@ export function RfqForm({ member, categories, labelledBy, onSaved }: { member: M
   setBusy(true); setSent(true);
   try {
    await api('/erp/rfqs', { id, title: values.title, categoryId: values.categoryId, specifications: values.specifications, quantityMilli: fixedInput(values.qty, 3, 'Quantity'), unit: values.unit, deliveryLocation: values.deliveryLocation, deadlineAt: factoryInput(values.deadline), requestedDeliveryAt: factoryInput(values.delivery), ...(values.intervention ? { interventionReason: values.intervention } : {}) });
-   writeDraft(member, null);
+   writeDraft(owner, null);
    await onSaved(id);
   } catch (error) { setServerError(errorMessage(error, language)); } finally { setBusy(false); }
  }
