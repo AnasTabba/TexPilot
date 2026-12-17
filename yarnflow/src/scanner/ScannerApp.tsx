@@ -105,6 +105,14 @@ export default function ScannerApp() {
   // A roll being inspected is kept on the phone; a single fabric result on screen is not.
   const signedInName = screen.view === 'scanner' ? screen.session.name : '';
   const idleSeconds = useIdleLock(signedInName !== '', () => { setLockedName(signedInName); void signOut(); });
+  // Finished rolls go to the factory when /scan opens and when the phone is back online (roll/roll-sync.ts); the
+  // uploader loads with the roll screens' code, not before.
+  useEffect(() => {
+    if (!signedInName) return;
+    let live = true, stop: (() => void) | null = null;
+    void import('./roll/roll-sync').then(m => { if (live) stop = m.startRollSync(signedInName); }).catch(() => { /* next open tries again */ });
+    return () => { live = false; stop?.(); };
+  }, [signedInName]);
 
   function open(next: typeof mode) {
     setMode(next);

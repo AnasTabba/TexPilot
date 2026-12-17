@@ -1,6 +1,15 @@
 # Plan: save roll inspections to the factory account (17 Dec 2026)
 
-Status: plan only. Nothing here is built. It needs one new database table, so Anas decides when.
+Status (17 Dec 2026): built on branch `work/rollsync`, not deployed, migration NOT applied to the live D1. Built: migration
+`0035_roll_inspections.sql` (the table, two indexes, and triggers that stop a delete or a rewrite), `server/rolls.mjs`
+(POST, the two lists, one roll, one photo; audit `roll.saved` / `roll.corrected`), the phone's uploader
+(`roll-sync-core.ts`, `roll-sync.ts`), the report line, the read-only report from another device, and the batch page and
+Home card reading the factory's rolls (`roll-factory.ts`). Until 0035 is applied, every roll route answers 503
+`ROLLS_NOT_READY` and the app works as before (rolls wait on the phone with one quiet line). Differences from this plan:
+the phone keeps its sync state in a small localStorage book (`tp-roll-sync`) instead of `syncedAt` on the roll, so the
+uploader never writes a roll that roll-keeper may be editing; the table has two more columns (`points_per_100yd2`,
+`flagged_m`) for the batch page and Home; a correction's id is `<roll id>.<finished time>`; only the signed-in person's
+own rolls are sent from a shared phone. Anas still decides when 0035 runs on the live database.
 
 ## Why
 

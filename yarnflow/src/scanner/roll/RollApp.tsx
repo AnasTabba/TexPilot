@@ -13,6 +13,8 @@ import { validLimits, type GradeLimits } from './roll-score';
 import { deleteRoll, getRoll, listRolls, newId, rememberLimits, rememberMachines, saveRoll, savedLimits, savedMachines, type Machine, type Roll, type RollLot, type RollScale } from './roll-store';
 import { withScanner } from './roll-grade';
 import { createRollKeeper, type SaveRoll } from './roll-keeper';
+import { syncRolls } from './roll-sync';
+import { readFactoryRoll } from './roll-factory';
 import { fmt, fmtM, summarize } from './roll-summary';
 import { SAMPLE_MACHINES, SAMPLE_ROLL } from './sample-roll';
 import './roll.css';
@@ -65,13 +67,33 @@ export default function RollApp({ route, inspector }: { route: string; inspector
   // Bound to the roll on screen when the change was asked for, so a late answer never lands on another roll.
   const save = useCallback<SaveRoll>(update => { if (id) keeper.update(id, update); }, [keeper, id]);
 
+  // A roll just finished (or finished again after a correction): send it to the factory once it is stored here.
+  const finishedAt = roll && roll.id === id && roll.status === 'done' && !roll.sample ? roll.finishedAt : null;
+  useEffect(() => {
+    if (!finishedAt) return;
+    void keeper.stored().then(() => syncRolls(inspector));
+  }, [finishedAt, keeper, inspector]);
+
+  // Not on this phone: the factory may have it (saved from another phone). Shown read-only.
+  const [remote, setRemote] = useState<Roll | null | 'loading'>(null);
+  useEffect(() => {
+    if (!missing || !id) { setRemote(null); return; }
+    let live = true;
+    setRemote('loading');
+    void readFactoryRoll(id).then(r => { if (live) setRemote(r && r.id === id ? r : null); });
+    return () => { live = false; };
+  }, [missing, id]);
+  const noSave = useCallback<SaveRoll>(() => { /* a roll from the factory is read-only here */ }, []);
+
   let body;
   if (parts[0] === 'new') body = <RollSetup t={t} inspector={inspector} go={go} />;
   else if (parts[0] === 'sample') body = <p className="rl-loading"><LoaderCircle className="spin" size={20} aria-hidden="true" />{t('Opening the sample roll…', 'نمونے کا رول کھل رہا ہے…')}</p>;
   else if (id) {
-    if (missing) body = <div className="rl-list"><SubHeader t={t} back={() => go('#rolls')} title={t('Roll not found', 'رول نہیں ملا')} /><p className="rl-empty">{t('This roll is not on this phone.', 'یہ رول اس فون پر نہیں۔')}</p></div>;
+    if (missing && remote === 'loading') body = <p className="rl-loading"><LoaderCircle className="spin" size={20} aria-hidden="true" />{t('Opening the roll from the factory…', 'رول فیکٹری سے کھل رہا ہے…')}</p>;
+    else if (missing && remote && remote !== 'loading') body = <RollReport t={t} roll={remote} go={go} save={noSave} readOnly inspector={inspector} onDelete={() => { /* not on this phone */ }} />;
+    else if (missing) body = <div className="rl-list"><SubHeader t={t} back={() => go('#rolls')} title={t('Roll not found', 'رول نہیں ملا')} /><p className="rl-empty">{t('This roll is not on this phone or saved to the factory.', 'یہ رول نہ اس فون پر ہے نہ فیکٹری میں محفوظ۔')}</p></div>;
     else if (!roll || roll.id !== id) body = <p className="rl-loading"><LoaderCircle className="spin" size={20} aria-hidden="true" />{t('Opening the roll…', 'رول کھل رہا ہے…')}</p>;
-    else if (parts[1] === 'report') body = <RollReport t={t} roll={roll} go={go} save={save} onDelete={() => { void deleteRoll(roll.id).then(() => go('#rolls', true)); }} />;
+    else if (parts[1] === 'report') body = <RollReport t={t} roll={roll} go={go} save={save} inspector={inspector} onDelete={() => { void deleteRoll(roll.id).then(() => go('#rolls', true)); }} />;
     else body = <RollSession key={roll.id} t={t} roll={roll} save={save} go={go} onSample={() => go('#rolls/sample')} />;
   } else body = <RollList t={t} go={go} language={language} />;
   return <div className="rl-app">{body}</div>;

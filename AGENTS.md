@@ -60,8 +60,9 @@ New since 15 Dec:
 | Cut layout drawn on the photo, with a switch to the plan with sizes (print uses the plan) | `yarnflow/src/scanner/CutPlanner.tsx`, `cut-planner.css` |
 | Roll inspection: 4-point grade, coverage strip, machine findings, PDF report (`/scan#rolls`) | `yarnflow/src/scanner/roll/` |
 | Roll extras: QR roll label, "Scan roll label", spoken summary (Listen) | `RollLabel.tsx`, `RollListen.tsx` in `scanner/roll/` |
-| Link a roll to a stock batch; the batch page lists its rolls (rolls stay on the phone) | `scanner/roll/LotPicker.tsx`, `src/lot-rolls.tsx` |
-| Home "Caught before cutting" card (counts this phone's rolls) | `yarnflow/src/home-rolls.tsx` |
+| Link a roll to a stock batch; the batch page lists its rolls (this phone's, plus those saved to the factory) | `scanner/roll/LotPicker.tsx`, `src/lot-rolls.tsx` |
+| Home "Caught before cutting" card (whole factory when rolls are saved there, else this phone) | `yarnflow/src/home-rolls.tsx` |
+| Finished rolls upload to the factory (`POST /api/rolls`, idempotent by roll id, no delete); read-only report on another device; table `roll_inspections` (migration 0035, **not applied to the live D1 yet**: until then routes answer 503 `ROLLS_NOT_READY` and rolls wait on the phone) | `yarnflow/server/rolls.mjs`, `drizzle/0035_roll_inspections.sql`, `src/scanner/roll/roll-sync*.ts`, `roll-factory.ts`, `tests/rolls.test.mjs`, `tests/roll-sync.test.ts`, `e2e/roll-sync.spec.ts`, plan `.orca/plans/roll-sync.md` |
 | Roll grading service (server side) | `POST /api/v1/roll/grade`, `/roll/calibrate` in `scanner/` |
 | Security: PBKDF2 PIN hashes, forced change of starting/admin-set/weak PINs, lockout, maker-checker, headers. Read before touching sign-in | `yarnflow/SECURITY.md`, `server/auth.mjs`, `tests/security.test.mjs` |
 | Change PIN for anyone signed in (profile, and the /scan menu); idle lock after 15 min without use (`IDLE_LOCK_MINUTES`); after the lock the same person gets back the open form and what they typed (never a PIN; another person's sign-in deletes it) | `yarnflow/src/shared/SignIn.tsx`, `src/shared/idle-lock.ts`, `IdleLock.tsx`, `src/shared/kept-draft.ts` (`useKeptDraft`), `tests/idle-lock.test.ts`, `tests/kept-draft.test.ts` |

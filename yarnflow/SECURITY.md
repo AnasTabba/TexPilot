@@ -156,6 +156,21 @@ There are no secrets in the repository or in the browser bundle. We checked the 
 
 Business actions, admin changes to people, PIN changes, and wrong PINs and locks (section 3.1) go to `erp_audit_events` with the actor, role and any intervention reason. Successful sign-ins are not logged there. Database triggers stop decided records from being rewritten or deleted (see `tests/approvals.test.mjs`).
 
+### 3.9a Roll inspections saved from the phone (new, `server/rolls.mjs`)
+
+A finished roll inspection is sent from the phone to `POST /api/rolls` and kept as a record (`roll_inspections`, migration
+0035). Who: a quality inspector, a supervisor or an admin (an admin needs no intervention reason here: the upload is the
+phone's automatic send of the admin's own inspection, not a decision on someone else's work); every other role gets 403.
+The row's inspector is the signed-in person; a shared phone sends only that person's own rolls. Checks before anything is
+written: finished rolls only, never a sample roll; at most 200 photos and 500 defects; each photo a JPEG of at most 60 KB
+(checked by its first bytes); the body without photos at most 1 MB; a linked stock batch must be in the caller's factory.
+The same id twice answers the saved row (safe retries); another factory's id answers 409 and never its row. Photos go to
+photo storage under `rolls/<factory>/<roll>/<stop>.jpg` and are served only after the factory-scoped lookup. There is no
+delete or edit route, and database triggers refuse a delete or any change except marking a row replaced, once, by a
+correction (a new row that names the one it replaces). Each save writes `roll.saved` or `roll.corrected` to the audit
+trail. A database without the table answers 503 `ROLLS_NOT_READY` on every roll route before writing anything; the phone
+keeps the roll queued. Tests: `tests/rolls.test.mjs`, and the roll probes in `tests/idor.test.mjs`.
+
 ### 3.10 Record ownership across factories: IDOR audit (new)
 
 Each request takes its factory from the session: a staff session gives the person's `workspace_id`, and a portal session gives the buyer's or supplier's own row and its factory. Nothing in the request body or URL can choose the factory. Every route that takes a record id looks the record up with that factory in the same `WHERE` clause. The portals also match their own buyer or supplier there. A record of another factory therefore answers **404 "not found"**, the same as an id that does not exist. Request ids chosen by the client (for safe retries) are global keys. Reusing another factory's id answers 409 or 404 and never returns that record. Photo files are stored under a key that starts with the workspace id, and they are only served after the scoped database lookup.
@@ -175,6 +190,7 @@ Each request takes its factory from the session: a staff session gives the perso
 | Buyer portal (`buyer-portal.mjs`) | `/buyer/*` | invoice, quote revision, dispatch, PO | Own buyer and factory. **Fixed:** drafts (finding 1) |
 | Supplier portal (`supplier-portal.mjs`, portal part of `procurement.mjs`) | `/portal/*` | RFQ, bid, order, dispatch | Own supplier and factory |
 | Integration API (`integration.mjs`) | `/integration/v1/*` (token) | supplier, buyer, RFQ, quote | Refuses when there is more than one factory |
+| Roll inspections (`rolls.mjs`, new) | `POST /rolls`, `GET /rolls`, `/rolls/:id`, `/rolls/:id/photos/:stop` | roll, stock batch, roll it corrects | Scoped. A batch or roll of another factory answers 404; reusing another factory's roll id answers 409 |
 
 **Findings and fixes.** No route let one factory read or change another factory's record. No route let one buyer or supplier reach another's. Two smaller holes are fixed, each with a test that failed before the fix:
 
@@ -184,7 +200,7 @@ Each request takes its factory from the session: a staff session gives the perso
 **Roles (RBAC).** We checked every write route that takes a record id with a person of each role. Each route admits exactly one owning role, plus the admin with an intervention reason. Two routes are wider: everyone may use chat, and both the supervisor and the sales manager may set a material's product type. These routes are admin only: claim decisions, approvals, reopening a buyer, a buyer's credit limit, and people management. This matches section 3.3 and the owners the app shows on its correction and intervention forms.
 
 **How it is tested** (`tests/idor.test.mjs`). A second factory is one more `workspaces` row and its people, so no schema change is needed. Factory A is filled through the API with a record of nearly every kind. Factory B then runs the following checks:
-- **Staff routes:** factory B's people send 111 requests to 90 routes with factory A's ids. Every request is refused, and the answer carries only the error message. The refusal is 404, or 409 for a reused request id. A report correction that names factory A's voided report gets 422, because the voided report is looked up in factory B only. Marking factory A's notifications read answers "0 read". A snapshot of every table shows that nothing of factory A was added, changed or removed. The same requests from factory A's own people do not get 404, which proves the requests were valid.
+- **Staff routes:** factory B's people send 117 requests to 94 routes (roll inspections included) with factory A's ids. Every request is refused, and the answer carries only the error message. The refusal is 404, or 409 for a reused request id. A report correction that names factory A's voided report gets 422, because the voided report is looked up in factory B only. Marking factory A's notifications read answers "0 read". A snapshot of every table shows that nothing of factory A was added, changed or removed. The same requests from factory A's own people do not get 404, which proves the requests were valid.
 - **Lists, dashboards and exports:** 47 reads by factory B (plus a few per role) contain none of factory A's ids (more than 100).
 - **Portals:** another buyer and another supplier, in the same factory and in factory B, get 404 for buyer 1's invoice and quote, and for supplier 1's RFQ, order and dispatch, and see none of them in their workspace. Self-registration and the integration API refuse once there are two factories.
 - **Roles:** the role table above.
