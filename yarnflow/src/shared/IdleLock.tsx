@@ -1,9 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { LockKeyhole } from 'lucide-react';
 import { useLanguage } from './i18n';
-import { createIdleLock, IDLE_LOCK_MINUTES, IDLE_WARNING_SECONDS, LAST_ACTIVE_KEY, trackWrites } from './idle-lock';
-
-const USE_EVENTS = ['pointerdown', 'keydown', 'wheel', 'touchstart', 'scroll'] as const;
+import { createIdleLock, IDLE_LOCK_MINUTES, IDLE_WARNING_SECONDS, LAST_ACTIVE_KEY, listenForUse, trackWrites } from './idle-lock';
 
 /**
  * Locks a signed-in screen after IDLE_LOCK_MINUTES without use. Returns the seconds left while the
@@ -27,16 +25,14 @@ export function useIdleLock(enabled: boolean, onLock: () => void): number | null
       sharedLastActive: () => Number(localStorage.getItem(LAST_ACTIVE_KEY)) || 0,
       shareLastActive: at => localStorage.setItem(LAST_ACTIVE_KEY, String(at)),
     });
-    const used = () => lock.activity();
+    const unlisten = listenForUse(window, () => lock.activity());
     // A phone that slept may not have run the timer: look again as soon as the page shows.
     const shown = () => { if (!document.hidden) lock.check(); };
-    const listen = { capture: true, passive: true } as const;
-    USE_EVENTS.forEach(name => window.addEventListener(name, used, listen));
     document.addEventListener('visibilitychange', shown);
     window.addEventListener('pageshow', shown);
     return () => {
       lock.stop(); setSecondsLeft(null);
-      USE_EVENTS.forEach(name => window.removeEventListener(name, used, listen));
+      unlisten();
       document.removeEventListener('visibilitychange', shown);
       window.removeEventListener('pageshow', shown);
     };
