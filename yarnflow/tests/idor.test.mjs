@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto';
 import { portalFixture, PIN } from './portal-fixture.mjs';
 import { inventoryApi } from '../server/inventory.mjs';
 import { userRow } from '../server/auth.mjs';
+import { rollRequest } from './roll-fixture.mjs';
 
 const uuid = () => crypto.randomUUID();
 const ROLES_B = { 'Bea Admin': 'admin', Bilal: 'purchase_manager', Bushra: 'quality_inspector', Babar: 'supervisor', Benish: 'sales_manager', Basit: 'dispatch' };
@@ -88,6 +89,10 @@ async function factoryA() {
   const escalated = await f.submitted({ rejectedMilli: 1000 });
   ok(await f.call('/erp/qc/rejections/decide', { inspectionId: escalated.inspectionId, decision: 'escalate', pin: PIN }, 'Saima'), 'escalation');
   a.approvalId = f.sql.prepare("SELECT id FROM approval_requests WHERE object_id=?").get(escalated.inspectionId).id;
+  // A roll inspection saved from the phone, linked to the finished batch, with its photos.
+  a.finishedBatch = f.sql.prepare('SELECT batch FROM lots WHERE id=?').get(a.finishedLotId).batch;
+  a.rollBody = rollRequest({ lot: { id: a.finishedLotId, code: a.finishedBatch } });
+  ok(await f.call('/rolls', a.rollBody, 'Qasim'), 'roll saved'); a.rollId = a.rollBody.id;
   a.notificationIds = f.sql.prepare('SELECT id FROM notifications WHERE workspace_id=?').all(f.workspaceId).map(r => r.id);
   return { f, a };
 }
@@ -139,6 +144,11 @@ function probes(a) {
     P('Bea Admin', `/erp/buyer-ratings?buyerId=${a.buyerId}`), P('Bea Admin', `/erp/admin/users/thresholds?userId=${a.userId}`),
     P('Bea Admin', `/erp/chat/messages?thread=${a.teamThreadId}`), P('Bea Admin', `/lots/${a.finishedLotId}/evidence`),
     P('Bea Admin', `/lookup?code=YF:${a.finishedLotId}`),
+    // Roll inspections: read by id, a photo, the batch's list; save onto A's batch, reuse A's roll id, correct A's roll.
+    P('Bea Admin', `/rolls/${a.rollId}`), P('Bea Admin', `/rolls/${a.rollId}/photos/stop-0`), P('Bea Admin', `/rolls?lot=${a.finishedLotId}`),
+    P('Bushra', '/rolls', rollRequest({ lot: { id: a.finishedLotId, code: a.finishedBatch } })),
+    P('Bushra', '/rolls', a.rollBody, reused),
+    P('Bushra', '/rolls', (() => { const at = Date.now(); return rollRequest({ id: `${a.rollId}.${at}`, finishedAt: at, supersedes: a.rollId }); })()),
     // QC v1.
     P('Bilal', '/erp/qc/lots', { id: uuid(), orderId: a.orderId, shipmentId: a.shipmentId, productId: a.productId, reference: 'LOT-B1', quantityMilli: 1000, arrivedAt: Date.now() - 1000 }),
     P('Bilal', '/erp/qc/lots', { id: a.lotId, orderId: a.orderId, shipmentId: a.shipmentId, productId: a.productId, reference: 'LOT-B2', quantityMilli: 1000, arrivedAt: Date.now() - 1000 }, reused),
@@ -301,9 +311,9 @@ test('factory B lists, dashboards and exports show no record of factory A', asyn
       '/erp/dispatch', '/erp/dispatch/stock-issues', '/erp/sales', '/erp/sales/buyers/summary', '/erp/sales/settings', '/erp/suppliers', '/erp/procurement', '/erp/orders/pending-approvals',
       '/erp/shipments', `/erp/shipments?orderId=${a.orderId}`, '/erp/tracking/settings', '/erp/inbound', '/erp/approvals', '/erp/approvals?status=approved', '/erp/admin/users', '/erp/admin/users?removed=1',
       '/erp/admin/audit', '/erp/admin/settings', '/erp/admin/thresholds', '/erp/analytics/summary', '/erp/analytics/purchase', '/erp/analytics/sales', '/erp/analytics/admin',
-      '/erp/notifications', '/erp/chat', '/erp/chat/unread', '/erp/buyer-ratings/summary',
+      '/erp/notifications', '/erp/chat', '/erp/chat/unread', '/erp/buyer-ratings/summary', '/rolls', `/rolls?from=0&to=${today + 86400000}`,
       ...['invoice', 'shipment', 'sale', 'buyer', 'inspection', 'lot'].map(type => `/erp/chat/share-options?type=${type}`)]],
-    ...Object.entries(ROLES_B).filter(([, role]) => role !== 'admin').map(([name]) => [name, ['/workspace', '/erp/notifications', '/erp/chat']]),
+    ...Object.entries(ROLES_B).filter(([, role]) => role !== 'admin').map(([name]) => [name, ['/workspace', '/erp/notifications', '/erp/chat', '/rolls']]),
     ['Benish', ['/erp/analytics/summary', '/erp/sales', '/erp/dispatch']], ['Bilal', ['/erp/suppliers', '/erp/procurement', '/erp/shipments']], ['Babar', ['/erp/stock', '/erp/qc/reports']],
   ];
   for (const [as, paths] of reads) for (const path of paths) {
@@ -396,10 +406,10 @@ const OWNERS = {
     '/erp/rfqs', '/erp/rfqs/publish', '/erp/rfqs/close', '/erp/rfqs/cancel', '/erp/rfqs/reopen', '/erp/bids/reject', '/erp/bids/reject/undo', '/erp/bids/award', '/erp/orders/cancel',
     '/erp/orders/quantity', '/erp/shipments', '/erp/shipments/correct', '/erp/shipments/track'],
   quality_inspector: ['/erp/qc/inspections', '/erp/qc/issues', '/erp/qc/inspections/submit', '/erp/qc/inspections/update', '/erp/qc/inspections/delete', '/erp/qc/issues/update',
-    '/erp/qc/issues/delete', '/erp/qc/inspections/reopen', '/erp/qc/photos/void'],
+    '/erp/qc/issues/delete', '/erp/qc/inspections/reopen', '/erp/qc/photos/void', '/rolls'],
   supervisor: ['/erp/qc/reports/decide', '/erp/qc/rejections/decide', '/erp/qc/reports/undo', '/erp/qc/rejections/undo', '/erp/stock/transfers/reverse', '/erp/stock/batches/reverse',
     '/erp/stock/queries/void', '/erp/stock/reports/void', '/erp/stock/finished', '/erp/stock/production', '/erp/stock/finish', '/erp/stock/adjustments', '/erp/stock/queries/answer',
-    '/erp/stock/reports', '/erp/receipts/reverse', '/erp/products/type'],
+    '/erp/stock/reports', '/erp/receipts/reverse', '/erp/products/type', '/rolls'],
   sales_manager: ['/erp/stock/queries', '/erp/dispatch/hold-notices', '/erp/dispatch/requests/decide', '/erp/sales/payments', '/erp/sales/payments/reverse', '/erp/sales/invoices/void',
     '/erp/sales/credit-notes', '/erp/sales/quotes/withdraw', '/erp/products/type', '/erp/sales/buyers/profile', '/erp/sales/buyers/review', '/erp/sales/quotes', '/erp/sales/quotes/send',
     '/erp/sales/sales', '/erp/sales/invoices/generate', '/erp/buyer-ratings', '/erp/buyer-ratings/void'],

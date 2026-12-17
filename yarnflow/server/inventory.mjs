@@ -21,6 +21,7 @@ import { analyticsApi } from './analytics.mjs';
 import { dispatchApi, approvalHandlers as dispatchHandlers } from './dispatch.mjs';
 import { buyerRatingsApi } from './buyer-ratings.mjs';
 import { chatApi } from './chat.mjs';
+import { rollsApi } from './rolls.mjs';
 const erp = { admin: adminApi, analytics: analyticsApi, notifications: notificationsApi, sales: salesApi, products: salesApi, shipments: trackingApi, tracking: trackingApi, qc: qualityApi, stock: stockApi, dispatch: dispatchApi, 'buyer-ratings': buyerRatingsApi, chat: chatApi };
 erp.approvals = (rq, env, m, p, d) => approvalsApi(rq, env, m, p, d, { ...approvalHandlers, ...qualityHandlers, ...stockHandlers, ...dispatchHandlers });
 const STAGES = ['raw', 'wip', 'finished', 'cops'];
@@ -144,6 +145,8 @@ async function route(request, env) {
   }
   if (path === '/api/erp/qc/photos' && request.method === 'POST') return qualityApi(request, env, member, path, null);
   if (path === '/api/erp/chat/photos' && request.method === 'POST') return chatApi(request, env, member, path, null);
+  // Roll inspections read their own larger body (thumbnails), so they are routed before the 64 KB JSON read.
+  if (path === '/api/rolls' || path.startsWith('/api/rolls/')) return rollsApi(request, env, member, path, url);
   const data = request.method === 'POST' ? await body(request) : null;
   const w = member.workspace_id;
   if (path === '/api/erp/inbound' || path.startsWith('/api/erp/receipts')) return receiving(request, env, member, path, data);

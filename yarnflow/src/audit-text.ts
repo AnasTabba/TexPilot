@@ -78,6 +78,8 @@ const PHRASES: Record<string, [string, string]> = {
   'product.type_changed': ['{actor} changed a material’s type', '{actor} نے مٹیریل کی قسم بدلی'],
   'quotation.accepted': ['{actor} accepted a quotation', '{actor} نے قیمت قبول کی'],
   'receipt.reversed': ['{actor} reversed a stock receipt', '{actor} نے اسٹاک کی وصولی واپس لی'],
+  'roll.saved': ['{actor} saved roll{ref} to the factory', '{actor} نے رول{ref} فیکٹری میں محفوظ کیا'],
+  'roll.corrected': ['{actor} saved a corrected copy of roll{ref}', '{actor} نے رول{ref} کی درست شدہ کاپی محفوظ کی'],
   'rfq.created': ['{actor} created a price request', '{actor} نے قیمت کی درخواست بنائی'],
   'rfq.opened': ['{actor} published a price request', '{actor} نے قیمت کی درخواست شائع کی'],
   'rfq.closed': ['{actor} closed bidding on a price request', '{actor} نے قیمت کی درخواست پر بولی بند کی'],
