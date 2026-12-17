@@ -68,6 +68,7 @@ export function SupervisorScreens({ section, member, tab = '', itemId = '' }: { 
   const [flags, setFlags] = useKeptDraft<Record<string, { selected: boolean; note: string }>>('supervisor.report/flags', {});
   const [reportNote, setReportNote] = useKeptDraft('supervisor.report/note', '');
   // The report id is kept with a previewed report, so a send whose answer was lost resends the same id after a lock.
+  // A fresh preview draws a new id: a value equal to the hook's first one would count as "nothing typed" and not be kept.
   const [reportId, setReportId] = useKeptDraft(reportStep === 1 ? 'supervisor.report/id' : null, () => crypto.randomUUID());
   // A correction replaces a voided report: its period and note are copied, and the submitted report names what it corrects.
   const [correcting, setCorrecting] = useKeptDraft<SavedReport | null>('supervisor.report/correcting', null);
@@ -136,7 +137,7 @@ export function SupervisorScreens({ section, member, tab = '', itemId = '' }: { 
     setBusy(true); setError(''); setNotice('');
     try {
       const bounds = periodBounds(fromDate, toDate);
-      setDraft(await portal<ReportDraft>(`/stock/reports/draft?from=${bounds.from}&to=${bounds.to}`)); if (!keepFlags) setFlags({}); setReportStep(1);
+      setDraft(await portal<ReportDraft>(`/stock/reports/draft?from=${bounds.from}&to=${bounds.to}`)); if (!keepFlags) { setFlags({}); setReportId(crypto.randomUUID()); } setReportStep(1);
     } catch (caught) { setError(errorMessage(caught)); }
     finally { setBusy(false); }
   }

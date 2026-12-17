@@ -108,3 +108,28 @@ test('a production sheet is not reopened on stock that moved on while the phone 
   await expect(page.getByRole('button', { name: 'Sign out Anas' })).toBeVisible();
   await expect(sheet).toHaveCount(0);
 });
+
+// A previewed report keeps its request id across the lock: a send whose answer was lost, sent again after the lock, saves one report.
+test('a daily report sent again after an idle lock reuses its request id', async ({ page }) => {
+  await page.clock.install();
+  await signIn(page, 'Saima');
+  await page.goto('/#/report');
+  await page.getByRole('button', { name: 'Check items', exact: true }).click();
+  const send = page.getByRole('button', { name: 'Send report', exact: true });
+  await expect(send).toBeVisible();
+  // The first send reaches the server, but its answer never arrives.
+  const ids: string[] = [];
+  await page.route('**/api/erp/stock/reports', async route => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    ids.push(JSON.parse(route.request().postData() || '{}').id);
+    if (ids.length === 1) { await route.fetch(); await route.abort('connectionreset'); } else await route.fallback();
+  });
+  await send.click();
+  await expect(page.getByRole('alert').first()).toBeVisible();
+  await lock(page);
+  await unlock(page);
+  await send.click();
+  await expect(page.getByText('Report submitted and saved.')).toBeVisible();
+  expect(ids).toHaveLength(2);
+  expect(ids[1]).toBe(ids[0]);
+});
