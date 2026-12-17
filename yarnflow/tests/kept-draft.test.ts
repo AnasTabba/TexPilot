@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
-import { fitsShape, forgetAllKept, forgetKept, isSecretName, keepOnly, KeptDrafts, keptKey, readKept, stripSecrets, useKeptDraft, writeKept, type DraftOwner } from '../src/shared/kept-draft.ts';
+import { fitsShape, forgetAllKept, forgetKept, isSecretName, keepOnly, KeptDrafts, keptKey, readKept, stripSecrets, useKeptDraft, useKeptRequestId, writeKept, type DraftOwner } from '../src/shared/kept-draft.ts';
 
 // A Storage with the methods the module uses, backed by a Map.
 function memoryStorage() {
@@ -131,5 +131,24 @@ test('the hook ignores values its keep rule refuses', () => {
     assert.match(renderToString(createElement(KeptDrafts, { owner: anas }, createElement(Open))), /\(closed\)/);
     writeKept(storage, anas, 'sales.open', 'quote:r1', '');
     assert.match(renderToString(createElement(KeptDrafts, { owner: anas }, createElement(Open))), /quote:r1/);
+  } finally { global.sessionStorage = before; }
+});
+
+test('a form\'s request id comes back for the same person, and a saved form starts a new one', () => {
+  const storage = memoryStorage();
+  const global = globalThis as { sessionStorage?: unknown };
+  const before = global.sessionStorage;
+  global.sessionStorage = storage;
+  try {
+    function Rate() { const [id] = useKeptRequestId('rating.new:b1/requestId'); return createElement('p', null, id); }
+    const render = (owner: DraftOwner | null) => renderToString(createElement(KeptDrafts, { owner }, createElement(Rate)));
+    writeKept(storage, anas, 'rating.new:b1/requestId', 'sent-before-the-lock', '');
+    assert.match(render(anas), /sent-before-the-lock/);
+    assert.doesNotMatch(render(bilal), /sent-before-the-lock/);
+    // Saved: the form forgets its draft and its id together, and the next opening draws a new id.
+    forgetKept(storage, anas, 'rating.new:b1');
+    const fresh = render(anas);
+    assert.doesNotMatch(fresh, /sent-before-the-lock/);
+    assert.match(fresh, /[0-9a-f]{8}-[0-9a-f]{4}-/);
   } finally { global.sessionStorage = before; }
 });

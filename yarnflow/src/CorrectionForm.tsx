@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from 'react';
-import { useKeptDraft } from './shared/kept-draft';
+import { type ReactNode } from 'react';
+import { useKeptDraft, useKeptRequestId } from './shared/kept-draft';
 import { inventoryRequest as api, type Member, type Role } from './inventory-client';
 import { AsyncForm, Field } from './shared/forms';
 import { InterventionField } from './PortalCommon';
@@ -27,7 +27,7 @@ interface CorrectionProps {
 /** A reversal the server records as a new row with a reason. Nothing the user typed is erased. */
 export function CorrectionForm({ member, title, effect, submit, owners, path, payload, requestField = 'id', onSaved, onCancel, children, keepAs }: CorrectionProps) {
   const { t } = useLanguage();
-  const [requestId] = useState(() => crypto.randomUUID()), [reason, setReason] = useKeptDraft(keepAs ? `${keepAs}/reason` : null, ''), [intervention, setIntervention] = useKeptDraft(keepAs ? `${keepAs}/intervention` : null, '');
+  const [requestId] = useKeptRequestId(keepAs ? `${keepAs}/requestId` : null), [reason, setReason] = useKeptDraft(keepAs ? `${keepAs}/reason` : null, ''), [intervention, setIntervention] = useKeptDraft(keepAs ? `${keepAs}/intervention` : null, '');
   return <AsyncForm title={title} detail={effect} submit={submit} kept={keepAs} onCancel={onCancel}
     note={t('The original record stays in the history with this reason beside it.', 'اصل ریکارڈ اس وجہ کے ساتھ تاریخ میں رہتا ہے۔')}
     onSubmit={async () => {

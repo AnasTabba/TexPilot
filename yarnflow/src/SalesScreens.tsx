@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { useKeptDraft } from './shared/kept-draft';
+import { useKeptDraft, useKeptRequestId } from './shared/kept-draft';
 import { ArrowLeft, BadgeCheck, MessageCircle, Ban, Banknote, ChartNoAxesCombined, ClipboardList, ExternalLink, FileText, Pencil, Plus, Receipt, RefreshCw, RotateCcw, Send, Star } from 'lucide-react';
 import { AnalyticsSection, BarList, ReportingPeriodLabel, StackedBar, firstCurrency, type BarRow, type ReportingPeriod, type Tone } from './AnalyticsKit';
 import { AsyncForm, Field } from './shared/forms';
@@ -434,7 +434,7 @@ function InvoiceDetail({ invoice, creditNotes, payments, orderStatus, member, on
   invoice: Invoice; creditNotes: CreditNote[]; payments: InvoicePayment[]; orderStatus: string; member: Member; onPayment: (data: unknown) => Promise<void>; onCredit: (data: unknown) => Promise<void>;
   onReversePayment: (data: unknown) => Promise<void>; onVoid: (data: unknown) => Promise<void>; onRegenerate: () => void;
 }) {
-  const { t } = useLanguage(); const [open, setOpen] = useKeptDraft(`sales.invoice:${invoice.id}/open`, ''), [payment, setPayment] = useKeptDraft(`sales.invoice:${invoice.id}/payment`, amountInput(invoice.outstanding_minor)), [received, setReceived] = useKeptDraft(`sales.invoice:${invoice.id}/received`, today()), [paymentNote, setPaymentNote] = useKeptDraft(`sales.invoice:${invoice.id}/paymentNote`, ''), [credit, setCredit] = useKeptDraft(`sales.invoice:${invoice.id}/credit`, ''), [creditReason, setCreditReason] = useKeptDraft(`sales.invoice:${invoice.id}/creditReason`, ''), [intervention, setIntervention] = useKeptDraft(`sales.invoice:${invoice.id}/intervention`, '');
+  const { t } = useLanguage(); const [open, setOpen] = useKeptDraft(`sales.invoice:${invoice.id}/open`, '');
   const voided = invoice.status === 'void';
   // A void is refused while money stands on the invoice or goods left for the order; the reason is shown instead of the button.
   const voidBlocker = invoice.paid_minor > 0 ? t('A payment stands on this invoice. Reverse the payment to void the invoice, or issue a credit note.', 'اس انوائس پر ادائیگی درج ہے۔ انوائس منسوخ کرنے کے لیے ادائیگی منسوخ کریں، یا کریڈٹ نوٹ جاری کریں۔')
@@ -458,12 +458,7 @@ function InvoiceDetail({ invoice, creditNotes, payments, orderStatus, member, on
     <section className="live-panel"><h3>{t('Credit notes', 'کریڈٹ نوٹس')}</h3>
       {creditNotes.length ? creditNotes.map(note => <article className="erp-record" key={note.id}><strong>{note.number}, {money(note.amount_minor, invoice.currency)}</strong><p>{note.reason}, {dueDate(note.created_at)}</p></article>) : <p>{t('No credit notes.', 'کوئی کریڈٹ نوٹ نہیں۔')}</p>}
       {invoice.outstanding_minor > 0 && <button className="button" onClick={() => setOpen(open === 'credit' ? '' : 'credit')}><FileText size={18} aria-hidden="true" />{t('Issue credit note', 'کریڈٹ نوٹ جاری کریں')}</button>}
-      {open === 'credit' && <AsyncForm title={t('Credit note', 'کریڈٹ نوٹ')} submit={t('Issue credit note', 'کریڈٹ نوٹ جاری کریں')} kept={`sales.invoice:${invoice.id}`} onCancel={() => setOpen('')}
-        onSubmit={() => onCredit({ id: crypto.randomUUID(), invoiceId: invoice.id, amountMinor: fixedInput(credit, 2, 'Credit amount'), reason: creditReason, ...(intervention ? { interventionReason: intervention } : {}) })}>
-        <Field>{t('Credit amount', 'کریڈٹ کی رقم')}, {invoice.currency}<input inputMode="decimal" value={credit} onChange={event => setCredit(event.target.value)} required /></Field>
-        <ReasonField label={t('Reason', 'وجہ')} value={creditReason} onChange={setCreditReason} />
-        <InterventionField member={member} owners={[...owner]} value={intervention} onChange={setIntervention} />
-      </AsyncForm>}
+      {open === 'credit' && <CreditNoteForm invoice={invoice} member={member} onCancel={() => setOpen('')} onSave={async data => { await onCredit(data); setOpen(''); }} />}
     </section>
     <section className="live-panel"><h3>{t('Payment tracking', 'ادائیگی کا ریکارڈ')}</h3>
       <p>{t('Due', 'آخری تاریخ')}: {dueDate(invoice.due_at)}, {t('Outstanding', 'بقایا')}: {money(invoice.outstanding_minor, invoice.currency)}</p>
@@ -475,13 +470,7 @@ function InvoiceDetail({ invoice, creditNotes, payments, orderStatus, member, on
           : <button className="button" onClick={() => setOpen('reverse:' + item.id)}><RotateCcw size={18} aria-hidden="true" />{t('Reverse payment', 'ادائیگی منسوخ کریں')}</button>}
       </li>)}</ul> : <p>{t('No payments yet.', 'ابھی کوئی ادائیگی نہیں۔')}</p>}
       {invoice.outstanding_minor > 0 && <button className="button primary" onClick={() => setOpen(open === 'payment' ? '' : 'payment')}><Banknote size={18} aria-hidden="true" />{t('Record payment', 'ادائیگی درج کریں')}</button>}
-      {open === 'payment' && <AsyncForm title={t('Record payment', 'ادائیگی درج کریں')} submit={t('Save payment', 'ادائیگی محفوظ کریں')} kept={`sales.invoice:${invoice.id}`} onCancel={() => setOpen('')}
-        onSubmit={() => onPayment({ id: crypto.randomUUID(), invoiceId: invoice.id, amountMinor: fixedInput(payment, 2, 'Payment amount'), receivedAt: dateAtNoon(received), note: paymentNote, ...(intervention ? { interventionReason: intervention } : {}) })}>
-        <Field>{t('Amount received', 'وصول شدہ رقم')}, {invoice.currency}<input inputMode="decimal" value={payment} onChange={event => setPayment(event.target.value)} required /></Field>
-        <Field>{t('Received on', 'وصولی کی تاریخ')}<input type="date" value={received} onChange={event => setReceived(event.target.value)} required /></Field>
-        <Field>{t('Note', 'نوٹ')}<input value={paymentNote} onChange={event => setPaymentNote(event.target.value)} maxLength={2000} /></Field>
-        <InterventionField member={member} owners={[...owner]} value={intervention} onChange={setIntervention} />
-      </AsyncForm>}
+      {open === 'payment' && <PaymentForm invoice={invoice} member={member} onCancel={() => setOpen('')} onSave={async data => { await onPayment(data); setOpen(''); }} />}
     </section>
     {!voided && <section className="live-panel"><h3>{t('Void invoice', 'انوائس منسوخ کریں')}</h3>
       {voidBlocker ? <p className="live-muted">{voidBlocker}</p> : <>
@@ -494,10 +483,35 @@ function InvoiceDetail({ invoice, creditNotes, payments, orderStatus, member, on
   </section>;
 }
 
+/** A credit note on one invoice. Its draft and request id are its own (`sales.invoice:<id>/credit`), so the payment form beside it never deletes them. */
+function CreditNoteForm({ invoice, member, onSave, onCancel }: { invoice: Invoice; member: Member; onSave: (data: unknown) => Promise<void>; onCancel: () => void }) {
+  const { t } = useLanguage(); const keep = `sales.invoice:${invoice.id}/credit`;
+  const [requestId] = useKeptRequestId(`${keep}/requestId`), [credit, setCredit] = useKeptDraft(`${keep}/amount`, ''), [creditReason, setCreditReason] = useKeptDraft(`${keep}/reason`, ''), [intervention, setIntervention] = useKeptDraft(`${keep}/intervention`, '');
+  return <AsyncForm title={t('Credit note', 'کریڈٹ نوٹ')} submit={t('Issue credit note', 'کریڈٹ نوٹ جاری کریں')} kept={keep} onCancel={onCancel}
+    onSubmit={() => onSave({ id: requestId, invoiceId: invoice.id, amountMinor: fixedInput(credit, 2, 'Credit amount'), reason: creditReason, ...(intervention ? { interventionReason: intervention } : {}) })}>
+    <Field>{t('Credit amount', 'کریڈٹ کی رقم')}, {invoice.currency}<input inputMode="decimal" value={credit} onChange={event => setCredit(event.target.value)} required /></Field>
+    <ReasonField label={t('Reason', 'وجہ')} value={creditReason} onChange={setCreditReason} />
+    <InterventionField member={member} owners={[...owner]} value={intervention} onChange={setIntervention} />
+  </AsyncForm>;
+}
+
+/** A payment received on one invoice, kept under `sales.invoice:<id>/payment` with its own request id. */
+function PaymentForm({ invoice, member, onSave, onCancel }: { invoice: Invoice; member: Member; onSave: (data: unknown) => Promise<void>; onCancel: () => void }) {
+  const { t } = useLanguage(); const keep = `sales.invoice:${invoice.id}/payment`;
+  const [requestId] = useKeptRequestId(`${keep}/requestId`), [payment, setPayment] = useKeptDraft(`${keep}/amount`, amountInput(invoice.outstanding_minor)), [received, setReceived] = useKeptDraft(`${keep}/received`, today()), [paymentNote, setPaymentNote] = useKeptDraft(`${keep}/note`, ''), [intervention, setIntervention] = useKeptDraft(`${keep}/intervention`, '');
+  return <AsyncForm title={t('Record payment', 'ادائیگی درج کریں')} submit={t('Save payment', 'ادائیگی محفوظ کریں')} kept={keep} onCancel={onCancel}
+    onSubmit={() => onSave({ id: requestId, invoiceId: invoice.id, amountMinor: fixedInput(payment, 2, 'Payment amount'), receivedAt: dateAtNoon(received), note: paymentNote, ...(intervention ? { interventionReason: intervention } : {}) })}>
+    <Field>{t('Amount received', 'وصول شدہ رقم')}, {invoice.currency}<input inputMode="decimal" value={payment} onChange={event => setPayment(event.target.value)} required /></Field>
+    <Field>{t('Received on', 'وصولی کی تاریخ')}<input type="date" value={received} onChange={event => setReceived(event.target.value)} required /></Field>
+    <Field>{t('Note', 'نوٹ')}<input value={paymentNote} onChange={event => setPaymentNote(event.target.value)} maxLength={2000} /></Field>
+    <InterventionField member={member} owners={[...owner]} value={intervention} onChange={setIntervention} />
+  </AsyncForm>;
+}
+
 /** One correction form: a fixed request ID (retries are safe), a reason of 3 to 500 characters, and the admin's intervention reason when needed. */
 function CorrectionForm({ title, detail, submit, member, onSave, onCancel, keepAs }: { title: string; detail: string; submit: string; member: Member;
   onSave: (requestId: string, reason: string, intervention: string) => Promise<void>; onCancel: () => void; keepAs?: string }) {
-  const [requestId] = useState(() => crypto.randomUUID()), [reason, setReason] = useKeptDraft(keepAs ? `${keepAs}/reason` : null, ''), [intervention, setIntervention] = useKeptDraft(keepAs ? `${keepAs}/intervention` : null, '');
+  const [requestId] = useKeptRequestId(keepAs ? `${keepAs}/requestId` : null), [reason, setReason] = useKeptDraft(keepAs ? `${keepAs}/reason` : null, ''), [intervention, setIntervention] = useKeptDraft(keepAs ? `${keepAs}/intervention` : null, '');
   return <AsyncForm title={title} detail={detail} submit={submit} kept={keepAs} onCancel={onCancel} onSubmit={() => onSave(requestId, reason, intervention)}>
     <CorrectionReason value={reason} onChange={setReason} />
     <InterventionField member={member} owners={[...owner]} value={intervention} onChange={setIntervention} />
@@ -649,7 +663,7 @@ function InvoiceSettingsForm({ settings, onSave }: { settings: SalesSettings; on
 
 /** Admin-only: a rejected buyer goes back to pending review. Admins need no intervention reason here; the route takes none. */
 function ReopenBuyerForm({ buyer, onSave, onCancel }: { buyer: BuyerSummary; onSave: (requestId: string, reason: string) => Promise<void>; onCancel: () => void }) {
-  const { t } = useLanguage(); const [requestId] = useState(() => crypto.randomUUID()), [reason, setReason] = useKeptDraft(`sales.reopen:${buyer.id}/reason`, '');
+  const { t } = useLanguage(); const [requestId] = useKeptRequestId(`sales.reopen:${buyer.id}/requestId`), [reason, setReason] = useKeptDraft(`sales.reopen:${buyer.id}/reason`, '');
   return <AsyncForm title={t('Reopen buyer', 'خریدار دوبارہ کھولیں')} detail={buyer.name} submit={t('Reopen for review', 'جانچ کے لیے دوبارہ کھولیں')} kept={`sales.reopen:${buyer.id}`} onCancel={onCancel}
     note={t('The buyer goes back to pending review. Requests closed when the buyer was rejected stay closed; the buyer must send them again.', 'خریدار دوبارہ زیرِ جانچ ہوگا۔ مسترد ہونے پر بند ہونے والی درخواستیں بند رہیں گی؛ خریدار انہیں دوبارہ بھیجے گا۔')}
     onSubmit={() => onSave(requestId, reason)}>

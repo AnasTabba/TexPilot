@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { origin, seededLot, signIn } from './helpers';
+import { apiPost, origin, seededLot, signIn } from './helpers';
 
 // An idle lock signs the person out. When the same person signs back in, the form they had open comes back with what
 // they typed; another person on the same phone never sees it, and a PIN is never kept. The idle minutes run on
@@ -182,3 +182,86 @@ test('an idle lock in another tab keeps this tab\'s open form for the same perso
   await unlock(page);
   await expect(addPerson(page).getByLabel('Name', { exact: true })).toHaveValue('Bilal Draft');
 });
+
+// An active buyer, and a locked invoice to it for 100 kg of the seeded cotton (finished stock of LOT-1024), made as Sana.
+async function invoiceForCotton(page: Page) {
+  const staff = { headers: { Origin: origin } };
+  expect((await page.request.post('/api/auth/login', { data: { name: 'Sana', pin: '2468' }, ...staff })).ok()).toBeTruthy();
+  const registered = await page.request.post('/api/buyer/register', { data: { company: 'Alpha Knits', contactName: 'Ali Raza', email: 'alpha@example.com', phone: '+923001234567', city: 'Lahore', password: 'Str0ng-pass-1234' }, ...staff });
+  expect(registered.ok(), await registered.text()).toBeTruthy();
+  const buyer = ((await (await page.request.get('/api/erp/sales/buyers/summary')).json()).buyers as { id: string; version: number }[])[0];
+  expect((await page.request.post('/api/erp/sales/buyers/review', { data: { id: buyer.id, status: 'active', version: buyer.version }, ...staff })).ok()).toBeTruthy();
+  const { lot } = await seededLot(page, 'LOT-1024');
+  const issued = await apiPost<{ invoice: { id: string }; order: { id: string } }>(page, '/erp/sales/invoices/generate', {
+    id: crypto.randomUUID(), buyerId: buyer.id, productId: lot.product_id, quantity: 100, unit: 'kg', rateMinor: 120000, currency: 'PKR', paymentTerms: 'Net 30 days', creditDays: 30,
+  });
+  return { buyerId: buyer.id, lot, invoiceId: issued.invoice.id, orderId: issued.order.id };
+}
+const logOut = async (page: Page) => { expect((await page.request.post('/api/auth/logout', { headers: { Origin: origin } })).ok()).toBeTruthy(); };
+
+// Each form on a record keeps its own draft: saving one never deletes another's, even when they sit side by side.
+test('recording a payment keeps the credit note typed on the same invoice', async ({ page }) => {
+  const { invoiceId } = await invoiceForCotton(page);
+  await logOut(page);
+  await signIn(page, 'Sana');
+  await page.goto(`/#/invoices/${invoiceId}`);
+  await page.getByRole('button', { name: 'Issue credit note', exact: true }).click();
+  const credit = page.getByRole('form', { name: 'Credit note' });
+  await credit.getByLabel(/^Credit amount/).fill('10');
+  await credit.getByLabel('Reason', { exact: true }).fill('Two cones were wet on arrival');
+  await page.getByRole('button', { name: 'Record payment', exact: true }).click();
+  const payment = page.getByRole('form', { name: 'Record payment' });
+  await payment.getByLabel(/^Amount received/).fill('1000');
+  await payment.getByRole('button', { name: 'Save payment', exact: true }).click();
+  await expect(page.getByRole('listitem').filter({ hasText: 'PKR 1,000.00' })).toBeVisible();
+  expect(await kept(page)).toContain('Two cones were wet on arrival');
+});
+
+test('sending a stock issue keeps the vehicle typed into the same dispatch', async ({ page }) => {
+  const { lot, orderId } = await invoiceForCotton(page);
+  const staff = { headers: { Origin: origin } };
+  expect((await page.request.post('/api/auth/login', { data: { name: 'Danish', pin: '2468' }, ...staff })).ok()).toBeTruthy();
+  const requested = await apiPost<{ dispatch: { id: string }; requestId: string }>(page, '/erp/dispatch', { id: crypto.randomUUID(), orderId, lotId: lot.id, quantityMilli: 100000, grams: 100000, cartons: 0, cones: 0 });
+  expect((await page.request.post('/api/auth/login', { data: { name: 'Sana', pin: '2468' }, ...staff })).ok()).toBeTruthy();
+  await apiPost(page, '/erp/dispatch/requests/decide', { requestId: requested.requestId, decision: 'approve', pin: '2468' });
+  await logOut(page);
+  await signIn(page, 'Danish');
+  await page.goto(`/#/dispatches/all/${requested.dispatch.id}`);
+  await page.getByRole('form', { name: 'Record dispatch' }).getByLabel('Vehicle', { exact: true }).fill('LES-4471');
+  await page.getByText('Raise a stock issue').click();
+  const issue = page.getByRole('form', { name: 'Stock shortage or mismatch' });
+  await issue.getByLabel('Difference (kg)').fill('2');
+  await issue.getByLabel('Describe the mismatch').fill('Two cartons short at loading');
+  await issue.getByRole('button', { name: 'Send issue to supervisor', exact: true }).click();
+  await expect(page.getByText('Stock issue sent to the supervisor.')).toBeVisible();
+  expect(await kept(page)).toContain('LES-4471');
+});
+
+// A rating keeps its request id across the lock, as the daily report does: a send whose answer was lost, sent again
+// after the lock, saves one rating.
+test('a buyer rating sent again after an idle lock reuses its request id', async ({ page }) => {
+  await page.clock.install();
+  const { buyerId } = await invoiceForCotton(page);
+  await logOut(page);
+  await signIn(page, 'Sana');
+  await page.goto(`/#/buyers/all/${buyerId}`);
+  await page.getByRole('button', { name: 'More actions', exact: true }).click();
+  await page.getByRole('button', { name: 'Rate buyer', exact: true }).click();
+  const form = page.getByRole('form', { name: 'Rate buyer' });
+  for (const row of ['Payment terms followed', 'Communication', 'Orders as agreed']) await form.getByRole('group', { name: row }).getByRole('button', { name: '4 of 5 stars', exact: true }).click();
+  const ids: string[] = [];
+  await page.route('**/api/erp/buyer-ratings', async route => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    ids.push(JSON.parse(route.request().postData() || '{}').id);
+    if (ids.length === 1) { await route.fetch(); await route.abort('connectionreset'); } else await route.fallback();
+  });
+  await form.getByRole('button', { name: 'Save rating', exact: true }).click();
+  await expect(form.getByRole('alert').first()).toBeVisible();
+  await lock(page);
+  await unlock(page);
+  await form.getByRole('button', { name: 'Save rating', exact: true }).click();
+  await expect(page.getByText('Rating saved.')).toBeVisible();
+  expect(ids).toHaveLength(2);
+  expect(ids[1]).toBe(ids[0]);
+});
+

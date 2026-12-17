@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useKeptDraft } from './shared/kept-draft';
+import { useKeptDraft, useKeptRequestId } from './shared/kept-draft';
 import { LoadingCards } from './shared/ui';
 import { Camera, ClipboardCheck, Pencil, Plus, RefreshCw, RotateCcw, Send, Trash2 } from 'lucide-react';
 import { AsyncForm, Field, errorMessage } from './shared/forms';
@@ -46,7 +46,7 @@ export default function Inspections() {
   </section>;
 }
 function NewInspection({ lot, onSaved, onCancel }: { lot: Lot; onSaved: () => Promise<void>; onCancel: () => void }) {
-  const { t } = useLanguage(); const [id] = useState(crypto.randomUUID()), [accepted, setAccepted] = useKeptDraft(`inspect.new:${lot.id}/accepted`, ''), [rejected, setRejected] = useKeptDraft(`inspect.new:${lot.id}/rejected`, ''), [note, setNote] = useKeptDraft(`inspect.new:${lot.id}/note`, '');
+  const { t } = useLanguage(); const [id] = useKeptRequestId(`inspect.new:${lot.id}/requestId`), [accepted, setAccepted] = useKeptDraft(`inspect.new:${lot.id}/accepted`, ''), [rejected, setRejected] = useKeptDraft(`inspect.new:${lot.id}/rejected`, ''), [note, setNote] = useKeptDraft(`inspect.new:${lot.id}/note`, '');
   const milli = (value: string, name: string) => value.trim() === '' || /^0(\.0+)?$/.test(value.trim()) ? 0 : fixedInput(value, 3, name);
   return <AsyncForm title={t('Record inspection', 'معائنہ درج کریں')} detail={lot.reference} submit={t('Save draft', 'مسودہ محفوظ کریں')} kept={`inspect.new:${lot.id}`} onCancel={onCancel} note={t('Nothing is final until you submit. Accepted quantity needs a photo; rejected quantity needs an issue.', 'جمع کرنے تک کچھ حتمی نہیں۔ قبول شدہ مقدار کے لیے تصویر اور مسترد مقدار کے لیے مسئلہ درکار ہے۔')}
     onSubmit={async () => { await api('/erp/qc/inspections', { id, lotId: lot.id, acceptedMilli: milli(accepted, t('Accepted quantity')), rejectedMilli: milli(rejected, t('Rejected quantity')), note }); await onSaved(); }}>
@@ -77,7 +77,7 @@ function Draft({ inspection: i, open, setOpen, onChanged, onSubmitted, onDeleted
     {error && <p className="live-error" role="alert">{t(error)}</p>}</article>;
 }
 function NewIssue({ inspectionId, onSaved, onCancel }: { inspectionId: string; onSaved: () => Promise<void>; onCancel: () => void }) {
-  const { t } = useLanguage(); const [id] = useState(crypto.randomUUID()), [type, setType] = useKeptDraft(`inspect.issue:${inspectionId}/type`, ''), [severity, setSeverity] = useKeptDraft<Severity>(`inspect.issue:${inspectionId}/severity`, 'minor'), [description, setDescription] = useKeptDraft(`inspect.issue:${inspectionId}/description`, '');
+  const { t } = useLanguage(); const [id] = useKeptRequestId(`inspect.issue:${inspectionId}/requestId`), [type, setType] = useKeptDraft(`inspect.issue:${inspectionId}/type`, ''), [severity, setSeverity] = useKeptDraft<Severity>(`inspect.issue:${inspectionId}/severity`, 'minor'), [description, setDescription] = useKeptDraft(`inspect.issue:${inspectionId}/description`, '');
   return <AsyncForm title={t('Add an issue', 'مسئلہ شامل کریں')} submit={t('Save issue', 'مسئلہ محفوظ کریں')} kept={`inspect.issue:${inspectionId}`} onCancel={onCancel} note={t('Describe what is wrong so the supervisor can decide without seeing the lot.', 'بتائیں کیا خرابی ہے تاکہ سپروائزر لاٹ دیکھے بغیر فیصلہ کر سکے۔')} onSubmit={async () => { await api('/erp/qc/issues', { id, inspectionId, type, severity, description }); await onSaved(); }}>
     <Field>{t('Issue type', 'مسئلے کی قسم')}<input value={type} onChange={e => setType(e.target.value)} required minLength={2} maxLength={80} /></Field>
     <Field>{t('Severity', 'شدت')}<select value={severity} onChange={e => setSeverity(e.target.value as Severity)}><option value="minor">{t('Minor', 'معمولی')}</option><option value="major">{t('Major', 'بڑا')}</option><option value="critical">{t('Critical', 'سنگین')}</option></select></Field>

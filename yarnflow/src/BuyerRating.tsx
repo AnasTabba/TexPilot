@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useKeptDraft } from './shared/kept-draft';
+import { useKeptDraft, useKeptRequestId } from './shared/kept-draft';
 import { Star } from 'lucide-react';
 import { inventoryRequest as api, type Member } from './inventory-client';
 import { AsyncForm, Field } from './shared/forms';
@@ -60,7 +60,7 @@ export function BuyerRatingHistory({ buyerId, member, onChanged }: { buyerId: st
 
 /** Voids one rating as a typo. The request ID is fixed for this form, so a retry cannot void a second rating. */
 function VoidRatingForm({ member, ratingId, onSaved, onCancel }: { member: Member; ratingId: string; onSaved: () => Promise<void>; onCancel: () => void }) {
- const { t } = useLanguage(); const [id] = useState(() => crypto.randomUUID()); const [reason, setReason] = useKeptDraft(`rating.void:${ratingId}/reason`, ''), [intervention, setIntervention] = useKeptDraft(`rating.void:${ratingId}/intervention`, '');
+ const { t } = useLanguage(); const [id] = useKeptRequestId(`rating.void:${ratingId}/requestId`); const [reason, setReason] = useKeptDraft(`rating.void:${ratingId}/reason`, ''), [intervention, setIntervention] = useKeptDraft(`rating.void:${ratingId}/intervention`, '');
  return <AsyncForm title={t('Void this rating', 'یہ ریٹنگ منسوخ کریں')} detail={t('For a typo. The rating stays in the history, struck through, and leaves the averages.', 'ٹائپ کی غلطی کے لیے۔ ریٹنگ تاریخ میں کاٹ کر دکھائی جائے گی اور اوسط سے نکل جائے گی۔')}
   submit={t('Void rating', 'ریٹنگ منسوخ کریں')} kept={`rating.void:${ratingId}`} onCancel={onCancel}
   onSubmit={async () => { await api('/erp/buyer-ratings/void', { id, ratingId, reason, ...(intervention ? { interventionReason: intervention } : {}) }); await onSaved(); }}>
@@ -71,7 +71,7 @@ function VoidRatingForm({ member, ratingId, onSaved, onCancel }: { member: Membe
 
 /** Sales manager form. Ratings are append-only, so the form saves once and the record ID makes retries safe. */
 export function RateBuyer({ member, buyerId, onSaved, onCancel }: { member: Member; buyerId: string; onSaved: (message?: string) => Promise<void>; onCancel: () => void }) {
- const { t } = useLanguage(); const [id] = useState(() => crypto.randomUUID());
+ const { t } = useLanguage(); const [id] = useKeptRequestId(`rating.new:${buyerId}/requestId`);
  const [scores, setScores] = useKeptDraft<Record<Criterion, number>>(`rating.new:${buyerId}/scores`, { payment: 0, communication: 0, reliability: 0 }), [hover, setHover] = useState<Partial<Record<Criterion, number>>>({});
  const [feedback, setFeedback] = useKeptDraft(`rating.new:${buyerId}/feedback`, ''), [intervention, setIntervention] = useKeptDraft(`rating.new:${buyerId}/intervention`, '');
  return <AsyncForm title={t('Rate buyer', 'خریدار کی ریٹنگ دیں')} submit={t('Save rating', 'ریٹنگ محفوظ کریں')} kept={`rating.new:${buyerId}`} onCancel={onCancel} note={t('Ratings stay in the buyer history and cannot be edited afterwards.', 'ریٹنگ خریدار کی تاریخ میں محفوظ رہے گی اور بعد میں بدلی نہیں جا سکتی۔')} onSubmit={async () => {
