@@ -77,7 +77,7 @@ The app runs as one Cloudflare Worker (`server/cloudflare.mjs`) with a D1 (SQLit
 ### 3.3 Authorisation
 
 - Every staff API loads the person from the session (`currentMember`) and checks the role and permissions for that action (`role()`, `allow()`, `viewer()` in `server/erp-utils.mjs`). An admin who steps into another role's work must give an "intervention reason", which is audited.
-- Queries are scoped to the person's workspace. The app has one workspace per deployment (single tenant). The buyer and supplier portals scope every query to the signed-in buyer or supplier.
+- Queries are scoped to the person's workspace. The app has one workspace per deployment (single tenant). The buyer and supplier portals scope every query to the signed-in buyer or supplier. Section 3.10 checks this route by route with a second workspace.
 - All SQL uses bound parameters (`?`). User input is never concatenated into SQL.
 
 ### 3.4 Maker-checker: nobody approves their own work (new)
@@ -154,6 +154,48 @@ There are no secrets in the repository or in the browser bundle. We checked the 
 
 Business actions, admin changes to people, PIN changes, and wrong PINs and locks (section 3.1) go to `erp_audit_events` with the actor, role and any intervention reason. Successful sign-ins are not logged there. Database triggers stop decided records from being rewritten or deleted (see `tests/approvals.test.mjs`).
 
+### 3.10 Record ownership across factories: IDOR audit (new)
+
+Each request takes its factory from the session: a staff session gives the person's `workspace_id`, and a portal session gives the buyer's or supplier's own row and its factory. Nothing in the request body or URL can choose the factory. Every route that takes a record id looks the record up with that factory in the same `WHERE` clause. The portals also match their own buyer or supplier there. A record of another factory therefore answers **404 "not found"**, the same as an id that does not exist. Request ids chosen by the client (for safe retries) are global keys. Reusing another factory's id answers 409 or 404 and never returns that record. Photo files are stored under a key that starts with the workspace id, and they are only served after the scoped database lookup.
+
+**Routes reviewed** (every route in `server/`):
+
+| Module | Routes | Record ids taken from the request | Result |
+|---|---|---|---|
+| Sign-in, workspace, legacy stock (`auth.mjs`, `inventory.mjs`) | `/auth/*`, `/workspace`, `/photos`, `/photos/:id`, `/lots/:id/evidence`, `/lookup`, `/movements`, `/export`, `/model`, `/products`, `/inspections`, `/integrations/inventree` | photo, lot, inspection | Scoped. `/auth/people` is public by design (see below) |
+| QC v1 (`quality.mjs`) | 7 reads, 16 writes, photo upload | lot, order, shipment, product, inspection, issue, photo, claim | Scoped. Retries check the factory |
+| QC v2 (`qc.mjs`, `qc-store.mjs`, `qc-recalls.mjs`, `qc-retention.mjs`) | all `/api/qc/v2/*` | spec, release, consent, selection, sample, capture set, capture | Scoped. Checked by searching for id lookups without the factory (the only ones use server-made request ids), and already tested in `tests/qc-faults.test.mjs` |
+| Stock and receiving (`stock.mjs`, `stock-ledger.mjs`, `receiving.mjs`) | 6 reads, 11 writes, `/erp/receipts/reverse` | lot, movement, product, stock query, report, receipt, buyer RFQ | Scoped |
+| Dispatch and delivery (`dispatch.mjs`, `delivery.mjs`) | 2 reads, 10 writes | sale order, lot, dispatch, dispatch request, stock issue | Scoped |
+| Sales and buyer ratings (`sales.mjs`, `buyer-ratings.mjs`) | 6 reads, 17 writes | buyer, buyer RFQ, quote revision, invoice, payment, product, rating | Scoped. **Fixed:** two retry checks (finding 2) |
+| Procurement and tracking (`procurement.mjs`, `tracking.mjs`, `datalooplabs.mjs`) | 7 reads, 19 writes | supplier, RFQ, bid, order, approval, rating, shipment | Scoped. Tracking key: see below |
+| Approvals, admin, notifications, chat, analytics (`governance.mjs`, `admin.mjs`, `notify.mjs`, `chat.mjs`, `analytics.mjs`) | 17 reads, 14 writes | approval, person, notification, thread, message, shared record | Scoped |
+| Buyer portal (`buyer-portal.mjs`) | `/buyer/*` | invoice, quote revision, dispatch, PO | Own buyer and factory. **Fixed:** drafts (finding 1) |
+| Supplier portal (`supplier-portal.mjs`, portal part of `procurement.mjs`) | `/portal/*` | RFQ, bid, order, dispatch | Own supplier and factory |
+| Integration API (`integration.mjs`) | `/integration/v1/*` (token) | supplier, buyer, RFQ, quote | Refuses when there is more than one factory |
+
+**Findings and fixes.** No route let one factory read or change another factory's record. No route let one buyer or supplier reach another's. Two smaller holes are fixed, each with a test that failed before the fix:
+
+1. **The buyer portal showed draft quotes.** `/api/buyer/workspace` returned every quote revision of the buyer, including drafts the sales team had not sent, or had withdrawn back to draft. A draft shows its rate, credit days and internal note. A hidden newer draft also stopped the buyer approving the quote that was actually sent. The portal now returns only sent and approved revisions, which is what the withdraw route already promised ("the quotation the buyer can see now").
+2. **Two retry checks ignored the factory.** Withdrawing a quote and reopening a rejected buyer first looked for an earlier identical request in the audit log, by record id and request id only. Someone in another factory who knew both ids got "done" back. No data was shown and nothing changed. Both lookups now include the factory.
+
+**Roles (RBAC).** We checked every write route that takes a record id with a person of each role. Each route admits exactly one owning role, plus the admin with an intervention reason. Two routes are wider: everyone may use chat, and both the supervisor and the sales manager may set a material's product type. These routes are admin only: claim decisions, approvals, reopening a buyer, a buyer's credit limit, and people management. This matches section 3.3 and the owners the app shows on its correction and intervention forms.
+
+**How it is tested** (`tests/idor.test.mjs`). A second factory is one more `workspaces` row and its people, so no schema change is needed. Factory A is filled through the API with a record of nearly every kind. Factory B then runs the following checks:
+- **Staff routes:** factory B's people send 111 requests to 90 routes with factory A's ids. Every request is refused, and the answer carries only the error message. The refusal is 404, or 409 for a reused request id. A report correction that names factory A's voided report gets 422, because the voided report is looked up in factory B only. Marking factory A's notifications read answers "0 read". A snapshot of every table shows that nothing of factory A was added, changed or removed. The same requests from factory A's own people do not get 404, which proves the requests were valid.
+- **Lists, dashboards and exports:** 47 reads by factory B (plus a few per role) contain none of factory A's ids (more than 100).
+- **Portals:** another buyer and another supplier, in the same factory and in factory B, get 404 for buyer 1's invoice and quote, and for supplier 1's RFQ, order and dispatch, and see none of them in their workspace. Self-registration and the integration API refuse once there are two factories.
+- **Roles:** the role table above.
+- **Check on the tests themselves:** removing the factory filter from one lookup and from one list makes the tests fail.
+
+**Still open before the app hosts several factories** (by design or not yet done; none of these affects the single-factory app):
+- `/api/auth/people`, before sign-in, lists the names and roles of the people in *every* factory, plus the first factory's name (section 5, "Public name list"). Sign-in by name needs the factory chosen first, for example a URL or code per factory.
+- Staff names are unique across all factories (`users.name_key` is `UNIQUE`, and sign-in uses the name only). So "That name is already taken" tells an admin that a name exists in another factory. Supplier and buyer portal emails are global in the same way. Changing this needs a schema change, which was out of scope.
+- Portal self-registration and the integration API (fixed tokens) have no factory to scope by, so they refuse when there is more than one. They will need a token or URL per factory.
+- The shipment-tracking key `DATALOOPLABS_API_KEY` is one Worker secret, but each factory's admin sets the provider's base URL. An admin of one factory could point that URL at their own server and receive the shared key. With one factory, the admin already controls the key. Before several factories: a key per factory, or pin the host in the deployment's contract.
+- Request ids are global keys, so reusing another factory's id answers 409 rather than 404. The ids are random UUIDs and no other factory ever sees them, so this tells an attacker nothing in practice.
+- Reviewed in the code but not sent as requests from factory B: chat photo upload and download, the legacy `/api/photos/:id`, and the QC v2 routes (`tests/qc-faults.test.mjs` already covers them). Also not sent: buyer delivery confirmation by a factory B buyer (`tests/buyer-delivery.test.mjs` covers another buyer). Scheduled jobs loop over the workspaces and pass each one's id.
+
 ## 4. What changed for people, and how it is deployed
 
 **At the next sign-in on the live app:**
@@ -186,7 +228,7 @@ Business actions, admin changes to people, PIN changes, and wrong PINs and locks
 4. ~~**Alert admins** when an account locks, and keep a log of failed sign-ins~~: done (section 3.1). Not logged: sign-in attempts with a name that does not exist.
 5. **6-digit PINs** for admins.
 6. **Cloudflare rate-limiting rules** at the edge, in front of the Worker.
-7. A deeper **IDOR audit**. Many queries load a record by id and then check its workspace. That is safe while there is one workspace, but each route should be reviewed before the app hosts several factories.
+7. ~~A deeper **IDOR audit**~~: done (section 3.10). Every route was reviewed and tested with a second factory, and two holes were fixed. Before the app hosts several factories, the items under "Still open" in 3.10 remain: the public name list across factories, global names and emails, per-factory portal tokens and the shared tracking key.
 8. ~~Add security headers (`nosniff`, `Cache-Control: no-store`) to the JSON API answers too~~: done (section 3.6).
 
 ## 7. Tests
@@ -203,6 +245,8 @@ Business actions, admin changes to people, PIN changes, and wrong PINs and locks
 - wrong PINs and locks in the audit trail, and the lock notice to every admin;
 - the headers file, and `nosniff` plus `no-store` on every JSON API answer (including the scanner pass-through's refusals and answers);
 - the scanner pass-through.
+
+`tests/idor.test.mjs` covers record ownership with a second factory (section 3.10): factory A's ids are refused on every staff route that takes one, and nothing of factory A changes. Factory B's lists and exports show none of factory A's records. Buyers and suppliers cannot reach each other's records. Drafts stay out of the buyer portal, and each write route admits its owning role only.
 
 `tests/idle-lock.test.ts` covers the idle lock with fake timers: the countdown, activity, never during a scan or upload, a phone that wakes late, a stale or future stored time, and the write tracker.
 

@@ -432,7 +432,7 @@ export async function salesApi(request, env, member, path, data) {
     const intervention = role(member, data, 'sales_manager');
     keys(data, ['id', 'revisionId', 'reason', 'interventionReason']);
     const requestId = recordId(data.id), revisionId = recordId(data.revisionId), why = correctionReason(data.reason);
-    if (await one(db, "SELECT id FROM erp_audit_events WHERE action='sales.quote_withdrawn' AND record_id=? AND json_extract(detail_json,'$.request')=?", revisionId, requestId)) return json({ withdrawn: true });
+    if (await one(db, "SELECT id FROM erp_audit_events WHERE workspace_id=? AND action='sales.quote_withdrawn' AND record_id=? AND json_extract(detail_json,'$.request')=?", w, revisionId, requestId)) return json({ withdrawn: true });
     const revision = await one(db, 'SELECT r.*,p.sent_revision_id FROM sales_quote_revisions r JOIN buyer_purchase_orders p ON p.id=r.buyer_po_id WHERE r.id=? AND r.workspace_id=?', revisionId, w);
     if (!revision) fail(404, 'Quote revision not found.');
     if (revision.status === 'approved') fail(409, 'The buyer has accepted this quotation, so it cannot be withdrawn.');
@@ -453,7 +453,7 @@ export async function salesApi(request, env, member, path, data) {
     viewer(member);
     keys(data, ['id', 'buyerId', 'version', 'reason']);
     const requestId = recordId(data.id), buyerId = recordId(data.buyerId), version = integer(data.version, 'Version'), why = correctionReason(data.reason);
-    if (await one(db, "SELECT id FROM erp_audit_events WHERE action='buyer.reopened' AND record_id=? AND json_extract(detail_json,'$.request')=?", buyerId, requestId)) return json({ saved: true, version: version + 1 });
+    if (await one(db, "SELECT id FROM erp_audit_events WHERE workspace_id=? AND action='buyer.reopened' AND record_id=? AND json_extract(detail_json,'$.request')=?", w, buyerId, requestId)) return json({ saved: true, version: version + 1 });
     const buyer = await one(db, 'SELECT id,status,version FROM buyers WHERE id=? AND workspace_id=?', buyerId, w);
     if (!buyer) fail(404, 'Buyer not found.');
     if (buyer.status !== 'rejected') fail(409, 'Only a rejected buyer can be reopened.');
