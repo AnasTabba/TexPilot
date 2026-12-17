@@ -40,7 +40,7 @@ import CommandPalette, { type PaletteItem } from './CommandPalette';
 import './BarcodeScanner?styles';
 import { AttachScan, type ScanResult } from './scanner/inspection';
 import { LotRolls } from './lot-rolls';
-import { clearPendingSignOut, markPendingSignOut, pendingSignOut, postLogout, PENDING_SIGN_OUT_KEY } from './shared/session';
+import { announceIdleLock, clearPendingSignOut, IDLE_LOCK_KEY, markPendingSignOut, pendingSignOut, postLogout, PENDING_SIGN_OUT_KEY } from './shared/session';
 import { Cone, materialHue } from './Cone';
 import { EmptyState, RowCard, Sheet, StatusTag } from './shared/ui';
 import { PARTLY_DISPATCHED_LABEL, STOCK_STATUS_LABEL, inFilter, lotStockStatus, type NextStepKey } from './stock-status';
@@ -495,8 +495,15 @@ export default function LiveApp() {
   const draftOwner = useMemo<DraftOwner | null>(() => state && !authNeeded ? { workspaceId: state.workspace.id, userId: state.member.user_id } : null, [state?.workspace.id, state?.member.user_id, authNeeded]); // eslint-disable-line react-hooks/exhaustive-deps
   const lockIdle = useCallback(() => {
     if (draftOwner && (action || inspecting || producing)) writeKept<LockedScreen | null>(keptStorage(), draftOwner, LOCKED_SCREEN, { action, arrivalId: inspecting?.id ?? '', producing }, null);
-    setLockedName(signedInName); setSessionEnded(false); void signOut(false, true);
+    setLockedName(signedInName); setSessionEnded(false); announceIdleLock(); void signOut(false, true);
   }, [signedInName, signOut, draftOwner, action, inspecting, producing]);
+  // An idle lock in another tab ended the shared session (and marks a pending sign-out, which reads as a sign-out
+  // elsewhere): lock this tab as an idle lock first, so its open form is kept for the same person too.
+  useEffect(() => {
+    const other = (event: StorageEvent) => { if (event.key === IDLE_LOCK_KEY && event.newValue && signedInName && !sessionLocked.current) lockIdle(); };
+    window.addEventListener('storage', other);
+    return () => window.removeEventListener('storage', other);
+  }, [lockIdle, signedInName]);
   // The same person is back after an idle lock: reopen what they had open. Done once; the entry is then deleted.
   useEffect(() => {
     if (!draftOwner || !state) return;

@@ -66,6 +66,9 @@ async function send<T>(path: string, data?: unknown, signal?: AbortSignal): Prom
 export const PENDING_SIGN_OUT_KEY = 'yarnflow.pendingSignOut';
 export const pendingSignOut = () => { try { return localStorage.getItem(PENDING_SIGN_OUT_KEY) === '1'; } catch { return false; } };
 export const markPendingSignOut = () => { try { localStorage.setItem(PENDING_SIGN_OUT_KEY, '1'); } catch { /* Without storage this tab still locks; the server session stays until it expires. */ } };
+/** An idle lock tells this browser's other tabs (they share its session), so they lock the same way and keep their open forms. */
+export const IDLE_LOCK_KEY = 'yarnflow.idleLock';
+export const announceIdleLock = () => { try { localStorage.setItem(IDLE_LOCK_KEY, `${Date.now()}:${Math.random()}`); } catch { /* The other tabs still lock on their own timer. */ } };
 export const clearPendingSignOut = () => { try { localStorage.removeItem(PENDING_SIGN_OUT_KEY); } catch { /* Nothing more this tab can do. */ } };
 export function postLogout() {
   return fetch('/api/auth/logout', {

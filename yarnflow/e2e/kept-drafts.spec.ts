@@ -166,3 +166,19 @@ test('a new invoice restored after an idle lock never keeps a buyer suspended me
   await form.getByRole('button', { name: 'Issue invoice', exact: true }).click();
   expect(JSON.parse((await sent).postData() || '{}').buyerId).toBe(alphaId);
 });
+
+// Tabs share one session, so an idle lock in another tab ends this one's too. It is still an idle lock here: the same
+// person's PIN pad, and the open form comes back. (It used to count as a sign-out elsewhere and delete this tab's drafts.)
+test('an idle lock in another tab keeps this tab\'s open form for the same person', async ({ page, context }) => {
+  await signIn(page);
+  await startAddPerson(page, 'Bilal Draft');
+  // The other tab opens after the idle time and locks at once.
+  await page.evaluate(() => localStorage.setItem('yarnflow.lastActive', String(Date.now() - 20 * 60_000)));
+  const other = await context.newPage();
+  await other.goto('/');
+  await expect(other.getByText('Locked because nobody used it for 15 minutes')).toBeVisible();
+  await page.bringToFront();
+  await expect(page.getByText('Locked because nobody used it for 15 minutes')).toBeVisible();
+  await unlock(page);
+  await expect(addPerson(page).getByLabel('Name', { exact: true })).toHaveValue('Bilal Draft');
+});
