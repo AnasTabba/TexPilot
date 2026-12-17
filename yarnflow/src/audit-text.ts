@@ -218,6 +218,7 @@ export const AUDIT_KINDS: [string, string, string, string[]][] = [
   ['lot', 'Arrivals and receipts', 'آمد اور وصولی', ['lot', 'receipt']],
   ['inspection', 'Inspections, issues and photos', 'معائنے، مسائل اور تصاویر', ['inspection', 'issue', 'photo']],
   ['claim', 'Claims', 'دعوے', ['claim']],
+  ['roll', 'Roll inspections', 'رول کی جانچ', ['roll']],
   ['inventory', 'Stock movements', 'اسٹاک کی نقل و حرکت', ['inventory']],
   ['product', 'Materials', 'مٹیریل', ['product']],
   ['stock_query', 'Stock queries', 'اسٹاک کی دریافتیں', ['stock_query']],
