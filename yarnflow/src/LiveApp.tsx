@@ -452,6 +452,8 @@ export default function LiveApp() {
   const signedInName = state && !authNeeded ? state.member.name : '';
   const lockIdle = useCallback(() => { setLockedName(signedInName); setSessionEnded(false); void signOut(false, true); }, [signedInName, signOut]);
   const idleSeconds = useIdleLock(signedInName !== '', lockIdle);
+  // Once anyone is signed in again the lock is over: a later sign-out opens on the names, not on the idle line.
+  useEffect(() => { if (signedInName) setLockedName(''); }, [signedInName]);
   useEffect(() => { const update = () => { setMoreOpen(false); const alias = aliases[location.hash.split('/')[1]]; if (alias) setView(alias[1]); setRoute(routeFromHash()); setHash(location.hash); setSelectedId(lotFromHash()); setAction(null); setLabelScanOpen(false); }; window.addEventListener('hashchange', update); return () => window.removeEventListener('hashchange', update); }, []);
   useEffect(() => { const network = () => { setOnline(navigator.onLine); void refresh(true); }; window.addEventListener('online', network); window.addEventListener('offline', network); return () => { window.removeEventListener('online', network); window.removeEventListener('offline', network); }; }, [refresh]);
   // A form or reversal opens at its top, not wherever the page was scrolled to when it was asked for.

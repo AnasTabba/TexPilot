@@ -98,6 +98,9 @@ export default function ScannerApp() {
   // A roll being inspected is kept on the phone; a single fabric result on screen is not.
   const signedInName = screen.view === 'scanner' ? screen.session.name : '';
   const idleSeconds = useIdleLock(signedInName !== '', () => { setLockedName(signedInName); void signOut(); });
+  // Once anyone is signed in again (here, or in another tab and picked up here), the lock is over: a later
+  // sign-out opens on the names, not on this person's PIN pad with the idle line.
+  useEffect(() => { if (signedInName) setLockedName(''); }, [signedInName]);
 
   function open(next: typeof mode) {
     setMode(next);
@@ -186,7 +189,7 @@ function MoreMenu({ name, onServer, onChangePin, onSignOut }: { name: string; on
       {onServer && <button type="button" className="sc-menu-item" onClick={() => { onServer(); close(); }}>
         <PlugZap size={18} aria-hidden="true" />{t('Scanner server', 'اسکینر سرور')}
       </button>}
-      <button type="button" className="sc-menu-item" onClick={() => { setOpen(false); onChangePin(); }}>
+      <button type="button" className="sc-menu-item" onClick={() => { close(); onChangePin(); }}>
         <KeyRound size={18} aria-hidden="true" />{t('Change PIN', 'پن بدلیں')}
       </button>
       <button type="button" className="sc-menu-item" onClick={onSignOut}>

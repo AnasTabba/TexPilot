@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, CheckCircle2, Delete, KeyRound, LockKeyhole, LoaderCircle, RefreshCw, TriangleAlert } from 'lucide-react';
 import { errorMessage } from './forms';
 import { InventoryError, inventoryRequest as api, postLogout, roleLabel, type Role } from './session';
@@ -195,7 +195,7 @@ function PinChooser({ name, mode, currentPin: givenPin = '', onBack, onDone, onS
       <h1>{t('PIN changed', 'پن بدل گیا')}</h1>
       <p role="status">{t('Use your new PIN from now on. Other phones and computers signed in as you will need to sign in again.', 'اب سے نیا پن استعمال کریں۔ جن دوسرے فون اور کمپیوٹر پر آپ سائن اِن ہیں، وہاں دوبارہ سائن اِن کرنا ہوگا۔')}</p>
     </div>
-    <button type="button" className="button primary tp-done-button" onClick={() => void onDone()}>{t('Done', 'ٹھیک ہے')}</button>
+    <button type="button" className="button primary tp-done-button" autoFocus onClick={() => void onDone()}>{t('Done', 'ٹھیک ہے')}</button>
   </div>;
   const heading = step === 'current' ? t('Change your PIN', 'اپنا پن بدلیں')
     : step === 'new' ? (change ? t('Choose a new PIN', 'نیا پن منتخب کریں') : t('Choose your own PIN', 'اپنا پن خود منتخب کریں'))
@@ -238,7 +238,18 @@ function PinChooser({ name, mode, currentPin: givenPin = '', onBack, onDone, onS
 export function ChangePin({ name, onClose, onSessionEnded }: { name: string; onClose: () => void; onSessionEnded: () => void }) {
   const { t } = useLanguage();
   const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => { const element = dialog.current; if (element && !element.open) element.showModal(); }, []);
+  // A layout effect, so the sheet is open before the number pad's own effect puts focus in the PIN field (a closed
+  // dialog cannot take focus). On close, focus goes back to what opened it; a dialog removed while still open would
+  // leave focus nowhere.
+  useLayoutEffect(() => {
+    const element = dialog.current;
+    const opener = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
+    if (element && !element.open) element.showModal();
+    return () => {
+      if (element?.open) element.close();
+      if (opener?.isConnected) opener.focus({ preventScroll: true });
+    };
+  }, []);
   return <dialog ref={dialog} className="tp-signin tp-pin-dialog" data-step="pin" aria-label={t('Change PIN', 'پن بدلیں')} onCancel={event => { event.preventDefault(); onClose(); }}>
     <section className="tp-signin-panel">
       <PinChooser mode="change" name={name} onBack={onClose} onDone={onClose} onSessionEnded={onSessionEnded} />

@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { LockKeyhole } from 'lucide-react';
 import { useLanguage } from './i18n';
 import { createIdleLock, IDLE_LOCK_MINUTES, IDLE_WARNING_SECONDS, LAST_ACTIVE_KEY, listenForUse, trackWrites } from './idle-lock';
@@ -44,12 +45,21 @@ export function useIdleLock(enabled: boolean, onLock: () => void): number | null
 export function IdleWarning({ secondsLeft }: { secondsLeft: number | null }) {
   const { t } = useLanguage();
   if (secondsLeft === null) return null;
-  return <div className="tp-idle-warning" role="alert">
+  const bar = <div className="tp-idle-warning" role="alert">
     <LockKeyhole size={18} aria-hidden="true" />
     <span aria-hidden="true">{t(`Nobody is using this. Locking in ${secondsLeft} s.`, `کوئی استعمال نہیں کر رہا۔ ${secondsLeft} سیکنڈ میں بند ہو جائے گا۔`)}</span>
     <span className="tp-idle-sr">{t('Nobody is using this. It locks in one minute. Touch the screen to keep working.', 'کوئی استعمال نہیں کر رہا۔ یہ ایک منٹ میں بند ہو جائے گا۔ کام جاری رکھنے کے لیے اسکرین چھوئیں۔')}</span>
     <button type="button">{t('Keep working', 'کام جاری رکھیں')}</button>
   </div>;
+  // An open modal sheet (Change PIN) covers the page and makes everything outside it inert, so the bar would be
+  // neither seen nor read out there: show it inside the sheet instead.
+  const sheet = openModal();
+  return sheet ? createPortal(bar, sheet) : bar;
+}
+
+function openModal(): Element | null {
+  try { const open = document.querySelectorAll('dialog:modal'); return open[open.length - 1] ?? null; }
+  catch { return document.querySelector('dialog[open]'); } // A browser without :modal.
 }
 
 /** The line the sign-in screen shows after an idle lock. */
