@@ -7,6 +7,7 @@ import { RollLabelBox, type LabelGrade } from './RollLabel';
 import { cropStyle, typeName } from './DefectCard';
 import { GradeDisc, gradeWord, limitsText, SamplePill, SubHeader } from './roll-parts';
 import type { Roll } from './roll-store';
+import type { SaveRoll } from './roll-keeper';
 import { fmt, fmtM, karachiDateTime, summarize } from './roll-summary';
 import { rollPdfFile, shareRollFile } from './roll-share';
 import { coverageOf, findingText, lettersFor, pct, span, useServerGrade, verdictWord } from './roll-grade';
@@ -15,7 +16,7 @@ import { CoverageCard, FindingCards, GradeNote, LetterDisc, RepeatZoom, ServerDe
 type T = (en: string, ur?: string) => string;
 
 /** The finished roll: grade first, then the map, the defects and the report to share. */
-export default function RollReport({ t, roll, go, save, onDelete }: { t: T; roll: Roll; go: (hash: string) => void; save: (next: Roll) => void; onDelete: () => void }) {
+export default function RollReport({ t, roll, go, save, onDelete }: { t: T; roll: Roll; go: (hash: string) => void; save: SaveRoll; onDelete: () => void }) {
   const s = useMemo(() => summarize(roll), [roll]);
   const { current: graded, state: gradeState, retry: regrade } = useServerGrade(roll, save);
   const [chosen, setChosen] = useState<Source | null>(null);

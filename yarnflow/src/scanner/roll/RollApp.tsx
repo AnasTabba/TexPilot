@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Camera, Check, ChevronDown, ChevronRight, Cog, LoaderCircle, Plus, ScanQrCode, Images, X } from 'lucide-react';
 import { calibrateCard, listFabrics, ScanError, type CardCalibration, type FaultFabrics } from '../scanner-client';
 import FabricChoice from '../FabricChoice';
@@ -12,6 +12,7 @@ import { GradeDisc, limitsText, SamplePill, SubHeader } from './roll-parts';
 import { validLimits, type GradeLimits } from './roll-score';
 import { deleteRoll, getRoll, listRolls, newId, rememberLimits, rememberMachines, saveRoll, savedLimits, savedMachines, type Machine, type Roll, type RollLot, type RollScale } from './roll-store';
 import { withScanner } from './roll-grade';
+import { createRollKeeper, type SaveRoll } from './roll-keeper';
 import { fmt, fmtM, summarize } from './roll-summary';
 import { SAMPLE_MACHINES, SAMPLE_ROLL } from './sample-roll';
 import './roll.css';
@@ -49,16 +50,20 @@ export default function RollApp({ route, inspector }: { route: string; inspector
   useEffect(() => {
     if (parts[0] === 'sample') void makeSample();
   }, [parts[0], makeSample]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Every change goes through the keeper, against the latest roll, so changes that land together all stay.
+  const keeper = useMemo(() => createRollKeeper({ show: setRoll, store: saveRoll }), []);
   useEffect(() => {
     let live = true;
     setMissing(false);
-    if (!id) { setRoll(null); return; }
-    if (roll?.id === id) return;
-    void getRoll(id).then(r => { if (!live) return; setRoll(r); setMissing(!r); });
+    if (!id) { keeper.load(null); return; }
+    if (keeper.current()?.id === id) return;
+    // Read after this phone's own writes are in, so a roll opened again shows its latest change.
+    void keeper.stored().then(() => getRoll(id)).then(r => { if (!live) return; keeper.load(r); setMissing(!r); });
     return () => { live = false; };
-  }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [id, keeper]);
 
-  const save = useCallback((next: Roll) => { setRoll(next); void saveRoll(next); }, []);
+  // Bound to the roll on screen when the change was asked for, so a late answer never lands on another roll.
+  const save = useCallback<SaveRoll>(update => { if (id) keeper.update(id, update); }, [keeper, id]);
 
   let body;
   if (parts[0] === 'new') body = <RollSetup t={t} inspector={inspector} go={go} />;
