@@ -76,12 +76,14 @@ export async function uploadRequest(roll: Roll, entry: SyncEntry | undefined, de
 /** The run's answer to one send. */
 export function outcome(result: SendResult): 'saved' | 'pause' | 'refused' {
   if (result.status === 200 || result.status === 201) return result.roll ? 'saved' : 'pause';
+  // Another person is signed in now (a shared phone changed hands while the run was going): theirs to send later.
+  if (result.code === 'ROLL_OTHER_INSPECTOR') return 'pause';
   if (result.status === 0 || result.status === 401 || result.status === 408 || result.status === 429 || result.status >= 500) return 'pause';
   return 'refused';
 }
 export function pauseOf(result: SendResult): SyncPause {
   if (result.code === 'ROLLS_NOT_READY') return 'not-ready';
-  if (result.status === 401) return 'signed-out';
+  if (result.status === 401 || result.code === 'ROLL_OTHER_INSPECTOR') return 'signed-out';
   return 'offline';
 }
 
@@ -98,6 +100,9 @@ export async function runSync(deps: {
   shrink: (photo: string) => Promise<string>;
   /** Called after each change to the book, so the report line can follow. */
   changed?: () => void;
+  /** False once `who` has signed out on this phone: the run stops before its next send, so it never goes on under the
+   * next person's sign-in (the server refuses a roll in another person's name too). */
+  active?: () => boolean;
   now?: () => number;
 }): Promise<{ saved: number; pause: SyncPause }> {
   const now = deps.now ?? Date.now;
@@ -108,6 +113,7 @@ export async function runSync(deps: {
     for (let attempt = 0; attempt < 2; attempt++) {
       const book = readBook();
       if (!due(roll, book[roll.id])) break;
+      if (deps.active && !deps.active()) return { saved, pause: 'signed-out' };
       let result: SendResult;
       try { result = await deps.send(await uploadRequest(roll, book[roll.id], deps)); } catch { result = { status: 0 }; }
       const kind = outcome(result);

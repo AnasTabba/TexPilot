@@ -242,9 +242,11 @@ function SaveLine({ t, roll, inspector }: { t: T; roll: Roll; inspector: string 
     ? t('Waiting to save to the factory. The roll is safe on this phone.', 'فیکٹری میں محفوظ ہونے کا انتظار۔ رول اس فون پر محفوظ ہے۔')
     : state.pause === 'signed-out' ? t('Waiting to save: sign in again to send it.', 'محفوظ ہونے کا انتظار: بھیجنے کے لیے دوبارہ سائن اِن کریں۔')
     : t('Waiting for signal to save', 'محفوظ کرنے کے لیے سگنل کا انتظار')}</p>;
-  const why = state.status === 403 ? t('your role cannot save rolls to the factory.', 'آپ کا کردار رول فیکٹری میں محفوظ نہیں کر سکتا۔')
+  const why = state.code === 'ROLL_NOT_YOURS' ? t('only the person who saved it can correct it.', 'اسے صرف وہی درست کر سکتا ہے جس نے اسے محفوظ کیا تھا۔')
+    : state.status === 403 ? t('your role cannot save rolls to the factory.', 'آپ کا کردار رول فیکٹری میں محفوظ نہیں کر سکتا۔')
     : state.status === 404 ? t('its stock batch or earlier copy is not in this factory.', 'اس کا اسٹاک بیچ یا پچھلی کاپی اس فیکٹری میں نہیں۔')
-    : state.status === 409 ? t('it was already corrected from another phone.', 'اسے پہلے ہی کسی اور فون سے درست کیا جا چکا ہے۔')
+    : state.code === 'ROLL_REPLACED' ? t('it was already corrected from another phone.', 'اسے پہلے ہی کسی اور فون سے درست کیا جا چکا ہے۔')
+    : state.status === 409 ? t('the factory already has a different roll under this roll’s code.', 'فیکٹری میں اس رول کے کوڈ پر پہلے سے کوئی اور رول محفوظ ہے۔')
     : state.code === 'ROLL_TOO_LARGE' ? t('it has too many photos or marks.', 'اس میں بہت زیادہ تصاویر یا نشان ہیں۔')
     : t('the factory did not accept it.', 'فیکٹری نے اسے قبول نہیں کیا۔');
   return <p className="rl-save" data-state="refused">

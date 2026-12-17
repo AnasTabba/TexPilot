@@ -10,6 +10,8 @@ import {
 } from './roll-sync-core';
 
 let busy = false;
+/** The person this phone's uploader runs for (startRollSync); null once they sign out. */
+let current: string | null = null;
 let pause: SyncPause = null;
 let running: Promise<number> | null = null;
 const listeners = new Set<() => void>();
@@ -62,7 +64,7 @@ export function syncRolls(who: string): Promise<number> {
   if (running) return running;
   if (typeof navigator !== 'undefined' && navigator.onLine === false) { pause = 'offline'; notify(); return Promise.resolve(0); }
   busy = true; notify();
-  running = runSync({ who, list: listRolls, send, summary: rollSummary, shrink: shrinkPhoto, changed: notify })
+  running = runSync({ who, list: listRolls, send, summary: rollSummary, shrink: shrinkPhoto, changed: notify, active: () => current === null || current === who })
     .then(r => { pause = r.pause; return r.saved; })
     .catch(() => { pause = 'offline'; return 0; })
     .finally(() => { busy = false; running = null; notify(); });
@@ -71,10 +73,11 @@ export function syncRolls(who: string): Promise<number> {
 
 /** Keep sending while the scanner is open: now, and each time the phone comes back online. */
 export function startRollSync(who: string): () => void {
+  current = who;
   const again = () => { void syncRolls(who); };
   again();
   window.addEventListener('online', again);
-  return () => window.removeEventListener('online', again);
+  return () => { window.removeEventListener('online', again); if (current === who) current = ''; };
 }
 
 /** The report's line for one roll, kept current while uploads run. */

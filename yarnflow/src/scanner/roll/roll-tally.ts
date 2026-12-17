@@ -1,8 +1,8 @@
 // What the rolls add up to, for Home's "Caught before cutting" card: this phone's, and those saved to the factory from
 // any phone (roll-factory.ts). Real rolls only: a sample roll is never counted. Read-only: nothing here writes a roll.
-import { listRolls, type Roll } from './roll-store';
-import { summarize } from './roll-summary';
-import { mergeTally, readFactoryRolls } from './roll-factory';
+import { listRolls, type Roll } from './roll-store.ts';
+import { summarize } from './roll-summary.ts';
+import { mergeTally, readFactoryRolls } from './roll-factory.ts';
 
 /** Cloth cut out around one confirmed fault when its size is not known (or is shorter): a quarter metre. */
 export const CUT_PER_FAULT_M = 0.25;

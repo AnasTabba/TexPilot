@@ -2,7 +2,7 @@
 // Nothing here goes to the server, so a roll works offline and survives a reload.
 import type { RollReportWire } from '../scanner-client';
 import { cleanFabric } from '../fault-fabric.ts';
-import { DEFAULT_LIMITS, type DefectType, type GradeLimits, type Points } from './roll-score';
+import { DEFAULT_LIMITS, type DefectType, type GradeLimits, type Points } from './roll-score.ts';
 
 export type Box = [number, number, number, number];
 export type Stop = {

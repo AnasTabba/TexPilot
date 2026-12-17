@@ -6,7 +6,8 @@
 import type { Grade } from './roll-score.ts';
 import type { LotRoll } from './roll-lot.ts';
 import type { RollTally } from './roll-tally.ts';
-import type { Roll } from './roll-store.ts';
+import type { Defect, Roll, Stop } from './roll-store.ts';
+import { parseRollReport } from '../scanner-client.ts';
 
 /** One saved roll as the factory lists it (server/rolls.mjs, item). */
 export type FactoryRoll = {
@@ -54,12 +55,45 @@ export async function readFactoryRoll(id: string): Promise<Roll | null> {
   try {
     const response = await fetch(`/api/rolls/${encodeURIComponent(id)}`, { credentials: 'same-origin', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(20000) });
     if (!response.ok) return null;
-    const data = await response.json() as { body?: Roll };
-    const body = data.body;
-    if (!body || typeof body !== 'object' || !Array.isArray(body.stops) || !Array.isArray(body.defects)) return null;
+    const data = await response.json() as { body?: unknown };
+    const body = cleanFactoryBody(data.body, id);
+    if (!body) return null;
     const stops = await Promise.all(body.stops.map(async stop => ({ ...stop, photo: stop.photo ? await asDataUrl(stop.photo) : '' })));
     return { ...body, stops };
   } catch { return null; }
+}
+
+const record = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+const num = (v: unknown, min = -Infinity, max = Infinity): v is number => typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max;
+const str = (v: unknown, max = 200): v is string => typeof v === 'string' && v.length <= max;
+const pick = <T extends string>(v: Record<string, unknown>, keys: readonly T[]) => Object.fromEntries(keys.filter(k => v[k] !== undefined).map(k => [k, v[k]]));
+const ROLL_KEYS = ['id', 'rollNo', 'fabric', 'lengthM', 'width', 'widthUnit', 'fieldCm', 'limits', 'inspectedM', 'status', 'inspector', 'createdAt', 'updatedAt',
+  'finishedAt', 'scale', 'machines', 'faultFabric'] as const;
+const STOP_KEYS = ['id', 'metre', 'photo', 'ratio', 'regions', 'scanId', 'at', 'modelVersion', 'frameMm', 'relUncertainty', 'scaleSource', 'faultChecked', 'reference'] as const;
+const DEFECT_KEYS = ['id', 'stopId', 'region', 'metre', 'type', 'points', 'suggested', 'sizeCm', 'source', 'status'] as const;
+
+/** A roll body from the factory, in the shape the report draws, or null. The factory checks what it stores
+ * (server/rolls.mjs); this is the second check, on the device that draws it: parts of the wrong kind are left out, a
+ * server grade that does not read as one is dropped, and a body for another roll than the one asked for is refused. */
+export function cleanFactoryBody(value: unknown, id: string): Roll | null {
+  if (!record(value) || value.id !== id || !str(value.rollNo, 80) || !num(value.lengthM, 0) || !num(value.width, 0) || !['in', 'cm'].includes(String(value.widthUnit))
+    || !record(value.limits) || !num(value.limits.a, 0) || !num(value.limits.b, 0) || !num(value.limits.c, 0) || !num(value.finishedAt, 0)
+    || !(value.inspectedM === null || num(value.inspectedM, 0)) || !Array.isArray(value.stops) || !Array.isArray(value.defects)) return null;
+  const stops = value.stops.filter((s): s is Record<string, unknown> => record(s) && str(s.id, 64) && num(s.metre, 0))
+    .map(s => ({ ...pick(s, STOP_KEYS), photo: str(s.photo, 300) ? s.photo : '', ratio: num(s.ratio, 0.01, 100) ? s.ratio : 1,
+      regions: Array.isArray(s.regions) ? s.regions.filter(r => record(r) && Array.isArray(r.box) && r.box.length === 4 && r.box.every(n => num(n)) && num(r.score)) : [] }) as Stop);
+  const defects = value.defects.filter((d): d is Record<string, unknown> => record(d) && str(d.id, 64) && num(d.metre, 0)
+    && ['open', 'confirmed', 'dismissed'].includes(String(d.status)) && (d.points == null || [1, 2, 3, 4].includes(d.points as number)))
+    .map(d => pick(d, DEFECT_KEYS) as Defect);
+  const roll = { ...pick(value, ROLL_KEYS), sample: false, status: 'done', fabric: str(value.fabric, 120) ? value.fabric : '', inspector: str(value.inspector, 80) ? value.inspector : '',
+    stops, defects } as unknown as Roll;
+  const lot = value.lot;
+  if (record(lot) && str(lot.code, 80) && lot.code.trim()) roll.lot = { id: str(lot.id, 64) ? lot.id : null, code: lot.code };
+  const graded = value.graded;
+  if (record(graded) && str(graded.key, 4000) && num(graded.at)) {
+    try { roll.graded = { key: graded.key, at: graded.at, report: parseRollReport(graded.report) }; } catch { /* not a grade: left out */ }
+  }
+  return roll;
 }
 async function asDataUrl(url: string): Promise<string> {
   if (!url.startsWith('/api/rolls/')) return '';

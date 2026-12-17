@@ -3,7 +3,10 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { BOOK_KEY, dataUrlBytes, due, queued, readBook, runSync, saveState, type SendResult, type UploadRequest } from '../src/scanner/roll/roll-sync-core.ts';
-import { mergeLotRolls, mergeTally, type FactoryRoll } from '../src/scanner/roll/roll-factory.ts';
+import { cleanFactoryBody, mergeLotRolls, mergeTally, type FactoryRoll } from '../src/scanner/roll/roll-factory.ts';
+import { scoreRoll } from '../server/rolls.mjs';
+import { summarize } from '../src/scanner/roll/roll-summary.ts';
+import { flaggedMetres } from '../src/scanner/roll/roll-tally.ts';
 import type { Roll } from '../src/scanner/roll/roll-store.ts';
 import type { LotRoll } from '../src/scanner/roll/roll-lot.ts';
 
@@ -113,4 +116,50 @@ test('Home: factory rolls this phone does not have are added to the phone’s ta
   const localTally = { rolls: 1, metres: 98, faults: 2, flaggedM: 0.5 };
   assert.deepEqual(mergeTally(localTally, [roll()], [saved(), saved({ id: 'r1', rollId: 'r1' })]), { rolls: 2, metres: 146, faults: 5, flaggedM: 1.25 });
   assert.deepEqual(mergeTally(localTally, [roll()], null), localTally);
+});
+
+// ---- Adversarial review (SECURITY.md 3.9a). ----
+
+test('a send that finds another person signed in (a shared phone changed hands mid-run) pauses; the roll is not marked refused', async () => {
+  const f = factory(() => ({ status: 403, code: 'ROLL_OTHER_INSPECTOR' }));
+  const result = await runSync({ who: 'Qasim', list: async () => [roll(), roll({ id: 'r2' })], send: f.send, summary, shrink });
+  assert.deepEqual(result, { saved: 0, pause: 'signed-out' });
+  assert.equal(f.sent.length, 1);
+  assert.equal(due(roll(), readBook().r1), true, 'sent again when Qasim is signed in');
+});
+
+test('a run stops before the next send once its person has signed out', async () => {
+  let signedIn = true;
+  const f = factory(r => { signedIn = false; return { status: 201, roll: { id: r.id, finishedAt: r.roll.finishedAt! } }; });
+  const result = await runSync({ who: 'Qasim', list: async () => [roll(), roll({ id: 'r2', finishedAt: 6 })], send: f.send, summary, shrink, active: () => signedIn });
+  assert.deepEqual(result, { saved: 1, pause: 'signed-out' });
+  assert.deepEqual(f.sent.map(r => r.id), ['r1']);
+});
+
+test('the factory works out a roll\'s score exactly as the phone does', () => {
+  const defect = (id: string, metre: number, points: 1 | 2 | 3 | 4 | null, status: 'open' | 'confirmed' | 'dismissed' = 'confirmed', sizeCm?: number) =>
+    ({ id, metre, points, suggested: 2 as const, type: 'slub' as const, source: 'hand' as const, status, ...(sizeCm ? { sizeCm } : {}) });
+  const rolls = [
+    roll(),
+    roll({ defects: [defect('a', 3, 4), defect('b', 3.2, 3), defect('c', 50, 2, 'open'), defect('d', 70, null), defect('e', 99.9, 1, 'confirmed', 80)] }),
+    roll({ widthUnit: 'cm', width: 150, inspectedM: null, limits: { a: 1, b: 2, c: 3 }, defects: Array.from({ length: 30 }, (_, i) => defect(`x${i}`, i * 2.7, 3)) }),
+  ];
+  for (const r of rolls) {
+    const s = summarize(r);
+    assert.deepEqual(scoreRoll(r), { grade: s.grade, per100m2: s.per100m2, per100yd2: s.per100yd2, defects: s.confirmed.length, flaggedM: flaggedMetres(r) });
+  }
+});
+
+test('a roll read from the factory is checked before the report draws it: malformed parts are left out', () => {
+  const body = { ...roll(), stops: [...roll().stops, { id: 7, metre: 'x' }, null], defects: [{ id: 'd', metre: 2, status: 'confirmed', points: 4, suggested: 4, source: 'hand', type: 'hole' }, { id: 'e' }],
+    graded: { key: 'k', at: 1, report: { roll_id: 'r1', grade: 'not a grade' }, sampleFrames: [] }, lot: { code: 42 }, extra: '<b>x</b>' };
+  const clean = cleanFactoryBody(body, 'r1')!;
+  assert.deepEqual(clean.stops.map(s => s.id), ['s1']);
+  assert.deepEqual(clean.defects.map(d => d.id), ['d']);
+  assert.equal(clean.graded, undefined);
+  assert.equal(clean.lot, undefined);
+  assert.ok(!('extra' in clean));
+  assert.equal(cleanFactoryBody({ ...roll(), id: 'other' }, 'r1'), null, 'another roll than the one asked for');
+  assert.equal(cleanFactoryBody({ ...roll(), limits: { a: 'x' } }, 'r1'), null);
+  assert.equal(cleanFactoryBody('<script>', 'r1'), null);
 });
