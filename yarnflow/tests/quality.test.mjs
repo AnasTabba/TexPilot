@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { portalFixture, jpeg } from './portal-fixture.mjs';
+import { portalFixture, jpeg, PIN } from './portal-fixture.mjs';
 import { remindersScheduled } from '../server/notify.mjs';
 
 async function fixture({ quantityMilli = 1000000 } = {}) {
@@ -294,7 +294,7 @@ test('QC arrival and PO reduction cannot overbook the order', async () => {
   const raised = await change(g, 50000); assert.equal(raised.status, 202);
   const request = g.sql.prepare("SELECT id FROM approval_requests WHERE type='po_change'").get().id;
   assert.equal((await arrive(g, { quantityMilli: 60000 })).status, 409, 'arrival is held while the change awaits approval');
-  const [late, approved] = await Promise.all([arrive(g, { quantityMilli: 60000 }), g.call('/erp/approvals/decide', { id: request, decision: 'approve' }, 'Anas')]);
+  const [late, approved] = await Promise.all([arrive(g, { quantityMilli: 60000 }), g.call('/erp/approvals/decide', { pin: PIN, id: request, decision: 'approve' }, 'Anas')]);
   assert.equal(approved.status, 200, approved.text); assert.equal(late.status, 409);
   assert.equal(po(g).quantity_milli, 50000); assert.equal(count(g, 'qc_lots'), 0);
   assert.equal((await arrive(g, { quantityMilli: 60000 })).status, 409, 'and still more than the reduced order');
@@ -385,9 +385,9 @@ test('without an R2 binding, inspection photos are stored in D1 and a failed-pho
 
 test('the purchase manager is told the claim outcome and the final amount', async () => {
   const f = await fixture(), { id, lotId } = await submitted(f, 0, 20000);
-  assert.equal((await f.call('/erp/qc/rejections/decide', { inspectionId: id, decision: 'confirm' }, 'Saima')).status, 200);
+  assert.equal((await f.call('/erp/qc/rejections/decide', { pin: PIN, inspectionId: id, decision: 'confirm' }, 'Saima')).status, 200);
   const claimId = f.sql.prepare('SELECT id FROM claims WHERE inspection_id=?').get(id).id, reference = row(f, 'qc_lots', lotId).reference;
-  const decided = await f.call('/erp/qc/claims/decide', { id: claimId, outcome: 'claim', adjustedMinor: 2000000, reason: 'Supplier credited part in advance' }, 'Anas');
+  const decided = await f.call('/erp/qc/claims/decide', { pin: PIN, id: claimId, outcome: 'claim', adjustedMinor: 2000000, reason: 'Supplier credited part in advance' }, 'Anas');
   assert.equal(decided.status, 200, decided.text);
   const labels = f.sql.prepare("SELECT label FROM notifications WHERE event='claim.decided' AND object_id=?").all(claimId).map(n => n.label);
   assert.deepEqual(labels, [`${reference} · claim · PKR 20000.00`]);

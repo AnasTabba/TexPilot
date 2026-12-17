@@ -41,7 +41,12 @@ The app runs as one Cloudflare Worker (`server/cloudflare.mjs`) with a D1 (SQLit
 - The counter is updated with **one atomic SQL statement**, which also checks that the account is not locked. Twenty guesses sent at the same moment still get at most 4 "wrong PIN" answers before the lock, because each request has to win its own update. There is a test for this.
 - Names are matched case-insensitively and with spaces trimmed (`nameKey`), so "FAHAD" and " fahad " share Fahad's one counter.
 - A correct PIN resets the counter. An admin PIN reset clears the lock.
-- The same check protects the QC re-authentication PIN prompt (`server/qc.mjs`) and the "current PIN" on the change-PIN screen. Neither of them is a way around the lock.
+- The same check protects the QC re-authentication PIN prompt (`server/qc.mjs`), the "current PIN" on the change-PIN screen, and the PIN typed again before a decision (section 3.4). None of them is a way around the lock: a wrong PIN in any of them counts toward the same lock, and a locked account cannot sign in, change its PIN or decide anything. A person who is already signed in stays signed in while locked.
+- Every staff PIN check goes through one function, `checkStaffPin` in `server/pin-check.mjs`.
+
+**Wrong PINs and locks are recorded (new).** Each wrong PIN, wherever it was typed, writes `user.pin_failed` to the audit trail (`erp_audit_events`), and the wrong PIN that sets a lock also writes `user.locked`. The row names the account, where the PIN was typed (`sign-in`, `decision`, `pin-change` or `qc-check`) and the count, and for a lock its length in minutes or "until an admin resets the PIN". The actor is `system:pin-check`, shown as "System", because nobody knows who typed it. The PIN typed is never written. Attempts refused while the account is already locked check no PIN and are not written, so a script cannot flood the trail: at most 49 rows per account before the hard lock. Sign-in attempts with a name that does not exist are not written either (there is no account to file them under, and the text is whatever was typed); the per-address limit still counts them.
+
+**Admins are told when an account locks (new).** The same wrong PIN that sets a lock sends every active admin a notification, "Account locked after wrong PINs", with the person's name. It opens the Team screen, where the admin sees the lock and can reset the PIN. All of this uses existing tables: no schema change.
 
 **Limit per network address.** One IP address (Cloudflare's `CF-Connecting-IP`) may make 30 failed sign-ins in 15 minutes, across all names together. After that it gets "Too many attempts". Only failures count, so a busy shift on the factory Wi-Fi is not blocked. This slows someone spreading guesses over many names. It reuses the existing `portal_rate_limits` table, so no database change is needed.
 
@@ -88,6 +93,14 @@ A second person must check every decision, and this applies to admins too:
 
 The server refuses these with **403** and a plain message ("You worked on this inspection, so another person must decide it."), translated into Urdu in the app. An admin may still **reject** their own approval request, because that only withdraws it.
 
+**PIN re-entry before each of these decisions (new).** The four routes above (`/erp/qc/reports/decide`, `/erp/qc/rejections/decide`, `/erp/qc/claims/decide`, `/erp/approvals/decide`) need the person's PIN again in the request (`pin`), for every decision on them, approve or reject. Someone who picks up a phone that is still signed in cannot decide in that person's name.
+- The check comes after the request is validated and after maker-checker, just before anything is written (`decisionPin` in `server/pin-check.mjs`). It is the same counted check as sign-in, so a wrong PIN counts toward the same lock.
+- Missing or malformed PIN: **422**, code `PIN_REQUIRED`. Wrong PIN: **403**, code `PIN_WRONG`, "That PIN is not right. Nothing was decided." Locked, or this wrong PIN set the lock: **429**, code `PIN_LOCKED`, with the lock message. Nothing is decided in any of these cases. The error answers now carry `code` next to `error` when the server sets one.
+- The PIN is not stored, audited or put in any notification.
+- In the app, `inventoryRequest` (`src/shared/session.ts`, `PIN_DECISIONS`) sends these four routes through a small PIN sheet (`PinConfirmHost` in `src/shared/SignIn.tsx`, mounted in `LiveApp`). It uses the sign-in number pad, in English and Urdu. A wrong PIN keeps the sheet open and says so; a lock shows the lock message until the sheet is closed; Cancel decides nothing ("Nothing was decided. The PIN was not entered."). Any other refusal (already decided, maker-checker, offline) closes the sheet and shows where the decision was made, as before. No screen had to change.
+- QC v2 keeps its own PIN step (`POST /api/qc/v2/reauth`, a short-lived proof bound to the payload, used for model releases; the app has a client call for it but no screen asks for it yet). The decisions above reuse its server check (the counted `checkPin`) but send the PIN with the decision itself, because a proof needs a store of its own and this change adds no table.
+- Not covered: the dispatch approval (`/erp/dispatch/requests/decide`) and stock-issue decisions (`/erp/dispatch/stock-issues/decide`), which are outside maker-checker today.
+
 There is no exception for a factory with a single admin. That is a decision for the owner (section 5).
 
 ### 3.5 Cross-site requests (CSRF) and CORS
@@ -111,6 +124,8 @@ Before this change, Cloudflare served the HTML with no security headers. The CSP
 - `Permissions-Policy`: the camera is allowed only for this site (the scanner needs it). Microphone, location, payment and USB are off.
 - `Strict-Transport-Security` for one year.
 
+**JSON API answers (new).** The Worker (`server/cloudflare.mjs`, `apiHeaders`) adds `X-Content-Type-Options: nosniff` to every `/api/*` answer and `Cache-Control: no-store` to every JSON answer, whichever handler made it. Most handlers already did this; the early refusals of the scanner pass-through and the scanner's own answers did not (a scanner answer could ask to be cached). Files such as photos and invoices keep their own `Cache-Control` (they already say `no-store`), or get `no-store` if they set none.
+
 The local dev server sends the same headers. We checked the sign-in flow, the home screen and `/scan` in Chromium: no CSP violations were reported, and loading the app in a frame was blocked. The Vite dev server (`npm run dev`) does not use these headers, so development is not affected.
 
 ### 3.7 The scanner pass-through `/api/v1/*`
@@ -127,7 +142,7 @@ There are no secrets in the repository or in the browser bundle. We checked the 
 
 ### 3.9 Audit trail
 
-Business actions, admin changes to people and PIN changes go to `erp_audit_events` (sign-in attempts themselves are not logged there; see the next steps) with the actor, role and any intervention reason. Database triggers stop decided records from being rewritten or deleted (see `tests/approvals.test.mjs`).
+Business actions, admin changes to people, PIN changes, and wrong PINs and locks (section 3.1) go to `erp_audit_events` with the actor, role and any intervention reason. Successful sign-ins are not logged there. Database triggers stop decided records from being rewritten or deleted (see `tests/approvals.test.mjs`).
 
 ## 4. What changed for people, and how it is deployed
 
@@ -148,7 +163,7 @@ Business actions, admin changes to people and PIN changes go to `erp_audit_event
 ## 5. Decisions for the owner
 
 - **Single admin on shift.** Maker-checker has no bypass. If only one admin is working, their own requests wait for another admin. A "break-glass" exception would need its own audit and alert design.
-- **Hard lock trade-off.** Someone who knows a colleague's name can lock that account by entering 50 wrong PINs. This is the price of stopping guessing. An admin reset fixes it. If **every** admin is hard-locked, the owner has to clear `locked_until` in the D1 database directly.
+- **Hard lock trade-off.** Someone who knows a colleague's name can lock that account by entering 50 wrong PINs. This is the price of stopping guessing. An admin reset fixes it. If **every** admin is hard-locked, the owner has to clear `locked_until` in the D1 database directly. The same holds for wrong PINs typed in the decision PIN sheet on a phone someone left signed in; every admin now gets a notice when that happens.
 - **Remove the preview flag** once the live app runs this code.
 - **Public name list.** `/api/auth/people` shows names and roles to anyone, so the sign-in screen can show name tiles. This makes names public. The PIN and the lockout carry the security.
 - **Release signatory** on dispatch documents is a typed name, not a signature.
@@ -156,13 +171,13 @@ Business actions, admin changes to people and PIN changes go to `erp_audit_event
 ## 6. Next steps (not done)
 
 1. **Pepper**: an HMAC of the PIN with a Worker secret before PBKDF2. A stolen database alone would then be useless for PINs.
-2. **PIN re-entry** before approvals outside QC v2 (QC v2 already asks for it).
+2. ~~**PIN re-entry** before approvals outside QC v2~~: done for the four maker-checker decisions (section 3.4). Possible follow-up: the dispatch and stock-issue decisions.
 3. ~~**Idle auto-lock**~~ and ~~**Change PIN**~~: done (section 3.1). Possible follow-up: keep the values of an open form across an idle lock for the same person.
-4. **Alert admins** when an account locks, and keep a log of failed sign-ins.
+4. ~~**Alert admins** when an account locks, and keep a log of failed sign-ins~~: done (section 3.1). Not logged: sign-in attempts with a name that does not exist.
 5. **6-digit PINs** for admins.
 6. **Cloudflare rate-limiting rules** at the edge, in front of the Worker.
 7. A deeper **IDOR audit**. Many queries load a record by id and then check its workspace. That is safe while there is one workspace, but each route should be reviewed before the app hosts several factories.
-8. Add security headers (`nosniff`, `Cache-Control: no-store`) to the JSON API answers too.
+8. ~~Add security headers (`nosniff`, `Cache-Control: no-store`) to the JSON API answers too~~: done (section 3.6).
 
 ## 7. Tests
 
@@ -174,9 +189,11 @@ Business actions, admin changes to people and PIN changes go to `erp_audit_event
 - lockout (name variants, parallel guesses, escalation, hard lock, admin reset);
 - the IP limit;
 - maker-checker on inspections and approvals;
-- the headers file;
+- PIN re-entry on all four decision routes (missing, malformed, wrong and right PIN; nothing decided without it; no PIN in the audit trail) and its lock (wrong decision PINs lock the account, the right PIN is refused while locked, sign-in is locked too);
+- wrong PINs and locks in the audit trail, and the lock notice to every admin;
+- the headers file, and `nosniff` plus `no-store` on every JSON API answer (including the scanner pass-through's refusals and answers);
 - the scanner pass-through.
 
 `tests/idle-lock.test.ts` covers the idle lock with fake timers: the countdown, activity, never during a scan or upload, a phone that wakes late, a stale or future stored time, and the write tracker.
 
-`tests/approvals.test.mjs` and `tests/rbac.test.mjs` cover approvals and roles. `e2e/inventory.spec.ts` drives the "Choose your own PIN" screen in a real browser.
+`tests/approvals.test.mjs` and `tests/rbac.test.mjs` cover approvals and roles; every test that decides sends the fixture PIN (`PIN` in `tests/portal-fixture.mjs`). `e2e/inventory.spec.ts` drives the "Choose your own PIN" screen in a real browser, and `e2e/procurement.spec.ts` drives the decision PIN sheet (a wrong PIN, then the right one).

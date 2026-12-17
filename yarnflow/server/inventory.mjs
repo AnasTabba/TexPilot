@@ -1,9 +1,10 @@
 import { handleQC, isQCPath, qcErrorBoundary } from './qc.mjs';
 import { integrationApi } from './integration.mjs';
 /** Shared inventory API: PIN sessions (server/auth.mjs) give identity, D1 supplies durable SQL. */
-import { CHOSEN_PIN_SQL, ROLE_PERMISSIONS, SESSION_MS, checkPin, hashPin, mustChoosePin, nameKey, randomHex, sessionCookie, sessionToken, sha256, staleHash, temporaryPin, validPin, weakPin } from './auth.mjs';
+import { CHOSEN_PIN_SQL, ROLE_PERMISSIONS, SESSION_MS, hashPin, mustChoosePin, nameKey, randomHex, sessionCookie, sessionToken, sha256, staleHash, temporaryPin, validPin, weakPin } from './auth.mjs';
 import { adminApi } from './admin.mjs';
 import { ErpProblem, audit, role } from './erp-utils.mjs';
+import { checkStaffPin } from './pin-check.mjs';
 import { supplierPortal } from './supplier-portal.mjs';
 import { staffProcurement, approvalHandlers } from './procurement.mjs';
 import { receiving } from './receiving.mjs';
@@ -283,7 +284,7 @@ async function authRoute(request, env, path) {
       address, now + LOGIN_WINDOW_MS, now, now, now + LOGIN_WINDOW_MS).run();
     const user = await first(db, 'SELECT * FROM users WHERE name_key=?', name);
     if (!user) { await failed(); fail(401, 'That name and PIN do not match.'); }
-    const check = await checkPin(db, user, pin, now);
+    const check = await checkStaffPin(db, user, pin, now, 'sign-in');
     if (!check.ok) { await failed(); fail(check.locked ? 429 : 401, check.message); }
     if (user.deactivated_at !== null) fail(403, 'This account is deactivated. Ask an admin.');
     if (user.portal_role === null) fail(403, 'An admin must assign your role first.');
@@ -307,7 +308,7 @@ async function authRoute(request, env, path) {
     const session = await sessionUser(db, request, { chosenPin: false });
     if (!session) fail(401, 'Sign in with your name and PIN.');
     const currentPin = pinOf(data.currentPin, 'Your current PIN'), newPin = pinOf(data.newPin, 'The new PIN');
-    const now = Date.now(), check = await checkPin(db, session.user, currentPin, now);
+    const now = Date.now(), check = await checkStaffPin(db, session.user, currentPin, now, 'pin-change');
     if (!check.ok) fail(check.locked ? 429 : 403, check.locked ? check.message : 'Your current PIN is not right.');
     if (newPin === currentPin) fail(422, 'Choose a PIN that is different from your current one.');
     if (weakPin(newPin)) fail(422, 'That PIN is too easy to guess. Avoid repeated digits, runs like 1234 and common PINs.');
@@ -346,7 +347,7 @@ export async function inventoryApi(request, env) {
   // Without an R2 binding, photos live in D1 (server/d1-bucket.mjs).
   if (!env.BUCKET && env.DB) env = { ...env, BUCKET: d1Bucket(env.DB) };
   try { return await route(request, env); } catch (error) {
-    if (error instanceof Problem || error instanceof ErpProblem) return json({ error: error.message }, error.status);
+    if (error instanceof Problem || error instanceof ErpProblem) return json({ error: error.message, ...(error.code ? { code: error.code } : {}) }, error.status);
     console.error('Inventory request failed:', error instanceof Error ? error.message : 'unknown');
     return json({ error: 'The server could not complete this request. No success was confirmed. Refresh and try again.' }, 500);
   }

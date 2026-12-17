@@ -179,3 +179,21 @@ html[dir="rtl"] .tp-signin .tp-signin-hero figcaption strong { letter-spacing: 0
   .tp-signin .tp-pin-person h1 { font-size: 26px; }
   .tp-signin .tp-signin-panel { padding-bottom: 12px; }
 }
+
+/* PIN re-entry before a decision: a small sheet from the bottom on phones, a card in the middle on wide screens. */
+.tp-signin.tp-pin-sheet { display: block; width: 100%; max-width: 440px; min-height: 0; height: fit-content; max-height: calc(100dvh - 16px); margin: auto auto 0; padding: 18px calc(20px + var(--safe-right)) calc(16px + var(--safe-bottom)) calc(20px + var(--safe-left)); border: 0; border-radius: var(--r-sheet) var(--r-sheet) 0 0; box-shadow: var(--shadow-float); overflow-y: auto; animation: tp-rise 220ms var(--ease-out) backwards; }
+.tp-signin.tp-pin-sheet:not([open]) { display: none; }
+.tp-signin.tp-pin-sheet::backdrop { background: var(--scrim); }
+.tp-signin.tp-pin-sheet .tp-pin { display: grid; }
+.tp-signin .tp-pin-sheet-head { display: flex; align-items: center; gap: 12px; justify-self: stretch; text-align: start; }
+.tp-signin .tp-pin-sheet-head .tp-face { width: 48px; height: 48px; background: var(--peach-soft); color: var(--peach-ink); }
+.tp-signin .tp-pin-sheet-head h2 { margin: 0; font-size: 20px; line-height: 1.25; }
+.tp-signin .tp-pin-sheet-head p { margin: 2px 0 0; color: var(--ink-2); font-size: 14px; line-height: 1.4; }
+.tp-signin.tp-pin-sheet .tp-dots { margin-top: 10px; }
+.tp-signin.tp-pin-sheet .tp-keypad { --key: clamp(44px, min(calc((100dvh - 330px) / 4.7), 19vw), 68px); margin-top: 6px; }
+.tp-signin .tp-pin-sheet-cancel { justify-self: stretch; min-height: 48px; margin-top: 14px; border: 0; border-radius: var(--r-pill); background: var(--panel); box-shadow: var(--shadow-card); color: var(--ink); font: 600 15px/1 var(--font); cursor: pointer; }
+.tp-signin .tp-pin-sheet-cancel:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.tp-signin .tp-pin-sheet-cancel:disabled { opacity: 0.45; cursor: default; }
+@media (min-width: 600px) { .tp-signin.tp-pin-sheet { margin: auto; border-radius: var(--r-sheet); } }
+html[dir="rtl"] .tp-signin .tp-pin-sheet-head h2 { line-height: 1.5; }
+@media (prefers-reduced-motion: reduce) { .tp-signin.tp-pin-sheet { animation: none; } }

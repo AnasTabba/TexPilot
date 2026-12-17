@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { portalFixture } from './portal-fixture.mjs';
+import { portalFixture, PIN } from './portal-fixture.mjs';
 import { notifyRole, notifyUser, PENDING_SOURCES, remindersScheduled } from '../server/notify.mjs';
 import { approvalQueries, approvalsApi } from '../server/governance.mjs';
 const hour=3600000, now=1800000000000;
@@ -26,7 +26,7 @@ test('each user sees only their own notifications',async()=>{
 });
 test('a pending approval notifies every admin; the decision notifies the requesting role',async()=>{
  const f=await fixture(),id=await raise(f);assert.equal(notices(f).length,3);assert.ok(notices(f).every(n=>n.event==='approval.pending'));
- const path='/api/erp/approvals/decide';await approvalsApi(new Request('https://test'+path,{method:'POST'}),f.env,await f.member('Anas'),path,{id,decision:'approve'},{escalation:{approve:async()=>[]}});
+ const path='/api/erp/approvals/decide';await approvalsApi(new Request('https://test'+path,{method:'POST'}),f.env,await f.member('Anas'),path,{id,decision:'approve',pin:PIN},{escalation:{approve:async()=>[]}});
  assert.equal(notices(f).filter(n=>n.event==='approval.decided'&&n.role==='supervisor').length,1);
  await raise(f,25,'purchase_award');assert.equal(notices(f).filter(n=>n.event==='award.pending_approval').length,3);
 });

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { portalFixture } from './portal-fixture.mjs';
+import { portalFixture, PIN } from './portal-fixture.mjs';
 import { inventoryApi } from '../server/inventory.mjs';
 import { supplierOperations } from '../server/procurement.mjs';
 
@@ -187,7 +187,7 @@ test('bid results reflect rejection, pending award, award and cancellation witho
   assert.equal(pending.status, 202, pending.text);
   assert.equal((await f.api(`/suppliers/${a}/bid-results`)).data.results[0].status, 'pending_award');
   const approval = f.rows("SELECT * FROM approval_requests WHERE type='purchase_award'")[0];
-  assert.equal((await f.call('/erp/approvals/decide', { id: approval.id, decision: 'approve' })).status, 200);
+  assert.equal((await f.call('/erp/approvals/decide', { pin: PIN, id: approval.id, decision: 'approve' })).status, 200);
   const won = (await f.api(`/suppliers/${a}/bid-results`)).data.results[0]; assert.equal(won.status, 'awarded'); assert.equal(won.purchaseOrder.quantityMilli, 100000); assert.equal(won.purchaseOrder.totalMinor, 12500000);
   assert.equal((await f.api(`/suppliers/${b}/bid-results`)).data.results[0].status, 'not_awarded');
   const r2 = await rfq(f), rejected = bid(a, r2), cancelled = bid(b, r2); await f.api('/bids', rejected); await f.api('/bids', cancelled);

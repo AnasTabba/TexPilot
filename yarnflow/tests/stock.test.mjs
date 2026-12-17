@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { remindersScheduled } from '../server/notify.mjs';
-import { portalFixture, migrate, dir, legacyMigrations, liveShapedRows } from './portal-fixture.mjs';
+import { portalFixture, migrate, dir, legacyMigrations, liveShapedRows, PIN } from './portal-fixture.mjs';
 
 const PEOPLE = [['Pervaiz', 'purchase_manager'], ['Qasim', 'quality_inspector'], ['Saima', 'supervisor'], ['Sadia', 'supervisor'], ['Sana', 'sales_manager'], ['Danish', 'dispatch']];
 async function fixture() {
@@ -19,7 +19,7 @@ const count = (f, table, where = '1=1', ...args) => one(f, `SELECT COUNT(*) AS n
 const grams = (f, lotId, stage = 'finished') => one(f, 'SELECT grams FROM balances WHERE lot_id=? AND stage=?', lotId, stage)?.grams ?? 0;
 const audits = (f, action) => all(f, 'SELECT * FROM erp_audit_events WHERE action=?', action);
 const adjust = (f, lotId, deltaGrams, extra = {}, as = 'Saima') => f.call('/erp/stock/adjustments', { id: uuid(), lotId, stage: 'finished', kind: deltaGrams < 0 ? 'write_off' : 'adjustment', deltaGrams, reason: 'Water damage in bay 3', ...extra }, as);
-const decide = (f, id, decision = 'approve', reason, as = 'Anas') => f.call('/erp/approvals/decide', { id, decision, ...(reason ? { reason } : {}) }, as);
+const decide = (f, id, decision = 'approve', reason, as = 'Anas') => f.call('/erp/approvals/decide', { pin: PIN, id, decision, ...(reason ? { reason } : {}) }, as);
 const tables = f => Object.fromEntries(['movements', 'stock_deltas', 'balances', 'inventory_adjustments', 'erp_audit_events'].map(t => [t, all(f, `SELECT * FROM ${t} ORDER BY 1,2`)]));
 
 test('only the supervisor adds inventory; finished goods record type and source', async () => {
@@ -204,7 +204,7 @@ test('an open stock query reminds supervisors after 24 hours, and stops once ans
 test('the supervisor report bundles confirmed rejections, escalations, adjustments and flagged items; admin reads it', async () => {
   const f = await fixture(), lotId = await f.addFinished({ grams: 20000 });
   const { inspectionId } = await f.submitted({ acceptedMilli: 0, rejectedMilli: 20000 });
-  assert.equal((await f.call('/erp/qc/rejections/decide', { inspectionId, decision: 'confirm' }, 'Saima')).status, 200);
+  assert.equal((await f.call('/erp/qc/rejections/decide', { pin: PIN, inspectionId, decision: 'confirm' }, 'Saima')).status, 200);
   const adjustment = (await adjust(f, lotId, -1000)).data.adjustment;
   const from = Date.now() - 60000, to = Date.now() + 60000;
   const draft = (await f.call(`/erp/stock/reports/draft?from=${from}&to=${to}`, undefined, 'Saima')).data;
@@ -236,7 +236,7 @@ test('the supervisor report bundles confirmed rejections, escalations, adjustmen
 
 test('the report covers the whole period with no per-category cap', async () => {
   const f = await fixture(), { inspectionId } = await f.submitted({ acceptedMilli: 0, rejectedMilli: 2000 });
-  assert.equal((await f.call('/erp/qc/rejections/decide', { inspectionId, decision: 'confirm' }, 'Saima')).status, 200);
+  assert.equal((await f.call('/erp/qc/rejections/decide', { pin: PIN, inspectionId, decision: 'confirm' }, 'Saima')).status, 200);
   // 209 more confirmed rejections on the same lot enter the period faster than any cap.
   const saima = (await f.member('Saima')).user_id, issuedAt = Date.now(), rejections = [];
   for (let i = 0; i < 209; i++) {
@@ -266,7 +266,7 @@ test('the report covers the whole period with no per-category cap', async () => 
 
 test('the report counts escalated rejections', async () => {
   const f = await fixture(), { inspectionId } = await f.submitted({ acceptedMilli: 0, rejectedMilli: 20000 });
-  assert.equal((await f.call('/erp/qc/rejections/decide', { inspectionId, decision: 'escalate' }, 'Saima')).status, 200);
+  assert.equal((await f.call('/erp/qc/rejections/decide', { pin: PIN, inspectionId, decision: 'escalate' }, 'Saima')).status, 200);
   const draft = (await f.call(`/erp/stock/reports/draft?from=1&to=${Date.now() + 1000}`, undefined, 'Saima')).data;
   assert.deepEqual([draft.confirmedRejections.length, draft.escalations.length], [0, 1]);
 });

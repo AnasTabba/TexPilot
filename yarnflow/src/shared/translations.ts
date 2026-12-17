@@ -114,6 +114,9 @@ export const urdu: Record<string, string> = {
   'The supervisor records finished goods and adjusts stock; materials are added by the supervisor or purchase manager.': 'سپروائزر تیار مال درج کرتا اور اسٹاک ایڈجسٹ کرتا ہے؛ مٹیریل سپروائزر یا پرچیز مینیجر شامل کرتا ہے۔',
   // Sign-in and PIN security (server messages).
   'Too many attempts. Please wait before trying again.': 'بہت زیادہ کوششیں ہو گئیں۔ دوبارہ کوشش سے پہلے انتظار کریں۔',
+  'Enter your 4-digit PIN to confirm this decision.': 'اس فیصلے کی تصدیق کے لیے اپنا چار ہندسوں کا پن درج کریں۔',
+  'That PIN is not right. Nothing was decided.': 'یہ پن درست نہیں۔ کوئی فیصلہ نہیں ہوا۔',
+  'Nothing was decided. The PIN was not entered.': 'کوئی فیصلہ نہیں ہوا۔ پن درج نہیں کیا گیا۔',
   'This account is locked after too many wrong PINs. Ask an admin to reset your PIN.': 'بہت زیادہ غلط پن کی وجہ سے یہ اکاؤنٹ بند ہے۔ ایڈمن سے اپنا پن دوبارہ مقرر کروائیں۔',
   'That PIN is too easy to guess. Avoid repeated digits, runs like 1234 and common PINs.': 'یہ پن آسانی سے بوجھا جا سکتا ہے۔ ایک ہی ہندسہ بار بار، 1234 جیسی ترتیب اور عام پن نہ رکھیں۔',
   'Choose a PIN that is different from your current one.': 'ایسا پن منتخب کریں جو موجودہ پن سے مختلف ہو۔',

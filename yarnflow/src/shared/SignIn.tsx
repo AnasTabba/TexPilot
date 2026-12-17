@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowLeft, CheckCircle2, Delete, KeyRound, LockKeyhole, LoaderCircle, RefreshCw, TriangleAlert } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Delete, KeyRound, LockKeyhole, LoaderCircle, RefreshCw, ShieldCheck, TriangleAlert } from 'lucide-react';
 import { errorMessage } from './forms';
-import { InventoryError, inventoryRequest as api, postLogout, roleLabel, type Role } from './session';
+import { InventoryError, inventoryRequest as api, pinCancelled, postLogout, roleLabel, setPinAsker, type Role } from './session';
 import { useLanguage } from './i18n';
 import { noteActivity } from './idle-lock';
 import { idleLockedLine } from './IdleLock';
@@ -254,5 +254,75 @@ export function ChangePin({ name, onClose, onSessionEnded }: { name: string; onC
     <section className="tp-signin-panel">
       <PinChooser mode="change" name={name} onBack={onClose} onDone={onClose} onSessionEnded={onSessionEnded} />
     </section>
+  </dialog>;
+}
+
+type PinAsk = { id: number; send: (pin: string) => Promise<unknown>; resolve: (value: unknown) => void; reject: (reason: unknown) => void };
+/**
+ * PIN re-entry before a decision (accept or return a report, decide a rejection or a claim, an approval
+ * request): mounted once while someone is signed in. inventoryRequest sends those decisions through it
+ * (PIN_DECISIONS in session.ts). A wrong PIN keeps the sheet open; the lock message stays until it is closed.
+ */
+let pinAsks = 0;
+export function PinConfirmHost({ name }: { name: string }) {
+  const [ask, setAsk] = useState<PinAsk | null>(null);
+  const open = useRef<PinAsk | null>(null);
+  useEffect(() => {
+    setPinAsker(<T,>(send: (pin: string) => Promise<T>) => new Promise<T>((resolve, reject) => {
+      open.current?.reject(pinCancelled()); // only one decision at a time
+      const next = { id: ++pinAsks, send, resolve: resolve as (value: unknown) => void, reject };
+      open.current = next; setAsk(next);
+    }));
+    return () => { setPinAsker(null); open.current?.reject(pinCancelled()); open.current = null; };
+  }, []);
+  if (!ask) return null;
+  const done = () => { if (open.current === ask) open.current = null; setAsk(current => current === ask ? null : current); };
+  return <PinSheet key={ask.id} name={name} ask={ask} onDone={done} />;
+}
+
+function PinSheet({ name, ask, onDone }: { name: string; ask: PinAsk; onDone: () => void }) {
+  const { t } = useLanguage();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [pin, setPin] = useState(''); const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(''); const [shake, setShake] = useState(false);
+  const [locked, setLocked] = useState<unknown>(null); // the server's lock refusal, passed on when the sheet closes
+  const input = useRef<HTMLInputElement>(null); const errorId = useId(); const titleId = useId();
+  useEffect(() => { const element = dialog.current; if (element && !element.open) element.showModal(); }, []);
+  useEffect(() => { if (!busy && !locked && matchMedia('(pointer: fine)').matches) input.current?.focus(); }, [busy, locked]);
+  const finish = (settle: () => void) => { dialog.current?.close(); onDone(); settle(); };
+  const cancel = () => { if (!busy) finish(() => ask.reject(locked ?? pinCancelled())); };
+  async function type(value: string) {
+    const digits = value.replace(/\D/g, '').slice(0, 4);
+    setPin(digits); if (digits) setError('');
+    if (digits.length < 4 || busy || locked) return;
+    setBusy(true);
+    try { const result = await ask.send(digits); finish(() => ask.resolve(result)); }
+    catch (problem) {
+      const code = problem instanceof InventoryError ? problem.code : '';
+      setPin(''); setBusy(false);
+      if (code === 'PIN_WRONG') { setError(t('That PIN is not right. Try again.', 'یہ پن درست نہیں۔ دوبارہ کوشش کریں۔')); setShake(true); return; }
+      if (code === 'PIN_LOCKED') { setLocked(problem); setError(lockMessage(t, errorMessage(problem))); return; }
+      finish(() => ask.reject(problem)); // anything else (already decided, not allowed, offline) is shown where the decision was made
+    }
+  }
+  const state = busy ? 'busy' : locked ? 'locked' : error ? 'error' : undefined;
+  return <dialog ref={dialog} className="tp-signin tp-pin-sheet" aria-labelledby={titleId} onCancel={event => { event.preventDefault(); cancel(); }}>
+    <form className="tp-pin" data-state={state} onSubmit={event => { event.preventDefault(); void type(pin); }}>
+      <div className="tp-pin-sheet-head">
+        <span className="tp-face" aria-hidden="true">{locked ? <LockKeyhole size={24} /> : <ShieldCheck size={24} />}</span>
+        <div>
+          <h2 id={titleId}>{t('Confirm with your PIN', 'اپنے پن سے تصدیق کریں')}</h2>
+          <p>{t(`${name}, decisions need your PIN so nobody else can make them in your name.`, `${name}، فیصلے کے لیے آپ کا پن ضروری ہے تاکہ کوئی اور آپ کے نام سے فیصلہ نہ کر سکے۔`)}</p>
+        </div>
+      </div>
+      <PinDots inputRef={input} pin={pin} label={t('Your 4-digit PIN', 'آپ کا چار ہندسوں کا پن')} autoComplete="current-password" shake={shake} onShaken={() => setShake(false)} onType={value => void type(value)} disabled={busy || !!locked} error={!!error} errorId={errorId} />
+      <p className="tp-pin-status" data-state={state} role={error ? 'alert' : 'status'} id={errorId}>
+        {busy ? <><LoaderCircle className="live-spinning" size={18} aria-hidden="true" />{t('Checking…', 'جانچ ہو رہی ہے…')}</>
+          : error ? <>{!locked && <TriangleAlert size={18} aria-hidden="true" />}<span>{error}</span></>
+          : t('Enter your PIN', 'اپنا پن درج کریں')}
+      </p>
+      <Keypad disabled={busy || !!locked} onDigit={digit => void type(pin + digit)} onDelete={() => setPin(old => old.slice(0, -1))} />
+      <button type="button" className="tp-pin-sheet-cancel" disabled={busy} onClick={cancel}>{locked ? t('Close', 'بند کریں') : t('Cancel', 'منسوخ کریں')}</button>
+    </form>
   </dialog>;
 }

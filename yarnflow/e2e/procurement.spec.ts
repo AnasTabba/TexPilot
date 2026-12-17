@@ -156,12 +156,19 @@ test('supplier registers, admin approves, RFQ is bid and awarded, and supplier r
    await openPage(supervisor, /^Review/);
    await expect(supervisor.getByRole('heading', { level: 1, name: 'Review', exact: true })).toBeVisible();
    await supervisor.getByRole('button', { name: 'Accept report', exact: true }).click();
+   // A decision asks for the PIN again; a wrong one keeps the sheet open and decides nothing.
+   const pinSheet = supervisor.getByRole('dialog', { name: 'Confirm with your PIN' });
+   await pinSheet.getByLabel('Your 4-digit PIN', { exact: true }).fill('1357');
+   await expect(pinSheet.getByRole('alert')).toHaveText('That PIN is not right. Try again.');
+   await pinSheet.getByLabel('Your 4-digit PIN', { exact: true }).fill('2468');
+   await expect(pinSheet).toBeHidden();
    await expect(supervisor.getByRole('status').filter({ hasText: 'Report accepted' })).toBeVisible();
    const stock = await (await supervisor.request.get('/api/workspace')).json();
    const received = stock.lots.find((lot: { batch: string }) => lot.batch === 'ERP-RCV-001');
    expect(received.quality).toBe('approved');
    expect(stock.balances.find((b: { lot_id: string; stage: string }) => b.lot_id === received.id && b.stage === 'raw').grams).toBe(8000);
    await supervisor.getByRole('button', { name: 'Confirm rejection', exact: true }).click();
+   await pinSheet.getByLabel('Your 4-digit PIN', { exact: true }).fill('2468');
    await expect(supervisor.getByRole('status').filter({ hasText: 'Rejection confirmed' })).toBeVisible();
    const claims = await (await page.request.get('/api/erp/qc/claims')).json();
    expect(claims.claims).toHaveLength(1); expect(claims.claims[0]).toMatchObject({ rejected_milli: 2000, status: 'open' });

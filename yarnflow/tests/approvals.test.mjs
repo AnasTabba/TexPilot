@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { portalFixture } from './portal-fixture.mjs';
+import { portalFixture, PIN } from './portal-fixture.mjs';
 import { needsApproval, approvalQueries, approvalsApi } from '../server/governance.mjs';
 import { query, ErpProblem } from '../server/erp-utils.mjs';
 const base='/api/erp/approvals';
@@ -17,7 +17,7 @@ async function fixture(){
  }
  async function raise(overrides={}){const request={id:crypto.randomUUID(),type:'escalation',objectType:'qc_inspection',objectId:crypto.randomUUID(),amount:0,threshold:null,unit:'none',payload:{disposition:'hold'},...overrides};await db.batch(approvalQueries(db,admin,request,Date.now()));return request.id;}
  // Requests are raised by Anas; by default another admin decides them (maker-checker).
- const decide=(id,decision='approve',reason,as=checker,map=handlers)=>call(base+'/decide',{id,decision,...(reason===undefined?{}:{reason})},as,map);
+ const decide=(id,decision='approve',reason,as=checker,map=handlers)=>call(base+'/decide',{id,decision,pin:PIN,...(reason===undefined?{}:{reason})},as,map);
  return {...f,db,admin,checker,handlers,call,raise,decide};
 }
 test('at or above the threshold waits for admin; below is final',async()=>{

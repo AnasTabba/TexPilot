@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { portalFixture } from './portal-fixture.mjs';
+import { portalFixture, PIN } from './portal-fixture.mjs';
 
 // Every correction is a new record with a reason: wrong award, bid, RFQ, bill of lading, supplier, rating, person, approval.
 const fixture = async () => {
@@ -96,7 +96,7 @@ test('an approved award is undone by cancelling its PO, and only admins can undo
   const rfqId = await published(f), bidId = f.insertBid({ rfqId, supplierId: f.supplier });
   assert.equal((await award(f, bidId)).status, 202);
   const approval = f.sql.prepare("SELECT * FROM approval_requests WHERE type='purchase_award' AND status='pending'").get();
-  assert.equal((await f.call('/erp/approvals/decide', { id: approval.id, decision: 'approve' }, 'Anas')).status, 200);
+  assert.equal((await f.call('/erp/approvals/decide', { pin: PIN, id: approval.id, decision: 'approve' }, 'Anas')).status, 200);
   const order = liveOrder(f, rfqId);
   const listed = (await f.call('/erp/approvals?status=approved', undefined, 'Anas')).data.approvals.find(a => a.id === approval.id);
   assert.equal(listed.undo.available, true);
