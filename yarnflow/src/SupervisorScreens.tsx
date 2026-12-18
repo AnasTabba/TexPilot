@@ -10,7 +10,8 @@ import { stageName, weight, type Member, type WorkspaceState } from './inventory
 import { quantity } from './erp-client';
 import { useLanguage } from './shared/i18n';
 import { ReverseControl } from './ToProduction';
-import { ChoiceTiles, EmptyState, ErrorState, LoadingLines, RowCard, Section, Step, Steps, Tabs, LoadingCards } from './shared/ui';
+import { SplitView } from './SplitView';
+import { ChoiceTiles, EmptyState, ErrorState, LoadingLines, Step, Steps, LoadingCards } from './shared/ui';
 
 import type { SupervisorSection } from './screen-sections';
 export { SUPERVISOR_SECTIONS, type SupervisorSection } from './screen-sections';
@@ -89,10 +90,10 @@ export function SupervisorScreens({ section, member, tab = '', itemId = '' }: { 
   }, [loadCurrent]);
   // Back after an idle lock with a previewed report: fetch the items again and keep the flags already set.
   useEffect(() => { if (section === 'report' && reportStep === 1) void previewReport(true); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // A request opens as its own page on a phone: start it at the top, with Back under the top bar.
   useEffect(() => {
-    if (!itemId) return;
-    requestAnimationFrame(() => document.getElementById(itemId)?.scrollIntoView({ block: 'center' }));
-  }, [itemId, queries, issues]);
+    if (itemId && window.matchMedia('(max-width: 860px)').matches) window.scrollTo({ top: 0 });
+  }, [itemId]);
 
   const refresh = async () => {
     setBusy(true); setError('');
@@ -178,70 +179,88 @@ export function SupervisorScreens({ section, member, tab = '', itemId = '' }: { 
   };
   const draftCount = draft ? draft.confirmedRejections.length + draft.escalations.length + draft.adjustments.length : 0;
 
-  // One stock query: the answer form until it is answered, then the answer with a void control.
-  const queryCard = (query: StockQuery) => <article className="erp-record" id={query.id}>
-    <h3>{query.product_name}{query.quantity_milli !== null && `, ${quantity(query.quantity_milli)} kg`}</h3><p>{query.question}</p><p>{query.asked_by_name}, <StatusTag status={query.status} /></p>
+  // One stock query as a record page: who asks for how much, the question, then the answer form until it is answered.
+  const queryCard = (query: StockQuery) => <article className="split-record yf-request-record" id={query.id}>
+    <header className="live-panel">
+      <div className="split-title"><h2><bdi>{query.product_name}</bdi></h2><StatusTag status={query.status} /></div>
+      <p className="split-ref">{t('Asked by', 'پوچھنے والا')} <bdi>{query.asked_by_name}</bdi></p>
+      <dl className="split-facts">
+        {query.quantity_milli !== null && <div className="is-key"><dt>{t('Asked for', 'مطلوبہ مقدار')}</dt><dd><bdi>{quantity(query.quantity_milli)} kg</bdi></dd></div>}
+        {query.status === 'answered' && <div><dt>{t('Available', 'دستیاب')}</dt><dd style={query.void_reason ? { textDecoration: 'line-through' } : undefined}><bdi>{weight(query.available_grams || 0)} kg</bdi></dd></div>}
+      </dl>
+    </header>
+    <p className="split-note"><MessageSquare size={20} aria-hidden="true" /><span dir="auto">{query.question}</span></p>
     {query.status === 'answered' ? <>
-      <p style={query.void_reason ? { textDecoration: 'line-through' } : undefined}>{t('Available', 'دستیاب')}: {weight(query.available_grams || 0)} kg{query.answer ? `, ${query.answer}` : ''}</p>
+      {query.answer && <p className="split-note" style={query.void_reason ? { textDecoration: 'line-through' } : undefined}><CheckCheck size={20} aria-hidden="true" /><span dir="auto">{query.answer}</span></p>}
       {query.void_reason ? <p className="live-error">{t('Voided', 'منسوخ')}: {query.void_reason}</p> : <ReverseControl keepAs={`supervisor.void-answer:${query.id}`} label={t('Void answer', 'جواب منسوخ کریں')} confirm={t('Void answer', 'جواب منسوخ کریں')} isAdmin={member.role === 'admin'}
         impact={t('The answer is struck through and kept on record. Sales can ask the question again.', 'جواب پر لکیر لگ جائے گی اور ریکارڈ میں رہے گا۔ سیلز دوبارہ سوال کر سکتی ہے۔')}
         run={async ({ id, reason, interventionReason }) => { await portal('/stock/queries/void', { id, queryId: query.id, reason, ...(interventionReason ? { interventionReason } : {}) }); await loadRequests(); setNotice(t('Answer voided. Sales can ask again.', 'جواب منسوخ ہو گیا۔ سیلز دوبارہ پوچھ سکتی ہے۔')); }} />}
-    </> : <form onSubmit={event => void answer(query, event)} aria-label={t('Answer stock query', 'اسٹاک کی درخواست کا جواب')}>
+    </> : <form className="live-panel yf-request-form" onSubmit={event => void answer(query, event)} aria-label={t('Answer stock query', 'اسٹاک کی درخواست کا جواب')}>
       <Field>{t('Available (kg)', 'دستیاب مقدار (کلوگرام)')}<input value={queryDrafts[query.id]?.kg || ''} onChange={event => setQueryDrafts(old => ({ ...old, [query.id]: { ...(old[query.id] || { kg: '', answer: '' }), kg: event.target.value } }))} inputMode="decimal" placeholder="0.000" required /></Field>
       <Field>{t('Answer', 'جواب')}<textarea value={queryDrafts[query.id]?.answer || ''} onChange={event => setQueryDrafts(old => ({ ...old, [query.id]: { ...(old[query.id] || { kg: '', answer: '' }), answer: event.target.value } }))} rows={2} maxLength={1000} /></Field>
       <button className="button primary" disabled={busy}>{t('Save answer', 'جواب محفوظ کریں')}</button>
     </form>}
   </article>;
 
-  // One stock issue from dispatch: the gate previews, then the accept or reject decision.
+  // One stock issue from dispatch as a record page: the difference first, the gate previews, then accept or reject.
   const issueCard = (issue: StockIssue) => {
     const values = issueDrafts[issue.id] || { correctionKg: '', reason: '' };
     const correction = tryKgToGrams(values.correctionKg, { signed: true }) || 0;
-    return <article className="erp-record" id={issue.id}>
-      <h3>{issue.product_name}, {issue.lot_batch}, {t(issue.stage === 'raw' ? 'Raw' : 'Finished', issue.stage === 'raw' ? 'خام مال' : 'تیار مال')}</h3>
-      <p>{t(...pair(kindWords, issue.kind))}, {issue.description}</p>
-      <p>{t('Reported difference', 'درج شدہ فرق')}: {weight(issue.difference_grams)} kg, <StatusTag status={issue.status} /></p>
-      {issue.decision_reason && <p>{t('Decision reason', 'فیصلے کی وجہ')}: {issue.decision_reason}</p>}
+    return <article className="split-record yf-request-record" id={issue.id}>
+      <header className="live-panel">
+        <div className="split-title"><h2><bdi>{issue.product_name}</bdi></h2><StatusTag status={issue.status} /></div>
+        <p className="split-ref">{t('Batch', 'بیچ')} <bdi>{issue.lot_batch}</bdi>, {t(issue.stage === 'raw' ? 'Raw' : 'Finished', issue.stage === 'raw' ? 'خام مال' : 'تیار مال')}</p>
+        <dl className="split-facts">
+          <div className="is-key"><dt>{t('Difference', 'فرق')}</dt><dd><bdi>{weight(issue.difference_grams)} kg</bdi></dd></div>
+          <div><dt>{t('Kind', 'قسم')}</dt><dd>{t(...pair(kindWords, issue.kind))}</dd></div>
+          {issue.decision_reason && <div><dt>{t('Decision reason', 'فیصلے کی وجہ')}</dt><dd dir="auto">{issue.decision_reason}</dd></div>}
+        </dl>
+      </header>
+      {issue.description && <p className="split-note"><Package size={20} aria-hidden="true" /><span dir="auto">{issue.description}</span></p>}
       {issue.status === 'open' && thresholds && <div className="live-muted" aria-label={t('Approval previews', 'منظوری کا پیش نظارہ')}>
         <p>{t('Dispatch issue approval limit', 'ڈسپیچ مسئلے کی منظوری کی حد')}: {thresholdText(issue.difference_grams, thresholds.dispatchStockIssueGrams)}</p>
         <p>{correction ? t('Inventory correction approval limit', 'انوینٹری کی درستگی کی منظوری کی حد') : t('Inventory correction approval limit: no stock change proposed', 'انوینٹری کی درستگی کی منظوری کی حد: اسٹاک میں تبدیلی تجویز نہیں کی گئی')}{correction ? `: ${thresholdText(Math.abs(correction), thresholds.inventoryAdjustmentGrams)}` : ''}</p>
       </div>}
-      {issue.status === 'open' && <>
+      {issue.status === 'open' && <div className="live-panel yf-request-form">
         <Field>{t('Correction (kg, optional)', 'درستگی (کلوگرام، اختیاری)')}<input value={values.correctionKg} onChange={event => setIssueDrafts(old => ({ ...old, [issue.id]: { ...values, correctionKg: event.target.value } }))} inputMode="decimal" placeholder="+0.000 / -0.000" /></Field>
         <Field>{t('Decision reason', 'فیصلے کی وجہ')}<textarea value={values.reason} onChange={event => setIssueDrafts(old => ({ ...old, [issue.id]: { ...values, reason: event.target.value } }))} rows={2} minLength={5} maxLength={1000} required /></Field>
         <div className="live-actions"><button className="button primary" disabled={busy || values.reason.trim().length < 5} onClick={() => void decideIssue(issue, 'accept')}><CheckCheck size={18} aria-hidden="true" />{t('Accept', 'قبول کریں')}</button><button className="button" disabled={busy || values.reason.trim().length < 5} onClick={() => void decideIssue(issue, 'reject')}>{t('Reject', 'مسترد کریں')}</button></div>
-      </>}
+      </div>}
     </article>;
   };
 
-  // Requests are a split view: stock queries or stock issues on the left, the chosen one's form on the right.
+  // Requests are a split view: stock queries or stock issues, open ones first; on a phone the chosen one is its own page.
   const requestTabs = [
-    { id: 'queries', label: t('Stock queries', 'اسٹاک کی درخواستیں'), count: queries.length },
-    { id: 'stock-issues', label: t('Stock issues', 'اسٹاک کے مسائل'), count: issues.length },
+    { id: 'queries', label: t('Stock queries', 'اسٹاک کی درخواستیں'), count: queries.filter(row => row.status === 'open').length },
+    { id: 'stock-issues', label: t('Stock issues', 'اسٹاک کے مسائل'), count: issues.filter(row => row.status === 'open').length },
   ];
-  // The route carries the chosen request; the stock-issues tab keeps its own segment.
-  const openRequest = (next: string) => { location.hash = `#/requests${issueTab ? '/stock-issues' : ''}${next ? `/${next}` : ''}`; };
-  const actions = <button className="button" type="button" disabled={busy} onClick={() => void refresh()}><RefreshCw size={18} aria-hidden="true" />{t('Refresh', 'تازہ کریں')}</button>;
-  return <section className="live-panel yf-supervisor-screen" aria-label={t('Supervisor workspace', 'سپروائزر کا کام')}>
-    <div className="live-panel-heading"><h2>{section === 'requests' ? t('Requests', 'درخواستیں') : t('Report to admin', 'ایڈمن کو رپورٹ')}</h2>{actions}</div>
+  // The route carries the tab and the chosen request (#/requests/queries/<id>, #/requests/stock-issues/<id>).
+  const openRequest = (next: string) => { location.hash = `#/requests/${issueTab ? 'stock-issues' : 'queries'}${next ? `/${next}` : ''}`; };
+  const openFirst = <T extends { status: string }>(rows: T[]) => [...rows].sort((a, b) => Number(b.status === 'open') - Number(a.status === 'open'));
+  const refreshButton = <button className="button" type="button" disabled={busy} onClick={() => void refresh()}><RefreshCw size={18} aria-hidden="true" />{t('Refresh', 'تازہ کریں')}</button>;
+  const requestItems = issueTab
+    ? openFirst(issues).map(row => ({ id: row.id, title: row.product_name, meta: `${row.lot_batch} · ${t(...pair(kindWords, row.kind))}`, text: row.description, figure: <bdi>{weight(row.difference_grams)} kg</bdi>, status: <StatusTag status={row.status} /> }))
+    : openFirst(queries).map(row => ({ id: row.id, title: row.product_name, meta: `${row.asked_by_name}: ${row.question}`, figure: row.quantity_milli === null ? undefined : <bdi>{quantity(row.quantity_milli)} kg</bdi>, status: <StatusTag status={row.status} /> }));
+  if (section === 'requests') return <section className="yf-supervisor-screen yf-requests" aria-label={t('Supervisor workspace', 'سپروائزر کا کام')}>
     <InterventionField member={member} owners={['supervisor']} value={intervention} onChange={setIntervention} />
     {error && <p className="live-error" role="alert"><TriangleAlert size={18} aria-hidden="true" />{t(error)}</p>}
     {notice && <p className="live-success" role="status"><CheckCheck size={18} aria-hidden="true" />{notice}</p>}
+    {!loaded ? <LoadingLines lines={3} /> : error && !(issueTab ? issues.length : queries.length) ? <ErrorState reason={t(error)} onRetry={() => void refresh()} />
+      : <SplitView label={issueTab ? t('Stock issues', 'اسٹاک کے مسائل') : t('Stock queries', 'اسٹاک کی درخواستیں')} tabsLabel={t('Request type', 'درخواست کی قسم')}
+        tabs={requestTabs} tab={issueTab ? 'stock-issues' : 'queries'} onTab={value => { location.hash = `#/requests/${value}`; }}
+        items={requestItems} selectedId={itemId} onSelect={openRequest}
+        renderDetail={id => { const row = issueTab ? issues.find(item => item.id === id) : queries.find(item => item.id === id); return row ? (issueTab ? issueCard(row as StockIssue) : queryCard(row as StockQuery)) : <p className="split-none">{t('This request is not in the list.', 'یہ درخواست فہرست میں نہیں۔')}</p>; }}
+        empty={issueTab ? t('No stock issues to review.', 'جائزے کے لیے کوئی اسٹاک مسئلہ نہیں۔') : t('No stock queries to answer.', 'جواب دینے کے لیے کوئی اسٹاک درخواست نہیں۔')}
+        emptyDetail={issueTab ? t('Choose a stock issue to decide it.', 'فیصلے کے لیے اسٹاک کا مسئلہ منتخب کریں۔') : t('Choose a stock query to answer it.', 'جواب کے لیے اسٹاک کی درخواست منتخب کریں۔')}
+        foot={<div className="yf-requests-foot">{refreshButton}</div>} />}
+  </section>;
 
-    {section === 'requests' && <div className="yf-supervisor yf-request-flow">
-      <Tabs label={t('Request type', 'درخواست کی قسم')} items={requestTabs} value={issueTab ? 'stock-issues' : 'queries'} onChange={value => { location.hash = `#/requests/${value}`; }} />
-      {!loaded ? <LoadingLines lines={3} /> : error && !(issueTab ? issues.length : queries.length) ? <ErrorState reason={t(error)} onRetry={() => void refresh()} /> : <>
-        <Section title={issueTab ? t('Stock issues', 'اسٹاک کے مسائل') : t('Stock queries', 'اسٹاک کی درخواستیں')}>
-          {(issueTab ? issues : queries).length === 0 ? <EmptyState emptyIso={issueTab ? 'stock' : 'inbox'} message={issueTab ? t('No stock issues to review.', 'جائزے کے لیے کوئی اسٹاک مسئلہ نہیں۔') : t('No stock queries to answer.', 'جواب دینے کے لیے کوئی اسٹاک درخواست نہیں۔')} /> :
-            <div className="yf-request-list">{(issueTab ? issues : queries).map(row => {
-              const id = row.id, active = itemId === id;
-              const title = issueTab ? `${(row as StockIssue).product_name}, ${(row as StockIssue).lot_batch}` : (row as StockQuery).product_name;
-              const detail = issueTab ? `${t(...pair(kindWords, (row as StockIssue).kind))}, ${weight((row as StockIssue).difference_grams)} kg` : `${(row as StockQuery).asked_by_name}, ${(row as StockQuery).question}`;
-              return <div key={id} className={active ? 'yf-request-selected' : ''}><RowCard title={title} detail={detail} leading={issueTab ? <Package aria-hidden="true" /> : <MessageSquare aria-hidden="true" />} status={<StatusTag status={row.status} />} onClick={() => openRequest(active ? '' : id)} />{active && <div className="yf-request-detail">{issueTab ? issueCard(row as StockIssue) : queryCard(row as StockQuery)}</div>}</div>;
-            })}</div>}
-        </Section>
-      </>}
-    </div>}
+  const actions = refreshButton;
+  return <section className="live-panel yf-supervisor-screen" aria-label={t('Supervisor workspace', 'سپروائزر کا کام')}>
+    <div className="live-panel-heading"><h2>{t('Report to admin', 'ایڈمن کو رپورٹ')}</h2>{actions}</div>
+    <InterventionField member={member} owners={['supervisor']} value={intervention} onChange={setIntervention} />
+    {error && <p className="live-error" role="alert"><TriangleAlert size={18} aria-hidden="true" />{t(error)}</p>}
+    {notice && <p className="live-success" role="status"><CheckCheck size={18} aria-hidden="true" />{notice}</p>}
 
     {section === 'report' && <div className="yf-report-flow">
       <p className="live-muted">{t('Choose dates, check the items, then save the report.', 'تاریخیں چنیں، آئٹمز دیکھیں، پھر رپورٹ محفوظ کریں۔')}</p>
