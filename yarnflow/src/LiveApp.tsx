@@ -794,9 +794,9 @@ export default function LiveApp() {
       {page === 'app-settings' && <AppSettings />}
       {page === 'profile' && <Profile state={workspace} backupBusy={exportBusy} onBackup={() => void backup()} onSessionEnded={() => { setSessionEnded(true); void signOut(); }} />}
       {page==='team' && <Team me={me} onChanged={() => refresh(true)} />}
-      {page==='lots' && <Inspections />}
+      {page==='lots' && <Inspections itemId={routeId} />}
       {page === 'incoming-qc' && <IncomingFabricQC member={me} workspaceId={workspace.workspace.id} sessionGeneration={qcSessionGeneration} sampleId={routeId} />}
-      {page==='reviews' && <Review />}
+      {page==='reviews' && <Review itemId={routeId} />}
       {page==='procurement' && <Procurement member={me} onInventoryChanged={() => refresh(true)} />}
       {isAdmin && page !== 'dashboard' && ADMIN_SECTIONS.includes(adminSection) && <AdminScreens member={me} section={adminSection} tab={routeTab} id={routeId} navigate={go} state={workspace} onInventoryChanged={() => refresh(true)} />}
       {(role === 'sales_manager' || (isAdmin && page !== 'analytics')) && page !== 'dashboard' && SALES_SECTIONS.includes(page) && <SalesScreens member={me} section={page} tab={routeTab} id={routeId} navigate={go} />}
