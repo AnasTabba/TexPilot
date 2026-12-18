@@ -64,7 +64,7 @@ The app runs as one Cloudflare Worker (`server/cloudflare.mjs`) with a D1 (SQLit
 - It never fires while a write request (any `fetch` that is not GET or HEAD: a save, a photo upload, a scan) is running, or while a scan screen marks itself `data-idle-hold`. A request open for more than 5 minutes stops holding it off, and so does a scan still marked as running when a phone wakes more than a minute after the lock was due (it slept through the scan). The 15 minutes start again when the request or scan ends. A page that scrolls by itself (a chat showing a new message, a list that refreshes) is not use.
 - The last use is kept in `localStorage` (`yarnflow.lastActive`), so a tab reopened or a phone woken after the idle time locks before it shows anything, and use in one tab keeps the others open. A changed clock that puts the stored time in the future counts as "used now".
 - What is kept: the page (route) in the factory app, the form or sheet that was open, and the values typed into it, for the **same person in the same workspace** when they sign back in (`useKeptDraft` in `src/shared/kept-draft.ts`, `LOCKED_SCREEN` in `src/LiveApp.tsx`). Drafts live in this tab's `sessionStorage` under `yarnflow.kept:<workspace id>:<user id>:<form>`, so closing the tab ends them. The stock form keeps its own `localStorage` draft per workspace and person, as before. Roll inspections in `/scan` are kept on the phone, as before.
-- Shared phones: when anyone signs in, every draft that belongs to another person or workspace is deleted before a screen shows (`keepOnly` in LiveApp's `refresh`), so another person never sees it. An explicit sign-out, or a session ended elsewhere, deletes all drafts, also in another tab of the same browser that is already locked (`announceSignOut`, a `storage` event); an idle lock in another tab of the same browser locks this tab the same way and keeps them. A kept value that can no longer be chosen (a suspended buyer, a removed material) is not restored, and a production sheet reopens only on stock that can still move, with today's quantity. A form's Save or Cancel deletes its draft and only its own: forms that can be open together (the payment and credit note of one invoice, the forms of one dispatch) each have their own key. A value equal to what the form started from is not kept. A form whose server deduplicates by request id keeps that id with its draft (`useKeptRequestId`: ratings, corrections and reversals, arrivals and their inspections, payments, credit notes, production moves, the daily report), so a send whose answer was lost, sent again after the lock, is saved once.
+- Shared phones: when anyone signs in, every draft that belongs to another person or workspace is deleted before a screen shows (`keepOnly` in LiveApp's `refresh`), so another person never sees it. An explicit sign-out, or a session ended elsewhere, deletes all drafts, also in another tab of the same browser that is already locked (`announceSignOut`, a `storage` event); an idle lock in another tab of the same browser locks this tab the same way and keeps them. A kept value that can no longer be chosen (a suspended buyer, a removed material) is not restored, and a production sheet reopens only on stock that can still move, with today's quantity. A form's Save or Cancel deletes its draft and only its own: forms that can be open together (the payment and credit note of one invoice, the forms of one dispatch) each have their own key. A value equal to what the form started from is not kept. A form whose server deduplicates by request id keeps that id with its draft (`useKeptRequestId`: ratings, corrections and reversals, arrivals and their inspections, payments, credit notes, production moves, the daily report, dispatch requests, stock issues, quotations and stock questions), so a send whose answer was lost, sent again after the lock, is saved once (section 3.11).
 - Never kept: a PIN or any field named like a secret (pin, password, passcode, secret, token; `isSecretName`, checked again when writing and reading), photos chosen in a form (a file cannot be stored; QC draft photos are purged at every sign-out, as before), the incoming fabric QC sample (memory only by design), search and filter boxes, and a single fabric scan result. The other `/scan` screens keep nothing: its session names no user id to key a draft on.
 - Tests: `tests/idle-lock.test.ts` (fake timers), `tests/kept-draft.test.ts` (same person restores, another person or workspace does not, cleared on save, secrets never written), `e2e/idle-lock.spec.ts` (focus in and out of Change PIN, the warning over the open sheet, the lock itself) and `e2e/kept-drafts.spec.ts` (typed text comes back for the same person after the lock, and not for another person).
 
@@ -245,6 +245,46 @@ Each request takes its factory from the session: a staff session gives the perso
 - Request ids are global keys, so reusing another factory's id answers 409 rather than 404. The ids are random UUIDs and no other factory ever sees them, so this tells an attacker nothing in practice.
 - Reviewed in the code but not sent as requests from factory B: chat photo upload and download, the legacy `/api/photos/:id`, and the QC v2 routes (`tests/qc-faults.test.mjs` already covers them). Also not sent: buyer delivery confirmation by a factory B buyer (`tests/buyer-delivery.test.mjs` covers another buyer). Scheduled jobs loop over the workspaces and pass each one's id.
 
+### 3.11 Safe retries (new, 18 Dec 2026)
+
+On the factory floor a phone often sends a write and loses the answer (bad signal), and the person taps again, or the
+screen locks and the form comes back after the PIN. Each create route below takes the record id from the app (a random
+UUID). The rule: the same id from the **same person in the same workspace** with the same values returns the stored
+record and writes nothing more; the same id with other values is **409**; another person's or another factory's use of
+the id is 409 (or 404 when the record it names is not in that factory) and never returns the record. The app keeps one id
+per form until it is saved (`useKeptRequestId`, or the form's own kept draft), also across an idle lock, and a saved form
+starts a new id. No schema change: the checks use existing columns (`created_by`, `movements.actor`, `request_hash`).
+
+Fixed now (each has a "lost answer, sent again" test that failed before, in `tests/safe-retries.test.mjs` and
+`e2e/kept-drafts.spec.ts`):
+
+| Route | Was | Now |
+|---|---|---|
+| `POST /erp/dispatch` (new dispatch), `/erp/dispatch/stock-issues` | Server deduped (person included), but the app made a new id on every send, so a resend made a second request or issue | The app keeps the id until saved |
+| `POST /erp/stock/queries` (stock question), `/erp/sales/quotes` (draft quotation) | Same: a new id on every send | Same fix (the quotation has no e2e test of its own) |
+| `POST /erp/stock/production`, `/finish`, `/finished`, `/transfers/reverse`, `/batches/reverse`, `/erp/dispatch/dispatched/reverse` | Deduped by id, values and workspace, but another person's send with the same id got the first person's move back | Another person gets 409 (`movements.actor`) |
+| `POST /api/inspections` (older inspection note) | Any send with a known id answered "saved", whatever it held; another factory's id was a 500 | Values, person and workspace are checked; anything else is 409 |
+
+Already safe (deduped by the client's id; "person" says whether another person of the same factory gets 409):
+
+| Route | Person checked | App keeps the id across a lock |
+|---|---|---|
+| Stock adjustments, stock questions, the daily report (`/erp/stock/adjustments`, `/queries`, `/reports`) | yes | yes |
+| Chat messages and photos, roll inspections (`/rolls`), delivery confirmation | yes | chat retries its own queue; rolls wait on the phone |
+| Payments, credit notes, payment reversal, invoice void, issue invoice (`/erp/sales/*`), buyer ratings | no (same factory and values) | yes (issue invoice: per opening) |
+| Arrivals, inspections, issues, photos (`/erp/qc/lots`, `/inspections`, `/issues`, `/photos`) | no | yes (photos: per file) |
+| RFQs, supplier ratings, bill of lading (`/erp/rfqs`, `/erp/suppliers/ratings`, `/rate`, `/erp/shipments`) | no | RFQ and ratings yes; bill of lading per opening |
+| Corrections keyed by a request id in `erp_reversals` or the audit trail (quote withdraw, buyer reopen, rating void, RFQ reopen, bid reject undo, order cancel, approval undo, shipment correction, person restore, QC undo and cancel) | no | yes (`CorrectionForm`, `ReverseControl`) |
+| Note a sale (`/erp/sales/sales`): one order per quotation revision | n/a | per opening |
+| Portals: buyer RFQ, supplier bid and dispatch | own buyer or supplier | n/a |
+
+Where "no", a colleague would need the exact id and the exact values to get the saved record back, and it is a record
+of their own factory that they may read anyway; nothing is written twice. Left as is, with no client id: adding a person
+(`/erp/admin/users`), adding a material (`/api/products`) and portal self-registration. A second record cannot be made
+(names, SKUs and emails are unique), but a resend after a lost answer is told "already taken" although the first send
+was saved. State changes (approve, hold, dispatched, delivered, decisions) are guarded by the record's status and need
+no request id.
+
 ## 4. What changed for people, and how it is deployed
 
 **At the next sign-in on the live app:**
@@ -296,6 +336,8 @@ Each request takes its factory from the session: a staff session gives the perso
 - the scanner pass-through.
 
 `tests/idor.test.mjs` covers record ownership with a second factory (section 3.10): factory A's ids are refused on every staff route that takes one, and nothing of factory A changes. Factory B's lists and exports show none of factory A's records. Buyers and suppliers cannot reach each other's records. Drafts stay out of the buyer portal, and each write route admits its owning role only.
+
+`tests/safe-retries.test.mjs` covers safe retries (section 3.11): a send repeated after a lost answer writes once, and other values, another person or another factory get 409 and never the record. `e2e/kept-drafts.spec.ts` sends a new dispatch, a stock issue and a stock question whose answer is lost, locks the phone, and checks that the second send carries the same id and saves once.
 
 `tests/idle-lock.test.ts` covers the idle lock with fake timers: the countdown, activity, never during a scan or upload, a phone that wakes late, a stale or future stored time, and the write tracker.
 
