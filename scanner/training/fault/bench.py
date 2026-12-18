@@ -26,6 +26,16 @@ MODES = ("per_category", "unified")
 #: How the threshold is set: at FAR on calib good tiles (historical, default) or on calib good
 #: photos, the unit a photo is judged by. Every row also carries both operating points.
 CALIBRATIONS = ("tile", "photo")
+#: Share of a photo's map averaged into its "top" score (AnomalyDINO, WACV 2025, scores an image
+#: by the mean of its 1% most anomalous patches rather than the single hottest one).
+TOP_SHARE = 0.01
+
+
+def top_score(amap: np.ndarray, share: float = TOP_SHARE) -> float:
+    """Mean of the ``share`` highest values of a map (at least one value)."""
+    flat = np.asarray(amap, dtype=np.float32).ravel()
+    n = max(1, int(np.ceil(share * flat.size)))
+    return float(np.partition(flat, flat.size - n)[flat.size - n :].mean())
 
 
 class Method(Protocol):
@@ -58,9 +68,11 @@ def _train_tiles(samples: list[Sample]) -> list[np.ndarray]:
     return out
 
 
-def _calib_scores(method: Method, samples: list[Sample]) -> tuple[list[float], list[float]]:
-    """(tile maxima, photo maxima) of the calib good images. A photo's maximum is taken over its
-    stitched map, which is exactly the score a test photo is judged by."""
+def _calib_scores(
+    method: Method, samples: list[Sample]
+) -> tuple[list[float], list[float], list[float]]:
+    """(tile maxima, photo maxima, photo top-1% means) of the calib good images, the photo
+    scores taken over the stitched map exactly as a test photo is scored."""
     loaded = []
     for s in samples:
         img = load_rgb(s.path)
@@ -75,11 +87,11 @@ def _calib_scores(method: Method, samples: list[Sample]) -> tuple[list[float], l
     else:
         maps = [method.score_tiles(tiles) for _, tiles, _ in loaded]
     tile_max = [float(np.max(m)) for per_photo in maps for m in per_photo]
-    photo_max = [
-        float(stitch(per_photo, boxes, h, w).max())
+    stitched = [
+        stitch(per_photo, boxes, h, w)
         for ((h, w), _, boxes), per_photo in zip(loaded, maps, strict=True)
     ]
-    return tile_max, photo_max
+    return tile_max, [float(m.max()) for m in stitched], [top_score(m) for m in stitched]
 
 
 def _calib_threshold(method: Method, samples: list[Sample]) -> float:
@@ -138,6 +150,13 @@ def _op_fields(op: dict) -> dict:
     return {k: op[k] for k in keys}
 
 
+def _other_point(y: np.ndarray, scores: np.ndarray, thr: float) -> dict:
+    """An operating point at ``thr`` with the image AUROC/AP of the scores it judges."""
+    im = image_metrics(y, scores)
+    return {"threshold": thr, "auroc": im["auroc"], "ap": im["ap"],
+            **_op_fields(operating_point(y, scores, thr))}  # fmt: skip
+
+
 def _evaluate(
     method: Method,
     key: tuple[str, str],
@@ -150,6 +169,7 @@ def _evaluate(
     has_real_mask = any(s.mask is not None for s in test)
     unmasked_defects = sum(1 for s in test if s.label == 1 and s.mask is None)
     scores: list[float] = []
+    tops: list[float] = []
     labels: list[int] = []
     maps: list[np.ndarray] = []
     masks: list[np.ndarray] = []
@@ -160,6 +180,7 @@ def _evaluate(
         tile_counts.append(n_tiles)
         stitched = stitch(tile_maps, boxes, h, w)
         scores.append(float(stitched.max()))
+        tops.append(top_score(stitched))
         labels.append(s.label)
         if has_real_mask and not (s.label == 1 and s.mask is None):
             maps.append(stitched)
@@ -170,7 +191,7 @@ def _evaluate(
             f"WARNING: {key[0]}/{key[1]}: {unmasked_defects} defect image(s) had no mask; "
             "excluded from pixel metrics"
         )
-    y, s_arr = np.array(labels), np.array(scores)
+    y, s_arr, t_arr = np.array(labels), np.array(scores), np.array(tops)
     im = image_metrics(y, s_arr)
     if has_real_mask:
         px = pixel_metrics(masks, maps)
@@ -197,7 +218,7 @@ def _evaluate(
         "n_defect": op["n_defect"],
         "threshold": threshold,
         "operating_points": {
-            name: {"threshold": thr, **_op_fields(operating_point(y, s_arr, thr))}
+            name: _other_point(y, t_arr if name.endswith("_top") else s_arr, thr)
             for name, thr in (other_thresholds or {}).items()
         },
         "latency_ms": float(np.mean(latencies)) if latencies else None,
@@ -259,10 +280,12 @@ def run_benchmark(
         if mode == "per_category":
             fit(parts["train"])
         started = time.perf_counter()
-        tile_max, photo_max = _calib_scores(method, parts["calib"])
+        tile_max, photo_max, photo_top = _calib_scores(method, parts["calib"])
         thresholds = {
             "tile": threshold_at_far(np.array(tile_max), FAR),
             "photo": threshold_at_far(np.array(photo_max), FAR),
+            # a name ending in _top judges the photo's top-1% mean, not its maximum
+            "photo_top": threshold_at_far(np.array(photo_top), FAR),
         }
         row = _evaluate(
             method, key, parts["test"], thresholds[calibration], perturbation, mode, thresholds

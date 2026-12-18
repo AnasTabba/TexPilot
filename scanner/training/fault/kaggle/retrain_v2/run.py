@@ -373,11 +373,11 @@ def few_shot(samples, k: int):
     return [s for s in samples if s.split != "train" or s.path in keep]
 
 
-def photo_calibrated(rows: list[dict]) -> list[dict]:
-    """Bench rows re-read at their photo-calibrated operating point (empty if not recorded)."""
+def photo_calibrated(rows: list[dict], point: str = "photo") -> list[dict]:
+    """Bench rows re-read at one of their recorded operating points (empty if not recorded)."""
     out = []
     for r in rows:
-        op = (r.get("operating_points") or {}).get("photo")
+        op = (r.get("operating_points") or {}).get(point)
         if op is None:
             return []
         out.append({**r, **op})
@@ -1054,14 +1054,18 @@ class Pipeline:
             self.result({"eval": tag, "group": g, **summary})
         # The same scores judged at a threshold set on calib good *photos* rather than tiles:
         # the unit a photo is decided by, so its false alarms should sit near FAR.
-        photo = photo_calibrated(rows)
-        if photo:
-            self.metrics["results"][f"{tag}__photo_calibrated"] = {
-                "minutes": 0.0,
-                "groups": {
-                    g: summarize(r) for g, r in group_rows(photo, self.cfg.holdout_sources).items()
-                },
-            }
+        # ...and by the mean of the photo's hottest 1% (AnomalyDINO's image score), calibrated
+        # the same way; that block carries its own AUROC.
+        for point, suffix in (("photo", "photo_calibrated"), ("photo_top", "top1pct")):
+            alt = photo_calibrated(rows, point)
+            if alt:
+                self.metrics["results"][f"{tag}__{suffix}"] = {
+                    "minutes": 0.0,
+                    "groups": {
+                        g: summarize(r)
+                        for g, r in group_rows(alt, self.cfg.holdout_sources).items()
+                    },
+                }
         self.save_progress()
         return rows
 

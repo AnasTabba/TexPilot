@@ -520,3 +520,12 @@ def test_photo_calibrated_rows_take_the_photo_operating_point():
     assert out["n_good"] == 50
     assert run.photo_calibrated([{**row, "operating_points": {}}]) == []
     assert run.photo_calibrated([{k: v for k, v in row.items() if k != "operating_points"}]) == []
+
+
+def test_photo_calibrated_can_read_the_top1pct_point():
+    run = load("retrain_run_top", HERE / "run.py")
+    top = {"threshold": 1.0, "auroc": 0.9, "f1": 0.8}
+    row = {"category": "c", "f1": 0.1, "auroc": 0.6, "operating_points": {"photo_top": top}}
+    (out,) = run.photo_calibrated([row], "photo_top")
+    assert (out["auroc"], out["f1"]) == (0.9, 0.8)
+    assert run.photo_calibrated([row]) == []  # no "photo" point recorded
