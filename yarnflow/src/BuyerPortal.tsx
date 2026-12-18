@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CheckCircle2, CircleHelp, CircleCheck, Clock3, FileText, LogOut, RefreshCw, Truck, XCircle } from 'lucide-react';
 import { AsyncForm, Field, errorMessage } from './shared/forms';
+import { useKeptRequestId } from './shared/kept-draft';
 import { LanguageSelect, useLanguage } from './shared/i18n';
 import { factoryInput, fixedInput, localFactoryInput, factoryTime, quantity, rate } from './erp-client';
 import { Cone } from './Cone';
@@ -289,6 +290,8 @@ function BuyerRegistration({ onSent }: { onSent: () => void }) {
   const [step, setStep] = useState(0);
   const [company, setCompany] = useState(''), [contactName, setContactName] = useState(''), [email, setEmail] = useState(''), [phone, setPhone] = useState(''), [city, setCity] = useState('');
   const [password, setPassword] = useState(''), [again, setAgain] = useState('');
+  // One request id per opening of the form: a resend after a lost answer is answered as saved, not "already registered".
+  const [requestId] = useKeptRequestId(null);
   return <section className="yf-registration"><h2>{t('Register your company', 'اپنی کمپنی رجسٹر کریں')}</h2>
     <Steps label={t('Registration steps', 'رجسٹریشن کے مراحل')}>
       {(['Company', 'Contact', 'Review'] as const).map((name, index) => <Step key={name} title={t(name, ['کمپنی', 'رابطہ', 'جائزہ'][index])} state={index < step ? 'done' : index === step ? 'current' : 'later'} />)}
@@ -298,7 +301,7 @@ function BuyerRegistration({ onSent }: { onSent: () => void }) {
     {step === 2 && <AsyncForm title={t('Review and create account', 'جائزہ لیں اور اکاؤنٹ بنائیں')} submit={t('Request approval', 'منظوری کی درخواست کریں')} note={t('The factory sales team verifies your company details before activating the portal.', 'فیکٹری کی فروخت ٹیم پورٹل فعال کرنے سے پہلے آپ کی کمپنی کی تفصیلات کی تصدیق کرتی ہے۔')}
     onSubmit={async () => {
       if (password !== again) throw Error(t('The passwords do not match.', 'پاس ورڈ ایک جیسے نہیں ہیں۔'));
-      await buyerRequest('/register', { company, contactName, email, phone, city, password }); setPassword(''); setAgain(''); onSent();
+      await buyerRequest('/register', { id: requestId, company, contactName, email, phone, city, password }); setPassword(''); setAgain(''); onSent();
     }}>
     <p>{t('Company', 'کمپنی')}: <strong>{company}</strong>{city ? `, ${city}` : ''}</p><p>{t('Contact', 'رابطہ')}: <strong>{contactName}</strong></p><p dir="ltr">{email}, {phone}</p>
     <Field>{t('Choose password (12–128 characters)', 'پاس ورڈ منتخب کریں (۱۲ تا ۱۲۸ حروف)')}<input type="password" autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} minLength={12} maxLength={128} required /></Field>

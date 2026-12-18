@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { useForgetKept, useKeptDraft, usePeekKept } from './shared/kept-draft';
+import { useForgetKept, useKeptDraft, useKeptRequestId, usePeekKept } from './shared/kept-draft';
 import { KeyRound, Trash2, UserCheck, UserPlus } from 'lucide-react';
 import { AsyncForm, Field, errorMessage } from './shared/forms';
 import { Correction } from './CorrectionForm';
@@ -266,13 +266,15 @@ function AddPerson({ factory, onDone, onCancel }: { factory: Factory | null; onD
   const [name, setName] = useKeptDraft('team.add/name', ''); const [pin, setPin] = useState('');
   const [role, setRole] = useKeptDraft<Role>('team.add/role', 'supervisor'); const [again, setAgain] = useState('');
   const [limits, setLimits] = useKeptDraft<Draft>('team.add/limits', blankDraft);
+  // One request id per opening, kept with the draft: a resend after a lost answer gets the saved person, not "already taken".
+  const [requestId] = useKeptRequestId('team.add/requestId');
   return <AsyncForm title={t('Add a person', 'نیا فرد شامل کریں')} detail={t('They sign in with this name and PIN. Tell them the PIN yourself.', 'وہ اس نام اور پن سے سائن اِن کریں گے۔ پن آپ خود انہیں بتائیں۔')} submit={t(step < 3 ? 'Next' : 'Add person', step < 3 ? 'اگلا' : 'فرد شامل کریں')} note={t('PINs are stored scrambled. Nobody can read them back, not even an admin.', 'پن خفیہ شکل میں محفوظ ہوتے ہیں۔ انہیں ایڈمن بھی نہیں پڑھ سکتا۔')} review={step === 3 ? <p>{name}, {t(...roleLabel[role])}, {t('PIN entered twice', 'پن دو بار درج کیا گیا')}</p> : undefined} onCancel={() => { forget('team.add'); onCancel(); }} onSubmit={async () => {
     if (step < 3) { if (step === 2 && pin !== again) throw new Error(t('The two PINs are different. Type the same 4 digits twice.', 'دونوں پن مختلف ہیں۔ ایک ہی چار ہندسے دو بار درج کریں۔')); setStep(step + 1); return; }
     if (pin !== again) throw new Error(t('The two PINs are different. Type the same 4 digits twice.', 'دونوں پن مختلف ہیں۔ ایک ہی چار ہندسے دو بار درج کریں۔'));
     // Limits are checked before the person exists, so a bad number never leaves a half-added person.
     // A limit save that fails after the person exists is reported, never retried: a retry would add the person twice.
     const changes = role === 'supervisor' ? limitChanges(limits, blankDraft(), factory?.currency ?? '', language) : [];
-    const created = await api<{ id: string }>('/erp/admin/users', { name, pin, role });
+    const created = await api<{ id: string }>('/erp/admin/users', { id: requestId, name, pin, role });
     forget('team.add');
     try { await saveLimitChanges(created.id, changes); }
     catch { await onDone(created.id, t('Person added, but not all approval limits were saved. Set them from the list.', 'فرد شامل ہو گیا، مگر منظوری کی تمام حدیں محفوظ نہیں ہوئیں۔ فہرست سے مقرر کریں۔')); return; }

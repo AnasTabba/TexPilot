@@ -148,7 +148,7 @@ function InventoryForm({ action, state, onSaved, onCancel }: { action: Action; s
   async function submit() {
     let lotId = draft.lotId, pending = false;
     const counted = () => { if (!/^\d+$/.test(draft.cartons) || !/^\d+$/.test(draft.cones)) throw new Error('Cartons and cones must be whole numbers.'); return { cartons: Number(draft.cartons), cones: Number(draft.cones) }; };
-    if (action.type === 'product') await api('/products', { sku: draft.sku, name: draft.name, barcode: draft.barcode, ...stepIn });
+    if (action.type === 'product') await api('/products', { id: draft.id, sku: draft.sku, name: draft.name, barcode: draft.barcode, ...stepIn });
     else if (action.type === 'finished') { lotId = (await api<{ lotId: string }>('/erp/stock/finished', { id: draft.id, productId: draft.productId, batch: draft.batch, grams: gramsFromKg(draft.kg), ...counted(), note: draft.note, ...stepIn })).lotId; }
     else if (action.type === 'adjust') {
       const grams = gramsFromKg(draft.kg);

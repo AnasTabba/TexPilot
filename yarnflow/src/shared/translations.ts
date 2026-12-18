@@ -132,4 +132,9 @@ export const urdu: Record<string, string> = {
   'You worked on this record, so another admin must approve it.': 'آپ نے اس ریکارڈ پر کام کیا ہے، اس لیے منظوری کوئی دوسرا ایڈمن دے گا۔',
   'You worked on this sample, so another person must review it.': 'آپ نے اس نمونے پر کام کیا ہے، اس لیے جائزہ کوئی اور لے گا۔',
   'Open Yarnflow directly before scanning.': 'اسکین کرنے سے پہلے Yarnflow براہِ راست کھولیں۔',
+  // Server answers to a resend whose request id was used for something else (SECURITY.md 3.11), and the "taken" answers.
+  'This request ID was already used for different values.': 'یہ درخواست نمبر پہلے کسی اور اندراج کے لیے استعمال ہو چکا ہے۔',
+  'This registration ID was used for different values.': 'یہ رجسٹریشن نمبر پہلے کسی اور اندراج کے لیے استعمال ہو چکا ہے۔',
+  'That name is already taken.': 'یہ نام پہلے سے استعمال میں ہے۔',
+  'That SKU or barcode already exists in this workspace.': 'یہ SKU یا بارکوڈ اس فیکٹری میں پہلے سے موجود ہے۔',
 };

@@ -75,6 +75,7 @@ const PHRASES: Record<string, [string, string]> = {
   'po.cancelled': ['{actor} cancelled a purchase order', '{actor} نے خریداری آرڈر منسوخ کیا'],
   'po.quantity_changed': ['{actor} changed a purchase order’s quantity', '{actor} نے خریداری آرڈر کی مقدار بدلی'],
   'po.bl_attached': ['{actor} attached bill of lading{ref} to a purchase order', '{actor} نے خریداری آرڈر کے ساتھ بل آف لیڈنگ{ref} لگایا'],
+  'product.created': ['{actor} added the material {name}', '{actor} نے مٹیریل {name} شامل کیا'],
   'product.type_changed': ['{actor} changed a material’s type', '{actor} نے مٹیریل کی قسم بدلی'],
   'quotation.accepted': ['{actor} accepted a quotation', '{actor} نے قیمت قبول کی'],
   'receipt.reversed': ['{actor} reversed a stock receipt', '{actor} نے اسٹاک کی وصولی واپس لی'],
