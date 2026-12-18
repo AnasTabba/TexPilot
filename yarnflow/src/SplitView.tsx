@@ -5,13 +5,14 @@ import { StageIcon, stageState, type StageIconName } from './iso/StageIcons';
 import './sales-ui.css';
 
 export type SplitTab = { id: string; label: string; count?: number };
-export type SplitItem = { id: string; title: string; meta: string; status?: ReactNode; text?: string };
+/** `figure`: an optional key number (a weight, say) shown in its own column so the figures of the rows line up. */
+export type SplitItem = { id: string; title: string; meta: string; status?: ReactNode; text?: string; figure?: ReactNode };
 
 /** Filterable list on the left, the selected record on the right. Phones show the record as a sheet with a back button. */
-export function SplitView({ label, tabs, tab, onTab, items, selectedId, onSelect, renderDetail, empty, emptyDetail }: {
+export function SplitView({ label, tabs, tab, onTab, items, selectedId, onSelect, renderDetail, empty, emptyAction, emptyDetail }: {
   label: string; tabs?: SplitTab[]; tab?: string; onTab?: (id: string) => void;
   items: SplitItem[]; selectedId: string; onSelect: (id: string) => void;
-  renderDetail: (id: string) => ReactNode; empty: string; emptyDetail: string;
+  renderDetail: (id: string) => ReactNode; empty: string; emptyAction?: ReactNode; emptyDetail: string;
 }) {
   const { t } = useLanguage();
   const [query, setQuery] = useState('');
@@ -39,10 +40,11 @@ export function SplitView({ label, tabs, tab, onTab, items, selectedId, onSelect
       {shown.length ? <ol className="split-list" aria-label={label}>{shown.map(item => <li key={item.id}>
         <button type="button" className="split-row" aria-current={item.id === active ? 'true' : undefined} onClick={() => onSelect(item.id)}>
           <span className="split-row-text"><strong>{item.title}</strong><small>{item.meta}</small></span>
+          {item.figure != null && <span className="split-row-figure">{item.figure}</span>}
           {item.status}
         </button>
       </li>)}</ol>
-        : <p className="split-none">{needle ? t('Nothing matches this search.', 'اس تلاش سے کچھ نہیں ملا۔') : empty}</p>}
+        : <p className="split-none">{needle ? t('Nothing matches this search.', 'اس تلاش سے کچھ نہیں ملا۔') : <>{empty}{emptyAction}</>}</p>}
     </div>
     <section className="split-detail" ref={detailRef} tabIndex={-1} aria-label={t('Selected record', 'منتخب ریکارڈ')}>
       <button type="button" className="button split-back" onClick={() => onSelect('')}><ArrowLeft size={18} aria-hidden="true" />{t('Back to list', 'فہرست پر واپس')}</button>
