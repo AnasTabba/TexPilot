@@ -302,9 +302,9 @@ export async function dispatchApi(request, env, member, path, data) {
     keys(data, ['id', 'dispatchId', 'reason', 'interventionReason']);
     const id = recordId(data.id), dispatchId = recordId(data.dispatchId), why = multiline(data.reason, 'Reason', 3, 500);
     const hash = `reverse:dispatch:${dispatchId}:${why}`;
-    const previous = await one(db, 'SELECT id,request_hash FROM movements WHERE id=? AND workspace_id=?', id, w);
+    const previous = await one(db, 'SELECT id,request_hash,actor FROM movements WHERE id=? AND workspace_id=?', id, w);
     if (previous) {
-      if (previous.request_hash !== hash) fail(409, REUSED);
+      if (previous.request_hash !== hash || previous.actor !== member.user_id) fail(409, REUSED);
       return json({ dispatch: await dispatchOf(db, dispatchId, w), reversalId: id });
     }
     const row = await dispatchOf(db, dispatchId, w);

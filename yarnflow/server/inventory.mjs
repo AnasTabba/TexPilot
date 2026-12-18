@@ -183,10 +183,21 @@ async function route(request, env) {
     const note = text(data.note, 'Inspection note', 3, 2000);
     const result = data.result ?? null;
     if (result && (typeof result !== 'object' || !['PASS', 'FLAG', 'INSUFFICIENT_EVIDENCE'].includes(result.verdict) || typeof result.scan_id !== 'string' || typeof result.model_version !== 'string' || /stub/i.test(result.model_version))) fail(422, 'A real TexPilot result is required. Manual inspection is also available.');
-    const existing = await first(db, 'SELECT id FROM inspections WHERE id=? AND workspace_id=?', inspectionId, w);
-    if (existing) return json({ id: existing.id });
-    await statement(db, 'INSERT INTO inspections(id,workspace_id,lot_id,label_text,note,source,result_json,actor,actor_name,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)',
-      inspectionId, w, lotId, labelText, note, result ? 'client-texpilot' : 'manual', result ? JSON.stringify(result) : null, userId, member.name, Date.now()).run();
+    // A retry (an answer lost, the note sent again) returns the saved note: same id, same person, same workspace and values.
+    // Anything else with that id is 409, and never names the saved note. The id is a global key, so another factory's id is 409 too.
+    const resultJson = result ? JSON.stringify(result) : null;
+    const replay = async () => {
+      const saved = await first(db, 'SELECT * FROM inspections WHERE id=?', inspectionId);
+      if (!saved) return null;
+      if (saved.workspace_id !== w || saved.actor !== userId || saved.lot_id !== lotId || saved.label_text !== labelText || saved.note !== note || saved.result_json !== resultJson)
+        fail(409, 'This request ID was already used for a different inspection note.');
+      return json({ id: inspectionId, qualityChanged: false });
+    };
+    const done = await replay(); if (done) return done;
+    try {
+      await statement(db, 'INSERT INTO inspections(id,workspace_id,lot_id,label_text,note,source,result_json,actor,actor_name,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)',
+        inspectionId, w, lotId, labelText, note, result ? 'client-texpilot' : 'manual', resultJson, userId, member.name, Date.now()).run();
+    } catch (error) { const raced = await replay(); if (raced) return raced; throw error; }
     return json({ id: inspectionId, qualityChanged: false }, 201);
   }
   if (path === '/api/lookup' && request.method === 'GET') {
