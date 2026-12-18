@@ -24,22 +24,26 @@
  .sales-total { justify-content:flex-start; text-align:start; }
 }
 
-.sales-list-layout { display:grid; gap:24px; min-width:0; }
-.sales-list-layout > .ui-section { min-width:0; }
-/* Screen and record entry: 150 ms fade and 8 px rise, off under reduced motion. */
-.sales-list-layout, .sales-record-detail { animation:sales-rise 150ms ease-out both; }
-@keyframes sales-rise { from { opacity:0; transform:translateY(8px); } }
-@media (prefers-reduced-motion: reduce) { .sales-list-layout, .sales-record-detail { animation:none; } }
-.sales-list-layout .ui-tabs { display:flex; flex-wrap:nowrap; max-width:100%; overflow-x:auto; scrollbar-width:thin; }
-.sales-list-layout .ui-tabs button { flex:none; min-height:48px; white-space:nowrap; }
-.sales-list-layout > .ui-banner { min-width:0; }
-.sales-list-layout > .ui-banner .ui-banner-stat { overflow-wrap:anywhere; font-size:40px; }
-.sales-row-list { display:grid; gap:8px; margin-block-start:16px; }
-.sales-row-list .ui-row-wrap { min-width:0; }
-.sales-row-list .ui-row-leading { display:grid; place-items:center; width:48px; height:48px; border-radius:12px; background:var(--tint); color:var(--brand); }
-.sales-row-list .ui-row-value { font-size:18px; font-weight:700; font-variant-numeric:tabular-nums; }
-.sales-record-detail { display:grid; gap:16px; min-width:0; }
-.sales-back-button { display:inline-flex; align-items:center; gap:8px; width:fit-content; min-height:48px; padding-inline:12px; }
+/* Sales lists and records sit on the shared split view (SplitView.tsx, sales-ui.css). */
+/* Invoices: the total still to collect and New invoice, above the filters. */
+.sales-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px 16px; }
+.sales-head-figure { display:grid; gap:2px; min-width:0; }
+.sales-head-figure span { color:var(--ink-2); font-size:14px; font-weight:600; }
+.sales-head-figure strong { font:700 28px/1.15 var(--font); font-variant-numeric:tabular-nums; white-space:nowrap; }
+.sales-head .button { min-height:48px; }
+.sales-head-note { flex-basis:100%; margin:0; color:var(--ink-2); font-size:14px; }
+/* A record's main button (Record payment, Create quotation, Send quotation): full width under the header on phones. */
+.sales-record > .sales-main, .sales-quote-card .sales-main { justify-self:start; min-height:48px; }
+.sales-quote-card { display:grid; gap:12px; }
+.sales-quote-card h3, .sales-progress h3 { font-size:17px; }
+.sales-progress h3 { margin-block-end:12px; }
+.sales-buyer-account { display:grid; gap:16px; }
+.sales-record .buyer-head-side { justify-content:flex-start; }
+.sales-record > .live-form { margin:0; }
+@media (max-width:640px) {
+ .sales-record > .sales-main, .sales-quote-card .sales-main { justify-self:stretch; min-height:52px; }
+ .sales-head-figure strong { font-size:26px; }
+}
 .sales-portal-link { display:flex; align-items:center; gap:8px; width:fit-content; min-height:48px; color:var(--ink-2); text-decoration:none; }
 .sales-portal-link:hover { color:var(--ink); text-decoration:underline; }
 .sales-analytics-stats { margin-block-end:24px; }
