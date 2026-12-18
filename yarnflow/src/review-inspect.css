@@ -10,7 +10,7 @@
 .ri-hint.is-warn { color: var(--warn); font-weight: 600; }
 .ri-hint > svg { flex: none; margin-block-start: 2px; }
 .ri-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.ri-actions .button { min-height: 48px; justify-content: center; }
+.ri-actions .button { min-width: 0; max-width: 100%; min-height: 48px; justify-content: center; white-space: normal; text-align: center; }
 .ri-actions .live-text-button { min-height: 44px; }
 .ri-note { display: flex; align-items: flex-start; gap: 8px; margin: 12px 0 0; padding-block-start: 12px; border-top: 1px solid var(--line); color: var(--ink); line-height: 1.45; }
 .ri-note > svg { flex: none; margin-block-start: 2px; color: var(--ink-2); }

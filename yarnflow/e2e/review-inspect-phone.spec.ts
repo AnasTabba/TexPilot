@@ -169,7 +169,11 @@ test('inspector: lots, drafts and submitted inspections as lists; a draft shows 
   // The photo picker is a button in the app's words; the browser's "Choose File" control is not shown.
   const photo = draft.locator('label.ri-file').first();
   await expect(photo).toContainText('Add a photo of the accepted quantity');
-  expect((await photo.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  const photoBox = (await photo.boundingBox())!;
+  expect(photoBox.height).toBeGreaterThanOrEqual(44);
+  // Its long label wraps inside the card instead of running past the screen's edge.
+  expect(photoBox.x).toBeGreaterThanOrEqual(0);
+  expect(photoBox.x + photoBox.width).toBeLessThanOrEqual(390);
   expect(await draft.locator('input[type=file]').first().evaluate(element => getComputedStyle(element).opacity)).toBe('0');
   expect(await draft.locator('fieldset').evaluate(element => getComputedStyle(element).borderTopStyle)).toBe('none');
   await expect(draft.getByRole('button', { name: 'Submit inspection', exact: true })).toBeVisible();
