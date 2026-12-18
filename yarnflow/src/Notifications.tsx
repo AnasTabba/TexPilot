@@ -184,7 +184,8 @@ export function Dashboard({ member, inbox, reload, state, onChanged }: { member:
   const hour = Number(new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hourCycle: 'h23', timeZone: 'Asia/Karachi' }).format(now));
   const [en, ur] = hour < 12 ? ['Good morning', 'صبح بخیر'] : hour < 17 ? ['Good afternoon', 'دوپہر بخیر'] : ['Good evening', 'شام بخیر'];
   const personName = member.name.trim().split(/\s+/)[0] ?? '';
-  const greeting = `${t(en, ur)}${personName ? `, ${personName}` : ''}`;
+  // Urdu takes its own comma (،) between the greeting and the name.
+  const greeting = `${t(en, ur)}${personName ? `${t(', ', '، ')}${personName}` : ''}`;
   const waitingText = checking && waitingCount === 0
     ? t('Checking what needs you', 'آپ کے کام دیکھے جا رہے ہیں')
     : waitingCount === 0
@@ -204,7 +205,8 @@ export function Dashboard({ member, inbox, reload, state, onChanged }: { member:
     <HomeGauge state={state} greeting={greeting} />
     <HomeStats state={state} waiting={waitingText} waitingCount={nothing ? 0 : waitingCount} />
     <HomeBatches state={state} />
-    <section className="home-action" data-empty={nothing || undefined} aria-labelledby="home-action-title">
+    {/* Kept out of view while the first check runs, so the cards below do not jump up when it finds nothing; the line under the counts says it is checking. */}
+    <section className="home-action" data-empty={nothing || (checking && waitingCount === 0) || undefined} aria-labelledby="home-action-title">
       <div className="home-head"><h2 id="home-action-title">{t('Action needed', 'کارروائی درکار')}</h2>{waitingCount > 0 && <span className="home-count"><span aria-hidden="true">{waitingCount}</span><span className="ui-sr-only">{t(`${waitingCount} items`, `${waitingCount} اشیا`)}</span></span>}</div>
       {targetGone && <p className="nt-blocked" role="status">{t('That QC report is no longer waiting for a decision.', 'وہ QC رپورٹ اب فیصلے کی منتظر نہیں۔')}</p>}
       {(approvals || joinRequests > 0 || actionable.length > 0) ? <ul className="wd-do-list wh-act-list">

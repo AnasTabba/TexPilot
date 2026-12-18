@@ -23,7 +23,7 @@ svg.lucide[width="14"], svg.lucide[width="15"], svg.lucide[width="16"] { stroke-
 @media (max-width: 900px) {
   .live-bottom-nav button svg { stroke-width: 1.8; transition: transform var(--press-fast) var(--ease-out); }
   .live-bottom-nav button.active svg { stroke-width: 2.3; fill: color-mix(in srgb, currentColor 24%, transparent); }
-  .live-bottom-nav button.active::after { content: ""; position: absolute; inset-block-end: 7px; inset-inline-start: calc(50% - 2.5px); width: 5px; height: 5px; border-radius: 50%; background: var(--peach); }
+  /* The current tab is told by its peach colour, filled icon and bold label (no dot: the label sits where it was). */
   .live-bottom-nav button:active:not(:disabled) { opacity: 1; }
   .live-bottom-nav button:active:not(:disabled) svg { transform: scale(.88); }
   .yf-dock-scan:active { transform: scale(.92); background: #E88F5C; }

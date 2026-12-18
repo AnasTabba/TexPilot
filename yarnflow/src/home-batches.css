@@ -31,6 +31,8 @@ html[dir="rtl"] .hb-card { padding: 14px 14px 14px 16px; }
 .hb-fig i { font-style: normal; font-size: 12px; color: var(--ink-3); white-space: nowrap; }
 .hb-fig b { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
 html[dir="rtl"] .hb-fig b { text-align: right; }
+/* An empty stage reads quieter, so the stages that hold yarn stand out. */
+.hb-fig b[data-zero] { color: var(--ink-3); font-weight: 500; }
 .hb-go { margin-inline-start: auto; flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--ground); display: grid; place-items: center; color: var(--ink); }
 @media (max-width: 360px) { .hb-foot { gap: 14px; } .hb-weight b { font-size: 21px; } }
 @media (prefers-reduced-motion: reduce) { .hb-card { transition: none; } .hb-card:active { transform: none; } }

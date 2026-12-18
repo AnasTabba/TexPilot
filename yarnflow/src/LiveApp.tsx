@@ -2,7 +2,7 @@ import { useLanguage } from './shared/i18n';
 import { clearReportingCache } from './AnalyticsKit';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AsyncForm, Field, errorMessage, type FormProblem } from './shared/forms';
-import { ArrowRight, ScanLine, Boxes, CheckCheck, ClipboardList, Factory, Plus, Printer, RefreshCw, ShieldCheck, WifiOff, X, CheckCircle2, TriangleAlert, Bell, Settings, Menu, Truck, Search, ChevronRight, ArrowRightLeft, ClipboardCheck, ScanBarcode, LogOut } from 'lucide-react';
+import { ArrowRight, ScanLine, Boxes, CheckCheck, ClipboardList, Factory, Plus, Printer, RefreshCw, ShieldCheck, WifiOff, X, CheckCircle2, TriangleAlert, Bell, Settings, Menu, Truck, Search, ChevronLeft, ChevronRight, ArrowRightLeft, ClipboardCheck, ScanBarcode, LogOut } from 'lucide-react';
 import { QualityBadge, movedName, when, yarnName } from './WorkspaceDashboard';
 import { moveIcon } from './icons';
 import { Dashboard, Notifications, type Inbox, type Notice } from './Notifications';
@@ -373,6 +373,7 @@ export default function LiveApp() {
   const [inspecting, setInspecting] = useState<Arrival | null>(null);
   const [producing, setProducing] = useState<ProductionJob | null>(null);
   const [matches, setMatches] = useState<{ id: string; batch: string; name: string }[]>([]);
+  const [allStockRows, setAllStockRows] = useState(false); // see the Stock list's first-screenful effect below
   const [exportBusy, setExportBusy] = useState(false); const [, setIntegration] = useState('');
   const [inbox, setInbox] = useState<Inbox>({ notifications: [], unread: 0 });
   const [chatUnread, setChatUnread] = useState(0);
@@ -527,7 +528,7 @@ export default function LiveApp() {
     }
   }, [draftOwner]); // eslint-disable-line react-hooks/exhaustive-deps
   const idleSeconds = useIdleLock(signedInName !== '', lockIdle);
-  useEffect(() => { const update = () => { setMoreOpen(false); const alias = aliases[location.hash.split('/')[1]]; if (alias) setView(alias[1]); setRoute(routeFromHash()); setHash(location.hash); setSelectedId(lotFromHash()); setAction(null); setLabelScanOpen(false); }; window.addEventListener('hashchange', update); return () => window.removeEventListener('hashchange', update); }, []);
+  useEffect(() => { const update = () => { setMoreOpen(false); setAllStockRows(false); const alias = aliases[location.hash.split('/')[1]]; if (alias) setView(alias[1]); setRoute(routeFromHash()); setHash(location.hash); setSelectedId(lotFromHash()); setAction(null); setLabelScanOpen(false); }; window.addEventListener('hashchange', update); return () => window.removeEventListener('hashchange', update); }, []);
   useEffect(() => { const network = () => { setOnline(navigator.onLine); void refresh(true); }; window.addEventListener('online', network); window.addEventListener('offline', network); return () => { window.removeEventListener('online', network); window.removeEventListener('offline', network); }; }, [refresh]);
   // A form or reversal opens at its top, not wherever the page was scrolled to when it was asked for.
   useLayoutEffect(() => { if (action) window.scrollTo({ top: 0, behavior: 'instant' }); }, [action]);
@@ -537,6 +538,19 @@ export default function LiveApp() {
   // person was reading (split views) and jumping away would lose their place. In-app links already scroll in navigate().
   const pageKey = `${route}:${selectedId}`; const lastPageKey = useRef(pageKey);
   useLayoutEffect(() => { if (lastPageKey.current !== pageKey) { lastPageKey.current = pageKey; window.scrollTo({ top: 0, behavior: 'instant' }); } }, [pageKey]);
+  // Stock draws its first screenful of batch rows at once and the rest two frames later, so tapping Stock shows a
+  // usable list sooner on a cheap phone when a mill has a hundred or more batches. Every row is there a moment later.
+  // Each page change starts it over (navigate and the hash listener), in the same render as the change itself.
+  const stockListShown = route === 'inventory' && !selectedId && !action;
+  useEffect(() => {
+    if (!stockListShown || allStockRows) return;
+    let frame = requestAnimationFrame(() => { frame = requestAnimationFrame(() => setAllStockRows(true)); });
+    return () => cancelAnimationFrame(frame);
+  }, [stockListShown, allStockRows]);
+  // The page a batch was opened from (Home, Stock, or wherever a link or search led), so the phone's Back returns there.
+  // The hash is kept too, so a filtered Stock list (Needs QC) comes back filtered.
+  const openedFrom = useRef({ route: 'inventory', hash: '#/inventory' });
+  useEffect(() => { if (!selectedId) openedFrom.current = { route, hash: location.hash || '#/dashboard' }; }, [route, selectedId, hash]);
   // The white pill in both navs glides to the current tab (yarnflow.css reads --glide-*); segmented controls glide the same way.
   useLayoutEffect(() => {
     const selector = '.live-sidebar nav, .live-bottom-nav, .live-segments';
@@ -584,7 +598,7 @@ export default function LiveApp() {
     discover();
     return () => { watch.disconnect(); flips.disconnect(); if (frame) cancelAnimationFrame(frame); };
   }, []);
-  function navigate(to: string, lotId = '') { setMoreOpen(false); const alias = aliases[to]; if (alias) { to = alias[0]; setView(alias[1]); } else if (to === 'inventory' && !lotId) setView('all'); location.hash = '/' + to + (lotId ? '/' + lotId : ''); setRoute(to); setSelectedId(lotId); setLabelScanOpen(false); setAction(null); setMatches([]); setQuery(''); setNotice(''); window.scrollTo({ top: 0, behavior: 'instant' }); }
+  function navigate(to: string, lotId = '') { setMoreOpen(false); setAllStockRows(false); const alias = aliases[to]; if (alias) { to = alias[0]; setView(alias[1]); } else if (to === 'inventory' && !lotId) setView('all'); location.hash = '/' + to + (lotId ? '/' + lotId : ''); setRoute(to); setSelectedId(lotId); setLabelScanOpen(false); setAction(null); setMatches([]); setQuery(''); setNotice(''); window.scrollTo({ top: 0, behavior: 'instant' }); }
   async function saved(message: string, lotId?: string) { setAction(null); if (lotId) navigate('inventory', lotId); setNotice(message); await refresh(); }
   if (loading || endingSession) return <main className="live-loading" aria-busy="true"><Cone hue="var(--brand)" size={48} /><h1>{endingSession ? t('Signing out…', 'سائن آؤٹ ہو رہا ہے…') : t("Opening stock…")}</h1><p>{endingSession ? t('Your PIN is needed to open the workspace again.', 'ورک اسپیس دوبارہ کھولنے کے لیے پن درج کرنا ہوگا۔') : t("Loading stock records.")}</p></main>;
   if (!state && authNeeded) return <SignIn sessionEnded={sessionEnded} lockedName={lockedName} onSignedIn={async () => {
@@ -619,12 +633,18 @@ export default function LiveApp() {
   const batchName = (lotId: string) => workspace.lots.find(l => l.id === lotId)?.batch || lotId;
   // Filters, counts and tags all read one display status (stock-status.ts): a batch dispatched down to 0 kg
   // leaves Needs QC / In production / To dispatch and stays under All. lot.quality itself is not changed.
-  const statusOf = (lot: StockLot) => lotStockStatus(lot, workspace.balances, workspace.movements);
+  // Balances and movements grouped by batch once per render, and each batch's status worked out once: the Stock list,
+  // its filter counts and its tags used to rescan every balance and movement for every batch several times over, which
+  // made opening Stock slow on a phone once a mill has a hundred batches. Same inputs, same answers (stock-status.ts).
+  const byLot = <T extends { lot_id: string }>(rows: readonly T[]) => { const map = new Map<string, T[]>(); for (const row of rows) { const list = map.get(row.lot_id); if (list) list.push(row); else map.set(row.lot_id, [row]); } return map; };
+  const balancesByLot = byLot(workspace.balances), movementsByLot = byLot(workspace.movements);
+  const statuses = new Map<string, ReturnType<typeof lotStockStatus>>();
+  const statusOf = (lot: StockLot) => { let status = statuses.get(lot.id); if (!status) { status = lotStockStatus(lot, balancesByLot.get(lot.id) ?? [], movementsByLot.get(lot.id) ?? []); statuses.set(lot.id, status); } return status; };
   const inView = (lot: StockLot, v: View) => inFilter(statusOf(lot), v);
   const filtered = workspace.lots.filter(lot => [lot.batch, lot.supplier, productName(lot.id), workspace.products.find(p => p.id === lot.product_id)?.sku].join(' ').toLowerCase().includes(query.toLowerCase()) && inView(lot, view));
   const views: [View, string][] = [['all', t("All")], ['quality', t("Needs QC")], ['production', t("In production")], ['dispatch', t("To dispatch")]];
   const totalFor = (v: View) => workspace.lots.filter(l => inView(l, v)).length + ((v === 'all' || v === 'quality') ? workspace.qcArrivals?.length ?? 0 : 0);
-  const lotGrams = (lotId: string) => workspace.balances.filter(b => b.lot_id === lotId).reduce((sum, b) => sum + b.grams, 0);
+  const lotGrams = (lotId: string) => (balancesByLot.get(lotId) ?? []).reduce((sum, b) => sum + b.grams, 0);
   const rawOf = (lotId: string) => workspace.balances.filter(b => b.lot_id === lotId && b.stage === 'raw').reduce((sum, b) => sum + b.grams, 0);
   // Supervisors and admins send approved raw stock to production; the action appears only where it can be done.
   // Only QC-passed raw stock that has not started production yet; a batch with any WIP or later stock is already in production.
@@ -651,12 +671,14 @@ export default function LiveApp() {
     // "Combed cotton Ne 30/1": the material on the title line and its count on the quiet line, so both read whole on a phone.
     const splitCount = (name: string): [string, string] => { const whole = yarnName(name); const found = whole.match(/^(.*?)[\s\u00a0]+((?:Ne|Nm|Tex)[\s\u00a0]*\d.*)$/); return found ? [found[1], found[2]] : [whole, '']; };
     const batchCount = (n: number) => n === 1 ? t('1 batch', '1 بیچ') : t(`${n} batches`, `${n} بیچ`);
+    let rowBudget = allStockRows ? Infinity : 20;
+    const firstRows = <T,>(rows: T[]) => { const shown = rows.slice(0, Math.max(0, rowBudget)); rowBudget -= shown.length; return shown; };
     return <div className="yf-stock-content ws-content">
       <div className="yf-stock-groups ws-groups">{groups.length ? groups.map(({ p, lots, waiting }) => <section className="yf-stock-group ws-card" key={p.id} aria-label={p.name}>
         <header className="ws-card-head"><span className="ws-cone" aria-hidden="true"><Cone hue={materialHue(workspace.products, p.id)} size={30} /></span><span className="ws-card-name"><strong>{splitCount(p.name)[0]}</strong><small>{splitCount(p.name)[1] && <><bdi dir="ltr">{splitCount(p.name)[1]}</bdi>, </>}{batchCount(lots.length + waiting.length)}</small></span><strong className="yf-material-total ws-card-total" dir="ltr">{weight(lots.reduce((sum, l) => sum + lotGrams(l.id), 0) + waiting.reduce((sum, a) => sum + arrivalGrams(a), 0))}<small>kg</small></strong></header>
         {(lots.length > 0 || waiting.length > 0) && <div className="ws-rows">
-          {lots.map(lot => <RowCard key={lot.id} title={lot.batch} titleContext={t('Batch', 'بیچ')} detail={lotDetail(lot)} status={lotTag(lot)} value={<span dir="ltr">{weight(lotGrams(lot.id))}<small> kg</small></span>} onClick={() => navigate('inventory', lot.id)} className="yf-stock-row ws-row" />)}
-          {waiting.map(a => <RowCard key={a.id} title={a.reference} titleContext={t('Arrival', 'آمد')} detail={`${a.supplier_name}, ${t('Arrival', 'آمد')}`} status={dot('warn', t('Needs inspection', 'معائنہ درکار ہے'))} value={<span dir="ltr">{weight(arrivalGrams(a))}<small> kg</small></span>} onClick={canInspect ? () => setInspecting(a) : undefined} className="yf-stock-row ws-row is-arrival" />)}
+          {firstRows(lots).map(lot => <RowCard key={lot.id} title={lot.batch} titleContext={t('Batch', 'بیچ')} detail={lotDetail(lot)} status={lotTag(lot)} value={<span dir="ltr">{weight(lotGrams(lot.id))}<small> kg</small></span>} onClick={() => navigate('inventory', lot.id)} className="yf-stock-row ws-row" />)}
+          {firstRows(waiting).map(a => <RowCard key={a.id} title={a.reference} titleContext={t('Arrival', 'آمد')} detail={`${a.supplier_name}, ${t('Arrival', 'آمد')}`} status={dot('warn', t('Needs inspection', 'معائنہ درکار ہے'))} value={<span dir="ltr">{weight(arrivalGrams(a))}<small> kg</small></span>} onClick={canInspect ? () => setInspecting(a) : undefined} className="yf-stock-row ws-row is-arrival" />)}
         </div>}
         {!lots.length && !waiting.length && <p className="yf-stock-empty ws-empty">{t('No batches match this filter.', 'اس فلٹر میں کوئی بیچ نہیں۔')}</p>}
       </section>) : <EmptyState emptyIso={workspace.products.length ? 'inbox' : 'stock'} message={workspace.products.length ? t('Nothing matches. Try another name, batch or filter.', 'کچھ نہیں ملا۔ دوسرا نام، بیچ یا فلٹر آزمائیں۔') : canAddMaterial ? t('Start by adding your first material.', 'اپنا پہلا مٹیریل شامل کریں۔') : t('Materials are added by the supervisor or purchase manager.', 'مٹیریل سپروائزر یا پرچیز مینیجر شامل کرتا ہے۔')} />}</div>
@@ -724,12 +746,16 @@ export default function LiveApp() {
   const moreIsActive = !phonePrimaryIds.includes(page);
   const moreSections = shown.filter(section => !phonePrimaryIds.includes(section.id));
   const whoAmI = <div className="yf-me"><button className="yf-me-open" onClick={() => navigate('profile')} ><Avatar name={me.name} /><span><strong>{me.name}</strong><span>{t(...roleLabel[me.role])}</span></span><span className="yf-sr-only">{t('Open my profile', 'میری پروفائل کھولیں')}</span></button><button className="live-icon-button yf-signout" onClick={() => { if (window.confirm(t('Sign out of Yarnflow?', 'کیا آپ یارن فلو سے سائن آؤٹ کرنا چاہتے ہیں؟'))) signOutByHand(); }} aria-label={`${t('Sign out')} ${me.name}`} title={t("Sign out")}><LogOut size={20} aria-hidden="true" /><span>{t('Sign out', 'سائن آؤٹ')}</span></button></div>;
+  // An open batch gets a Back button on phones, in the avatar's place: back to the page it was opened from.
+  const backTo = selected && !action ? (pages.find(section => section.id === openedFrom.current.route && section.id !== 'inventory') ?? stockSection) : null;
+  const backLabel = backTo ? t(`Back to ${backTo.en}`, `${backTo.ur} پر واپس`) : '';
+  const backButton = backTo && <button type="button" className="live-icon-button yf-back" onClick={() => { const { route: from, hash: back } = openedFrom.current; if (from === backTo.id) location.hash = back; else navigate(backTo.id); }} aria-label={backLabel} title={backLabel}><ChevronLeft size={24} aria-hidden="true" /></button>;
   // Settings is the admin screen; everyone else's settings (language) live on their profile.
   const settingsPage = 'app-settings';
   const unread = inbox.unread;
   const actionIcons = <>
     <button className="live-icon-button" onClick={() => navigate('notifications')} aria-current={page === 'notifications' ? 'page' : undefined} aria-label={`${t('Notifications', 'اطلاعات')}${unread > 0 ? `, ${unread} ${t('unread', 'نہ پڑھی ہوئی')}` : ''}`} title={t('Notifications', 'اطلاعات')}><Bell size={22} aria-hidden="true" />{unread > 0 && <b className="yf-nav-count" aria-hidden="true">{unread}</b>}</button>
-    <button className="live-icon-button yf-profile-shortcut" onClick={() => navigate('profile')} aria-label={t('Open my profile', 'میری پروفائل کھولیں')} title={t('My profile', 'میری پروفائل')}><Avatar name={me.name} /></button>
+    {!backTo && <button className="live-icon-button yf-profile-shortcut" onClick={() => navigate('profile')} aria-label={t('Open my profile', 'میری پروفائل کھولیں')} title={t('My profile', 'میری پروفائل')}><Avatar name={me.name} /></button>}
   </>;
   return <KeptDrafts owner={draftOwner}><div className="live-app"><a className="skip-link" href="#live-main" onClick={event => { event.preventDefault(); document.getElementById('live-main')?.focus(); }}>{t("Skip to content")}</a>
     <aside className="live-sidebar"><div className="yf-rail-head">{brand}</div><div className="live-factory">{workspace.workspace.name}</div><nav aria-label={t("Main navigation")}>{jobGroups(shown.filter(section => section.id !== 'notifications')).map(({ group, items }) => <div className="yf-nav-group" key={group.en}><span className="yf-nav-label" aria-hidden="true">{t(group.en, group.ur)}</span>{items.map(({ id, en, ur, icon: Icon }) => <button key={id} aria-current={page===id?'page':undefined} className={page===id?'active':''} onClick={()=>navigate(id)}><Icon size={19} aria-hidden="true" /><span>{t(en, ur)}</span>{badge(id)}</button>)}</div>)}</nav>{whoAmI}</aside>
@@ -740,7 +766,7 @@ export default function LiveApp() {
     {inspecting && <InspectArrival arrival={inspecting} isAdmin={me.role === 'admin'} onClose={() => setInspecting(null)} onDone={async message => { setInspecting(null); setNotice(message); await refresh(true); }} />}
     {producing && <ToProduction {...producing} isAdmin={me.role === 'admin'} onClose={() => setProducing(null)} onDone={async message => { setProducing(null); setNotice(message); await refresh(true); }} />}
     <Sheet open={moreOpen} title={t('More', 'مزید')} onClose={() => setMoreOpen(false)} className="yf-phone-more-sheet mm-sheet">
-      <button type="button" className="mm-me" onClick={() => navigate('profile')}><Avatar name={me.name} large /><span><strong>{me.name}</strong><small>{t(...roleLabel[me.role])}, <bdi>{workspace.workspace.name}</bdi></small></span><ChevronRight size={20} aria-hidden="true" /></button>
+      <button type="button" className="mm-me" onClick={() => navigate('profile')}><Avatar name={me.name} large /><span><strong>{me.name}</strong><small>{t(...roleLabel[me.role])}{t(', ', '، ')}<bdi>{workspace.workspace.name}</bdi></small></span><ChevronRight size={20} aria-hidden="true" /></button>
       <nav className="yf-phone-more-list mm-groups" aria-label={t('More sections', 'مزید حصے')}>
         {jobGroups(moreSections).map(({ group, items }) => <section className="mm-group" key={group.en} aria-label={t(group.en, group.ur)}><h3 aria-hidden="true">{t(group.en, group.ur)}</h3><div className="mm-grid">
           {items.map(({ id, en, ur, icon: Icon }) => <button key={id} type="button" className="mm-tile" aria-current={page === id ? 'page' : undefined} onClick={() => navigate(id)}><span className="mm-icon"><Icon size={24} aria-hidden="true" />{badge(id)}</span><span className="mm-label">{t(en, ur)}</span></button>)}
@@ -751,7 +777,7 @@ export default function LiveApp() {
         </div></section>
       </nav>
     </Sheet>
-    <div className="live-main-shell"><header className="live-topbar">{brand}<p className="live-topbar-title">{crumbName && crumbName !== pageTitle && <span className="yf-crumb-group">{crumbName}<ChevronRight size={14} aria-hidden="true" /></span>}{pageTitle}</p><div className="live-head-actions"><button className="yf-search" onClick={() => setPaletteOpen(true)} aria-label={`${t("Search")} ${shortcut}: ${t("Search pages and batches")}`} aria-keyshortcuts="Control+K Meta+K" title={`${t("Search")} (${shortcut})`}><Search size={20} aria-hidden="true" /><span>{t("Search")}</span>{" "}<kbd aria-hidden="true">{shortcut}</kbd></button>{actionIcons}</div></header>
+    <div className="live-main-shell"><header className="live-topbar">{brand}{backButton}<p className="live-topbar-title">{crumbName && crumbName !== pageTitle && <span className="yf-crumb-group">{crumbName}<ChevronRight size={14} aria-hidden="true" /></span>}{pageTitle}</p><div className="live-head-actions"><button className="yf-search" onClick={() => setPaletteOpen(true)} aria-label={`${t("Search")} ${shortcut}: ${t("Search pages and batches")}`} aria-keyshortcuts="Control+K Meta+K" title={`${t("Search")} (${shortcut})`}><Search size={20} aria-hidden="true" /><span>{t("Search")}</span>{" "}<kbd aria-hidden="true">{shortcut}</kbd></button>{actionIcons}</div></header>
     <main id="live-main" key={`${route}:${selected?.id || ''}:${action?.type || ''}`} className="live-content" data-page={action ? 'form' : selected ? 'batch' : page} tabIndex={-1}>
       <div className="live-page-heading"><div><h1>{pageTitle}</h1><p hidden={!!(action || selected) || !['dashboard', 'inventory', 'scanner', 'activity', 'notifications', 'help', 'lots', 'team', 'procurement', 'profile'].includes(page)}>{page === 'dashboard' && !action && !selected ? `${workspace.workspace.name}, ${today}` : page === 'inventory' ? t("Your materials and their batches, from delivery to dispatch.") : page === 'activity' ? t("Every stock movement, oldest records kept.") : page === 'notifications' ? t('What needs your attention, newest first.', 'جن چیزوں پر توجہ چاہیے، تازہ ترین پہلے۔') : page === 'help' ? t("Answers to common questions.") : page === 'lots' ? t("Batches waiting for you, and your inspection drafts.", "آپ کے منتظر بیچ اور معائنے کے مسودے۔") : page === 'team' ? t("Who can sign in, and what each person can record.") : page === 'procurement' ? t("Buying from suppliers: directory, bids, orders and incoming stock.", "سپلائرز سے خریداری: ڈائریکٹری، بولیاں، آرڈر اور آنے والا اسٹاک۔") : page === 'profile' ? t("Your access, and the records everyone shares.") : ''}</p></div></div>
       {error && <div className="live-error" role="alert"><TriangleAlert size={20} aria-hidden="true" />{t(error)}<button className="live-text-button" onClick={() => void refresh()}>{t("Retry connection")}</button></div>}

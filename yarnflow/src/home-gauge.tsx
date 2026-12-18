@@ -1,25 +1,12 @@
-import { CheckCircle2, ChevronRight, ScanLine, Zap } from 'lucide-react';
+import { CheckCircle2, ChevronRight, ScanLine } from 'lucide-react';
 import { useLanguage } from './shared/i18n';
 import { weight, type WorkspaceState } from './inventory-client';
 import { CountUp } from './count-up';
 import './home-gauge.css';
 
-const SEGMENTS = 11;
 export const dayKey = (value: number | Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Karachi' }).format(value);
 
-/** Segments of a 230° arc: chunky rounded blocks, the first `filled` in peach. Pure geometry, no state. */
-function arcSegments(filled: number) {
-  const cx = 160, cy = 150, r = 116, start = 205, end = -25;
-  const step = (start - end) / SEGMENTS;
-  return Array.from({ length: SEGMENTS }, (_, i) => {
-    const deg = start - step * i - step / 2;
-    const a = (deg * Math.PI) / 180;
-    const x = cx + r * Math.cos(a), y = cy - r * Math.sin(a);
-    return { i, x, y, rot: 90 - deg, on: i < filled };
-  });
-}
-
-/** Share of stock (by weight) that is QC approved. No goal: the arc is that share, and only that. */
+/** Share of stock (by weight) that is QC approved. Shown as a plain figure, never as a target. */
 export function qcShare(state: WorkspaceState) {
   const quality = new Map(state.lots.map(lot => [lot.id, lot.quality]));
   let total = 0, approved = 0;
@@ -30,27 +17,21 @@ export function qcShare(state: WorkspaceState) {
   return { total, approved, share: total > 0 ? approved / total : 0 };
 }
 
-/** Home's hero: how much stock is on the floor, and how much of it has passed quality checks. */
+/** Home's opening lines: who and what day, then how much stock is on the floor and how much of it has passed QC,
+ * said plainly (no dial: the share is a fact, not a target). The number shows its real value from the first paint,
+ * so nothing moves while a supervisor reads it. The Scan button is for desktop; phones have it in the bottom bar. */
 export function HomeGauge({ state, greeting }: { state: WorkspaceState; greeting: string }) {
   const { t, language } = useLanguage();
   const { total, approved, share } = qcShare(state);
-  const filled = total > 0 ? Math.max(approved > 0 ? 1 : 0, Math.round(share * SEGMENTS)) : 0;
   const date = new Intl.DateTimeFormat(language === 'ur' ? 'ur-PK-u-nu-latn' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Asia/Karachi' }).format(state.serverTime || Date.now());
   const percent = Math.round(share * 100);
   return <section className="hg" aria-labelledby="hg-title">
-    <p className="hg-hello">{greeting}</p>
-    <div className="hg-dial">
-      <svg viewBox="0 0 320 216" role="img" aria-label={total > 0 ? t(`${percent}% of stock has passed QC`, `${percent}٪ اسٹاک QC سے منظور ہے`) : t('No stock yet', 'ابھی کوئی اسٹاک نہیں')}>
-        {arcSegments(filled).map(s => <g key={s.i} transform={`rotate(${s.rot} ${s.x} ${s.y})`}><rect className={s.on ? 'hg-seg on' : 'hg-seg'} style={{ animationDelay: `${s.i * 45}ms` }}
-          x={s.x - 20} y={s.y - 24} width={40} height={48} rx={14} /></g>)}
-      </svg>
-      <div className="hg-read">
-        <Zap className="hg-bolt" size={15} aria-hidden="true" />
-        <span className="hg-date">{date}</span>
-        <h2 id="hg-title" className="hg-big" dir="ltr"><bdi><CountUp id="home-total" value={total} step={1000} format={weight} /></bdi><small>kg</small></h2>
-        <span className="hg-sub">{total > 0 ? t(`${percent}% passed QC`, `${percent}٪ QC منظور`) : t('Stock on the floor', 'فلور پر اسٹاک')}</span>
-      </div>
-    </div>
+    <p className="hg-hello"><span>{greeting}</span><span className="hg-date">{date}</span></p>
+    <h2 id="hg-title" className="hg-label">{t('Stock on the floor', 'فلور پر اسٹاک')}</h2>
+    <p className="hg-big" dir="ltr"><bdi>{weight(total)}</bdi><small>kg</small></p>
+    <p className="hg-sub">{total > 0
+      ? <><CheckCircle2 size={16} aria-hidden="true" /><span>{t('Passed QC', 'QC منظور')} <bdi dir="ltr">{weight(approved)} kg</bdi> <span className="hg-pct" dir="ltr">({percent}%)</span></span></>
+      : t('No stock yet', 'ابھی کوئی اسٹاک نہیں')}</p>
     <a className="hg-scan" href="/scan"><ScanLine size={19} aria-hidden="true" />{t('Scan fabric', 'کپڑا اسکین کریں')}</a>
   </section>;
 }
