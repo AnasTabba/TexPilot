@@ -1,0 +1,81 @@
+/* Dispatch screens on top of the shared split view (sales-ui.css) and the warm page layer (warm-pages.css).
+   `#live-main` keeps these rules ahead of the later page-wide overrides without !important. */
+
+/* List rows: buyer and details, then the weight in its own column so the figures line up, the status under them. */
+#live-main .yf-dispatch-screens .split-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "text figure" "status status"; align-items: start; gap: 8px 16px; min-height: 88px; }
+#live-main .yf-dispatch-screens .split-row-text { grid-area: text; }
+#live-main .yf-dispatch-screens .split-row-text strong { font-size: 17px; line-height: 1.3; overflow-wrap: break-word; }
+#live-main .yf-dispatch-screens .split-row-text small { overflow-wrap: break-word; }
+#live-main .yf-dispatch-screens .split-row-figure { grid-area: figure; font: 700 18px/1.3 var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; text-align: end; }
+#live-main .yf-dispatch-screens .split-row > .ui-status { grid-area: status; justify-self: start; }
+#live-main .yf-dispatch-screens .split-back { display: none; }
+#live-main .yf-dispatch-screens .split-none { display: grid; justify-items: center; gap: 16px; }
+#live-main .yf-dispatch-screens .split-none .button { min-height: 48px; }
+
+/* One dispatch: a header card with the weight to load, then the action for its status, then its steps. */
+.yf-dispatch-detail { display: grid; gap: 16px; min-width: 0; }
+.yf-dispatch-title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.yf-dispatch-title h2 { font: 700 22px/1.3 var(--font); overflow-wrap: break-word; min-width: 0; }
+.yf-dispatch-ref { margin-block-start: 4px; color: var(--ink-2); font-size: 14px; }
+.yf-dispatch-facts { display: grid; gap: 0; margin-block-start: 16px; }
+.yf-dispatch-facts > div { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); align-items: baseline; gap: 12px; padding-block: 10px; border-top: 1px solid var(--line); }
+.yf-dispatch-facts dt { color: var(--ink-2); font-size: 14px; font-weight: 500; }
+.yf-dispatch-facts dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.yf-dispatch-facts > .is-key dd { font: 700 28px/1.2 var(--font); font-variant-numeric: tabular-nums; }
+#live-main .yf-dispatch-screens .yf-dispatch-note { display: flex; flex-wrap: nowrap; align-items: flex-start; gap: 10px; margin: 0; padding: 12px 16px; border-radius: var(--r-row); background: var(--panel); color: var(--ink); line-height: 1.45; }
+.yf-dispatch-note > svg { flex: none; margin-block-start: 1px; color: var(--ink-2); }
+.yf-dispatch-note > span { flex: 1; min-width: 0; }
+#live-main .yf-dispatch-screens .yf-dispatch-note.live-warning { background: var(--warn-bg); }
+.yf-dispatch-note.live-warning > svg { color: var(--warn); }
+#live-main .yf-dispatch-screens .yf-dispatch-detail > .live-form h2 { font-size: 22px; line-height: 1.3; }
+.yf-dispatch-progress h3 { margin-block-end: 12px; font-size: 17px; }
+#live-main .yf-dispatch-screens .yf-dispatch-thread li strong { font-size: 15px; }
+#live-main .yf-dispatch-screens .yf-dispatch-thread li small { font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; }
+
+/* Stock issue: one tappable row that opens the form inside the same card. */
+.yf-dispatch-issue { border-radius: var(--r-row); background: var(--panel); box-shadow: var(--shadow-card); }
+.yf-dispatch-issue > summary { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 8px 20px; font-weight: 600; cursor: pointer; list-style: none; }
+.yf-dispatch-issue > summary::-webkit-details-marker { display: none; }
+.yf-dispatch-issue > summary > span { flex: 1; }
+.yf-dispatch-issue > summary > svg:first-child { color: var(--warn); }
+.yf-dispatch-issue[open] .yf-dispatch-chevron { transform: rotate(180deg); }
+.yf-dispatch-issue > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--r-row); }
+#live-main .yf-dispatch-screens .yf-dispatch-issue > .live-form { padding-block-start: 4px; border-radius: 0 0 var(--r-row) var(--r-row); box-shadow: none; background: transparent; }
+#live-main .yf-dispatch-screens .yf-dispatch-issue > .live-form h2 { font-size: 18px; }
+
+/* Shortage or mismatch: two large choices instead of a drop-down. */
+.yf-dispatch-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 16px; padding: 0; border: 0; }
+.yf-dispatch-choice legend { grid-column: 1 / -1; margin-block-end: 8px; padding: 0; font-size: 14px; font-weight: 600; }
+.yf-dispatch-choice label { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 14px; border: 1.5px solid var(--line); border-radius: var(--r-control); background: var(--panel); font-weight: 600; cursor: pointer; }
+.yf-dispatch-choice label:has(input:checked) { border-color: var(--ink); background: var(--raised); }
+.yf-dispatch-choice input { width: 20px; height: 20px; margin: 0; accent-color: var(--ink); }
+.yf-dispatch-choice label:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* New dispatch: what is left on the sale and in the batch, right under the weight. */
+.yf-dispatch-hint { margin: -4px 0 12px; color: var(--ink-2); font-size: 14px; }
+.yf-dispatch-limits { display: grid; gap: 4px; margin: -4px 0 16px; padding: 10px 14px; border-radius: var(--r-control); background: var(--ground); }
+.yf-dispatch-limits > div { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; }
+.yf-dispatch-limits dt { color: var(--ink-2); }
+.yf-dispatch-limits dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.yf-dispatch-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 0 16px; }
+.yf-dispatch-empty { display: grid; justify-items: start; gap: 12px; }
+.yf-dispatch-empty h2 { font-size: 20px; }
+.yf-dispatch-empty .button { min-height: 48px; }
+
+@media (max-width: 860px) {
+  /* A dispatch opens as its own page under the top bar, not as a sheet behind it, so Back and the
+     sticky Save button stay in reach above the bottom bar. */
+  #live-main .yf-dispatch-screens .split-detail { position: static; z-index: auto; overflow: visible; padding: 0; background: none; transform: none; visibility: visible; transition: none; }
+  #live-main .yf-dispatch-screens .yf-split:not(.has-detail) .split-detail { display: none; }
+  #live-main .yf-dispatch-screens .yf-split.has-detail .split-list-pane { display: none; }
+  #live-main .yf-dispatch-screens .split-back { display: inline-flex; min-height: 48px; }
+  /* Refresh and its note go under the list, so the first screen is the work. */
+  #live-main .yf-dispatch-screens > .erp-toolbar { order: 1; }
+  /* The form's main button stays above the floating bottom bar while the fields scroll. */
+  #live-main .yf-dispatch-screens .live-form .ui-action-bar { inset-block-end: calc(96px + var(--safe-bottom)); width: auto; margin-inline: -12px; padding: 8px 12px; border-radius: 24px; background: var(--panel); box-shadow: var(--shadow-card); }
+  #live-main .yf-dispatch-screens .yf-dispatch-issue .live-form .ui-action-bar { margin-inline: 0; }
+  #live-main .yf-dispatch-screens .yf-dispatch-facts > .is-key dd { font-size: 26px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .yf-dispatch-chevron { transition: transform 160ms var(--ease-out); }
+}
