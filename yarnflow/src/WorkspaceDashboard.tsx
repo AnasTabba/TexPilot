@@ -2,6 +2,7 @@ import { CheckCircle2, ClipboardList, TriangleAlert } from 'lucide-react';
 import { qualityName, type Quality } from './inventory-client';
 import { useLanguage } from './shared/i18n';
 import './WorkspaceDashboard.css';
+import { factoryDateTime } from './shared/clock';
 
 export function QualityBadge({ value }: { value: Quality }) {
   const { t } = useLanguage();
@@ -12,9 +13,8 @@ export function QualityBadge({ value }: { value: Quality }) {
 
 // Keep a yarn count with its system on narrow screens: "Ne 30/1" never splits.
 export const yarnName = (name: string) => name.replace(/\b(Ne|Nm|Tex) (?=\d)/g, '$1 ');
-const dateOptions = { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Karachi' } as const;
-const dateFormats = { en: new Intl.DateTimeFormat('en-GB', dateOptions), ur: new Intl.DateTimeFormat('ur-PK-u-nu-latn', dateOptions) };
-export const when = { format: (value: number | Date, language: 'en' | 'ur' = 'en') => dateFormats[language].format(value) };
+// "18 Dec, 19:45"; in Urdu the time keeps its own order (shared/clock.ts).
+export const when = { format: (value: number | Date, language: 'en' | 'ur' = 'en') => factoryDateTime(value, language) };
 export const movedName: Record<string, string> = { receive: 'Received', dispatch: 'Dispatched', transfer: 'Moved', waste: 'Waste recorded', reverse: 'Reversed' };
 
 

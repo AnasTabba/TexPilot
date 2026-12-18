@@ -79,6 +79,7 @@ export const urdu: Record<string, string> = {
   'In one shared database. Everyone who signs in sees the same stock, and every entry records who made it.': 'ایک مشترکہ ڈیٹابیس میں۔ سب کو ایک ہی اسٹاک نظر آتا ہے اور ہر اندراج کے ساتھ درج کرنے والے کا نام محفوظ ہوتا ہے۔',
   'Who can do what?': 'کون کیا کرسکتا ہے؟',
   'Everyone can view stock and use the scanner. Admins choose what each person can record: deliveries, production moves, dispatch, waste, materials and batches, inspections, QC decisions and reversals.': 'سب اسٹاک دیکھ اور اسکین کرسکتے ہیں۔ ایڈمن وصولی، پیداوار، روانگی، ضائع شدہ مال، مٹیریل، بیچ، معائنہ، کوالٹی اور واپسی کی اجازتیں دیتے ہیں۔',
+  'Everyone can view stock and use the scanner. The supervisor records finished goods and adjusts stock; materials are added by the supervisor or purchase manager.': 'سب اسٹاک دیکھ اور اسکین کرسکتے ہیں۔ سپروائزر تیار مال درج کرتا اور اسٹاک درست کرتا ہے؛ مٹیریل سپروائزر یا پرچیز مینیجر شامل کرتا ہے۔',
   'How do new people join?': 'نیا ممبر کیسے شامل ہو؟',
   'Ask an admin to create your account. The admin chooses your role in Team and gives you your PIN.': 'ایڈمن سے اپنا اکاؤنٹ بنوائیں۔ ایڈمن ٹیم میں آپ کا کردار منتخب کرکے آپ کو PIN دے گا۔',
   'Forgot your PIN?': 'پن بھول گئے؟',

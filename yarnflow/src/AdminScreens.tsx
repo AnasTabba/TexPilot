@@ -22,6 +22,7 @@ type ThresholdHistory = { type: string; old_value: number | null; new_value: num
 
 /** Sections this screen serves. User management lives in Team; role modules are not ported. */
 import { ADMIN_SECTIONS } from './screen-sections';
+import { factoryClock } from './shared/clock';
 export { ADMIN_SECTIONS };
 
 const types = ['purchase', 'inventory_adjustment', 'claim', 'dispatch_stock_issue'];
@@ -242,7 +243,7 @@ export function InvoiceSettings({ settings, loadError, reload }: { settings: Set
   </section>;
 }
 
-const timeOnly = (value: number, language: 'en' | 'ur') => new Intl.DateTimeFormat(language === 'ur' ? 'ur-PK-u-nu-latn' : 'en-GB', { timeZone: 'Asia/Karachi', hour: '2-digit', minute: '2-digit' }).format(value);
+const timeOnly = (value: number, language: 'en' | 'ur') => factoryClock(value, language);
 const isoTime = (value: number) => new Date(value).toISOString();
 
 /** The stored reasons on an audit row, quoted exactly as stored; blank ones are left out, never shown as a placeholder. */
