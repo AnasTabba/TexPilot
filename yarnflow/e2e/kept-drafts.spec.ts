@@ -284,3 +284,84 @@ test('an explicit sign-out in another tab deletes this locked tab\'s drafts', as
   await expect(other.getByRole('button', { name: /^Anas\b/ })).toBeVisible();
   await expect.poll(() => kept(page)).not.toContain('Bilal Draft');
 });
+
+// Safe retries (SECURITY.md 3.11): the dispatch clerk's two creates keep one request id per form until it is saved. A
+// send whose answer was lost, sent again after the lock, reaches the server with the same id and is saved once.
+async function lostThenResent(page: Page, url: string, send: () => Promise<void>, done: () => Promise<void>) {
+  const ids: string[] = [];
+  await page.route(url, async route => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    ids.push(JSON.parse(route.request().postData() || '{}').id);
+    if (ids.length === 1) { await route.fetch(); await route.abort('connectionreset'); } else await route.fallback();
+  });
+  await send();
+  await expect(page.getByRole('alert').first()).toBeVisible();
+  await lock(page);
+  await unlock(page);
+  await send();
+  await done();
+  await page.unroute(url);
+  expect(ids).toHaveLength(2);
+  expect(ids[1]).toBe(ids[0]);
+  return ids[0];
+}
+
+test('a new dispatch sent again after an idle lock is requested once', async ({ page }) => {
+  await page.clock.install();
+  const { orderId, lot } = await invoiceForCotton(page);
+  await logOut(page);
+  await signIn(page, 'Danish');
+  await page.goto('/#/new-dispatch');
+  const form = page.getByRole('form', { name: 'New dispatch request' });
+  await form.getByLabel('Confirmed sale').selectOption(orderId);
+  await form.getByLabel('Finished goods batch').selectOption(lot.id);
+  await form.getByLabel('Quantity (kg)').fill('40');
+  const id = await lostThenResent(page, '**/api/erp/dispatch', () => form.getByRole('button', { name: 'Request approval', exact: true }).click(),
+    () => expect(page).toHaveURL(/#\/dispatches/));
+  const dispatches = (await (await page.request.get('/api/erp/dispatch')).json()).dispatches as { id: string; sales_order_id: string }[];
+  expect(dispatches.filter(row => row.sales_order_id === orderId).map(row => row.id)).toEqual([id]);
+});
+
+test('a stock issue sent again after an idle lock is raised once, and the next issue is a new one', async ({ page }) => {
+  await page.clock.install();
+  const { lot, orderId } = await invoiceForCotton(page);
+  const staff = { headers: { Origin: origin } };
+  expect((await page.request.post('/api/auth/login', { data: { name: 'Danish', pin: '2468' }, ...staff })).ok()).toBeTruthy();
+  const requested = await apiPost<{ dispatch: { id: string } }>(page, '/erp/dispatch', { id: crypto.randomUUID(), orderId, lotId: lot.id, quantityMilli: 100000, grams: 100000 });
+  await logOut(page);
+  await signIn(page, 'Danish');
+  await page.goto(`/#/dispatches/all/${requested.dispatch.id}`);
+  await page.getByText('Raise a stock issue').click();
+  const issue = page.getByRole('form', { name: 'Stock shortage or mismatch' });
+  await issue.getByLabel('Difference (kg)').fill('2');
+  await issue.getByLabel('Describe the mismatch').fill('Two cartons short at loading');
+  const send = () => issue.getByRole('button', { name: 'Send issue to supervisor', exact: true }).click();
+  const first = await lostThenResent(page, '**/api/erp/dispatch/stock-issues', send, () => expect(page.getByText('Stock issue sent to the supervisor.')).toBeVisible());
+  // A second, different issue on the same dispatch is a new request.
+  const sent = page.waitForRequest(request => request.method() === 'POST' && request.url().endsWith('/api/erp/dispatch/stock-issues'));
+  await issue.getByLabel('Difference (kg)').fill('1');
+  await issue.getByLabel('Describe the mismatch').fill('One more carton wet');
+  await send();
+  expect(JSON.parse((await sent).postData() || '{}').id).not.toBe(first);
+  await expect(page.getByText('Stock issue sent to the supervisor.')).toBeVisible();
+});
+
+// The sales manager's stock question on a buyer request keeps its request id the same way.
+test('a stock question sent again after an idle lock is asked once', async ({ page }) => {
+  await page.clock.install();
+  await invoiceForCotton(page);
+  const staff = { headers: { Origin: origin } };
+  expect((await page.request.post('/api/buyer/login', { data: { email: 'alpha@example.com', password: 'Str0ng-pass-1234' }, ...staff })).ok()).toBeTruthy();
+  const rfq = await page.request.post('/api/buyer/pos', { data: { id: crypto.randomUUID(), reference: 'AK-PO-77', specifications: 'Combed cotton Ne 30/1, 200 kg', quantityMilli: 200000, unit: 'kg', requestedDeliveryAt: Date.now() + 21 * 86400000, paymentTerms: 'Net 30 days' }, ...staff });
+  expect(rfq.ok(), await rfq.text()).toBeTruthy();
+  const rfqId = (await rfq.json()).po.id as string;
+  await logOut(page);
+  await signIn(page, 'Sana');
+  await page.goto(`/#/buyer-rfqs/all/${rfqId}`);
+  await page.getByRole('button', { name: 'Ask supervisor', exact: true }).click();
+  const form = page.getByRole('form', { name: 'Stock availability question' });
+  await form.getByLabel('Question', { exact: true }).fill('Can we ship 200 kg of this by the 10th?');
+  const id = await lostThenResent(page, '**/api/erp/stock/queries', () => form.getByRole('button', { name: 'Send to supervisor', exact: true }).click(),
+    () => expect(page.getByText('Stock question sent to the supervisor.')).toBeVisible());
+  expect((await page.request.get('/api/erp/stock/queries').then(r => r.json())).queries.map((q: { id: string }) => q.id)).toEqual([id]);
+});

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useKeptDraft } from './shared/kept-draft';
+import { useKeptDraft, useKeptRequestId } from './shared/kept-draft';
 import { LoadingCards } from './shared/ui';
 import { Plus, RefreshCw, TriangleAlert } from 'lucide-react';
 import { AsyncForm, Field } from './shared/forms';
@@ -27,6 +27,9 @@ function DispatchDetail({ row, member, call }: { row: Dispatch; member: Member; 
   const [proof, setProof] = useKeptDraft(`${kept('delivered')}/proof`, ''), [deliveryIntervention, setDeliveryIntervention] = useKeptDraft(`${kept('delivered')}/intervention`, '');
   const [issueDescription, setIssueDescription] = useKeptDraft(`${kept('issue')}/description`, ''), [issueGrams, setIssueGrams] = useKeptDraft(`${kept('issue')}/grams`, ''), [issueKind, setIssueKind] = useKeptDraft<'shortage' | 'mismatch'>(`${kept('issue')}/kind`, 'shortage');
   const [issueIntervention, setIssueIntervention] = useKeptDraft(`${kept('issue')}/intervention`, '');
+  // One request id per stock issue until it is saved, kept with its draft once something is typed: a send whose answer
+  // was lost, sent again (after an idle lock too), raises the issue once. A saved issue makes the next one a new request.
+  const [issueRequestId, renewIssueRequestId] = useKeptRequestId(issueDescription || issueGrams ? `${kept('issue')}/requestId` : null);
   const adminIntervention = (value: string) => member.role === 'admin' && value ? { interventionReason: value } : {};
   // A stock issue typed before an idle lock opens its section again.
   const [issueOpen] = useState(() => !!(issueDescription || issueGrams));
@@ -67,7 +70,7 @@ function DispatchDetail({ row, member, call }: { row: Dispatch; member: Member; 
     {['pending_approval', 'approved', 'on_hold'].includes(row.status) && <details className="live-panel" open={issueOpen}>
       <summary><TriangleAlert size={18} aria-hidden="true" /> {t('Raise a stock issue', 'اسٹاک کا مسئلہ درج کریں')}</summary>
       <AsyncForm title={t('Stock shortage or mismatch', 'اسٹاک کی کمی یا فرق')} submit={t('Send issue to supervisor', 'سپروائزر کو بھیجیں')} kept={kept('issue')}
-        onSubmit={() => call('/stock-issues', { id: crypto.randomUUID(), dispatchId: row.id, lotId: row.lot_id, stage: 'finished', kind: issueKind, differenceGrams: Math.round(Number(issueGrams) * 1000), description: issueDescription, ...(member.role === 'admin' && issueIntervention ? { interventionReason: issueIntervention } : {}) }, 'Stock issue sent to the supervisor.')}>
+        onSubmit={async () => { await call('/stock-issues', { id: issueRequestId, dispatchId: row.id, lotId: row.lot_id, stage: 'finished', kind: issueKind, differenceGrams: Math.round(Number(issueGrams) * 1000), description: issueDescription, ...(member.role === 'admin' && issueIntervention ? { interventionReason: issueIntervention } : {}) }, 'Stock issue sent to the supervisor.'); renewIssueRequestId(); }}>
         <Field>{t('Issue type', 'مسئلے کی قسم')}<select value={issueKind} onChange={event => setIssueKind(event.target.value as typeof issueKind)}><option value="shortage">{t('Shortage', 'کمی')}</option><option value="mismatch">{t('Mismatch', 'فرق')}</option></select></Field>
         <Field>{t('Difference (kg)', 'فرق (کلوگرام)')}<input type="number" min="0.001" step="0.001" value={issueGrams} onChange={event => setIssueGrams(event.target.value)} required /></Field>
         <Field>{t('Describe the mismatch', 'فرق کی تفصیل')}<textarea minLength={5} maxLength={2000} value={issueDescription} onChange={event => setIssueDescription(event.target.value)} required /></Field>
@@ -97,6 +100,9 @@ export function DispatchScreens({ member, section, tab, id, navigate }: Props) {
   const [busy, setBusy] = useState(true), [error, setError] = useState(''), [notice, setNotice] = useState('');
   const [orderId, setOrderId] = useKeptDraft(`dispatch.new/orderId`, ''), [lotId, setLotId] = useKeptDraft(`dispatch.new/lotId`, ''), [quantity, setQuantity] = useKeptDraft(`dispatch.new/quantity`, ''), [vehicle, setVehicle] = useKeptDraft(`dispatch.new/vehicle`, ''), [transporter, setTransporter] = useKeptDraft(`dispatch.new/transporter`, '');
   const [intervention, setIntervention] = useKeptDraft('dispatch.new/intervention', '');
+  // One request id per new dispatch until it is saved (kept with the form's draft), so a request whose answer was lost,
+  // sent again after an idle lock, is saved once. A saved request makes the next one new.
+  const [newRequestId, renewNewRequestId] = useKeptRequestId('dispatch.new/requestId');
   const allowed = member.role === 'dispatch' || member.role === 'admin';
 
   const load = useCallback(async () => {
@@ -162,7 +168,7 @@ export function DispatchScreens({ member, section, tab, id, navigate }: Props) {
     <h2>{t('Request dispatch approval', 'ڈسپیچ کی منظوری مانگیں')}</h2>
     <p>{t('Only QC-approved finished stock can be dispatched. Stock still in raw or in production appears here once the supervisor marks it finished.', 'صرف کوالٹی منظور شدہ تیار اسٹاک ڈسپیچ ہو سکتا ہے۔ خام یا زیرِ پیداوار اسٹاک سپروائزر کے تیار نشان زد کرنے کے بعد یہاں آئے گا۔')}</p>
     {orders.length ? <AsyncForm title={t('New dispatch request', 'نئی ڈسپیچ درخواست')} submit={t('Request approval', 'منظوری مانگیں')} kept="dispatch.new"
-      onSubmit={() => call('', { id: crypto.randomUUID(), orderId, lotId, quantityMilli: Math.round(Number(quantity) * 1000), grams: Math.round(Number(quantity) * 1000), vehicle, transporter, ...adminIntervention(intervention) }, 'Dispatch approval requested.', 'dispatches')}>
+      onSubmit={async () => { await call('', { id: newRequestId, orderId, lotId, quantityMilli: Math.round(Number(quantity) * 1000), grams: Math.round(Number(quantity) * 1000), vehicle, transporter, ...adminIntervention(intervention) }, 'Dispatch approval requested.', 'dispatches'); renewNewRequestId(); }}>
       <Field>{t('Confirmed sale', 'تصدیق شدہ فروخت')}<select value={orderId} onChange={event => chooseOrder(event.target.value)} required><option value="">{t('Choose a sale', 'فروخت منتخب کریں')}</option>{orders.map(order => <option key={order.id} value={order.id}>{order.reference}, {order.buyer_name}, {kg(order.remaining_milli)} {t('remaining', 'باقی')}</option>)}</select></Field>
       <Field>{t('Finished goods batch', 'تیار مال کا بیچ')}<select value={lotId} onChange={event => setLotId(event.target.value)} required><option value="">{t('Choose QC-approved finished goods', 'کوالٹی منظور شدہ تیار مال منتخب کریں')}</option>{availableLots.map(lot => <option key={lot.id} value={lot.id}>{productName(lot.product_id)}, {lot.batch}, {kg(balances.filter(b => b.lot_id === lot.id && b.stage === 'finished').reduce((sum, b) => sum + b.grams, 0))} {t('finished', 'تیار')}</option>)}</select>
         {orderId && (rawBatches > 0 || productionBatches > 0) && <span className="live-muted">{t(`Not listed yet: ${rawBatches} still raw material, ${productionBatches} in production.`, `ابھی شامل نہیں: ${rawBatches} خام مال، ${productionBatches} پیداوار میں۔`)}</span>}
