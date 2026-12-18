@@ -3,6 +3,7 @@ import { all, one, query, json, fail, keys, text, recordId, integer, role, viewe
 import { THRESHOLDS, DEFAULT_SETTINGS, settingsOf, settingValue } from './governance.mjs';
 import { notifyRole } from './notify.mjs';
 import { reversalReason, replayed, reversalRow } from './governance.mjs';
+import { securityLog } from './security-log.mjs';
 // A safe retry (SECURITY.md 3.11) is the same id from the same admin with the same values; anything else is 409.
 const REUSED = 'This request ID was already used for different values.';
 const roleOf = value => { if (!ROLES.includes(value)) fail(422, 'Choose a valid role.'); return value; };
@@ -18,6 +19,8 @@ export async function adminApi(request, env, member, path, data) {
   if (request.method === 'GET') {
     viewer(member);
     if (path === '/api/erp/admin/settings') return json({ settings: await settingsOf(db, w) });
+    // Admin only (viewer() above with no other role): wrong PINs, locks, PIN changes and team changes (SECURITY.md 3.12).
+    if (path === '/api/erp/admin/security') return securityLog(request, db, w);
     if (path === '/api/erp/admin/thresholds') return json({
       thresholds: await all(db, `SELECT t.type,t.value,t.currency,u.name AS updated_by_name,t.updated_at FROM thresholds t
         LEFT JOIN users u ON u.id=t.updated_by AND u.workspace_id=t.workspace_id WHERE t.workspace_id=? ORDER BY t.type`, w),

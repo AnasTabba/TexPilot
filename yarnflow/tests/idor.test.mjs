@@ -311,7 +311,7 @@ test('factory B lists, dashboards and exports show no record of factory A', asyn
       '/erp/stock', '/erp/stock/queries', '/erp/stock/attention', `/erp/stock/reports/draft?from=${week}&to=${today}`, `/erp/stock/reports?from=${week}&to=${today}`, `/erp/stock/history?from=${week}&to=${today}`,
       '/erp/dispatch', '/erp/dispatch/stock-issues', '/erp/sales', '/erp/sales/buyers/summary', '/erp/sales/settings', '/erp/suppliers', '/erp/procurement', '/erp/orders/pending-approvals',
       '/erp/shipments', `/erp/shipments?orderId=${a.orderId}`, '/erp/tracking/settings', '/erp/inbound', '/erp/approvals', '/erp/approvals?status=approved', '/erp/admin/users', '/erp/admin/users?removed=1',
-      '/erp/admin/audit', '/erp/admin/settings', '/erp/admin/thresholds', '/erp/analytics/summary', '/erp/analytics/purchase', '/erp/analytics/sales', '/erp/analytics/admin',
+      '/erp/admin/audit', ...['all', 'sign-in', 'locks', 'approvals', 'pins'].map(kind => `/erp/admin/security?kind=${kind}&limit=100`), '/erp/admin/settings', '/erp/admin/thresholds', '/erp/analytics/summary', '/erp/analytics/purchase', '/erp/analytics/sales', '/erp/analytics/admin',
       '/erp/notifications', '/erp/chat', '/erp/chat/unread', '/erp/buyer-ratings/summary', '/rolls', `/rolls?from=0&to=${today + 86400000}`,
       ...['invoice', 'shipment', 'sale', 'buyer', 'inspection', 'lot'].map(type => `/erp/chat/share-options?type=${type}`)]],
     ...Object.entries(ROLES_B).filter(([, role]) => role !== 'admin').map(([name]) => [name, ['/workspace', '/erp/notifications', '/erp/chat', '/rolls']]),
