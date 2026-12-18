@@ -45,7 +45,7 @@ import { Cone, materialHue } from './Cone';
 import { EmptyState, RowCard, Sheet, StatusTag } from './shared/ui';
 import { PARTLY_DISPATCHED_LABEL, STOCK_STATUS_LABEL, inFilter, lotStockStatus, type NextStepKey } from './stock-status';
 import { adjustProblems, finishedProblems, inspectionProblems, productProblems } from './stock-validation';
-import { phoneBarIds } from './stock-nav';
+import { dockLabel, phoneBarIds } from './stock-nav';
 import { useScrolledFlag } from './shared/scrolled-flag';
 import './stock-shell.css';
 import { roleLabel, can, gramsFromKg, InventoryError, inventoryRequest as api, stageName, timestamp, weight, type Permission, type Role, type StockLot, type StockMovement, type StockStage, type WorkspaceState } from './inventory-client';
@@ -741,7 +741,8 @@ export default function LiveApp() {
     ...pages.map(section => ({ id: `page:${section.id}`, label: t(section.en, section.ur), detail: section.id === PROFILE.id || section.id === APP_SETTINGS.id ? t('Account') : t(JOB_GROUPS.find(group => group.ids.includes(section.id))?.en ?? 'Work'), text: t(section.en, section.ur), icon: section.icon, run: () => navigate(section.id) })),
     ...(shown.some(section => section.id === 'inventory') ? [...workspace.lots].sort((a, b) => b.created_at - a.created_at).slice(0, 8).map(lot => ({ id: `lot:${lot.id}`, label: `${t("Batch")} ${lot.batch}`, detail: `${productName(lot.id)}, ${t("Stock")}`, text: `${t("Batch")} ${lot.batch} ${productName(lot.id)} ${lot.supplier}`, icon: Boxes, run: () => navigate('inventory', lot.id) })) : []),
   ];
-  const barTab = ({ id, en, ur, icon: Icon }: Section) => <button key={id} aria-current={page===id?'page':undefined} className={page===id?'active':''} onClick={()=>navigate(id)}><Icon size={24} aria-hidden="true" /><span className="yf-dock-label">{t(en, ur)}</span>{badge(id)}</button>;
+  // The bar shows a short name where the section's full name cannot fit at 14px on a 360px phone; the page title says it in full.
+  const barTab = ({ id, en, ur, icon: Icon }: Section) => { const [shortEn, shortUr] = dockLabel(id, en, ur); return <button key={id} aria-current={page===id?'page':undefined} className={page===id?'active':''} onClick={()=>navigate(id)}><Icon size={24} aria-hidden="true" /><span className="yf-dock-label">{t(shortEn, shortUr)}</span>{badge(id)}</button>; };
   // Audit U7: the bar follows the role's daily job (stock-nav.ts), using only sections this person already has.
   const phonePrimaryIds = phoneBarIds(me.role, shown.map(section => section.id));
   const barSection = (id: string | undefined) => shown.find(section => section.id === id) || stockSection;

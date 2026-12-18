@@ -122,7 +122,7 @@ test('supplier registers, admin approves, RFQ is bid and awarded, and supplier r
   const inspector = await inspectorContext.newPage();
   try {
    await signIn(inspector, 'Qasim');
-   await openPage(inspector, /^Inspections/);
+   await openPage(inspector, /^(Inspections|To inspect)/); // the phone bar's short name for Inspections
    await expect(inspector.getByRole('heading', { level: 1, name: 'Inspections', exact: true })).toBeVisible();
    await expect(inspector.getByText('ERP-RCV-001,').first()).toBeVisible();
    await inspector.getByRole('button', { name: 'Record inspection', exact: true }).click();
