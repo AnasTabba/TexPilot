@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useKeptDraft } from './shared/kept-draft';
 import { LoadingCards } from './shared/ui';
 import { Check, ChevronDown, CircleAlert, CircleDot, RefreshCw, Ship } from 'lucide-react';
 import { InventoryError, type Member } from './inventory-client';
@@ -82,8 +83,8 @@ function Route({ stage, progress, origin, destination }: { stage: TrackingStage;
 
 /** A typed bill of lading can be fixed by purchase managers and admins, but only before tracking has any events. */
 function BillCorrection({ member, shipment, onSaved }: { member: Member; shipment: Shipment; onSaved: () => void }) {
-  const { t } = useLanguage(); const [bl, setBl] = useState(shipment.bill_of_lading);
-  return <Correction member={member} label={t('Correct bill of lading', 'بل آف لیڈنگ درست کریں')} title={t('Correct bill of lading', 'بل آف لیڈنگ درست کریں')} effect={t('The number changes on this shipment and its order. The old number stays in the audit log.', 'اس شپمنٹ اور اس کے آرڈر پر نیا نمبر لگے گا۔ پرانا نمبر آڈٹ لاگ میں رہے گا۔')} submit={t('Save bill of lading', 'بل آف لیڈنگ محفوظ کریں')} owners={['purchase_manager']} path="/erp/shipments/correct" payload={() => ({ shipmentId: shipment.id, billOfLading: bl })} onSaved={async () => onSaved()}>
+  const { t } = useLanguage(); const [bl, setBl] = useKeptDraft(`shipment.bill:${shipment.id}/bl`, shipment.bill_of_lading);
+  return <Correction member={member} keepAs={`shipment.bill:${shipment.id}`} label={t('Correct bill of lading', 'بل آف لیڈنگ درست کریں')} title={t('Correct bill of lading', 'بل آف لیڈنگ درست کریں')} effect={t('The number changes on this shipment and its order. The old number stays in the audit log.', 'اس شپمنٹ اور اس کے آرڈر پر نیا نمبر لگے گا۔ پرانا نمبر آڈٹ لاگ میں رہے گا۔')} submit={t('Save bill of lading', 'بل آف لیڈنگ محفوظ کریں')} owners={['purchase_manager']} path="/erp/shipments/correct" payload={() => ({ shipmentId: shipment.id, billOfLading: bl })} onSaved={async () => onSaved()}>
     <Field>{t('Bill of lading', 'بل آف لیڈنگ')}<input dir="ltr" value={bl} onChange={e => setBl(e.target.value)} minLength={3} maxLength={100} required /></Field>
   </Correction>;
 }

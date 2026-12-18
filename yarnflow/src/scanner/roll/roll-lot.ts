@@ -1,7 +1,9 @@
-// The rolls on this phone linked to one factory stock batch, for the batch page. Read-only: nothing here writes a roll.
+// The rolls linked to one factory stock batch, for the batch page: this phone's, and those saved to the factory from
+// any phone (roll-factory.ts). Read-only: nothing here writes a roll.
 import type { Grade } from './roll-score';
 import { listRolls, type Roll } from './roll-store';
 import { summarize } from './roll-summary';
+import { mergeLotRolls, readFactoryRolls } from './roll-factory';
 
 export type LotRoll = {
   id: string;
@@ -14,6 +16,8 @@ export type LotRoll = {
   status: 'open' | 'done';
   sample: boolean;
   updatedAt: number;
+  /** Saved to the factory from another phone (or deleted from this one): not on this phone. */
+  fromFactory?: boolean;
 };
 
 const fold = (s: string) => s.toLocaleLowerCase().replace(/\s+/g, ' ').trim();
@@ -33,7 +37,9 @@ export function lotRolls(rolls: Roll[], lot: { id: string; batch: string }): Lot
   });
 }
 
-/** Rolls kept on this phone (IndexedDB, or localStorage where it is missing) that are linked to this batch, newest first. */
-export async function readLotRolls(lot: { id: string; batch: string }): Promise<LotRoll[]> {
-  return lotRolls(await listRolls(), lot);
+/** Rolls linked to this batch, newest first: this phone's (IndexedDB, or localStorage where it is missing) and the
+ * factory's. `factory` is false when the factory could not answer, so the list is this phone's only. */
+export async function readLotRolls(lot: { id: string; batch: string }): Promise<{ rolls: LotRoll[]; factory: boolean }> {
+  const [local, saved] = await Promise.all([listRolls(), readFactoryRolls(`?lot=${encodeURIComponent(lot.id)}`)]);
+  return { rolls: mergeLotRolls(lotRolls(local, lot), saved), factory: saved !== null };
 }

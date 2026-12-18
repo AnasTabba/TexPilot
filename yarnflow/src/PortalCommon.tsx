@@ -35,9 +35,12 @@ const words: Record<string, [string, string]> = {
   approved: ['Approved', 'منظور'], accepted: ['Accepted', 'قبول'], paid: ['Paid', 'ادا شدہ'], delivered: ['Delivered', 'پہنچ گیا'], settled: ['Settled', 'طے شدہ'],
   pending: ['Pending', 'زیرِ التوا'], active: ['Active', 'فعال'], pending_admin: ['Waiting for admin', 'ایڈمن کا انتظار'], submitted: ['Submitted', 'جمع شدہ'], open: ['Open', 'کھلا'], unread: ['New', 'نیا'], draft: ['Draft', 'مسودہ'], cancelled: ['Cancelled', 'منسوخ'], closed: ['Closed', 'بند'],
   rejected: ['Rejected', 'مسترد'], held: ['Held', 'روکا گیا'], overdue: ['Overdue', 'مدت گزر گئی'], on_hold: ['On hold', 'روکا گیا'], awarded: ['Awarded', 'آرڈر دیا گیا'],
+  // Words for statuses that used to show as their code ("partially paid", "answered"), in Urdu too.
+  answered: ['Answered', 'جواب دے دیا'], pending_approval: ['Waiting for admin approval', 'ایڈمن کی منظوری کا انتظار'], unpaid: ['Not paid yet', 'ابھی ادا نہیں'], partially_paid: ['Part paid', 'جزوی ادا'],
+  dispatched: ['On the way', 'راستے میں'], quoted: ['Quoted', 'قیمت دی گئی'], sold: ['Sold', 'فروخت شدہ'], voided: ['Voided', 'منسوخ'], applied: ['Applied', 'لاگو'],
 };
 export function StatusTag({ status }: { status: string }) {
-  const { t } = useLanguage(); const tone = ['approved', 'accepted', 'paid', 'delivered', 'settled'].includes(status) ? 'ok' : ['rejected', 'held', 'overdue', 'on_hold'].includes(status) ? 'bad' : /^pending|^submitted$|^open$|^unread$/.test(status) ? 'warn' : 'neutral';
+  const { t } = useLanguage(); const tone = ['approved', 'accepted', 'paid', 'delivered', 'settled'].includes(status) ? 'ok' : ['rejected', 'held', 'overdue', 'on_hold'].includes(status) ? 'bad' : /^pending|^submitted$|^open$|^unread$|^unpaid$|^partially_paid$/.test(status) ? 'warn' : 'neutral';
   return <KitStatusTag tone={tone} label={words[status] ? t(...words[status]) : status.replace(/_/g, ' ')} icon={tone === 'ok' ? CheckCircle2 : tone === 'warn' ? Clock : tone === 'bad' ? TriangleAlert : undefined} />;
 }
 

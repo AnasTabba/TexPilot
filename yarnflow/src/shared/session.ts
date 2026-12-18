@@ -7,9 +7,35 @@ export const roleLabel: Record<Role, [string, string]> = {
 
 export class InventoryError extends Error {
   status: number;
-  constructor(message: string, status = 0) { super(message); this.status = status; }
+  /** The server's code for some refusals, e.g. PIN_WRONG or PIN_LOCKED on a decision; '' otherwise. */
+  code: string;
+  constructor(message: string, status = 0, code = '') { super(message); this.status = status; this.code = code; }
 }
-export async function inventoryRequest<T>(path: string, data?: unknown, signal?: AbortSignal): Promise<T> {
+
+/**
+ * Decisions that need the person's PIN again (PIN re-entry, SECURITY.md 3.4). The server refuses them
+ * without the right PIN, and a wrong PIN counts toward the sign-in lock.
+ */
+export const PIN_DECISIONS: ReadonlySet<string> = new Set([
+  '/erp/qc/reports/decide', '/erp/qc/rejections/decide', '/erp/qc/claims/decide', '/erp/approvals/decide',
+  '/erp/dispatch/requests/decide', '/erp/dispatch/stock-issues/decide',
+]);
+/** Asks for the PIN, then runs send with it; it settles with send's answer, or rejects when the sheet is closed. */
+export type PinAsker = <T>(send: (pin: string) => Promise<T>) => Promise<T>;
+let pinAsker: PinAsker | null = null;
+/** The PIN sheet (PinConfirmHost in SignIn.tsx) registers itself while it is on screen. */
+export function setPinAsker(asker: PinAsker | null) { pinAsker = asker; }
+export const pinCancelled = () => new InventoryError('Nothing was decided. The PIN was not entered.', 0, 'PIN_CANCELLED');
+
+export function inventoryRequest<T>(path: string, data?: unknown, signal?: AbortSignal): Promise<T> {
+  // A decision goes through the PIN sheet, which adds the PIN and keeps asking after a wrong one.
+  if (pinAsker && PIN_DECISIONS.has(path) && data !== null && typeof data === 'object' && !Array.isArray(data)) {
+    const body = data as Record<string, unknown>;
+    return pinAsker(pin => send<T>(path, { ...body, pin }, signal));
+  }
+  return send<T>(path, data, signal);
+}
+async function send<T>(path: string, data?: unknown, signal?: AbortSignal): Promise<T> {
   const controller = new AbortController();
   const abort = () => controller.abort();
   if (signal?.aborted) controller.abort();
@@ -22,7 +48,7 @@ export async function inventoryRequest<T>(path: string, data?: unknown, signal?:
       credentials: 'same-origin', cache: 'no-store', redirect: 'error', signal: controller.signal,
     });
     const result = await response.json().catch(() => null);
-    if (!response.ok) throw new InventoryError(result?.error || 'The request was not saved. Refresh and try again.', response.status);
+    if (!response.ok) throw new InventoryError(result?.error || 'The request was not saved. Refresh and try again.', response.status, typeof result?.code === 'string' ? result.code : '');
     if (result === null) throw new InventoryError('The server returned an unreadable response.');
     return result as T;
   } catch (error) {
@@ -40,6 +66,12 @@ export async function inventoryRequest<T>(path: string, data?: unknown, signal?:
 export const PENDING_SIGN_OUT_KEY = 'yarnflow.pendingSignOut';
 export const pendingSignOut = () => { try { return localStorage.getItem(PENDING_SIGN_OUT_KEY) === '1'; } catch { return false; } };
 export const markPendingSignOut = () => { try { localStorage.setItem(PENDING_SIGN_OUT_KEY, '1'); } catch { /* Without storage this tab still locks; the server session stays until it expires. */ } };
+/** An idle lock tells this browser's other tabs (they share its session), so they lock the same way and keep their open forms. */
+export const IDLE_LOCK_KEY = 'yarnflow.idleLock';
+export const announceIdleLock = () => { try { localStorage.setItem(IDLE_LOCK_KEY, `${Date.now()}:${Math.random()}`); } catch { /* The other tabs still lock on their own timer. */ } };
+/** A sign-out chosen by hand (not an idle lock) tells this browser's other tabs, so a tab that is already locked deletes its kept drafts too. */
+export const SIGNED_OUT_KEY = 'yarnflow.signedOut';
+export const announceSignOut = () => { try { localStorage.setItem(SIGNED_OUT_KEY, `${Date.now()}:${Math.random()}`); } catch { /* The other tabs keep their drafts until someone signs in there. */ } };
 export const clearPendingSignOut = () => { try { localStorage.removeItem(PENDING_SIGN_OUT_KEY); } catch { /* Nothing more this tab can do. */ } };
 export function postLogout() {
   return fetch('/api/auth/logout', {

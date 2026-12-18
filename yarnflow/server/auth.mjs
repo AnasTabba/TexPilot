@@ -132,7 +132,8 @@ export const lockMessage = (lockedUntil, now) => lockedUntil >= HARD_LOCKED
 
 /**
  * Checks a PIN for a user row with the lockout applied. Returns { ok: true } or
- * { ok: false, locked, message }. A correct PIN clears the count.
+ * { ok: false, locked, message } (plus attempts and lockedUntil when a PIN was checked and was wrong).
+ * A correct PIN clears the count. Staff checks go through checkStaffPin (pin-check.mjs), which also logs.
  */
 export async function checkPin(db, user, pin, now) {
   const attempt = await countAttempt(db, user.id, now);
@@ -141,8 +142,9 @@ export async function checkPin(db, user, pin, now) {
     return { ok: false, locked: true, message: lockMessage(current?.locked_until ?? now + LOCK_MS, now) };
   }
   if (!await verifyPin(pin, user)) {
+    // attempts: wrong PINs in a row, counting this one. locked here means this wrong PIN set the lock.
     const locked = attempt.locked_until > now;
-    return { ok: false, locked, message: locked ? lockMessage(attempt.locked_until, now) : 'That name and PIN do not match.' };
+    return { ok: false, locked, attempts: attempt.failed_attempts, lockedUntil: attempt.locked_until, message: locked ? lockMessage(attempt.locked_until, now) : 'That name and PIN do not match.' };
   }
   await db.prepare('UPDATE users SET failed_attempts=0,locked_until=0 WHERE id=?').bind(user.id).run();
   return { ok: true };

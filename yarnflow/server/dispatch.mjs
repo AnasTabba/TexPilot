@@ -10,6 +10,7 @@ import { notifyRole, notifyUser } from './notify.mjs';
 import { movementQueries, reversalQueries } from './stock-ledger.mjs';
 import { adjustmentQueries } from './stock.mjs';
 import { confirmDelivery } from './delivery.mjs';
+import { decisionPin } from './pin-check.mjs';
 
 const MAX_GRAMS = 9_000_000_000_000;
 const STATUSES = ['pending_approval', 'approved', 'on_hold', 'dispatched', 'delivered'];
@@ -183,7 +184,7 @@ export async function dispatchApi(request, env, member, path, data) {
 
   if (path === base + '/requests/decide' && request.method === 'POST') {
     const intervention = role(member, data, 'sales_manager');
-    keys(data, ['requestId', 'decision', 'term', 'reason', 'interventionReason']);
+    keys(data, ['requestId', 'decision', 'term', 'reason', 'interventionReason', 'pin']);
     const requestId = recordId(data.requestId);
     if (!['approve', 'hold'].includes(data.decision)) fail(422, 'Choose approve or hold.');
     const request = await one(db, "SELECT * FROM dispatch_requests WHERE id=? AND workspace_id=? AND kind='approval'", requestId, w);
@@ -196,6 +197,8 @@ export async function dispatchApi(request, env, member, path, data) {
     let why = null;
     if (data.decision === 'hold') why = reasonOf(data.reason, 'Hold reason');
     else if (data.reason !== undefined) why = reasonOf(data.reason, 'Decision reason');
+    // PIN re-entry for approve and hold alike (SECURITY.md 3.4): a wrong PIN counts toward the sign-in lock.
+    await decisionPin(db, member, data, now);
     const label = await labelOf(db, request.dispatch_id), decided = data.decision === 'approve', term = decided ? null : data.term;
     try {
       // No status filter: the decision triggers abort the whole batch when somebody decided first.
@@ -299,9 +302,9 @@ export async function dispatchApi(request, env, member, path, data) {
     keys(data, ['id', 'dispatchId', 'reason', 'interventionReason']);
     const id = recordId(data.id), dispatchId = recordId(data.dispatchId), why = multiline(data.reason, 'Reason', 3, 500);
     const hash = `reverse:dispatch:${dispatchId}:${why}`;
-    const previous = await one(db, 'SELECT id,request_hash FROM movements WHERE id=? AND workspace_id=?', id, w);
+    const previous = await one(db, 'SELECT id,request_hash,actor FROM movements WHERE id=? AND workspace_id=?', id, w);
     if (previous) {
-      if (previous.request_hash !== hash) fail(409, REUSED);
+      if (previous.request_hash !== hash || previous.actor !== member.user_id) fail(409, REUSED);
       return json({ dispatch: await dispatchOf(db, dispatchId, w), reversalId: id });
     }
     const row = await dispatchOf(db, dispatchId, w);
@@ -382,7 +385,7 @@ export async function dispatchApi(request, env, member, path, data) {
 
   if (path === base + '/stock-issues/decide' && request.method === 'POST') {
     const intervention = role(member, data, 'supervisor');
-    keys(data, ['id', 'decision', 'reason', 'correctionGrams', 'interventionReason']);
+    keys(data, ['id', 'decision', 'reason', 'correctionGrams', 'interventionReason', 'pin']);
     const id = recordId(data.id);
     if (!['accept', 'reject'].includes(data.decision)) fail(422, 'Choose accept or reject.');
     const issue = await one(db, 'SELECT * FROM stock_issues WHERE id=? AND workspace_id=?', id, w);
@@ -395,6 +398,8 @@ export async function dispatchApi(request, env, member, path, data) {
       if (correction === 0) fail(422, 'A correction cannot be zero grams. Accept it without changing stock instead.');
     }
     if (correction < 0 && (await balanceOf(db, issue.lot_id, issue.stage)) + correction < 0) fail(409, NEGATIVE);
+    // PIN re-entry for accept and reject alike, before anything is written or parked for an admin (SECURITY.md 3.4).
+    await decisionPin(db, member, data, now);
     if (data.decision === 'reject') {
       try {
         await db.batch([

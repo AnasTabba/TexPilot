@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useForgetKept, useKeptDraft, usePeekKept } from './shared/kept-draft';
 import { ArrowLeft, BarChart3, Check, ChevronDown, ChevronRight, ClipboardCheck, Cog, FileText, Filter as FilterIcon, History, RotateCw, Save, UsersRound, X } from 'lucide-react';
 import { AdminAnalytics } from './AnalyticsKit';
 import { Field, errorMessage } from './shared/forms';
@@ -20,7 +21,9 @@ type Threshold = { type: string; value: number; currency: string | null; updated
 type ThresholdHistory = { type: string; old_value: number | null; new_value: number; old_currency: string | null; new_currency: string | null; changed_by_name: string; changed_at: number };
 
 /** Sections this screen serves. User management lives in Team; role modules are not ported. */
-export const ADMIN_SECTIONS = ['approvals', 'thresholds', 'claims', 'admin-activity', 'reports', 'analytics', 'settings'];
+import { ADMIN_SECTIONS } from './screen-sections';
+import { factoryClock } from './shared/clock';
+export { ADMIN_SECTIONS };
 
 const types = ['purchase', 'inventory_adjustment', 'claim', 'dispatch_stock_issue'];
 const thresholdName: Record<string, [string, string]> = { purchase: ['Purchase threshold', 'خریداری کی حد'], inventory_adjustment: ['Inventory adjustment', 'اسٹاک کی تبدیلی'], claim: ['Claim threshold', 'دعوے کی حد'], dispatch_stock_issue: ['Dispatch stock issue', 'ڈسپیچ اسٹاک مسئلہ'] };
@@ -127,10 +130,11 @@ function ApprovalDetail({ member, row, currency, reload, target = false }: { mem
   const { t, language } = useLanguage();
   const ref = useTarget<HTMLElement>(target);
   const detail = useLoad<any>(`/erp/approvals/${row.id}`);
-  const [reason, setReason] = useState(''), [showReject, setShowReject] = useState(false), [intervention, setIntervention] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false);
+  const [reason, setReason] = useKeptDraft(`admin.approval:${row.id}/reason`, ''), [showReject, setShowReject] = useKeptDraft(`admin.approval:${row.id}/showReject`, false), [intervention, setIntervention] = useKeptDraft(`admin.approval:${row.id}/intervention`, ''), [error, setError] = useState(''), [busy, setBusy] = useState(false);
+  const forget = useForgetKept();
   async function decide(decision: 'approve' | 'reject') {
     setError(''); setBusy(true);
-    try { await portal('/approvals/decide', { id: row.id, decision, ...(decision === 'reject' ? { reason } : {}), ...(member.role === 'admin' ? { interventionReason: intervention } : {}) }); reload(); }
+    try { await portal('/approvals/decide', { id: row.id, decision, ...(decision === 'reject' ? { reason } : {}), ...(member.role === 'admin' ? { interventionReason: intervention } : {}) }); forget(`admin.approval:${row.id}`); reload(); }
     catch (e) { setError(errorMessage(e)); setBusy(false); }
   }
   return <article className={`yf-approval-card${target ? ' is-target' : ''}`} ref={ref} tabIndex={target ? -1 : undefined}>
@@ -158,18 +162,22 @@ function ApprovalDetail({ member, row, currency, reload, target = false }: { mem
 function UndoApproval({ member, row, reload }: { member: Member; row: any; reload: () => void }) {
   const { t } = useLanguage();
   if (!row.undo.available) return <p className="live-muted" role="status">{row.undo.message}</p>;
-  return <Correction member={member} label={t('Undo this approval', 'یہ منظوری واپس لیں')} title={t('Undo this approval', 'یہ منظوری واپس لیں')} effect={t('The purchase order this approval created is cancelled and the RFQ reopens for awarding. Only possible before dispatch, arrival or a bill of lading.', 'اس منظوری سے بنا خریداری آرڈر منسوخ ہوگا اور درخواست دوبارہ منظوری کے لیے کھل جائے گی۔ صرف روانگی، آمد یا بل آف لیڈنگ سے پہلے ممکن ہے۔')} submit={t('Undo approval', 'منظوری واپس لیں')} owners={['admin']} path="/erp/approvals/undo" requestField="requestId" payload={() => ({ id: row.id })} onSaved={async () => reload()} />;
+  return <Correction member={member} keepAs={`admin.undo:${row.id}`} label={t('Undo this approval', 'یہ منظوری واپس لیں')} title={t('Undo this approval', 'یہ منظوری واپس لیں')} effect={t('The purchase order this approval created is cancelled and the RFQ reopens for awarding. Only possible before dispatch, arrival or a bill of lading.', 'اس منظوری سے بنا خریداری آرڈر منسوخ ہوگا اور درخواست دوبارہ منظوری کے لیے کھل جائے گی۔ صرف روانگی، آمد یا بل آف لیڈنگ سے پہلے ممکن ہے۔')} submit={t('Undo approval', 'منظوری واپس لیں')} owners={['admin']} path="/erp/approvals/undo" requestField="requestId" payload={() => ({ id: row.id })} onSaved={async () => reload()} />;
 }
 
 export function Thresholds({ currency }: { currency: string }) {
   const { t, language } = useLanguage();
   const data = useLoad<{ thresholds: Threshold[]; history: ThresholdHistory[] }>('/erp/admin/thresholds');
-  const [values, setValues] = useState<Record<string, string>>({}), [error, setError] = useState('');
+  // Typed limits are kept across an idle lock; once the saved ones load, kept ones replace them (only those still unsaved differ).
+  const [saved, setSaved] = useState<Record<string, string> | null>(null), [error, setError] = useState('');
+  const [values, setValues] = useKeptDraft<Record<string, string>>(saved ? 'admin.thresholds/values' : null, saved ?? {});
+  const keptValues = usePeekKept<Record<string, string> | null>('admin.thresholds/values', null);
   useEffect(() => {
     if (!data.value) return;
     const next: Record<string, string> = {};
     for (const type of types) { const row = (data.value.thresholds || []).find(x => x.type === type); next[type] = row ? String(row.value / scaleOf(type)) : ''; }
-    setValues(next);
+    setValues(saved || !keptValues ? next : { ...next, ...keptValues }); setSaved(next);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data.value]);
   async function save(type: string) {
     setError('');
@@ -202,8 +210,14 @@ export function Thresholds({ currency }: { currency: string }) {
 
 export function InvoiceSettings({ settings, loadError, reload }: { settings: Settings | null; loadError: string; reload: () => void }) {
   const { t } = useLanguage();
-  const [draft, setDraft] = useState<Settings | null>(null), [creditText, setCreditText] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false), [step, setStep] = useState(1);
-  useEffect(() => { if (settings) { setDraft({ ...settings }); setCreditText(settings.credit_alert_days.join(', ')); } }, [settings]);
+  // Kept across an idle lock for the same person: once the saved settings load, a kept draft replaces them.
+  const [ready, setReady] = useState(false);
+  const [draft, setDraft] = useKeptDraft<Settings | null>(ready ? 'admin.invoice-settings/draft' : null, settings ? { ...settings } : null), [creditText, setCreditText] = useKeptDraft(ready ? 'admin.invoice-settings/creditText' : null, settings ? settings.credit_alert_days.join(', ') : ''), [error, setError] = useState(''), [busy, setBusy] = useState(false), [step, setStep] = useKeptDraft('admin.invoice-settings/step', 1);
+  const keptDraft = usePeekKept<Settings | null>('admin.invoice-settings/draft', null), keptCredit = usePeekKept<string | null>('admin.invoice-settings/creditText', null), forget = useForgetKept();
+  useEffect(() => {
+    if (!settings) return;
+    setDraft(ready || !keptDraft ? { ...settings } : { ...settings, ...keptDraft }); setCreditText(ready || keptCredit === null ? settings.credit_alert_days.join(', ') : keptCredit); setReady(true);
+  }, [settings]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!draft) return loadError ? <RetryError error={loadError} reload={reload} /> : <LoadingCards cards={2} label={t('Loading settings…', 'ترتیبات لوڈ ہو رہی ہیں…')} />;
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -211,7 +225,7 @@ export function InvoiceSettings({ settings, loadError, reload }: { settings: Set
     const credit = creditText.split(',').map(s => s.trim()).filter(Boolean).map(Number).filter(Number.isFinite);
     const entries = [['currency', draft!.currency], ['tax_rate_bp', draft!.tax_rate_bp], ['invoice_format', draft!.invoice_format], ['reminder_hours', draft!.reminder_hours], ['credit_alert_days', credit]] as const;
     setError(''); setBusy(true);
-    try { for (const [key, value] of entries) await portal('/admin/settings', { key, value }); reload(); }
+    try { for (const [key, value] of entries) await portal('/admin/settings', { key, value }); forget('admin.invoice-settings'); reload(); }
     catch (e) { setError(errorMessage(e)); }
     finally { setBusy(false); }
   }
@@ -229,7 +243,7 @@ export function InvoiceSettings({ settings, loadError, reload }: { settings: Set
   </section>;
 }
 
-const timeOnly = (value: number, language: 'en' | 'ur') => new Intl.DateTimeFormat(language === 'ur' ? 'ur-PK-u-nu-latn' : 'en-GB', { timeZone: 'Asia/Karachi', hour: '2-digit', minute: '2-digit' }).format(value);
+const timeOnly = (value: number, language: 'en' | 'ur') => factoryClock(value, language);
 const isoTime = (value: number) => new Date(value).toISOString();
 
 /** The stored reasons on an audit row, quoted exactly as stored; blank ones are left out, never shown as a placeholder. */
@@ -422,7 +436,8 @@ function Claims({ member, id, currency, navigate }: { member: Member; id: string
 
 function ClaimDetail({ member, claim, currency, navigate, reload }: { member: Member; claim: any; currency: string; navigate?: Navigate; reload: () => void }) {
   const { t } = useLanguage();
-  const [outcome, setOutcome] = useState('claim'), [amount, setAmount] = useState(''), [reason, setReason] = useState(''), [intervention, setIntervention] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false);
+  const [outcome, setOutcome] = useKeptDraft(`admin.claim:${claim.id}/outcome`, 'claim'), [amount, setAmount] = useKeptDraft(`admin.claim:${claim.id}/amount`, ''), [reason, setReason] = useKeptDraft(`admin.claim:${claim.id}/reason`, ''), [intervention, setIntervention] = useKeptDraft(`admin.claim:${claim.id}/intervention`, ''), [error, setError] = useState(''), [busy, setBusy] = useState(false);
+  const forget = useForgetKept();
   const facts: [string, string, ReactNode][] = [
     ['Supplier', 'سپلائر', claim.supplier_name], ['Product', 'پروڈکٹ', claim.product_name], ['Rejected', 'رد شدہ', kg(claim.rejected_milli)],
     ['Rate', 'ریٹ', money(claim.po_rate_minor, currency)], ['Calculated', 'حسابی رقم', money(claim.calculated_minor, currency)], ['Status', 'حالت', <StatusTag status={claim.status} />],
@@ -435,7 +450,7 @@ function ClaimDetail({ member, claim, currency, navigate, reload }: { member: Me
     setBusy(true);
     try {
       await portal('/qc/claims/decide', { id: claim.id, outcome: nextOutcome, ...(adjusted ? { adjustedMinor: Math.round(Number(adjusted) * 100), reason } : {}), ...(member.role === 'admin' ? { interventionReason: intervention } : {}) });
-      reload();
+      forget(`admin.claim:${claim.id}`); reload();
     } catch (e) { setError(errorMessage(e)); }
     finally { setBusy(false); }
   }

@@ -1,8 +1,10 @@
-import { ROLES, userRow, validPin, hashPin, nameKey, weakPin } from './auth.mjs';
+import { ROLES, userRow, validPin, hashPin, nameKey, weakPin, verifyPin } from './auth.mjs';
 import { all, one, query, json, fail, keys, text, recordId, integer, role, viewer, audit } from './erp-utils.mjs';
 import { THRESHOLDS, DEFAULT_SETTINGS, settingsOf, settingValue } from './governance.mjs';
 import { notifyRole } from './notify.mjs';
 import { reversalReason, replayed, reversalRow } from './governance.mjs';
+// A safe retry (SECURITY.md 3.11) is the same id from the same admin with the same values; anything else is 409.
+const REUSED = 'This request ID was already used for different values.';
 const roleOf = value => { if (!ROLES.includes(value)) fail(422, 'Choose a valid role.'); return value; };
 const pinOf = value => {
   if (!validPin(value)) fail(422, 'The PIN must be exactly 4 digits.');
@@ -126,12 +128,27 @@ export async function adminApi(request, env, member, path, data) {
     return json({ saved: true });
   }
   if (path === '/api/erp/admin/users') {
-    keys(data, ['name','pin','role','interventionReason']);
+    keys(data, ['id','name','pin','role','interventionReason']);
+    // The id is the app's request id (SECURITY.md 3.11): a resend after a lost answer, from the same admin with the same
+    // name, role and PIN, gets the person it saved; any other use of the id is 409 and never names that person.
+    const id = data.id === undefined ? crypto.randomUUID() : recordId(data.id);
+    const name = text(data.name, 'Name', 2, 40), pin = pinOf(data.pin), personRole = roleOf(data.role);
+    const replay = async () => {
+      const saved = await one(db, 'SELECT * FROM users WHERE id=?', id);
+      if (!saved) return null;
+      if (saved.workspace_id !== w || saved.created_by !== member.user_id || saved.name !== name.trim() || saved.portal_role !== personRole || !await verifyPin(pin, saved)) fail(409, REUSED);
+      return json({ id });
+    };
+    const done = await replay(); if (done) return done;
     // The admin knows this starting PIN, so it is temporary: the person chooses their own at first sign-in.
-    const row = await userRow({ workspaceId: w, name: text(data.name, 'Name', 2, 40), pin: pinOf(data.pin), role: roleOf(data.role), createdBy: member.user_id, temporary: true, env });
-    try { await db.batch([query(db, row.sql, ...row.args), notifyRole(db, w, 'admin', 'user.added', 'user', row.args[0], data.name.trim(), member.user_id), audit(db, member, 'user.created', row.args[0], { name: data.name.trim(), role: data.role })]); }
-    catch (error) { if (/UNIQUE constraint failed: users.name_key/.test(String(error))) fail(409, 'That name is already taken.'); throw error; }
-    return json({ id: row.args[0] }, 201);
+    const row = await userRow({ id, workspaceId: w, name, pin, role: personRole, createdBy: member.user_id, temporary: true, env });
+    try { await db.batch([query(db, row.sql, ...row.args), notifyRole(db, w, 'admin', 'user.added', 'user', id, name.trim(), member.user_id), audit(db, member, 'user.created', id, { name: name.trim(), role: personRole })]); }
+    catch (error) {
+      const raced = await replay(); if (raced) return raced;
+      if (/UNIQUE constraint failed: users.name_key/.test(String(error))) fail(409, 'That name is already taken.');
+      throw error;
+    }
+    return json({ id }, 201);
   }
   if (path === '/api/erp/admin/users/restore') {
     // Admin-only (checked above). The PIN is cleared, so the person cannot sign in until an admin sets a new PIN.

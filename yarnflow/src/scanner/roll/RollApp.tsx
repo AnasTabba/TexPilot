@@ -1,15 +1,20 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { Camera, Check, ChevronDown, ChevronRight, Cog, LoaderCircle, Plus, ScanQrCode, Images, X } from 'lucide-react';
-import { calibrateCard, ScanError, type CardCalibration } from '../scanner-client';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { Camera, Check, ChevronDown, ChevronRight, Cog, ImageOff, LoaderCircle, Plus, ScanQrCode, Images, X } from 'lucide-react';
+import { calibrateCard, listFabrics, ScanError, type CardCalibration, type FaultFabrics } from '../scanner-client';
+import FabricChoice from '../FabricChoice';
+import { chosenFabric, fabricChoices, rememberFabric, savedFabric } from '../fault-fabric';
 import { useLanguage } from '../../shared/i18n';
 import RollSession from './RollSession';
 import RollReport from './RollReport';
 import { RollLabelScan } from './RollLabel';
 import { LotPicker } from './LotPicker';
-import { GradeDisc, limitsText, SamplePill, SubHeader } from './roll-parts';
+import { count, GradeDisc, limitsText, SamplePill, SubHeader } from './roll-parts';
 import { validLimits, type GradeLimits } from './roll-score';
 import { deleteRoll, getRoll, listRolls, newId, rememberLimits, rememberMachines, saveRoll, savedLimits, savedMachines, type Machine, type Roll, type RollLot, type RollScale } from './roll-store';
 import { withScanner } from './roll-grade';
+import { createRollKeeper, type SaveRoll } from './roll-keeper';
+import { syncRolls } from './roll-sync';
+import { readFactoryRoll } from './roll-factory';
 import { fmt, fmtM, summarize } from './roll-summary';
 import { SAMPLE_MACHINES, SAMPLE_ROLL } from './sample-roll';
 import './roll.css';
@@ -47,24 +52,48 @@ export default function RollApp({ route, inspector }: { route: string; inspector
   useEffect(() => {
     if (parts[0] === 'sample') void makeSample();
   }, [parts[0], makeSample]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Every change goes through the keeper, against the latest roll, so changes that land together all stay.
+  const keeper = useMemo(() => createRollKeeper({ show: setRoll, store: saveRoll }), []);
   useEffect(() => {
     let live = true;
     setMissing(false);
-    if (!id) { setRoll(null); return; }
-    if (roll?.id === id) return;
-    void getRoll(id).then(r => { if (!live) return; setRoll(r); setMissing(!r); });
+    if (!id) { keeper.load(null); return; }
+    if (keeper.current()?.id === id) return;
+    // Read after this phone's own writes are in, so a roll opened again shows its latest change.
+    void keeper.stored().then(() => getRoll(id)).then(r => { if (!live) return; keeper.load(r); setMissing(!r); });
     return () => { live = false; };
-  }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [id, keeper]);
 
-  const save = useCallback((next: Roll) => { setRoll(next); void saveRoll(next); }, []);
+  // Bound to the roll on screen when the change was asked for, so a late answer never lands on another roll.
+  const save = useCallback<SaveRoll>(update => { if (id) keeper.update(id, update); }, [keeper, id]);
+
+  // A roll just finished (or finished again after a correction): send it to the factory once it is stored here.
+  const finishedAt = roll && roll.id === id && roll.status === 'done' && !roll.sample ? roll.finishedAt : null;
+  useEffect(() => {
+    if (!finishedAt) return;
+    void keeper.stored().then(() => syncRolls(inspector));
+  }, [finishedAt, keeper, inspector]);
+
+  // Not on this phone: the factory may have it (saved from another phone). Shown read-only.
+  const [remote, setRemote] = useState<Roll | null | 'loading'>(null);
+  useEffect(() => {
+    if (!missing || !id) { setRemote(null); return; }
+    let live = true;
+    setRemote('loading');
+    void readFactoryRoll(id).then(r => { if (live) setRemote(r && r.id === id ? r : null); });
+    return () => { live = false; };
+  }, [missing, id]);
+  const noSave = useCallback<SaveRoll>(() => { /* a roll from the factory is read-only here */ }, []);
 
   let body;
   if (parts[0] === 'new') body = <RollSetup t={t} inspector={inspector} go={go} />;
   else if (parts[0] === 'sample') body = <p className="rl-loading"><LoaderCircle className="spin" size={20} aria-hidden="true" />{t('Opening the sample roll…', 'نمونے کا رول کھل رہا ہے…')}</p>;
   else if (id) {
-    if (missing) body = <div className="rl-list"><SubHeader t={t} back={() => go('#rolls')} title={t('Roll not found', 'رول نہیں ملا')} /><p className="rl-empty">{t('This roll is not on this phone.', 'یہ رول اس فون پر نہیں۔')}</p></div>;
+    if (missing && remote === 'loading') body = <p className="rl-loading"><LoaderCircle className="spin" size={20} aria-hidden="true" />{t('Opening the roll from the factory…', 'رول فیکٹری سے کھل رہا ہے…')}</p>;
+    else if (missing && remote && remote !== 'loading') body = <RollReport t={t} roll={remote} go={go} save={noSave} readOnly inspector={inspector} onDelete={() => { /* not on this phone */ }} />;
+    else if (missing) body = <div className="rl-list"><SubHeader t={t} back={() => go('#rolls')} title={t('Roll not found', 'رول نہیں ملا')} /><p className="rl-empty">{t('This roll is not on this phone or saved to the factory.', 'یہ رول نہ اس فون پر ہے نہ فیکٹری میں محفوظ۔')}</p></div>;
     else if (!roll || roll.id !== id) body = <p className="rl-loading"><LoaderCircle className="spin" size={20} aria-hidden="true" />{t('Opening the roll…', 'رول کھل رہا ہے…')}</p>;
-    else if (parts[1] === 'report') body = <RollReport t={t} roll={roll} go={go} save={save} onDelete={() => { void deleteRoll(roll.id).then(() => go('#rolls', true)); }} />;
+    else if (parts[1] === 'report') body = <RollReport t={t} roll={roll} go={go} save={save} inspector={inspector} onDelete={() => { void deleteRoll(roll.id).then(() => go('#rolls', true)); }} />;
     else body = <RollSession key={roll.id} t={t} roll={roll} save={save} go={go} onSample={() => go('#rolls/sample')} />;
   } else body = <RollList t={t} go={go} language={language} />;
   return <div className="rl-app">{body}</div>;
@@ -74,6 +103,7 @@ function RollList({ t, go, language }: { t: T; go: (hash: string) => void; langu
   const [rolls, setRolls] = useState<Roll[] | null>(null);
   const [scanning, setScanning] = useState(false);
   useEffect(() => { void listRolls().then(setRolls); }, []);
+  const comma = t(', ', '، ');
   const day = (time: number) => new Intl.DateTimeFormat(language === 'ur' ? 'ur-PK' : 'en-GB', { timeZone: 'Asia/Karachi', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(time);
   return (
     <div className="rl-list">
@@ -95,13 +125,15 @@ function RollList({ t, go, language }: { t: T; go: (hash: string) => void; langu
               return (
                 <li key={r.id}>
                   <button type="button" className="rl-roll" onClick={() => go(r.status === 'done' ? `#rolls/${r.id}/report` : `#rolls/${r.id}`)}>
-                    <span className="rl-roll-photo" style={photo ? { backgroundImage: `url("${photo}")` } : undefined} aria-hidden="true" />
+                    {photo
+                      ? <span className="rl-roll-photo" style={{ backgroundImage: `url("${photo}")` }} aria-hidden="true" />
+                      : <span className="rl-roll-photo is-empty" aria-hidden="true"><ImageOff size={20} /></span>}
                     <span className="rl-roll-text">
-                      <strong><bdi>{t(`Roll ${r.rollNo}`, `رول ${r.rollNo}`)}</bdi>{r.fabric ? <>, <bdi>{r.fabric}</bdi></> : null}</strong>
-                      <small>{day(r.updatedAt)}, {r.status === 'open' ? t('In progress', 'جاری') : t('Finished', 'مکمل')}{r.lot ? <>, {t('Batch', 'بیچ')} <bdi>{r.lot.code}</bdi></> : null}</small>
+                      <strong>{t('Roll', 'رول')} <bdi>{r.rollNo}</bdi>{r.fabric ? <>{comma}<bdi>{r.fabric}</bdi></> : null}</strong>
+                      <small><bdi>{day(r.updatedAt)}</bdi>{comma}{r.status === 'open' ? t('In progress', 'جاری') : t('Finished', 'مکمل')}{r.lot ? <>{comma}{t('Batch', 'بیچ')} <bdi className="rl-nowrap">{r.lot.code}</bdi></> : null}</small>
                       <span className="rl-roll-facts">
                         <span><bdi dir="ltr">{fmtM(r.lengthM)} m</bdi></span>
-                        <span>{t(`${s.confirmed.length} defects`, `${s.confirmed.length} خرابیاں`)}</span>
+                        <span>{count(t, s.confirmed.length, ['defect', 'defects'], ['خرابی', 'خرابیاں'])}</span>
                         <span><bdi dir="ltr">{fmt(s.per100yd2)}</bdi> {t('pts', 'پوائنٹس')}</span>
                         {r.sample && <SamplePill t={t} />}
                       </span>
@@ -143,6 +175,19 @@ function RollSetup({ t, inspector, go }: { t: T; inspector: string; go: (hash: s
   const [picks, setPicks] = useState('');
   const [rough, setRough] = useState('');
   const [machines, setMachines] = useState(() => savedMachines().map(m => ({ name: m.name, mm: String(m.circumferenceMm) })));
+  // The fault check's fabric: the same choice as a single-photo scan, offered when the scanner lists two or more.
+  const [fabrics, setFabrics] = useState<FaultFabrics | null>(null);
+  const [faultPick, setFaultPick] = useState<string | null>(savedFabric);
+  useEffect(() => {
+    const controller = new AbortController();
+    withScanner(endpoint => listFabrics(endpoint, controller.signal))
+      .then(list => { if (!controller.signal.aborted) setFabrics(list); })
+      .catch(() => { /* An older or unreachable scanner: no choice, the roll uses Auto. */ });
+    return () => controller.abort();
+  }, []);
+  const faultChoices = fabricChoices(fabrics);
+  const faultFabric = chosenFabric(faultChoices, faultPick);
+  const pickFault = (name: string | null) => { setFaultPick(name); rememberFabric(name); };
   const num = (v: string) => Number(v.replace(',', '.'));
   const lim: GradeLimits = { a: num(limits.a), b: num(limits.b), c: num(limits.c) };
   const count = (v: string) => v.trim() === '' || (num(v) >= 10 && num(v) <= 400);
@@ -193,7 +238,7 @@ function RollSetup({ t, inspector, go }: { t: T; inspector: string; go: (hash: s
       id: newId(), sample: false, rollNo: rollNo.trim(), fabric: fabric.trim(), lengthM: num(length), width: num(width), widthUnit: unit,
       // The estimate stays as the fallback for a photo whose threads cannot be counted.
       fieldCm: errors.field ? 30 : num(field), limits: lim, inspectedM: null, status: 'open', inspector, createdAt: now, updatedAt: now, finishedAt: null,
-      stops: [], defects: [], scale, machines: machineList, ...(lot ? { lot } : {}),
+      stops: [], defects: [], scale, machines: machineList, ...(lot ? { lot } : {}), ...(faultFabric ? { faultFabric } : {}),
     };
     await saveRoll(roll);
     go(`#rolls/${roll.id}`, true);
@@ -235,6 +280,10 @@ function RollSetup({ t, inspector, go }: { t: T; inspector: string; go: (hash: s
           </div>
         </div>
       </section>
+      {faultChoices.length > 0 && (
+        <FabricChoice t={t} id="rl-fault-fabric" choices={faultChoices} chosen={faultFabric} onPick={pickFault}
+          note={t('Auto lets the scanner choose. Pick the one that matches this roll.', 'خودکار میں اسکینر خود چنتا ہے۔ اس رول سے ملتا ہوا چنیں۔')} />
+      )}
       <LotPicker t={t} value={lot} onChange={setLot} />
       <fieldset className="rl-card rl-scale">
         <legend className="rl-scale-title">{t('How photos get their size', 'تصاویر کا سائز کیسے ملے')}</legend>

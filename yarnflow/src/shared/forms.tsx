@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useRef, useState, useId, Children
 import { Check, CheckCheck, LoaderCircle, TriangleAlert, X } from 'lucide-react';
 import { translate, useLanguage } from './i18n';
 import { ActionBar, KeyFacts } from './ui';
+import { useForgetKept } from './kept-draft';
 
 // A blur message that appears while the pointer is still pressed moves the button under it, and that click is lost.
 // Wait until the press has finished (its click has been dispatched) before showing such a message.
@@ -79,8 +80,14 @@ export function ProblemList({ problems, id, attempt }: { problems: readonly Form
   return <div className="live-error live-problems" role={attempt === undefined ? 'alert' : 'group'} aria-labelledby={headingId} id={id} ref={box} tabIndex={-1}><TriangleAlert size={20} aria-hidden="true" /><div><p id={headingId}>{problems.length === 1 ? t('Check this before saving:', 'محفوظ کرنے سے پہلے یہ درست کریں:') : t(`Check these ${problems.length} things before saving:`, `محفوظ کرنے سے پہلے یہ ${problems.length} چیزیں درست کریں:`)}</p><ul>{problems.map(([en, ur, field]) => <li key={en}>{field ? <button type="button" className="live-problem-link" onClick={() => pick(field)}>{t(en, ur)}</button> : t(en, ur)}</li>)}</ul></div></div>;
 }
 
-export function AsyncForm({ title, detail, children, submit, onSubmit, onCancel, review, note, validate }: { title: string; detail?: string; children: ReactNode; submit: string; onSubmit: () => Promise<void>; onCancel?: () => void; review?: ReactNode; note?: string; validate?: () => readonly FormProblem[] }) {
+/**
+ * `kept`: the key under which the fields of this form keep their draft across an idle lock (useKeptDraft keys
+ * `kept` or `kept/field`). A save that succeeds, Cancel and Close forget that draft.
+ */
+export function AsyncForm({ title, detail, children, submit, onSubmit, onCancel: cancelled, review, note, validate, kept }: { title: string; detail?: string; children: ReactNode; submit: string; onSubmit: () => Promise<void>; onCancel?: () => void; review?: ReactNode; note?: string; validate?: () => readonly FormProblem[]; kept?: string }) {
   const { language, t } = useLanguage();
+  const forget = useForgetKept();
+  const onCancel = cancelled ? () => { forget(kept); cancelled(); } : undefined;
   const [busy, setBusy] = useState(false); const [error, setError] = useState<{ cause: unknown } | null>(null); const [reviewing, setReviewing] = useState(false);
   // After a blocked attempt the list follows every edit, so a fixed field drops off at once.
   const [checked, setChecked] = useState(false); const [attempt, setAttempt] = useState(0);
@@ -103,7 +110,7 @@ export function AsyncForm({ title, detail, children, submit, onSubmit, onCancel,
     }
     if (review && !reviewing) { setReviewing(true); setError(null); return; }
     setBusy(true); setError(null);
-    try { await onSubmit(); } catch (error) { setError({ cause: error }); } finally { setBusy(false); }
+    try { await onSubmit(); forget(kept); } catch (error) { setError({ cause: error }); } finally { setBusy(false); }
   }
   const facts = review && isValidElement(review) && review.type === 'dl' ? Children.toArray((review.props as { children?: ReactNode }).children).flatMap(row => {
     if (!isValidElement(row)) return [];

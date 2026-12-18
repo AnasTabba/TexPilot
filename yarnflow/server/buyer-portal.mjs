@@ -28,10 +28,11 @@ async function buyerSession(db, request) {
     FROM buyer_sessions x JOIN buyer_users u ON u.id=x.user_id JOIN buyers b ON b.id=u.buyer_id WHERE x.token_hash=? AND x.expires_at>?`, await sha256(token), Date.now());
 }
 
+// A draft revision (never sent, or withdrawn back to draft) is the sales team's working copy: the buyer sees sent and approved revisions only.
 async function buyerWorkspace(db, buyerId, workspaceId) {
   const [pos, revisions, orders, invoices, dispatches, deliveries, corrections, receivables, payments] = await Promise.all([
     all(db, 'SELECT id,reference,specifications,quantity_milli,unit,requested_delivery_at,payment_terms,status,source,created_at FROM buyer_purchase_orders WHERE buyer_id=? AND workspace_id=? ORDER BY created_at DESC LIMIT 200', buyerId, workspaceId),
-    all(db, 'SELECT r.id,r.buyer_po_id,r.version,r.quantity_milli,r.unit,r.price_minor,r.currency,r.specifications,r.requested_delivery_at,r.payment_terms,r.credit_days,r.note,r.status,r.created_at FROM sales_quote_revisions r JOIN buyer_purchase_orders p ON p.id=r.buyer_po_id WHERE r.buyer_id=? AND p.workspace_id=? ORDER BY r.created_at DESC LIMIT 500', buyerId, workspaceId),
+    all(db, "SELECT r.id,r.buyer_po_id,r.version,r.quantity_milli,r.unit,r.price_minor,r.currency,r.specifications,r.requested_delivery_at,r.payment_terms,r.credit_days,r.note,r.status,r.created_at FROM sales_quote_revisions r JOIN buyer_purchase_orders p ON p.id=r.buyer_po_id WHERE r.buyer_id=? AND p.workspace_id=? AND r.status IN ('sent','approved') ORDER BY r.created_at DESC LIMIT 500", buyerId, workspaceId),
     all(db, 'SELECT o.id,o.reference,o.buyer_po_id,o.status,o.terms_snapshot,o.created_at FROM sales_orders o WHERE o.buyer_id=? AND o.workspace_id=? ORDER BY o.created_at DESC LIMIT 200', buyerId, workspaceId),
     all(db, 'SELECT i.id,i.number,i.sales_order_id,i.total_minor,i.subtotal_minor,i.tax_rate_bp,i.tax_minor,i.due_at,i.currency,i.issued_at,i.lines_json,i.paid_minor,i.credited_minor,MAX(0,i.total_minor-i.paid_minor-i.credited_minor) AS outstanding_minor FROM invoice_balances i WHERE i.buyer_id=? AND i.workspace_id=? AND NOT EXISTS(SELECT 1 FROM invoice_voids v WHERE v.invoice_id=i.id AND v.workspace_id=i.workspace_id) ORDER BY i.issued_at DESC LIMIT 200', buyerId, workspaceId),
     all(db, `SELECT d.id,d.sales_order_id,d.quantity_milli,d.unit,d.carrier,d.documents_note,d.dispatched_at,COALESCE((SELECT status FROM dispatches x WHERE x.sales_dispatch_id=d.id),'dispatched') AS delivery_status FROM sales_dispatches d JOIN sales_orders o ON o.id=d.sales_order_id WHERE o.buyer_id=? AND d.workspace_id=? AND NOT EXISTS(SELECT 1 FROM movements m WHERE m.reverses=d.movement_id) ORDER BY d.created_at DESC LIMIT 500`, buyerId, workspaceId),
@@ -52,19 +53,32 @@ export async function buyerPortalApi(request, env, path) {
     return json({ factory: factories.length === 1 ? factories[0].name : null, registrationAvailable: factories.length === 1 });
   }
   if (path === '/api/buyer/register' && data) {
-    keys(data, ['company', 'contactName', 'email', 'phone', 'city', 'password']);
+    keys(data, ['id', 'company', 'contactName', 'email', 'phone', 'city', 'password']);
     await throttle(db, request, 'buyer-register', 10, 3600_000);
     const factories = await all(db, 'SELECT id FROM workspaces ORDER BY created_at LIMIT 2');
     if (factories.length !== 1) fail(503, 'Buyer registration needs a factory-specific setup. Contact the factory admin.');
     // `buyerData` validates the shared buyer shape; registration collects the company as `name`.
     const b = buyerData({ ...data, name: data.company }); const pw = password(data.password);
+    // The id is the app's request id (SECURITY.md 3.11). A resend after a lost answer with the same details and the same
+    // password (only the person who registered knows it) gets the same answer; any other use of the id is 409.
+    const id = data.id === undefined ? crypto.randomUUID() : recordId(data.id), requestHash = await sha256(JSON.stringify(b));
+    const saved = { pending: true, message: 'Registration saved. Sign in to check its status. The sales team must approve your company first.' };
+    const replay = async () => {
+      const previous = await one(db, 'SELECT b.workspace_id,b.request_hash,u.password_hash,u.password_salt FROM buyers b LEFT JOIN buyer_users u ON u.buyer_id=b.id WHERE b.id=?', id);
+      if (!previous) return null;
+      const same = previous.workspace_id === factories[0].id && previous.request_hash === requestHash && previous.password_salt
+        && equal(await passwordHash(pw, previous.password_salt), previous.password_hash);
+      if (!same) fail(409, 'This registration ID was used for different values.');
+      return json(saved);
+    };
+    const done = await replay(); if (done) return done;
     if (await one(db, 'SELECT id FROM buyer_users WHERE email=?', b.email)) fail(409, 'This email is already registered. Sign in or contact the factory sales team.');
-    const id = crypto.randomUUID(); const userId = crypto.randomUUID(); const salt = randomHex(16); const hash = await passwordHash(pw, salt);
-    try { await db.batch([query(db, "INSERT INTO buyers(id,workspace_id,name,contact_name,email,phone,city,notes,status,version,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?, '','pending',1,?,?,?)", id, factories[0].id, b.name, b.contact, b.email, b.phone, b.city, `buyer:${userId}`, now, now),
+    const userId = crypto.randomUUID(); const salt = randomHex(16); const hash = await passwordHash(pw, salt);
+    try { await db.batch([query(db, "INSERT INTO buyers(id,workspace_id,name,contact_name,email,phone,city,notes,status,version,request_hash,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?, '','pending',1,?,?,?,?)", id, factories[0].id, b.name, b.contact, b.email, b.phone, b.city, requestHash, `buyer:${userId}`, now, now),
       query(db, 'INSERT INTO buyer_users(id,buyer_id,email,name,password_hash,password_salt,created_at) VALUES(?,?,?,?,?,?,?)', userId, id, b.email, b.contact, hash, salt, now),
       notifyRole(db, factories[0].id, 'sales_manager', 'buyer.pending', 'buyer', id, b.name)]); }
-    catch { fail(409, 'The registration could not be saved. This email may already be registered.'); }
-    return json({ pending: true, message: 'Registration saved. Sign in to check its status. The sales team must approve your company first.' }, 201);
+    catch { const raced = await replay(); if (raced) return raced; fail(409, 'The registration could not be saved. This email may already be registered.'); }
+    return json(saved, 201);
   }
   if (path === '/api/buyer/login' && data) {
     keys(data, ['email', 'password']); await throttle(db, request, 'buyer-login', 30, 15 * 60_000);

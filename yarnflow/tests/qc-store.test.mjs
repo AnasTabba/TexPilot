@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { sqliteBinding } from '../server/sqlite.mjs';
 import { applyQCRetention } from '../server/qc-retention.mjs';
-import { portalFixture } from './portal-fixture.mjs';
+import { portalFixture, PIN } from './portal-fixture.mjs';
 import * as store from '../server/qc-store.mjs';
 import { canonicalJson, sha256Hex, contentSha256, HASH_EXCLUDES, violation } from '../server/qc-contract.mjs';
 const validFixtures = JSON.parse(readFileSync(new URL('../../scanner/tests/fixtures/qc-v2/valid.json', import.meta.url)));
@@ -110,7 +110,7 @@ if(process.argv[1]===fileURLToPath(import.meta.url)) {
  });
  test('full v2 sample lifecycle leaves populated stock, receipts, claims and legacy QC byte-identical',async t=>{
   const f=await fixtureDouble();t.after(()=>f.sql.close());const legacy=await f.submitted({acceptedMilli:1000,rejectedMilli:1});
-  for(const [side,decision] of [['reports','accept'],['rejections','confirm']]){const r=await f.call(`/erp/qc/${side}/decide`,{inspectionId:legacy.inspectionId,decision},'Saima');assert.equal(r.status,200,r.text);}
+  for(const [side,decision] of [['reports','accept'],['rejections','confirm']]){const r=await f.call(`/erp/qc/${side}/decide`,{inspectionId:legacy.inspectionId,decision,pin:PIN},'Saima');assert.equal(r.status,200,r.text);}
   // A genuine legacy-shaped goods receipt, separate from the modern QC stock path.
   const po=await f.insertPO({supplierId:legacy.supplierId}),id=crypto.randomUUID(),product=legacy.productId;
   f.sql.prepare("INSERT INTO lots(id,workspace_id,product_id,batch,supplier,quality,created_at) VALUES(?,?,?,?,'Legacy mill double','uninspected',?)").run(id,f.workspaceId,product,'Receipt double '+id,f.now);

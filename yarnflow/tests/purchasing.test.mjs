@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { portalFixture } from './portal-fixture.mjs';
+import { portalFixture, PIN } from './portal-fixture.mjs';
 import { purchasingScheduled, staffProcurement, supplierOperations } from '../server/procurement.mjs';
 
 const fixture = async () => {
@@ -34,7 +34,7 @@ const count = (f, table, where = '1=1', ...args) => f.sql.prepare(`SELECT COUNT(
 const audits = (f, action) => f.sql.prepare('SELECT * FROM erp_audit_events WHERE action=? ORDER BY created_at').all(action);
 const notified = (f, event) => f.sql.prepare('SELECT u.name FROM notifications n JOIN users u ON u.id=n.user_id WHERE n.event=? ORDER BY u.name').all(event).map(r => r.name);
 const approval = (f, type) => f.sql.prepare('SELECT * FROM approval_requests WHERE type=? ORDER BY created_at DESC').get(type);
-const decide = (f, id, decision = 'approve', as = 'Anas', reason) => f.call('/erp/approvals/decide', { id, decision, ...(reason ? { reason } : {}) }, as);
+const decide = (f, id, decision = 'approve', as = 'Anas', reason) => f.call('/erp/approvals/decide', { pin: PIN, id, decision, ...(reason ? { reason } : {}) }, as);
 const rfqStatus = async (f, id) => (await f.call('/erp/procurement', undefined, 'Pervaiz')).data.rfqs.find(r => r.id === id).status;
 const po = (f, rfqId) => f.sql.prepare('SELECT * FROM supplier_purchase_orders WHERE rfq_id=?').get(rfqId);
 

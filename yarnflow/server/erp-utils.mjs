@@ -1,7 +1,8 @@
 export class ErpProblem extends Error {
-  constructor(status, message) { super(message); this.status = status; }
+  // code (optional) lets the app tell one kind of refusal from another, e.g. a wrong decision PIN.
+  constructor(status, message, code) { super(message); this.status = status; if (code) this.code = code; }
 }
-export const fail = (status, message) => { throw new ErpProblem(status, message); };
+export const fail = (status, message, code) => { throw new ErpProblem(status, message, code); };
 export const json = (value, status = 200, headers = {}) => Response.json(value, { status, headers: {
   'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...headers,
 } });

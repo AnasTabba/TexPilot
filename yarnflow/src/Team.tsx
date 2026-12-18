@@ -1,10 +1,11 @@
-import { Fragment, useCallback, useEffect, useState } from 'react';
-import { ArrowRightLeft, ClipboardCheck, KeyRound, Package, PackagePlus, ShieldCheck, Trash2, Truck, Undo2, UserCheck, UserPlus, type LucideIcon } from 'lucide-react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useForgetKept, useKeptDraft, useKeptRequestId, usePeekKept } from './shared/kept-draft';
+import { KeyRound, Trash2, UserCheck, UserPlus } from 'lucide-react';
 import { AsyncForm, Field, errorMessage } from './shared/forms';
 import { Correction } from './CorrectionForm';
 import { Avatar } from './shared/SignIn';
 import { when } from './WorkspaceDashboard';
-import { inventoryRequest as api, roleLabel, type Role, type Member, type Permission } from './inventory-client';
+import { inventoryRequest as api, roleLabel, type Role, type Member } from './inventory-client';
 import { translate, useLanguage } from './shared/i18n';
 import { kg, money } from './PortalCommon';
 import { ChoiceTiles, EmptyState, ErrorState, LoadingLines, RowCard, Sheet, StatusTag, Step, Steps, Tabs, LoadingCards } from './shared/ui';
@@ -12,22 +13,8 @@ import './people-ui.css';
 
 interface Person { id: string; name: string; role: Role | null; status: 'active' | 'pending' | 'deactivated'; created_at: number; locked: boolean; needsPin?: boolean }
 
-// The same icons as the batch actions they unlock.
-export const permissionInfo: [Permission, string, string, LucideIcon][] = [
-  ['receive', 'Receive deliveries', 'Book stock in when it arrives', PackagePlus],
-  ['produce', 'Move between stages', 'Raw to work in progress to finished', ArrowRightLeft],
-  ['dispatch', 'Dispatch', 'Send approved stock to customers', Truck],
-  ['waste', 'Record waste', 'Write off damaged or lost stock', Trash2],
-  ['catalog', 'Materials and batches', 'Add new yarns and their batches', Package],
-  ['inspect', 'Inspections', 'Record care labels and scan evidence', ClipboardCheck],
-  ['qc', 'QC decisions', 'Approve a batch or put it on hold', ShieldCheck],
-  ['reverse', 'Reverse entries', 'Correct a saved entry, with a reason', Undo2],
-  ['suppliers', 'Supplier directory', 'Maintain supplier contacts and categories', UserCheck],
-  ['procure', 'Procurement', 'Create RFQs, review bids and accept purchase orders', PackagePlus],
-  ['sales', 'Sales orders', 'Manage buyers, quotations and invoices', Truck],
-  ['production', 'Production planning', 'Plan machines, shifts and production batches', ArrowRightLeft],
-  ['payments', 'Customer payments', 'Record payments and manage receivables', ClipboardCheck],
-];
+import { permissionInfo } from './permission-info';
+export { permissionInfo };
 export const accessSummary = (role: Role, language: 'en' | 'ur' = 'en') => translate(language, ...roleLabel[role]);
 function RolePicker({ value, onChange, disabled = false }: { value: Role; onChange: (value: Role) => void; disabled?: boolean }) {
   const { t } = useLanguage();
@@ -108,7 +95,8 @@ function LimitFields({ draft, onChange, factory, disabled }: { draft: Draft; onC
 export default function Team({ me, onChanged }: { me: Member; onChanged: () => Promise<void> }) {
   const { t } = useLanguage();
   const [people, setPeople] = useState<Person[] | null>(null);
-  const [error, setError] = useState(''); const [open, setOpen] = useState('');
+  // The open sheet or form (a person, or "new") and what was typed in it survive an idle lock for the same admin.
+  const [error, setError] = useState(''); const [open, setOpen] = useKeptDraft('team.open', '');
   const [removedView, setRemovedView] = useState(false);
   const [addNote, setAddNote] = useState('');
   const { factory, error: factoryError, retry: retryFactory } = useFactoryLimits();
@@ -143,13 +131,13 @@ export default function Team({ me, onChanged }: { me: Member; onChanged: () => P
 function RemovedPerson({ person, me, onDone }: { person: Person; me: Member; onDone: () => Promise<void> }) {
   const { t } = useLanguage();
   return <li className="yf-member"><div className="yf-member-row"><Avatar name={person.name} /><span><strong>{person.name}</strong><span>{person.role ? <span className="pp-role">{accessSummary(person.role)}</span> : t('Role not assigned', 'کردار مقرر نہیں')}</span></span></div>
-    <div className="yf-member-body"><Correction member={me} label={t('Restore this person', 'یہ فرد بحال کریں')} title={t('Restore this person', 'یہ فرد بحال کریں')} effect={t('They return to the team with no PIN. Set a new PIN before they can sign in.', 'وہ ٹیم میں واپس آ جائیں گے مگر بغیر پن کے۔ سائن اِن سے پہلے نیا پن مقرر کریں۔')} submit={t('Restore person', 'فرد بحال کریں')} owners={['admin']} path="/erp/admin/users/restore" payload={() => ({ userId: person.id })} onSaved={onDone} /></div>
+    <div className="yf-member-body"><Correction member={me} keepAs={`team.restore:${person.id}`} label={t('Restore this person', 'یہ فرد بحال کریں')} title={t('Restore this person', 'یہ فرد بحال کریں')} effect={t('They return to the team with no PIN. Set a new PIN before they can sign in.', 'وہ ٹیم میں واپس آ جائیں گے مگر بغیر پن کے۔ سائن اِن سے پہلے نیا پن مقرر کریں۔')} submit={t('Restore person', 'فرد بحال کریں')} owners={['admin']} path="/erp/admin/users/restore" payload={() => ({ userId: person.id })} onSaved={onDone} /></div>
   </li>;
 }
 
 function Request({ person, onDone }: { person: Person; onDone: () => Promise<void> }) {
   const { language, t } = useLanguage();
-  const [role, setRole] = useState<Role>(person.role ?? 'quality_inspector');
+  const [role, setRole] = useKeptDraft<Role>(`team.request:${person.id}/role`, person.role ?? 'quality_inspector');
   const [busy, setBusy] = useState(false); const [error, setError] = useState('');
   async function act(path: string, body: object) {
     setBusy(true); setError('');
@@ -168,21 +156,30 @@ function Request({ person, onDone }: { person: Person; onDone: () => Promise<voi
 
 function Member({ person, self, open, onToggle, onDone, canLimits, factory }: { person: Person; self: boolean; open: boolean; onToggle: () => void; onDone: () => Promise<void>; canLimits: boolean; factory: Factory | null }) {
   const { language, t } = useLanguage();
-  const [role, setRole] = useState<Role>(person.role ?? 'quality_inspector');
-  useEffect(() => setRole(person.role ?? 'quality_inspector'), [person.role]);
-  const [pin, setPin] = useState(''); const [name, setName] = useState(person.name), [busy, setBusy] = useState(false);
-  const [moreOpen, setMoreOpen] = useState(false);
-  useEffect(() => setName(person.name), [person.name]);
+  // Name, role and limits typed here are kept across an idle lock (kept-draft.ts). The PIN never is.
+  const [role, setRole] = useKeptDraft<Role>(`team.person:${person.id}/role`, person.role ?? 'quality_inspector');
+  const [pin, setPin] = useState(''); const [name, setName] = useKeptDraft(`team.person:${person.id}/name`, person.name), [busy, setBusy] = useState(false);
+  const [moreOpen, setMoreOpen] = useKeptDraft(`team.person:${person.id}/more`, false);
+  // A saved change (or someone else's) replaces the fields; the first render keeps a restored draft.
+  const seen = useRef({ name: person.name, role: person.role });
+  useEffect(() => {
+    if (seen.current.name !== person.name) setName(person.name);
+    if (seen.current.role !== person.role) setRole(person.role ?? 'quality_inspector');
+    seen.current = { name: person.name, role: person.role };
+  }, [person.name, person.role]); // eslint-disable-line react-hooks/exhaustive-deps
   const [error, setError] = useState(''); const [notice, setNotice] = useState<[string, string?] | null>(null);
   const showLimits = canLimits && role === 'supervisor';
-  const [limits, setLimits] = useState<Draft>(blankDraft), [savedLimits, setSavedLimits] = useState<Draft>(blankDraft), [limitsReady, setLimitsReady] = useState(false);
+  const [savedLimits, setSavedLimits] = useState<Draft>(blankDraft), [limitsReady, setLimitsReady] = useState(false);
+  // Limits are kept once the saved ones have loaded; limits typed before an idle lock replace the saved ones then.
+  const [limits, setLimits] = useKeptDraft<Draft>(limitsReady ? `team.person:${person.id}/limits` : null, savedLimits);
+  const keptLimits = usePeekKept<Draft | null>(`team.person:${person.id}/limits`, null);
   const [limitsError, setLimitsError] = useState(''), [limitsAttempt, setLimitsAttempt] = useState(0);
   useEffect(() => {
     if (!open || !showLimits) return;
     let live = true;
     setLimitsError('');
     void api<{ thresholds: PersonalLimit[] }>(`/erp/admin/users/thresholds?userId=${person.id}`)
-      .then(result => { if (live) { const saved = draftFrom(result.thresholds); setSavedLimits(saved); setLimits(saved); setLimitsReady(true); } })
+      .then(result => { if (live) { const saved = draftFrom(result.thresholds); setSavedLimits(saved); setLimits(limitsReady ? saved : keptLimits ?? saved); setLimitsReady(true); } })
       .catch(caught => { if (live) setLimitsError(errorMessage(caught)); });
     return () => { live = false; };
   }, [open, showLimits, person.id, limitsAttempt]);
@@ -260,17 +257,25 @@ function Member({ person, self, open, onToggle, onDone, canLimits, factory }: { 
 
 function AddPerson({ factory, onDone, onCancel }: { factory: Factory | null; onDone: (openId?: string, note?: string) => Promise<void>; onCancel: () => void }) {
   const { t, language } = useLanguage();
-  const [step, setStep] = useState(0);
-  const [name, setName] = useState(''); const [pin, setPin] = useState('');
-  const [role, setRole] = useState<Role>('supervisor'); const [again, setAgain] = useState('');
-  const [limits, setLimits] = useState<Draft>(blankDraft);
-  return <AsyncForm title={t('Add a person', 'نیا فرد شامل کریں')} detail={t('They sign in with this name and PIN. Tell them the PIN yourself.', 'وہ اس نام اور پن سے سائن اِن کریں گے۔ پن آپ خود انہیں بتائیں۔')} submit={t(step < 3 ? 'Next' : 'Add person', step < 3 ? 'اگلا' : 'فرد شامل کریں')} note={t('PINs are stored scrambled. Nobody can read them back, not even an admin.', 'پن خفیہ شکل میں محفوظ ہوتے ہیں۔ انہیں ایڈمن بھی نہیں پڑھ سکتا۔')} review={step === 3 ? <p>{name}, {t(...roleLabel[role])}, {t('PIN entered twice', 'پن دو بار درج کیا گیا')}</p> : undefined} onCancel={onCancel} onSubmit={async () => {
+  // Name, role, limits and the step are kept across an idle lock; the PIN is never kept, so a restored form past the
+  // name and role asks for the PIN again. This multi-step form forgets its draft itself (AsyncForm's `kept` would
+  // forget it at every Next).
+  const forget = useForgetKept();
+  const [step, setStep] = useKeptDraft('team.add/step', 0);
+  useLayoutEffect(() => { if (step > 2) setStep(2); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const [name, setName] = useKeptDraft('team.add/name', ''); const [pin, setPin] = useState('');
+  const [role, setRole] = useKeptDraft<Role>('team.add/role', 'supervisor'); const [again, setAgain] = useState('');
+  const [limits, setLimits] = useKeptDraft<Draft>('team.add/limits', blankDraft);
+  // One request id per opening, kept with the draft: a resend after a lost answer gets the saved person, not "already taken".
+  const [requestId] = useKeptRequestId('team.add/requestId');
+  return <AsyncForm title={t('Add a person', 'نیا فرد شامل کریں')} detail={t('They sign in with this name and PIN. Tell them the PIN yourself.', 'وہ اس نام اور پن سے سائن اِن کریں گے۔ پن آپ خود انہیں بتائیں۔')} submit={t(step < 3 ? 'Next' : 'Add person', step < 3 ? 'اگلا' : 'فرد شامل کریں')} note={t('PINs are stored scrambled. Nobody can read them back, not even an admin.', 'پن خفیہ شکل میں محفوظ ہوتے ہیں۔ انہیں ایڈمن بھی نہیں پڑھ سکتا۔')} review={step === 3 ? <p>{name}, {t(...roleLabel[role])}, {t('PIN entered twice', 'پن دو بار درج کیا گیا')}</p> : undefined} onCancel={() => { forget('team.add'); onCancel(); }} onSubmit={async () => {
     if (step < 3) { if (step === 2 && pin !== again) throw new Error(t('The two PINs are different. Type the same 4 digits twice.', 'دونوں پن مختلف ہیں۔ ایک ہی چار ہندسے دو بار درج کریں۔')); setStep(step + 1); return; }
     if (pin !== again) throw new Error(t('The two PINs are different. Type the same 4 digits twice.', 'دونوں پن مختلف ہیں۔ ایک ہی چار ہندسے دو بار درج کریں۔'));
     // Limits are checked before the person exists, so a bad number never leaves a half-added person.
     // A limit save that fails after the person exists is reported, never retried: a retry would add the person twice.
     const changes = role === 'supervisor' ? limitChanges(limits, blankDraft(), factory?.currency ?? '', language) : [];
-    const created = await api<{ id: string }>('/erp/admin/users', { name, pin, role });
+    const created = await api<{ id: string }>('/erp/admin/users', { id: requestId, name, pin, role });
+    forget('team.add');
     try { await saveLimitChanges(created.id, changes); }
     catch { await onDone(created.id, t('Person added, but not all approval limits were saved. Set them from the list.', 'فرد شامل ہو گیا، مگر منظوری کی تمام حدیں محفوظ نہیں ہوئیں۔ فہرست سے مقرر کریں۔')); return; }
     await onDone();

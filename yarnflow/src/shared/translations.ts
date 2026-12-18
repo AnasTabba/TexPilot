@@ -79,6 +79,7 @@ export const urdu: Record<string, string> = {
   'In one shared database. Everyone who signs in sees the same stock, and every entry records who made it.': 'ایک مشترکہ ڈیٹابیس میں۔ سب کو ایک ہی اسٹاک نظر آتا ہے اور ہر اندراج کے ساتھ درج کرنے والے کا نام محفوظ ہوتا ہے۔',
   'Who can do what?': 'کون کیا کرسکتا ہے؟',
   'Everyone can view stock and use the scanner. Admins choose what each person can record: deliveries, production moves, dispatch, waste, materials and batches, inspections, QC decisions and reversals.': 'سب اسٹاک دیکھ اور اسکین کرسکتے ہیں۔ ایڈمن وصولی، پیداوار، روانگی، ضائع شدہ مال، مٹیریل، بیچ، معائنہ، کوالٹی اور واپسی کی اجازتیں دیتے ہیں۔',
+  'Everyone can view stock and use the scanner. The supervisor records finished goods and adjusts stock; materials are added by the supervisor or purchase manager.': 'سب اسٹاک دیکھ اور اسکین کرسکتے ہیں۔ سپروائزر تیار مال درج کرتا اور اسٹاک درست کرتا ہے؛ مٹیریل سپروائزر یا پرچیز مینیجر شامل کرتا ہے۔',
   'How do new people join?': 'نیا ممبر کیسے شامل ہو؟',
   'Ask an admin to create your account. The admin chooses your role in Team and gives you your PIN.': 'ایڈمن سے اپنا اکاؤنٹ بنوائیں۔ ایڈمن ٹیم میں آپ کا کردار منتخب کرکے آپ کو PIN دے گا۔',
   'Forgot your PIN?': 'پن بھول گئے؟',
@@ -114,6 +115,9 @@ export const urdu: Record<string, string> = {
   'The supervisor records finished goods and adjusts stock; materials are added by the supervisor or purchase manager.': 'سپروائزر تیار مال درج کرتا اور اسٹاک ایڈجسٹ کرتا ہے؛ مٹیریل سپروائزر یا پرچیز مینیجر شامل کرتا ہے۔',
   // Sign-in and PIN security (server messages).
   'Too many attempts. Please wait before trying again.': 'بہت زیادہ کوششیں ہو گئیں۔ دوبارہ کوشش سے پہلے انتظار کریں۔',
+  'Enter your 4-digit PIN to confirm this decision.': 'اس فیصلے کی تصدیق کے لیے اپنا چار ہندسوں کا پن درج کریں۔',
+  'That PIN is not right. Nothing was decided.': 'یہ پن درست نہیں۔ کوئی فیصلہ نہیں ہوا۔',
+  'Nothing was decided. The PIN was not entered.': 'کوئی فیصلہ نہیں ہوا۔ پن درج نہیں کیا گیا۔',
   'This account is locked after too many wrong PINs. Ask an admin to reset your PIN.': 'بہت زیادہ غلط پن کی وجہ سے یہ اکاؤنٹ بند ہے۔ ایڈمن سے اپنا پن دوبارہ مقرر کروائیں۔',
   'That PIN is too easy to guess. Avoid repeated digits, runs like 1234 and common PINs.': 'یہ پن آسانی سے بوجھا جا سکتا ہے۔ ایک ہی ہندسہ بار بار، 1234 جیسی ترتیب اور عام پن نہ رکھیں۔',
   'Choose a PIN that is different from your current one.': 'ایسا پن منتخب کریں جو موجودہ پن سے مختلف ہو۔',
@@ -129,4 +133,9 @@ export const urdu: Record<string, string> = {
   'You worked on this record, so another admin must approve it.': 'آپ نے اس ریکارڈ پر کام کیا ہے، اس لیے منظوری کوئی دوسرا ایڈمن دے گا۔',
   'You worked on this sample, so another person must review it.': 'آپ نے اس نمونے پر کام کیا ہے، اس لیے جائزہ کوئی اور لے گا۔',
   'Open Yarnflow directly before scanning.': 'اسکین کرنے سے پہلے Yarnflow براہِ راست کھولیں۔',
+  // Server answers to a resend whose request id was used for something else (SECURITY.md 3.11), and the "taken" answers.
+  'This request ID was already used for different values.': 'یہ درخواست نمبر پہلے کسی اور اندراج کے لیے استعمال ہو چکا ہے۔',
+  'This registration ID was used for different values.': 'یہ رجسٹریشن نمبر پہلے کسی اور اندراج کے لیے استعمال ہو چکا ہے۔',
+  'That name is already taken.': 'یہ نام پہلے سے استعمال میں ہے۔',
+  'That SKU or barcode already exists in this workspace.': 'یہ SKU یا بارکوڈ اس فیکٹری میں پہلے سے موجود ہے۔',
 };

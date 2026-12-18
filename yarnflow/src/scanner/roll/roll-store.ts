@@ -1,7 +1,8 @@
 // Roll sessions kept on this phone: IndexedDB first (room for the photo thumbnails), localStorage as a fallback.
 // Nothing here goes to the server, so a roll works offline and survives a reload.
 import type { RollReportWire } from '../scanner-client';
-import { DEFAULT_LIMITS, type DefectType, type GradeLimits, type Points } from './roll-score';
+import { cleanFabric } from '../fault-fabric.ts';
+import { DEFAULT_LIMITS, type DefectType, type GradeLimits, type Points } from './roll-score.ts';
 
 export type Box = [number, number, number, number];
 export type Stop = {
@@ -89,6 +90,8 @@ export type Roll = {
   graded?: ServerGrade;
   /** Absent on rolls made before stock batches could be linked, and on rolls with no batch. */
   lot?: RollLot;
+  /** The fabric the fault check compares each photo with (fault_fabric), picked at setup. Absent: Auto. */
+  faultFabric?: string;
 };
 
 const DB = 'texpilot-rolls';
@@ -136,14 +139,21 @@ export function cleanLot(value: unknown): RollLot | undefined {
   return product ? { id, code, product } : { id, code };
 }
 
-/** Rolls saved by older versions read as they were; a malformed batch link is dropped rather than shown.
- * No IndexedDB version change is needed: the new field is optional and written only when set. */
-function normalize(roll: Roll): Roll {
-  if (!('lot' in roll)) return roll;
-  const lot = cleanLot(roll.lot);
-  if (lot) return { ...roll, lot };
-  const { lot: _drop, ...rest } = roll;
-  return rest;
+/** Rolls saved by older versions read as they were; a malformed batch link or fabric name is dropped rather than
+ * used. No IndexedDB version change is needed: the new fields are optional and written only when set. */
+export function normalize(roll: Roll): Roll {
+  let out = roll;
+  if ('lot' in out) {
+    const lot = cleanLot(out.lot);
+    const { lot: _drop, ...rest } = out;
+    out = lot ? { ...rest, lot } : rest;
+  }
+  if ('faultFabric' in out) {
+    const name = cleanFabric(out.faultFabric);
+    const { faultFabric: _drop, ...rest } = out;
+    out = name ? { ...rest, faultFabric: name } : rest;
+  }
+  return out;
 }
 
 function localAll(): Roll[] {

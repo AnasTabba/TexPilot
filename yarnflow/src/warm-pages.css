@@ -150,12 +150,13 @@ html[dir="rtl"] .mm-me > svg { transform: rotate(180deg); }
 .hx-act { position: absolute; inset-block-end: -4px; inset-inline-end: -4px; display: grid; place-items: center; width: 22px; height: 22px; border: 2px solid var(--panel); border-radius: 50%; background: var(--ink); color: var(--on-ink); }
 .hx-body { display: grid; gap: 1px; min-width: 0; }
 .hx-body > strong { font-size: 15px; font-weight: 600; }
-.hx-list .hx-batch.live-text-button { position: static; display: block; justify-self: stretch; overflow: hidden; min-height: 0; padding: 0; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-2); font-size: 14px; font-weight: 500; text-align: start; text-decoration: none; }
-.hx-meta { color: var(--ink-3); font-size: 13px; }
+.hx-list .hx-batch.live-text-button { position: static; display: block; justify-self: stretch; min-height: 0; padding: 0; white-space: normal; overflow-wrap: anywhere; color: var(--ink-2); font-size: 14px; font-weight: 500; text-align: start; text-decoration: none; }
+.hx-meta { color: var(--ink-3); font-size: 14px; }
+.hx-list .hx-batch bdi { white-space: nowrap; }
 .hx-side { display: grid; justify-items: end; gap: 2px; padding-block-start: 1px; }
 .hx-kg { font-size: 17px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.hx-kg small { color: var(--ink-3); font-size: 12px; font-weight: 500; }
-.hx-side time { color: var(--ink-3); font-size: 13px; white-space: nowrap; }
+.hx-kg small { color: var(--ink-3); font-size: 14px; font-weight: 500; }
+.hx-side time { color: var(--ink-3); font-size: 14px; white-space: nowrap; }
 /* The whole row opens the batch: the batch link's hit area covers the row (well past 44 px). */
 .hx-list.live-history .hx-batch.live-text-button { min-height: 0; }
 .hx-list .hx-batch::after { content: ""; position: absolute; inset: 0; border-radius: 16px; }
@@ -449,3 +450,23 @@ html[dir="rtl"] .pf-row > svg { transform: rotate(180deg); }
 /* Inspections sits straight on the cream ground (its panel is see-through), so it keeps its own heading and white Refresh pill. */
 .live-content[data-page="lots"] .yf-inspections.yf-inspections > .yf-head h2 { font: 700 30px/1.1 var(--font); letter-spacing: -0.02em; }
 .live-content[data-page="lots"] .yf-inspections.yf-inspections > .yf-head > .button { background: var(--panel); box-shadow: var(--shadow-card); }
+
+/* ===== Phones, the other screens (18 Dec): nothing hidden off the edge or cut short ===== */
+/* Tabs and row text of every page this file owns and the two portals; Home and Stock keep their own. */
+@media (max-width: 640px) {
+  /* A tab strip wraps onto a second line instead of running off the screen, so every tab and its count shows
+     (Approvals had four of six tabs out of sight). The same as the list filters of sales and dispatch. */
+  :is(.live-content:not([data-page="dashboard"], [data-page="inventory"]), .erp-portal) .ui-tabs {
+    flex-wrap: wrap; overflow: visible; inline-size: 100%; padding-inline-end: 4px; border-radius: 26px;
+    -webkit-mask-image: none; mask-image: none;
+  }
+  :is(.live-content:not([data-page="dashboard"], [data-page="inventory"]), .erp-portal) .ui-tabs [role="tab"] { flex: 1 1 auto; }
+  /* A row's name and detail take two lines before they are cut, so a notification or a request reads in full. */
+  :is(.live-content:not([data-page="dashboard"], [data-page="inventory"]), .erp-portal) :is(.ui-row-copy strong, .ui-row-copy > span) {
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere;
+  }
+  /* Typed text (a question, a note) keeps its own direction in Urdu, so its full stop and ellipsis sit at its end. */
+  :is(.live-content:not([data-page="dashboard"], [data-page="inventory"]), .erp-portal) .ui-row-copy > span { unicode-bidi: plaintext; }
+  html[dir="rtl"] :is(.live-content:not([data-page="dashboard"], [data-page="inventory"]), .erp-portal) .ui-row-copy > span { text-align: right; }
+}
+.live-content:not([data-page="dashboard"], [data-page="inventory"]) .ui-tab-count { font-size: 14px; }
