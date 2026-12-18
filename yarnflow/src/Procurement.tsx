@@ -125,6 +125,12 @@ export default function Procurement({ member, onInventoryChanged }: { member: Me
   } catch (e) { setError(errorMessage(e)); } finally { setLoading(false); }
  }, [directoryAllowed, buyingAllowed]);
  useEffect(() => { void load(); }, [load]);
+ // A form opened low on a record page starts out of sight, and its Save bar can only stick inside it: bring it up.
+ useEffect(() => {
+  if (!/^(award|reject|bl|qty):/.test(open)) return;
+  const frame = requestAnimationFrame(() => document.querySelector('.erp-workspace.pb .pb-record form')?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
+  return () => cancelAnimationFrame(frame);
+ }, [open]);
  // A record id in the hash (#/procurement/<id>, #/procurement/board/order:<id>, #/procurement/suppliers/<id>; notification links)
  // opens that record once the lists are loaded. Display only: the same sheet or details a click would open.
  const [missing, setMissing] = useState(false), [trackTarget, setTrackTarget] = useState('');
@@ -331,10 +337,11 @@ export default function Procurement({ member, onInventoryChanged }: { member: Me
      {fact(t('Delivery due', 'متوقع ترسیل'), <bdi>{factoryTime(o.terms.delivery_at)}</bdi>, false, word === W.poLate ? 'is-bad' : word === W.arriveDue ? 'is-warn' : '')}
      {fact(t('Bill of lading', 'بل آف لیڈنگ'), o.bill_of_lading ? <bdi>{o.bill_of_lading}</bdi> : t('Not attached yet', 'ابھی منسلک نہیں'))}
     </>)}
+    {/* On its way: registering the arrival is the job, so it comes first. */}
+    {o.status === 'dispatched' && <IncomingStock member={member} onInventoryChanged={onInventoryChanged} orderId={o.id} />}
     {o.approval_status === 'pending_admin' ? <Note tone="warn">{t('Quantity change waiting for admin approval', 'مقدار کی تبدیلی ایڈمن کی منظوری کی منتظر ہے')}</Note>
      : o.status === 'dispatched' ? <Note tone={word === W.arriveDue ? 'warn' : 'ok'}>{t('Register the arrival when it reaches the gate. Nothing goes into stock until it passes inspection.', 'گیٹ پر پہنچنے پر آمد درج کریں۔ معائنے میں پاس ہونے تک اسٹاک میں کچھ شامل نہیں ہوتا۔')}</Note>
      : o.status === 'accepted' ? <Note tone={word === W.poLate ? 'bad' : 'ok'}>{word === W.poLate ? t('The delivery date has passed and the supplier has not sent the goods. Call the supplier.', 'ترسیل کی تاریخ گزر گئی اور سپلائر نے مال نہیں بھیجا۔ سپلائر سے رابطہ کریں۔') : t('Waiting for the supplier to send the goods. Attach the bill of lading when they dispatch.', 'سپلائر کے مال بھیجنے کا انتظار ہے۔ روانگی پر بل آف لیڈنگ لگائیں۔')}</Note> : null}
-    {o.status === 'dispatched' && <IncomingStock member={member} onInventoryChanged={onInventoryChanged} orderId={o.id} />}
     <div className="live-actions">{o.approval_status === 'approved' && ['accepted', 'dispatched'].includes(o.status) && !o.bill_of_lading && canManage && (open === 'bl:' + o.id ? <BillOfLadingForm member={member} order={o} onSaved={saved} onCancel={() => setOpen('')} /> : <button className="button primary" onClick={() => setOpen('bl:' + o.id)}><Truck size={18} />{t('Attach bill of lading', 'بل آف لیڈنگ لگائیں')}</button>)}{o.approval_status === 'approved' && o.status !== 'cancelled' && (open === 'qty:' + o.id ? <QuantityForm member={member} order={o} onSaved={saved} onCancel={() => setOpen('')} /> : <button className="button" onClick={() => setOpen('qty:' + o.id)}><Scale size={18} />{t('Change quantity', 'مقدار تبدیل کریں')}</button>)}</div>
     {o.status === 'accepted' && !o.bill_of_lading && canManage && <Correction member={member} keepAs={`procurement.cancel:${o.id}`} label={t('Cancel this order', 'یہ آرڈر منسوخ کریں')} title={t('Cancel this order', 'یہ آرڈر منسوخ کریں')} effect={t('The order is cancelled and the price request is reopened for awarding, so another bid can win. Only possible before goods are dispatched, arrive or have a bill of lading.', 'آرڈر منسوخ ہو جائے گا اور درخواست دوبارہ منظوری کے لیے کھل جائے گی۔ صرف روانگی، آمد یا بل آف لیڈنگ سے پہلے ممکن ہے۔')} submit={t('Cancel order', 'آرڈر منسوخ کریں')} owners={['purchase_manager']} path="/erp/orders/cancel" payload={() => ({ orderId: o.id })} onSaved={saved} />}
     <OrderShipments order={o} shipments={state.shipments} terms={<dl className="split-facts">
