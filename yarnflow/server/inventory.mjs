@@ -163,10 +163,23 @@ async function route(request, env) {
     return json({ inspections, qualityEvents, photos, nextOffset: [inspections, qualityEvents, photos].some(items => items.length === 100) ? offset + 100 : null });
   }
   if (path === '/api/products' && data) {
-    role(member, data, 'supervisor', 'purchase_manager'); keys(data, ['sku', 'name', 'barcode', 'productType', 'interventionReason']);
-    const item = { id: uuid(), sku: text(data.sku, 'SKU', 1, 80), name: text(data.name, 'Material name', 2, 160), barcode: data.barcode ? text(data.barcode, 'Barcode', 1, 120) : null, product_type: data.productType == null ? null : text(data.productType, 'Product type', 1, 60) };
-    try { await statement(db, 'INSERT INTO products(id,workspace_id,sku,name,barcode,product_type,created_at) VALUES(?,?,?,?,?,?,?)', item.id, w, item.sku, item.name, item.barcode, item.product_type, Date.now()).run(); }
-    catch { fail(409, 'That SKU or barcode already exists in this workspace.'); }
+    const intervention = role(member, data, 'supervisor', 'purchase_manager'); keys(data, ['id', 'sku', 'name', 'barcode', 'productType', 'interventionReason']);
+    const item = { id: data.id === undefined ? uuid() : id(data.id), sku: text(data.sku, 'SKU', 1, 80), name: text(data.name, 'Material name', 2, 160), barcode: data.barcode ? text(data.barcode, 'Barcode', 1, 120) : null, product_type: data.productType == null ? null : text(data.productType, 'Product type', 1, 60) };
+    // The id is the app's request id (SECURITY.md 3.11). products has no creator column, so who added it is read from
+    // its product.created audit row, written in the same batch: the same person's resend with the same values gets
+    // the saved material back; any other use of the id is 409 and never names it.
+    const replay = async () => {
+      const saved = await first(db, 'SELECT * FROM products WHERE id=?', item.id);
+      if (!saved) return null;
+      const mine = saved.workspace_id === w && await first(db, "SELECT 1 AS ok FROM erp_audit_events WHERE workspace_id=? AND action='product.created' AND record_id=? AND actor_id=?", w, item.id, userId);
+      if (!mine || saved.sku !== item.sku || saved.name !== item.name || saved.barcode !== item.barcode || saved.product_type !== item.product_type) fail(409, 'This request ID was already used for different values.');
+      return json(item);
+    };
+    const done = await replay(); if (done) return done;
+    try {
+      await db.batch([statement(db, 'INSERT INTO products(id,workspace_id,sku,name,barcode,product_type,created_at) VALUES(?,?,?,?,?,?,?)', item.id, w, item.sku, item.name, item.barcode, item.product_type, Date.now()),
+        audit(db, member, 'product.created', item.id, { name: item.name, sku: item.sku }, 'staff', { objectType: 'product', intervention })]);
+    } catch { const raced = await replay(); if (raced) return raced; fail(409, 'That SKU or barcode already exists in this workspace.'); }
     return json(item, 201);
   }
   if (path === '/api/lots' && data) fail(410, 'Batches are created when the supervisor records finished goods or accepts an inspection report. Use POST /api/erp/stock/finished.');

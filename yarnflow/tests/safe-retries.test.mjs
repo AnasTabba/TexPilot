@@ -183,3 +183,99 @@ test('/dispatch/dispatched/reverse: an undo sent again is one undo; another cler
   assert.equal(count(f, 'dispatch_reversals WHERE dispatch_id=?', dispatchId), 1);
   assert.equal(grams(f, lotId, 'finished'), 10000);
 });
+
+// Adding a person, adding a material and the portal sign-ups used to make their id on the server, so a resend after a
+// lost answer was told "already taken" although the first send was saved. The app now sends a request id.
+test('/admin/users: a person added again for a lost answer is one person; another admin or factory never gets them', async () => {
+  const f = await portalFixture();
+  const body = { id: uuid(), name: 'Nadia Khan', pin: '5821', role: 'supervisor' };
+  const first = await f.call('/erp/admin/users', body, 'Anas');
+  assert.equal(first.status, 201, first.text);
+  assert.equal(first.data.id, body.id);
+  // The answer was lost; the phone sends the same request again and is told it was saved, not "already taken".
+  const again = await f.call('/erp/admin/users', body, 'Anas');
+  assert.equal(again.status, 200, again.text);
+  assert.deepEqual(again.data, first.data);
+  assert.equal(count(f, "users WHERE name='Nadia Khan'"), 1);
+  assert.equal(count(f, "erp_audit_events WHERE action='user.created' AND record_id=?", body.id), 1);
+  for (const changed of [{ pin: '5832' }, { role: 'dispatch' }, { name: 'Nadia Khanum' }]) {
+    const other = await f.call('/erp/admin/users', { ...body, ...changed }, 'Anas');
+    assert.equal(other.status, 409, `the same id for other values: ${JSON.stringify(changed)}`);
+  }
+  // Another admin of the same factory who sends the same id is refused and is not given the person.
+  const otherAdmin = await f.call('/erp/admin/users', body, 'Fahad');
+  assert.equal(otherAdmin.status, 409, otherAdmin.text);
+  noRecordOf(otherAdmin, body.id);
+  // A genuinely new request for a name that is taken is still "already taken".
+  const taken = await f.call('/erp/admin/users', { ...body, id: uuid() }, 'Anas');
+  assert.equal(taken.status, 409, taken.text);
+  assert.match(taken.data.error, /already taken/);
+  await factoryB(f);
+  const foreign = await f.call('/erp/admin/users', { ...body, name: 'Nadia B' }, 'Bea Admin');
+  assert.equal(foreign.status, 409, foreign.text);
+  noRecordOf(foreign, body.id);
+  assert.equal(count(f, 'users WHERE id=?', body.id), 1);
+  assert.equal(count(f, "users WHERE name='Nadia B'"), 0);
+  assert.equal(f.sql.prepare('SELECT workspace_id FROM users WHERE id=?').get(body.id).workspace_id, f.workspaceId);
+});
+
+test('/products: a material added again for a lost answer is one material; another person or factory never gets it', async () => {
+  const f = await portalFixture();
+  await f.person('Saima', 'supervisor'); await f.person('Pervaiz', 'purchase_manager');
+  const body = { id: uuid(), sku: 'COT-30', name: 'Cotton combed 30/1', barcode: '8961234567890' };
+  const first = await f.call('/products', body, 'Saima');
+  assert.equal(first.status, 201, first.text);
+  assert.equal(first.data.id, body.id);
+  const again = await f.call('/products', body, 'Saima');
+  assert.equal(again.status, 200, again.text);
+  assert.deepEqual(again.data, first.data);
+  assert.equal(count(f, "products WHERE sku='COT-30'"), 1);
+  assert.equal(count(f, "erp_audit_events WHERE action='product.created' AND record_id=?", body.id), 1);
+  for (const changed of [{ name: 'Cotton carded 30/1' }, { sku: 'COT-31' }, { barcode: undefined }]) {
+    const other = await f.call('/products', { ...body, ...changed }, 'Saima');
+    assert.equal(other.status, 409, `the same id for other values: ${JSON.stringify(changed)}`);
+  }
+  // A purchase manager, who may add materials too, sends the same id: refused, and not given the material.
+  const other = await f.call('/products', body, 'Pervaiz');
+  assert.equal(other.status, 409, other.text);
+  noRecordOf(other, body.id);
+  // A genuinely new request for a SKU that is taken is still "already exists".
+  const taken = await f.call('/products', { ...body, id: uuid(), barcode: '8961234567891' }, 'Pervaiz');
+  assert.equal(taken.status, 409, taken.text);
+  assert.match(taken.data.error, /already exists/);
+  await factoryB(f);
+  const foreign = await f.call('/products', body, 'Babar');
+  assert.equal(foreign.status, 409, foreign.text);
+  noRecordOf(foreign, body.id);
+  assert.equal(count(f, 'products WHERE id=?', body.id), 1);
+  assert.equal(f.sql.prepare('SELECT workspace_id FROM products WHERE id=?').get(body.id).workspace_id, f.workspaceId);
+});
+
+// The portal sign-ups have no session: the person who sent the first request is the one who knows its password.
+for (const [portal, path, extra, table] of [
+  ['buyer', '/buyer/register', {}, 'buyers'],
+  ['supplier', '/portal/register', { categories: ['cotton'] }, 'suppliers'],
+]) {
+  test(`${path}: a ${portal} sign-up sent again for a lost answer is saved once; another password or other values get 409`, async () => {
+    const f = await portalFixture();
+    const body = { id: uuid(), company: 'Hina Fabrics', contactName: 'Hina Khan', email: `hina@${portal}.test`, phone: '+923331234567', city: 'Lahore', password: 'A strong test password 2026', ...extra };
+    const first = await f.call(path, body, null);
+    assert.equal(first.status, 201, first.text);
+    const again = await f.call(path, body, null);
+    assert.equal(again.status, 200, again.text);
+    assert.deepEqual(again.data, first.data);
+    assert.equal(count(f, `${table} WHERE email=?`, body.email), 1);
+    // Someone who holds the id but not the password, or sends other details, is refused and told nothing of the account.
+    for (const changed of [{ password: 'Another long password 2026' }, { company: 'Hina Fabrics Two' }]) {
+      const other = await f.call(path, { ...body, ...changed }, null);
+      assert.equal(other.status, 409, `the same id for other values: ${Object.keys(changed)}`);
+      noRecordOf(other, body.id, body.email);
+    }
+    // A genuinely new sign-up with that email is still "already registered".
+    const taken = await f.call(path, { ...body, id: uuid() }, null);
+    assert.equal(taken.status, 409, taken.text);
+    assert.match(taken.data.error, /already registered/);
+    assert.equal(count(f, `${table} WHERE email=?`, body.email), 1);
+    assert.equal(count(f, `${table} WHERE id=?`, body.id), 1);
+  });
+}
