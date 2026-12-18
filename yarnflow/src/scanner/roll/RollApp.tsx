@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { Camera, Check, ChevronDown, ChevronRight, Cog, LoaderCircle, Plus, ScanQrCode, Images, X } from 'lucide-react';
+import { Camera, Check, ChevronDown, ChevronRight, Cog, ImageOff, LoaderCircle, Plus, ScanQrCode, Images, X } from 'lucide-react';
 import { calibrateCard, listFabrics, ScanError, type CardCalibration, type FaultFabrics } from '../scanner-client';
 import FabricChoice from '../FabricChoice';
 import { chosenFabric, fabricChoices, rememberFabric, savedFabric } from '../fault-fabric';
@@ -8,7 +8,7 @@ import RollSession from './RollSession';
 import RollReport from './RollReport';
 import { RollLabelScan } from './RollLabel';
 import { LotPicker } from './LotPicker';
-import { GradeDisc, limitsText, SamplePill, SubHeader } from './roll-parts';
+import { count, GradeDisc, limitsText, SamplePill, SubHeader } from './roll-parts';
 import { validLimits, type GradeLimits } from './roll-score';
 import { deleteRoll, getRoll, listRolls, newId, rememberLimits, rememberMachines, saveRoll, savedLimits, savedMachines, type Machine, type Roll, type RollLot, type RollScale } from './roll-store';
 import { withScanner } from './roll-grade';
@@ -125,13 +125,15 @@ function RollList({ t, go, language }: { t: T; go: (hash: string) => void; langu
               return (
                 <li key={r.id}>
                   <button type="button" className="rl-roll" onClick={() => go(r.status === 'done' ? `#rolls/${r.id}/report` : `#rolls/${r.id}`)}>
-                    <span className="rl-roll-photo" style={photo ? { backgroundImage: `url("${photo}")` } : undefined} aria-hidden="true" />
+                    {photo
+                      ? <span className="rl-roll-photo" style={{ backgroundImage: `url("${photo}")` }} aria-hidden="true" />
+                      : <span className="rl-roll-photo is-empty" aria-hidden="true"><ImageOff size={20} /></span>}
                     <span className="rl-roll-text">
                       <strong>{t('Roll', 'رول')} <bdi>{r.rollNo}</bdi>{r.fabric ? <>{comma}<bdi>{r.fabric}</bdi></> : null}</strong>
-                      <small><bdi>{day(r.updatedAt)}</bdi>{comma}{r.status === 'open' ? t('In progress', 'جاری') : t('Finished', 'مکمل')}{r.lot ? <>{comma}{t('Batch', 'بیچ')} <bdi>{r.lot.code}</bdi></> : null}</small>
+                      <small><bdi>{day(r.updatedAt)}</bdi>{comma}{r.status === 'open' ? t('In progress', 'جاری') : t('Finished', 'مکمل')}{r.lot ? <>{comma}{t('Batch', 'بیچ')} <bdi className="rl-nowrap">{r.lot.code}</bdi></> : null}</small>
                       <span className="rl-roll-facts">
                         <span><bdi dir="ltr">{fmtM(r.lengthM)} m</bdi></span>
-                        <span>{t(`${s.confirmed.length} defects`, `${s.confirmed.length} خرابیاں`)}</span>
+                        <span>{count(t, s.confirmed.length, ['defect', 'defects'], ['خرابی', 'خرابیاں'])}</span>
                         <span><bdi dir="ltr">{fmt(s.per100yd2)}</bdi> {t('pts', 'پوائنٹس')}</span>
                         {r.sample && <SamplePill t={t} />}
                       </span>

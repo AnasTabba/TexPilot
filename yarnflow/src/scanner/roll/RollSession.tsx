@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from 'react';
-import { Camera, Check, FileText, Hourglass, Minus, Pencil, Plus, RotateCcw, Ruler, ScanLine, Upload, WifiOff, X } from 'lucide-react';
+import { ArrowDown, Camera, Check, FileText, Hourglass, Minus, Pencil, Plus, RotateCcw, Ruler, ScanLine, Upload, WifiOff, X } from 'lucide-react';
 import { calibrateWeave, fabricRefused, noFabricFound, roughScaleMissing, ScanError, scanTimedOut, validateImage, type RollFinding, type ScanResult } from '../scanner-client';
 import { fabricLabel, rememberFabric, savedFabric } from '../fault-fabric';
 import { scanRollPhoto } from './roll-scan';
 import FaultView from '../FaultView';
 import DefectCard, { cropStyle, suggest } from './DefectCard';
 import RollMap, { defectItems } from './RollMap';
-import { ScoreCard, SamplePill, SubHeader } from './roll-parts';
+import { bringIntoView, count, ScoreCard, SamplePill, SubHeader } from './roll-parts';
 import { LotPicker } from './LotPicker';
 import { boxLengthCm } from './roll-score';
 import { newId, thumbnail, type Defect, type Roll, type Stop } from './roll-store';
@@ -85,7 +85,7 @@ export default function RollSession({ t, roll, save, go, onSample }: {
       });
       return { ...base, ...extra, stops: [...base.stops, stop], defects: [...base.defects, ...defects], updatedAt: Date.now() };
     });
-    requestAnimationFrame(() => latest.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    requestAnimationFrame(() => bringIntoView(latest.current));
   }
 
   async function scanFile(file: File, at = metreNumber) {
@@ -213,12 +213,29 @@ export default function RollSession({ t, roll, save, go, onSample }: {
   }
 
   function updateDefect(next: Defect) {
+    const was = roll.defects.find(d => d.id === next.id);
     save(now => ({ ...now, defects: now.defects.map(d => d.id === next.id ? next : d), updatedAt: Date.now() }));
+    // A mark just settled: go on to the next one still open, so the inspector never hunts for it. With none left,
+    // back to the camera for the next photo.
+    if (was?.status === 'open' && next.status !== 'open') {
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        const here = document.getElementById(`df-${next.id}`);
+        const left = [...document.querySelectorAll<HTMLElement>('.rl-session .rl-defect:not(.is-folded)')];
+        const after = here ? left.find(el => here.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) : undefined;
+        const target = after ?? left[0];
+        // On another photo, show that photo first: the mark is read on it.
+        const stop = target?.closest('.rl-stop');
+        bringIntoView(target ? (stop && stop !== here?.closest('.rl-stop') ? stop : target) : document.querySelector('.rl-capture'), target ? 'start' : 'center');
+      }));
+    }
+  }
+  function nextOpen() {
+    bringIntoView(document.querySelector('.rl-session .rl-defect:not(.is-folded)'));
   }
   function addByHand() {
     const d: Defect = { id: newId(), metre: metreOk ? metreNumber : 0, type: null, points: null, suggested: 1, source: 'hand', status: 'open' };
     save(now => ({ ...now, defects: [...now.defects, d], updatedAt: Date.now() }));
-    requestAnimationFrame(() => document.getElementById(`df-${d.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+    requestAnimationFrame(() => bringIntoView(document.getElementById(`df-${d.id}`), 'center'));
   }
   function finish() {
     const m = Number(inspected);
@@ -269,7 +286,7 @@ export default function RollSession({ t, roll, save, go, onSample }: {
                 <>
                   <div className="rl-card-head">
                     <h3 id="rl-map-title">{t('Along the roll', 'رول کے ساتھ ساتھ')}</h3>
-                    <small>{t(`${report.defects.length} faults found by TexPilot`, `ٹیکس پائلٹ کو ${report.defects.length} خرابیاں ملیں`)}</small>
+                    <small>{report.defects.length === 1 ? t('1 fault found by TexPilot', 'ٹیکس پائلٹ کو 1 خرابی ملی') : t(`${report.defects.length} faults found by TexPilot`, `ٹیکس پائلٹ کو ${report.defects.length} خرابیاں ملیں`)}</small>
                   </div>
                   <RollMap t={t} lengthM={roll.lengthM} items={serverItems(report, t)} active={active} onActive={setActive}
                     highlight={finding?.defect_ids} highlightLabel={finding ? findingText(finding, t, report).title : undefined} />
@@ -287,7 +304,7 @@ export default function RollSession({ t, roll, save, go, onSample }: {
                 </div>
                 <RollMap t={t} lengthM={roll.lengthM} items={defectItems(s.confirmed, t)} active={active} onActive={setActive} photoMetres={roll.stops.map(x => x.metre)} />
                 {activeDefect ? (
-                  <button type="button" className="rl-map-detail" onClick={() => document.getElementById(`df-${activeDefect.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>
+                  <button type="button" className="rl-map-detail" onClick={() => bringIntoView(document.getElementById(`df-${activeDefect.id}`), 'center')}>
                     {activeStop && activeDefect.region !== undefined && activeStop.regions[activeDefect.region]
                       ? <span className="sc-thumb" style={cropStyle(activeStop.photo, activeStop.regions[activeDefect.region].box, activeStop.ratio)} aria-hidden="true" />
                       : <span className="sc-thumb is-hand" aria-hidden="true"><Pencil size={18} /></span>}
@@ -308,7 +325,9 @@ export default function RollSession({ t, roll, save, go, onSample }: {
             finishing ? (
               <section className="rl-card rl-finish" aria-labelledby="rl-finish-title">
                 <h3 id="rl-finish-title">{t('Finish this roll?', 'یہ رول مکمل کریں؟')}</h3>
-                {openCount > 0 && <p className="rl-warn">{t(`${openCount} marks are not confirmed. They will not be scored.`, `${openCount} نشانوں کی تصدیق نہیں ہوئی۔ ان کے پوائنٹس نہیں گنے جائیں گے۔`)}</p>}
+                {openCount > 0 && <p className="rl-warn">{openCount === 1
+                  ? t('1 mark is not confirmed. It will not be scored.', '1 نشان کی تصدیق نہیں ہوئی۔ اس کے پوائنٹس نہیں گنے جائیں گے۔')
+                  : t(`${openCount} marks are not confirmed. They will not be scored.`, `${openCount} نشانوں کی تصدیق نہیں ہوئی۔ ان کے پوائنٹس نہیں گنے جائیں گے۔`)}</p>}
                 <label className="rl-field">
                   <span>{t('Length inspected (m)', 'جانچی گئی لمبائی (میٹر)')}</span>
                   <input inputMode="decimal" dir="ltr" value={inspected} onChange={e => setInspected(e.target.value)}
@@ -399,9 +418,16 @@ export default function RollSession({ t, roll, save, go, onSample }: {
                       </>
                     )}
                   </div>}
-                  <button type="button" className="rl-link" onClick={addByHand}>
-                    <Pencil size={16} aria-hidden="true" />{t('Add a defect by hand', 'خرابی ہاتھ سے شامل کریں')}
-                  </button>
+                  <div className="rl-capture-links">
+                    {openCount > 0 && (
+                      <button type="button" className="rl-link is-strong" onClick={nextOpen}>
+                        <ArrowDown size={16} aria-hidden="true" />{count(t, openCount, ['mark to confirm', 'marks to confirm'], ['نشان کی تصدیق باقی', 'نشانوں کی تصدیق باقی'])}
+                      </button>
+                    )}
+                    <button type="button" className="rl-link" onClick={addByHand}>
+                      <Pencil size={16} aria-hidden="true" />{t('Add a defect by hand', 'خرابی ہاتھ سے شامل کریں')}
+                    </button>
+                  </div>
                 </>
               )}
               {unsure && !scanning && (

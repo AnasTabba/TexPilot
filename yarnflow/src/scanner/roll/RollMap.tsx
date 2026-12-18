@@ -15,6 +15,14 @@ export function defectItems(defects: Defect[], t: T): MapItem[] {
   }));
 }
 
+/** The PDF's ticks, less one that would sit on top of the roll's end label on a phone-wide strip ("100 m 120 m"). */
+function shownTicks(lengthM: number) {
+  const all = ticks(lengthM);
+  if (all.length < 3) return all;
+  const end = all[all.length - 1], before = all[all.length - 2];
+  return (end - before) / Math.max(1, lengthM) < 0.18 ? [...all.slice(0, -2), end] : all;
+}
+
 /** The roll laid out as one long strip from 0 to its length: a peach dot per defect, sized by points.
  * Close dots step up into a second or third lane so each stays tappable. Metres always read left to right.
  * A finding can light up the defects it explains (highlight), with a bracket over their stretch. */
@@ -62,7 +70,7 @@ export default function RollMap({ t, lengthM, items, active, onActive, photoMetr
         ))}
       </div>
       <div className="rl-map-ticks" aria-hidden="true">
-        {ticks(lengthM).map(m => <span key={m} style={{ left: at(m) }}>{fmtM(m)} m</span>)}
+        {shownTicks(lengthM).map(m => <span key={m} style={{ left: at(m) }}>{fmtM(m)} m</span>)}
       </div>
       {lit && highlightLabel && <p className="rl-map-lit" role="status">{highlightLabel}</p>}
     </div>

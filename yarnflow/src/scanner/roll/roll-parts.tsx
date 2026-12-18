@@ -6,6 +6,18 @@ import { fmt, fmtM } from './roll-summary';
 
 type T = (en: string, ur?: string) => string;
 
+/** "1 defect", "3 defects": a count with its noun, singular for one, in both languages. */
+export function count(t: T, n: number, en: [string, string], ur: [string, string]) {
+  return t(`${n} ${n === 1 ? en[0] : en[1]}`, `${n} ${n === 1 ? ur[0] : ur[1]}`);
+}
+
+/** Bring a card into view: a smooth glide, or a jump when the phone asks for less motion. */
+export function bringIntoView(el: Element | null | undefined, block: ScrollLogicalPosition = 'start') {
+  if (!el) return;
+  const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  el.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block });
+}
+
 export function gradeWord(grade: Grade, t: T) {
   return grade === 'R' ? t('Reject', 'مسترد') : grade;
 }
@@ -69,7 +81,7 @@ export function ScoreCard({ t, s, limits, lengthM, open }: { t: T; s: RollSummar
       <p className="rl-score-foot">
         <span>{t("Buyer's limit", 'خریدار کی حد')} <bdi dir="ltr">{limitsText(limits, t)}</bdi></span>
         <span>
-          {t(`${s.points} points on ${fmtM(s.inspectedM)} m`, `${fmtM(s.inspectedM)} میٹر پر ${s.points} پوائنٹس`)}
+          {t(`${s.points} ${s.points === 1 ? 'point' : 'points'} on ${fmtM(s.inspectedM)} m`, `${fmtM(s.inspectedM)} میٹر پر ${s.points} پوائنٹس`)}
           {s.cappedYards > 0 && <>, {t(`${s.rawPoints - s.points} over the 4-per-yard cap`, `${s.rawPoints - s.points} پوائنٹس 4 فی گز کی حد سے زائد`)}</>}
         </span>
       </p>
