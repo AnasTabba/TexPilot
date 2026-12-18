@@ -10,9 +10,10 @@ export type SplitItem = { id: string; title: string; meta: string; status?: Reac
 
 /** Filterable list on the left, the selected record on the right. On phones the list and the record are two pages:
  * the record opens under the top bar with a Back button, and its main button stays above the bottom bar (sales-ui.css).
- * `head`: an optional block above the filters (a total, the list's main button). */
-export function SplitView({ label, head, tabs, tab, onTab, items, selectedId, onSelect, renderDetail, empty, emptyAction, emptyDetail }: {
-  label: string; head?: ReactNode; tabs?: SplitTab[]; tab?: string; onTab?: (id: string) => void;
+ * `head`: an optional block above the filters (a total, the list's main button); `foot`: one under the list (Refresh).
+ * `tabsLabel` names the filter buttons when they are not the list itself (stages of one flow); it defaults to `label`. */
+export function SplitView({ label, tabsLabel, head, foot, tabs, tab, onTab, items, selectedId, onSelect, renderDetail, empty, emptyAction, emptyDetail }: {
+  label: string; tabsLabel?: string; head?: ReactNode; foot?: ReactNode; tabs?: SplitTab[]; tab?: string; onTab?: (id: string) => void;
   items: SplitItem[]; selectedId: string; onSelect: (id: string) => void;
   renderDetail: (id: string) => ReactNode; empty: string; emptyAction?: ReactNode; emptyDetail: string;
 }) {
@@ -31,7 +32,7 @@ export function SplitView({ label, head, tabs, tab, onTab, items, selectedId, on
   return <div className={`yf-split${selectedId ? ' has-detail' : ''}`}>
     <div className="split-list-pane">
       {head}
-      {tabs && tabs.length > 0 && <div className="split-tabs" role="group" aria-label={label}>
+      {tabs && tabs.length > 0 && <div className="split-tabs" role="group" aria-label={tabsLabel ?? label}>
         {tabs.map(item => <button key={item.id} type="button" aria-pressed={item.id === tab} onClick={() => onTab?.(item.id)}>
           {item.label}{item.count !== undefined && <span className="split-count">{item.count}</span>}
         </button>)}
@@ -48,6 +49,7 @@ export function SplitView({ label, head, tabs, tab, onTab, items, selectedId, on
         </button>
       </li>)}</ol>
         : <p className="split-none">{needle ? t('Nothing matches this search.', 'اس تلاش سے کچھ نہیں ملا۔') : <>{empty}{emptyAction}</>}</p>}
+      {foot}
     </div>
     <section className="split-detail" ref={detailRef} tabIndex={-1} aria-label={t('Selected record', 'منتخب ریکارڈ')}>
       <button type="button" className="button split-back" onClick={() => onSelect('')}><ArrowLeft size={18} aria-hidden="true" />{t('Back to list', 'فہرست پر واپس')}</button>
