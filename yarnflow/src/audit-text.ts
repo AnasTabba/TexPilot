@@ -1,6 +1,8 @@
 /** Plain sentences for audit events, in English and Urdu. Pure: no React, so it is unit tested directly.
  * Display only: the stored audit row (action code, reason, detail) is never changed; this module only words it. */
 
+import { isolate } from './shared/bidi.ts';
+
 export type AuditLanguage = 'en' | 'ur';
 export interface AuditEvent {
   id: string; action: string; created_at: number;
@@ -169,7 +171,7 @@ export function auditSentence(event: AuditEvent, language: AuditLanguage, names:
   const actor = auditActor(event, language);
   const detail = auditDetail(event);
   const phrase = PHRASES[event.action];
-  if (!phrase) return pick(language, `${actor}: ${humanize(event.action)}`, `${actor}: ${humanize(event.action)}`);
+  if (!phrase) return pick(language, `${actor}: ${humanize(event.action)}`, `${isolate(actor)}: ${isolate(humanize(event.action))}`);
   const ref = referenceOf(detail);
   const kindCode = textOf(detail.type);
   const kind = REQUEST_KIND[kindCode] ? pick(language, ...REQUEST_KIND[kindCode]) : pick(language, '', 'منظوری');
@@ -180,7 +182,10 @@ export function auditSentence(event: AuditEvent, language: AuditLanguage, names:
   const role = (value: unknown) => (typeof value === 'string' && ROLE[value] ? pick(language, ...ROLE[value]) : textOf(value) || pick(language, 'none', 'کوئی نہیں'));
   const [from, to] = event.action === 'user.role_changed' ? [role(detail.from), role(detail.to)] : [textOf(detail.from) || someone, textOf(detail.to) || someone];
   // Function replacers: a `$&` or `$'` in a stored name or reference is text, not a replacement pattern.
-  const values: Record<string, string> = { actor, ref: ref ? ` ${ref}` : '', kind, name, from, to };
+  // In Urdu each inserted name or reference is isolated (shared/bidi.ts), so "RFQ-2026-DD09" or "Combed cotton Ne 30/1"
+  // keeps its own order inside the right-to-left sentence; the Urdu words around it are untouched.
+  const own = (value: string) => (language === 'ur' && value ? isolate(value) : value);
+  const values: Record<string, string> = { actor: own(actor), ref: ref ? ` ${own(ref)}` : '', kind, name: own(name), from: own(from), to: own(to) };
   return template.replace(/\{(actor|ref|kind|name|from|to)\}/g, (_, key: string) => values[key]);
 }
 

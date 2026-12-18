@@ -50,7 +50,7 @@ html[dir="rtl"] .yf-gone svg,html[dir="rtl"] .yf-audit-links svg,html[dir="rtl"]
 .yf-activity-row{cursor:default;align-items:flex-start}
 .yf-activity-row>.yf-icon-chip{flex:none}
 .yf-audit-reason{overflow-wrap:anywhere}
-.yf-audit-reason q{color:var(--ink)}
+.yf-audit-reason q{color:var(--ink);quotes:"“" "”"}
 .yf-audit-links{display:flex;flex-wrap:wrap;gap:4px 16px}
 .yf-audit-links .live-text-button{display:inline-flex;align-items:center;gap:6px;min-height:44px}
 .yf-audit-skeleton{display:grid;gap:8px;margin-block:12px}

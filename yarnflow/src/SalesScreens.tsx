@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { isolate } from './shared/bidi';
 import { useKeptDraft, useKeptRequestId } from './shared/kept-draft';
 import { BadgeCheck, MessageCircle, Ban, Banknote, ChartNoAxesCombined, CheckCheck, CheckCircle2, ClipboardList, Clock3, ExternalLink, FileText, PackageCheck, Pencil, Plus, Receipt, RefreshCw, RotateCcw, Send, Star, TriangleAlert, Truck, type LucideIcon } from 'lucide-react';
 import { AnalyticsSection, BarList, ReportingPeriodLabel, StackedBar, firstCurrency, type BarRow, type ReportingPeriod, type Tone } from './AnalyticsKit';
@@ -543,8 +544,6 @@ const dispatchEmpty: Record<string, [string, string]> = {
 };
 const dispatchSteps = ['pending_approval', 'approved', 'dispatched', 'delivered'] as const;
 const dispatchStepWords: [string, string][] = [['Requested', 'درخواست'], ['Approved', 'منظور'], ['On the way', 'راستے میں'], ['Delivered', 'پہنچ گئی']];
-/** Latin text (an amount, a reference, a date) set apart inside Urdu, so "450 kg" never reads "kg 450". */
-const isolate = (text: string) => `\u2068${text}\u2069`;
 /** A sales month ("2026-12") as people say it: "Dec 2026", "دسمبر 2026". Anything else is shown as it came. */
 const monthLabel = (period: string, language: 'en' | 'ur') => {
   const match = /^(\d{4})-(\d{2})$/.exec(period);

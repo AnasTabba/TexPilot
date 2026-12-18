@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { AsyncForm, Field, errorMessage, type FormProblem } from './shared/forms';
 import { ArrowRight, ScanLine, Boxes, CheckCheck, ClipboardList, Factory, Plus, Printer, RefreshCw, ShieldCheck, WifiOff, X, CheckCircle2, TriangleAlert, Bell, Settings, Menu, Truck, Search, ChevronLeft, ChevronRight, ArrowRightLeft, ClipboardCheck, ScanBarcode, LogOut } from 'lucide-react';
 import { QualityBadge, movedName, when, yarnName } from './WorkspaceDashboard';
+import { listComma } from './shared/bidi';
 import { moveIcon } from './icons';
 import { Dashboard, Notifications, type Inbox, type Notice } from './Notifications';
 import { NoticeToast } from './NoticeToast';
@@ -295,7 +296,7 @@ function LotDetail({ lot, state, onAction, onProduce, onFinish, onDispatch, onCh
       <div className="bp-move">
         <strong>{t(movedName[m.action] || m.action)}{reversedBy && <StatusTag tone="neutral" label={t('Reversed', 'الٹ دیا گیا')} />}</strong>
         {(from || to) && <span className="bp-stages">{from && <span>{from}</span>}{from && to && <ArrowRight size={14} aria-hidden="true" className="bp-arrow" />}{to && <span>{to}</span>}</span>}
-        <span className="bp-who">{m.actor_name || t('System', 'سسٹم')}, <time dateTime={new Date(m.created_at).toISOString()}>{when.format(m.created_at, language)}</time>{m.cartons || m.cones ? `, ${m.cartons} ${t('cartons', 'کارٹن')}, ${m.cones} ${t('cones', 'کونز')}` : ''}</span>
+        <span className="bp-who"><bdi>{m.actor_name || t('System', 'سسٹم')}</bdi>{listComma(language)}<time dateTime={new Date(m.created_at).toISOString()}>{when.format(m.created_at, language)}</time>{m.cartons || m.cones ? `${listComma(language)}${m.cartons} ${t('cartons', 'کارٹن')}${listComma(language)}${m.cones} ${t('cones', 'کونز')}` : ''}</span>
         {m.note && <span className="bp-note">{isReversal ? t('Reason', 'وجہ') : t('Note', 'نوٹ')}: <bdi>{m.note}</bdi></span>}
         {reversible && <ReverseControl keepAs={`lot.reverse:${m.id}`} label={t("Reverse", 'واپس کریں')} confirm={isBatch ? t("Reverse batch entry", 'بیچ کا اندراج واپس کریں') : t("Reverse movement", 'یہ اندراج واپس کریں')} impact={impact} isAdmin={state.member.role === 'admin'} adminIntervention run={async ({ id, reason, interventionReason }) => { await api(isBatch ? '/erp/stock/batches/reverse' : '/erp/stock/transfers/reverse', { id, movementId: m.id, reason, ...(interventionReason ? { interventionReason } : {}) }); await onChanged(isBatch ? t("Batch entry reversed. Its finished stock is taken back out.", 'بیچ کا اندراج واپس ہو گیا۔ اس کا تیار اسٹاک واپس نکال لیا گیا۔') : t("Movement reversed. Stock is back where it was.", 'اندراج واپس ہو گیا۔ اسٹاک پہلی جگہ پر واپس ہے۔')); }} />}
       </div>
@@ -667,7 +668,7 @@ export default function LiveApp() {
     // Status as a small coloured dot and a word (the same words and tones as before, from stock-status.ts).
     const dot = (tone: string, label: string) => <span className="ws-status" data-tone={tone}><span className="ws-dot" aria-hidden="true" />{label}</span>;
     const lotTag = (lot: StockLot) => { const status = statusOf(lot); return dot(status.tone, t(...STOCK_STATUS_LABEL[status.kind])); };
-    const lotDetail = (lot: StockLot) => [lot.supplier || t('Supplier not recorded', 'سپلائر درج نہیں'), ...(statusOf(lot).partlyDispatched ? [t(...PARTLY_DISPATCHED_LABEL)] : [])].join(', ');
+    const lotDetail = (lot: StockLot) => [lot.supplier || t('Supplier not recorded', 'سپلائر درج نہیں'), ...(statusOf(lot).partlyDispatched ? [t(...PARTLY_DISPATCHED_LABEL)] : [])].join(listComma(language));
     // "Combed cotton Ne 30/1": the material on the title line and its count on the quiet line, so both read whole on a phone.
     const splitCount = (name: string): [string, string] => { const whole = yarnName(name); const found = whole.match(/^(.*?)[\s\u00a0]+((?:Ne|Nm|Tex)[\s\u00a0]*\d.*)$/); return found ? [found[1], found[2]] : [whole, '']; };
     const batchCount = (n: number) => n === 1 ? t('1 batch', '1 بیچ') : t(`${n} batches`, `${n} بیچ`);
@@ -698,8 +699,8 @@ export default function LiveApp() {
         <span className="hx-cone" aria-hidden="true"><Cone hue={hueOf(m.lot_id)} size={26} /><span className="hx-act"><Icon size={13} /></span></span>
         <div className="hx-body">
           <strong>{t(movedName[m.action] || m.action)}</strong>
-          <button className="live-text-button hx-batch" onClick={() => { navigate('inventory', m.lot_id); }}>{yarnName(productName(m.lot_id))}, <bdi>{batchName(m.lot_id)}</bdi></button>
-          <span className="hx-meta">{m.from_stage ? t(stageName[m.from_stage]) : t('External')} {language === 'ur' ? '←' : '→'} {m.to_stage ? t(stageName[m.to_stage]) : m.action === 'waste' ? t('Waste') : t('Dispatched')}, {m.actor_name}{m.note && <>, <q><bdi>{m.note}</bdi></q></>}</span>
+          <button className="live-text-button hx-batch" onClick={() => { navigate('inventory', m.lot_id); }}><bdi>{yarnName(productName(m.lot_id))}</bdi>{listComma(language)}<bdi>{batchName(m.lot_id)}</bdi></button>
+          <span className="hx-meta">{m.from_stage ? t(stageName[m.from_stage]) : t('External')} {language === 'ur' ? '←' : '→'} {m.to_stage ? t(stageName[m.to_stage]) : m.action === 'waste' ? t('Waste') : t('Dispatched')}{listComma(language)}<bdi>{m.actor_name}</bdi>{m.note && <>{listComma(language)}<q dir="auto">{m.note}</q></>}</span>
         </div>
         <div className="hx-side"><span className="hx-kg" dir="ltr">{weight(m.grams)} <small>kg</small></span><time dir="ltr" dateTime={new Date(m.created_at).toISOString()}>{clock.format(m.created_at)}</time></div>
       </li>; })}</ol>

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { isolate } from './shared/bidi';
 import { useKeptDraft, useKeptRequestId } from './shared/kept-draft';
 import { LoadingCards, StatusTag as KitStatusTag, type StatusTone } from './shared/ui';
 import { CheckCircle2, ChevronDown, Clock3, PackageCheck, Plus, RefreshCw, TriangleAlert, Truck, type LucideIcon } from 'lucide-react';
@@ -136,8 +137,6 @@ const emptyWords: Record<string, [string, string]> = {
   dispatched: ['No truck is on the way.', 'کوئی ٹرک راستے میں نہیں۔'],
   delivered: ['No delivery is confirmed yet.', 'ابھی کوئی ترسیل تصدیق شدہ نہیں۔'],
 };
-/** Latin text (a weight, a batch, a date) set apart inside Urdu, so "40 kg" never reads "kg 40". */
-const isolate = (text: string) => `\u2068${text}\u2069`;
 const weight = (grams: number) => isolate(kg(grams));
 // "18 Dec, 08:25", kept on one line.
 const shortWhen = (time: number | null) => time == null ? '—' : isolate(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Karachi', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(time).replace(/ /g, '\u00a0'));
