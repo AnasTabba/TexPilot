@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { isolate } from './shared/bidi';
 import { useForgetKept, useKeptDraft } from './shared/kept-draft';
 import { CheckCheck, RefreshCw, TriangleAlert, CircleCheck, CircleX, Package, MessageSquare } from 'lucide-react';
 import './erp.css';
@@ -170,7 +171,7 @@ export function SupervisorScreens({ section, member, tab = '', itemId = '' }: { 
     if (item.status !== 'applied' || item.compensates_id || draft?.adjustments.some(other => other.compensates_id === item.id)) return null;
     const amount = weight(Math.abs(item.delta_grams)), stage = t(stageName[item.stage as 'raw'] || item.stage, stageUr[item.stage] || item.stage);
     return <ReverseControl keepAs={`supervisor.reverse:${item.id}`} label={t('Reverse adjustment', 'درستگی الٹیں')} confirm={t('Reverse adjustment', 'درستگی الٹیں')} isAdmin={member.role === 'admin'} minLength={5}
-      impact={item.delta_grams < 0 ? t(`Puts ${amount} kg back into ${stage}, batch ${item.batch}.`, `بیچ ${item.batch} کے ${amount} کلوگرام واپس ${stage} میں جائیں گے۔`) : t(`Takes ${amount} kg out of ${stage}, batch ${item.batch}.`, `بیچ ${item.batch} سے ${amount} کلوگرام ${stage} سے نکل جائیں گے۔`)}
+      impact={item.delta_grams < 0 ? t(`Puts ${amount} kg back into ${stage}, batch ${item.batch}.`, `بیچ ${isolate(item.batch)} کے ${amount} کلوگرام واپس ${stage} میں جائیں گے۔`) : t(`Takes ${amount} kg out of ${stage}, batch ${item.batch}.`, `بیچ ${isolate(item.batch)} سے ${amount} کلوگرام ${stage} سے نکل جائیں گے۔`)}
       run={async ({ id, reason, interventionReason }) => {
         const result = await portal<{ pendingApproval?: boolean }>('/stock/adjustments', { id, lotId: item.lot_id, stage: item.stage, kind: item.delta_grams < 0 ? 'adjustment' : 'write_off', deltaGrams: -item.delta_grams, reason, compensatesId: item.id, ...(interventionReason ? { interventionReason } : {}) });
         await previewReport(true);

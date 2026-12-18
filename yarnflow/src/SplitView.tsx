@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { withoutIsolates } from './shared/bidi';
 import { ArrowLeft, Search } from 'lucide-react';
 import { useLanguage } from './shared/i18n';
 import { StageIcon, stageState, type StageIconName } from './iso/StageIcons';
@@ -21,7 +22,7 @@ export function SplitView({ label, tabsLabel, head, foot, tabs, tab, onTab, item
   const [query, setQuery] = useState('');
   const detailRef = useRef<HTMLElement>(null);
   const needle = query.trim().toLowerCase();
-  const shown = needle ? items.filter(item => `${item.title} ${item.meta} ${item.text ?? ''}`.toLowerCase().includes(needle)) : items;
+  const shown = needle ? items.filter(item => withoutIsolates(`${item.title} ${item.meta} ${item.text ?? ''}`).toLowerCase().includes(needle)) : items;
   // Desktop always shows a record (the first one by default); a phone only opens one on an explicit choice.
   const active = selectedId || shown[0]?.id || '';
   // On a phone the record replaces the list: moving focus there keeps keyboard and screen reader users with it.

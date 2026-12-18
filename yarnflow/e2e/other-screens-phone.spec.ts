@@ -82,8 +82,11 @@ test('supervisor: requests are a list and a record page; Save answer stays above
   await salesAndAStockQuestion(page);
   await signIn(page, 'Saima');
   for (const hash of ['reviews', 'requests', 'requests/stock-issues', 'report', 'activity']) await noSideways(page, hash);
+  // Review's three lists are SplitView filter buttons (19 Dec); each sits fully on the screen.
   await page.goto('/#/reviews');
-  await tabsOnScreen(page.getByRole('tablist').first(), 3);
+  const reviewTabs = page.locator('.split-tabs button');
+  await expect(reviewTabs).toHaveCount(3);
+  for (let i = 0; i < 3; i++) { const box = (await reviewTabs.nth(i).boundingBox())!; expect(box.x).toBeGreaterThanOrEqual(0); expect(box.x + box.width).toBeLessThanOrEqual(390); expect(box.height).toBeGreaterThanOrEqual(44); }
 
   await page.goto('/#/requests');
   const rows = page.getByRole('list', { name: 'Stock queries' }).getByRole('button');

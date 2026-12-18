@@ -3,6 +3,7 @@ import { CheckCheck, CheckCircle2, ClipboardList, Info, Truck, ClipboardCheck, B
 import { RowCard, StatusTag, ActionBar, EmptyState, Section, JobTile } from './shared/ui';
 import { portal } from './PortalCommon';
 import { when } from './WorkspaceDashboard';
+import { joinParts } from './shared/bidi';
 import { useLanguage } from './shared/i18n';
 import { eventTitle, INSTALLED_MODULES, objectRoute } from './roles';
 import { NO_ROUTE, needsAction } from './routes.ts';
@@ -71,7 +72,7 @@ function NoticeRow({ notice, onOpen, blocked, failed = false, onMarkRead }: { no
   return <li className="wd-notice-item">
     <RowCard
       title={t(en, ur)}
-      detail={[notice.label, when.format(notice.created_at, language)].filter(Boolean).join(', ')}
+      detail={joinParts([notice.label, when.format(notice.created_at, language)], language)}
       leading={action ? <ClipboardList size={20} aria-hidden="true" /> : <Info size={20} aria-hidden="true" />}
       status={status}
       onClick={() => onOpen(notice)}

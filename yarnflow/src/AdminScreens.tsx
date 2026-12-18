@@ -23,6 +23,7 @@ type ThresholdHistory = { type: string; old_value: number | null; new_value: num
 /** Sections this screen serves. User management lives in Team; role modules are not ported. */
 import { ADMIN_SECTIONS } from './screen-sections';
 import { factoryClock } from './shared/clock';
+import { joinParts } from './shared/bidi';
 export { ADMIN_SECTIONS };
 
 const types = ['purchase', 'inventory_adjustment', 'claim', 'dispatch_stock_issue'];
@@ -200,7 +201,7 @@ export function Thresholds({ currency }: { currency: string }) {
           <Field>{t(...thresholdName[type])}{isAmount(type) ? '' : ' (kg)'}<input aria-label={t(...thresholdName[type])} inputMode="decimal" value={values[type] ?? ''} onChange={e => setValues(v => ({ ...v, [type]: e.target.value }))} placeholder={t('Not configured', 'ترتیب نہیں دی گئی')} /></Field>
           <button className="button primary ad-save" onClick={() => void save(type)}><Save size={18} aria-hidden="true" />{t('Save', 'محفوظ کریں')}</button>
         </div>
-        {row ? <p className="live-muted">{t('Last changed by', 'آخری تبدیلی')}: {row.updated_by_name}, {when.format(row.updated_at, language)}</p> : <p className="live-muted">{t('Not set', 'مقرر نہیں')}</p>}
+        {row ? <p className="live-muted">{t('Last changed by', 'آخری تبدیلی')}: {joinParts([row.updated_by_name, when.format(row.updated_at, language)], language)}</p> : <p className="live-muted">{t('Not set', 'مقرر نہیں')}</p>}
         {history.length > 0 && <details className="ad-history"><summary>{t('Change history', 'تبدیلی کی تاریخ')}, {history.length}</summary><ul className="yf-facts">{history.map((h, i) => <li key={`${h.changed_at}-${i}`}><span>{h.changed_by_name}, {when.format(h.changed_at, language)}</span><strong>{h.old_value === null ? '—' : show(h.old_value, h.old_currency)} → {show(h.new_value, h.new_currency)}</strong></li>)}</ul></details>}
       </section>;
     })}</>}</Loaded>
@@ -251,8 +252,8 @@ function AuditReasons({ event }: { event: AuditEvent }) {
   const { t } = useLanguage();
   const reason = auditReason(event.reason), stepIn = auditReason(event.intervention_reason);
   return <>
-    {reason && <small className="yf-audit-reason">{t('Reason', 'وجہ')}: <q>{reason}</q></small>}
-    {stepIn && stepIn !== reason && <small className="yf-audit-reason">{t('Why an admin stepped in', 'ایڈمن نے مداخلت کیوں کی')}: <q>{stepIn}</q></small>}
+    {reason && <small className="yf-audit-reason">{t('Reason', 'وجہ')}: <q dir="auto">{reason}</q></small>}
+    {stepIn && stepIn !== reason && <small className="yf-audit-reason">{t('Why an admin stepped in', 'ایڈمن نے مداخلت کیوں کی')}: <q dir="auto">{stepIn}</q></small>}
   </>;
 }
 
@@ -393,7 +394,7 @@ function Reports({ id, navigate }: { id: string; navigate: Navigate }) {
     </div>;
     const missing = id ? <GoneNotice text={t('This report is not in the list. It may have been voided and replaced.', 'یہ رپورٹ فہرست میں نہیں۔ ممکن ہے منسوخ کر کے بدل دی گئی ہو۔')} recordId={id} /> : null;
     if (!rows.length) return <>{missing}<ReportsEmpty /></>;
-    return <>{missing}<div className="yf-admin-rows">{rows.map((r: any) => <RowCard key={r.id} title={`${dateOnly(r.period_from)} – ${dateOnly(r.period_to)}`} detail={`${r.created_by_name}, ${when.format(r.created_at, language)}`} leading={<FileText aria-hidden="true" />} onClick={() => navigate('reports', r.id)} />)}</div></>;
+    return <>{missing}<div className="yf-admin-rows">{rows.map((r: any) => <RowCard key={r.id} title={`${dateOnly(r.period_from)} – ${dateOnly(r.period_to)}`} detail={joinParts([r.created_by_name, when.format(r.created_at, language)], language)} leading={<FileText aria-hidden="true" />} onClick={() => navigate('reports', r.id)} />)}</div></>;
   }}</Loaded></section>;
 }
 

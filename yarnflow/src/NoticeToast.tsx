@@ -23,7 +23,7 @@ export function NoticeToast({ notice, onDismiss }: { notice: Notice | null; onDi
       <Bell size={20} aria-hidden="true" />
       <div className="notice-toast-copy">
         <strong>{t(en, ur)}</strong>
-        {notice.label && <span className="notice-toast-detail">{notice.label}</span>}
+        {notice.label && <span className="notice-toast-detail" dir="auto">{notice.label}</span>}
         <time dateTime={new Date(notice.created_at).toISOString()}>{when.format(notice.created_at, language)}</time>
       </div>
       <button className="notice-toast-open" onClick={() => { location.hash = '#/notifications'; onDismiss(); }}>{t('Open', 'کھولیں')}</button>
