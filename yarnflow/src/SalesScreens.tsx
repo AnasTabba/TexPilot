@@ -66,7 +66,7 @@ const termOptions = [
 const rfqStep = (state: string) => state === 'sold' ? 2 : state === 'quoted' || state === 'awaiting_buyer_approval' ? 1 : 0;
 
 export function SalesScreens({ member, section, tab, id, navigate }: Props) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const [state, setState] = useState<SalesState | null>(null);
   const [dispatches, setDispatches] = useState<DispatchRecord[]>([]);
   const [queries, setQueries] = useState<StockQuery[]>([]);
@@ -447,7 +447,7 @@ export function SalesScreens({ member, section, tab, id, navigate }: Props) {
           <BarList rows={grouped(analytics.byProduct.map((row, i) => ({ key: `${row.product}-${row.currency}-${i}`, label: row.product ?? t('Unassigned material', 'غیر مختص مواد'), currency: row.currency, amount: row.totalMinor })))} empty={t('No product totals in this period.', 'اس مدت میں مصنوعات کا کوئی مجموعہ نہیں۔')} />
         </AnalyticsSection>
           <AnalyticsSection title={t('Sales by month', 'ماہانہ فروخت')} note={t('Invoiced total for each month.', 'ہر ماہ کا انوائس شدہ مجموعہ۔')}>
-            <BarList rows={grouped(analytics.byPeriod.map(row => ({ key: `${row.period}-${row.currency}`, label: row.period, currency: row.currency, amount: row.totalMinor })))} empty={t('No invoiced sales in this period.', 'اس مدت میں کوئی انوائس شدہ فروخت نہیں۔')} />
+            <BarList rows={grouped(analytics.byPeriod.map(row => ({ key: `${row.period}-${row.currency}`, label: monthLabel(row.period, language), currency: row.currency, amount: row.totalMinor })))} empty={t('No invoiced sales in this period.', 'اس مدت میں کوئی انوائس شدہ فروخت نہیں۔')} />
           </AnalyticsSection>
           <AnalyticsSection title={t('Sales by buyer', 'خریدار کے لحاظ سے فروخت')} note={t('Invoiced total for each buyer.', 'ہر خریدار کا انوائس شدہ مجموعہ۔')}>
             <BarList rows={grouped(analytics.byBuyer.map(row => ({ key: `${row.buyer}-${row.currency}`, label: row.buyer, currency: row.currency, amount: row.totalMinor })))} empty={t('No buyer totals in this period.', 'اس مدت میں خریدار کا کوئی مجموعہ نہیں۔')} />
@@ -545,6 +545,11 @@ const dispatchSteps = ['pending_approval', 'approved', 'dispatched', 'delivered'
 const dispatchStepWords: [string, string][] = [['Requested', 'درخواست'], ['Approved', 'منظور'], ['On the way', 'راستے میں'], ['Delivered', 'پہنچ گئی']];
 /** Latin text (an amount, a reference, a date) set apart inside Urdu, so "450 kg" never reads "kg 450". */
 const isolate = (text: string) => `\u2068${text}\u2069`;
+/** A sales month ("2026-12") as people say it: "Dec 2026", "دسمبر 2026". Anything else is shown as it came. */
+const monthLabel = (period: string, language: 'en' | 'ur') => {
+  const match = /^(\d{4})-(\d{2})$/.exec(period);
+  return match ? new Intl.DateTimeFormat(language === 'ur' ? 'ur-PK-u-nu-latn' : 'en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(Date.UTC(Number(match[1]), Number(match[2]) - 1, 1)) : period;
+};
 /** A date kept on one line and set apart inside Urdu: "17 Jan 2027". */
 const day = (time: number | null) => isolate(dueDate(time).replace(/ /g, '\u00a0'));
 const quantity = (milli: number, unit: string) => `${(milli / 1000).toLocaleString('en-US', { maximumFractionDigits: 3 })} ${unit}`;

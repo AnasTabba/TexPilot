@@ -47,5 +47,7 @@
 .sales-portal-link { display:flex; align-items:center; gap:8px; width:fit-content; min-height:48px; color:var(--ink-2); text-decoration:none; }
 .sales-portal-link:hover { color:var(--ink); text-decoration:underline; }
 .sales-analytics-stats { margin-block-end:24px; }
+/* Phones: the total invoiced takes the whole width so the amount stays on one line ("PKR 99,120" broke over two). */
+@media (max-width:640px) { .sales-analytics-stats > .ui-stat:first-child { grid-column:1 / -1; } }
 .ak-page .ak-section { margin-block-end:16px; }
 .ak-page .ak-note { margin-block:4px 12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
