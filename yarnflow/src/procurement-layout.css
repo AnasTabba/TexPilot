@@ -55,7 +55,7 @@
 .pb-draft-note { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0 0 16px; color: var(--ink-2); font-size: 14px; }
 
 /* Inside an order's own page the arrival block is one card, not a card inside a card. */
-.erp-workspace.pb .pb-record > .live-panel .erp-records > .erp-record { padding: 0; border: 0; background: none; }
+.erp-workspace.pb .pb-record > .live-panel .erp-records > .erp-record { padding: 0; border: 0; background: none; box-shadow: none; }
 .erp-workspace.pb .pb-record > .live-panel .erp-record > p:first-child { margin-top: 0; }
 .erp-workspace.pb .pb-record > .live-panel .erp-record .live-actions { margin-block: 12px 0; }
 .erp-workspace.pb .pb-record form { scroll-margin-top: 104px; }
