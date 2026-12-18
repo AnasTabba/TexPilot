@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useForgetKept, useKeptDraft } from './shared/kept-draft';
 import { Camera, CheckCheck, LoaderCircle, Trash2, TriangleAlert } from 'lucide-react';
 import { errorMessage } from './shared/forms';
 import { useLanguage } from './shared/i18n';
@@ -46,10 +47,12 @@ export default function InspectArrival({ arrival, isAdmin, onClose, onDone }: Pr
   // A saved draft (its photo failed earlier) is resumed under its own id and quantities.
   const resuming = !!arrival.draft_id;
   const ids = useRef({ inspection: arrival.draft_id || crypto.randomUUID(), issue: crypto.randomUUID(), photo: crypto.randomUUID(), issuePhoto: crypto.randomUUID() });
-  const [accepted, setAccepted] = useState(resuming ? String((arrival.draft_accepted ?? 0) / 1000) : ''), [rejected, setRejected] = useState(resuming ? String((arrival.draft_rejected ?? 0) / 1000) : '');
-  const [issueType, setIssueType] = useState(''), [severity, setSeverity] = useState<Severity>('major'), [description, setDescription] = useState(''), [comment, setComment] = useState(''), [reason, setReason] = useState('');
+  const [accepted, setAccepted] = useKeptDraft(`inspect.arrival:${arrival.id}/accepted`, resuming ? String((arrival.draft_accepted ?? 0) / 1000) : ''), [rejected, setRejected] = useKeptDraft(`inspect.arrival:${arrival.id}/rejected`, resuming ? String((arrival.draft_rejected ?? 0) / 1000) : '');
+  const [issueType, setIssueType] = useKeptDraft(`inspect.arrival:${arrival.id}/issueType`, ''), [severity, setSeverity] = useKeptDraft<Severity>(`inspect.arrival:${arrival.id}/severity`, 'major'), [description, setDescription] = useKeptDraft(`inspect.arrival:${arrival.id}/description`, ''), [comment, setComment] = useKeptDraft(`inspect.arrival:${arrival.id}/comment`, ''), [reason, setReason] = useKeptDraft(`inspect.arrival:${arrival.id}/reason`, '');
   const [file, setFile] = useState<File | null>(null), [issueFile, setIssueFile] = useState<File | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState(''), [errors, setErrors] = useState<string[]>([]);
   const preview = usePreview(file), issuePreview = usePreview(issueFile);
+  // Typed text is kept across an idle lock for the same person; photos are not (a File cannot be stored).
+  const forget = useForgetKept(), kept = `inspect.arrival:${arrival.id}`;
   useEffect(() => { const d = dialog.current; if (d && !d.open) d.showModal(); }, []);
 
   // A resumed draft keeps its saved quantities; otherwise the two inputs must add up to the open quantity.
@@ -82,6 +85,7 @@ export default function InspectArrival({ arrival, isAdmin, onClose, onDone }: Pr
       if (acc > 0 && file) await upload({ id: photo, inspectionId: inspection, ...(isAdmin ? { interventionReason: why } : {}) }, await shrink(file));
       if (rej > 0 && issueFile) await upload({ id: issuePhoto, issueId: issue, ...(isAdmin ? { interventionReason: why } : {}) }, await shrink(issueFile));
       await api('/erp/qc/inspections/submit', { id: inspection, ...base });
+      forget(kept);
       await onDone(acc > 0 && rej > 0
         ? t(`Inspection of ${arrival.reference} submitted: part accepted, part rejected. The supervisor decides both.`, `${arrival.reference} کا معائنہ جمع ہو گیا: کچھ قبول، کچھ مسترد۔ دونوں کا فیصلہ سپروائزر کرے گا۔`)
         : rej > 0
@@ -101,11 +105,12 @@ export default function InspectArrival({ arrival, isAdmin, onClose, onDone }: Pr
     setBusy(true); setError('');
     try {
       await api('/erp/qc/inspections/delete', { id: arrival.draft_id, ...(isAdmin ? { interventionReason: why } : {}) });
+      forget(kept);
       await onDone(t(`The draft of ${arrival.reference} was deleted. The arrival waits for inspection.`, `${arrival.reference} کا مسودہ حذف ہو گیا۔ آمد معائنے کا منتظر ہے۔`));
     } catch (e) { setError(errorMessage(e, language)); } finally { setBusy(false); }
   }
 
-  return <dialog ref={dialog} className="inspect-arrival" aria-labelledby="inspect-arrival-title" onClose={onClose}
+  return <dialog ref={dialog} className="inspect-arrival" aria-labelledby="inspect-arrival-title" onClose={() => { forget(kept); onClose(); }}
     onCancel={e => { if (busy) e.preventDefault(); }} onClick={e => { if (e.target === e.currentTarget && !busy) dialog.current?.close(); }}>
     <form className="inspect-arrival-form" onSubmit={save} noValidate>
       <header><h2 id="inspect-arrival-title">{t('Inspect arrival', 'آمد کا معائنہ کریں')}</h2>

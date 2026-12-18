@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useKeptDraft, useKeptRequestId } from './shared/kept-draft';
 import { LoadingCards } from './shared/ui';
 import { Camera, ClipboardCheck, Pencil, Plus, RefreshCw, RotateCcw, Send, Trash2 } from 'lucide-react';
 import { AsyncForm, Field, errorMessage } from './shared/forms';
@@ -24,7 +25,7 @@ export async function upload(fields: Record<string, string>, file: File) {
 }
 export default function Inspections() {
   const { t, language } = useLanguage();
-  const [lots, setLots] = useState<Lot[] | null>(null), [inspections, setInspections] = useState<Inspection[]>([]), [error, setError] = useState(''), [open, setOpen] = useState(''), [notice, setNotice] = useState('');
+  const [lots, setLots] = useState<Lot[] | null>(null), [inspections, setInspections] = useState<Inspection[]>([]), [error, setError] = useState(''), [open, setOpen] = useKeptDraft(`inspect/open`, ''), [notice, setNotice] = useState('');
   const load = useCallback(async () => {
     try { const [a, b] = await Promise.all([api<{ lots: Lot[] }>('/erp/qc/lots'), api<{ inspections: Inspection[] }>('/erp/qc/inspections?mine=1')]); setLots(a.lots); setInspections(b.inspections); setError(''); } catch (e) { setError(errorMessage(e, language)); }
   }, [language]);
@@ -45,9 +46,9 @@ export default function Inspections() {
   </section>;
 }
 function NewInspection({ lot, onSaved, onCancel }: { lot: Lot; onSaved: () => Promise<void>; onCancel: () => void }) {
-  const { t } = useLanguage(); const [id] = useState(crypto.randomUUID()), [accepted, setAccepted] = useState(''), [rejected, setRejected] = useState(''), [note, setNote] = useState('');
+  const { t } = useLanguage(); const [id] = useKeptRequestId(`inspect.new:${lot.id}/requestId`), [accepted, setAccepted] = useKeptDraft(`inspect.new:${lot.id}/accepted`, ''), [rejected, setRejected] = useKeptDraft(`inspect.new:${lot.id}/rejected`, ''), [note, setNote] = useKeptDraft(`inspect.new:${lot.id}/note`, '');
   const milli = (value: string, name: string) => value.trim() === '' || /^0(\.0+)?$/.test(value.trim()) ? 0 : fixedInput(value, 3, name);
-  return <AsyncForm title={t('Record inspection', 'معائنہ درج کریں')} detail={lot.reference} submit={t('Save draft', 'مسودہ محفوظ کریں')} onCancel={onCancel} note={t('Nothing is final until you submit. Accepted quantity needs a photo; rejected quantity needs an issue.', 'جمع کرنے تک کچھ حتمی نہیں۔ قبول شدہ مقدار کے لیے تصویر اور مسترد مقدار کے لیے مسئلہ درکار ہے۔')}
+  return <AsyncForm title={t('Record inspection', 'معائنہ درج کریں')} detail={lot.reference} submit={t('Save draft', 'مسودہ محفوظ کریں')} kept={`inspect.new:${lot.id}`} onCancel={onCancel} note={t('Nothing is final until you submit. Accepted quantity needs a photo; rejected quantity needs an issue.', 'جمع کرنے تک کچھ حتمی نہیں۔ قبول شدہ مقدار کے لیے تصویر اور مسترد مقدار کے لیے مسئلہ درکار ہے۔')}
     onSubmit={async () => { await api('/erp/qc/inspections', { id, lotId: lot.id, acceptedMilli: milli(accepted, t('Accepted quantity')), rejectedMilli: milli(rejected, t('Rejected quantity')), note }); await onSaved(); }}>
     <div className="live-fields"><Field>{t(`Accepted quantity (${lot.unit})`, `قبول شدہ مقدار (${lot.unit})`)}<input inputMode="decimal" value={accepted} onChange={e => setAccepted(e.target.value)} /></Field><Field>{t(`Rejected quantity (${lot.unit})`, `مسترد مقدار (${lot.unit})`)}<input inputMode="decimal" value={rejected} onChange={e => setRejected(e.target.value)} /></Field></div>
     <Field>{t('Note (optional)', 'نوٹ (اختیاری)')}<textarea value={note} onChange={e => setNote(e.target.value)} rows={2} maxLength={2000} /></Field>
@@ -76,8 +77,8 @@ function Draft({ inspection: i, open, setOpen, onChanged, onSubmitted, onDeleted
     {error && <p className="live-error" role="alert">{t(error)}</p>}</article>;
 }
 function NewIssue({ inspectionId, onSaved, onCancel }: { inspectionId: string; onSaved: () => Promise<void>; onCancel: () => void }) {
-  const { t } = useLanguage(); const [id] = useState(crypto.randomUUID()), [type, setType] = useState(''), [severity, setSeverity] = useState<Severity>('minor'), [description, setDescription] = useState('');
-  return <AsyncForm title={t('Add an issue', 'مسئلہ شامل کریں')} submit={t('Save issue', 'مسئلہ محفوظ کریں')} onCancel={onCancel} note={t('Describe what is wrong so the supervisor can decide without seeing the lot.', 'بتائیں کیا خرابی ہے تاکہ سپروائزر لاٹ دیکھے بغیر فیصلہ کر سکے۔')} onSubmit={async () => { await api('/erp/qc/issues', { id, inspectionId, type, severity, description }); await onSaved(); }}>
+  const { t } = useLanguage(); const [id] = useKeptRequestId(`inspect.issue:${inspectionId}/requestId`), [type, setType] = useKeptDraft(`inspect.issue:${inspectionId}/type`, ''), [severity, setSeverity] = useKeptDraft<Severity>(`inspect.issue:${inspectionId}/severity`, 'minor'), [description, setDescription] = useKeptDraft(`inspect.issue:${inspectionId}/description`, '');
+  return <AsyncForm title={t('Add an issue', 'مسئلہ شامل کریں')} submit={t('Save issue', 'مسئلہ محفوظ کریں')} kept={`inspect.issue:${inspectionId}`} onCancel={onCancel} note={t('Describe what is wrong so the supervisor can decide without seeing the lot.', 'بتائیں کیا خرابی ہے تاکہ سپروائزر لاٹ دیکھے بغیر فیصلہ کر سکے۔')} onSubmit={async () => { await api('/erp/qc/issues', { id, inspectionId, type, severity, description }); await onSaved(); }}>
     <Field>{t('Issue type', 'مسئلے کی قسم')}<input value={type} onChange={e => setType(e.target.value)} required minLength={2} maxLength={80} /></Field>
     <Field>{t('Severity', 'شدت')}<select value={severity} onChange={e => setSeverity(e.target.value as Severity)}><option value="minor">{t('Minor', 'معمولی')}</option><option value="major">{t('Major', 'بڑا')}</option><option value="critical">{t('Critical', 'سنگین')}</option></select></Field>
     <Field>{t('Description', 'تفصیل')}<textarea value={description} onChange={e => setDescription(e.target.value)} required minLength={5} maxLength={2000} rows={3} /></Field>
@@ -85,9 +86,9 @@ function NewIssue({ inspectionId, onSaved, onCancel }: { inspectionId: string; o
 }
 // Changing a draft's quantities: the server keeps them within the lot's uninspected quantity.
 function EditDraft({ inspection: i, onSaved, onCancel }: { inspection: Inspection; onSaved: () => Promise<void>; onCancel: () => void }) {
-  const { t } = useLanguage(); const [accepted, setAccepted] = useState(String(i.accepted_milli / 1000)), [rejected, setRejected] = useState(String(i.rejected_milli / 1000)), [note, setNote] = useState(i.note);
+  const { t } = useLanguage(); const [accepted, setAccepted] = useKeptDraft(`inspect.edit:${i.id}/accepted`, String(i.accepted_milli / 1000)), [rejected, setRejected] = useKeptDraft(`inspect.edit:${i.id}/rejected`, String(i.rejected_milli / 1000)), [note, setNote] = useKeptDraft(`inspect.edit:${i.id}/note`, i.note);
   const milli = (value: string, name: string) => value.trim() === '' || /^0(\.0+)?$/.test(value.trim()) ? 0 : fixedInput(value, 3, name);
-  return <AsyncForm title={t('Edit the draft quantities', 'مسودے کی مقداریں بدلیں')} detail={i.lot_reference} submit={t('Save changes', 'تبدیلیاں محفوظ کریں')} onCancel={onCancel} note={t('Still a draft: nothing is final until you submit. Changing the quantities keeps the photos and issues already added.', 'ابھی مسودہ ہے: جمع کرنے تک کچھ حتمی نہیں۔ مقداریں بدلنے سے پہلے سے شامل تصاویر اور مسائل برقرار رہتے ہیں۔')}
+  return <AsyncForm title={t('Edit the draft quantities', 'مسودے کی مقداریں بدلیں')} detail={i.lot_reference} submit={t('Save changes', 'تبدیلیاں محفوظ کریں')} kept={`inspect.edit:${i.id}`} onCancel={onCancel} note={t('Still a draft: nothing is final until you submit. Changing the quantities keeps the photos and issues already added.', 'ابھی مسودہ ہے: جمع کرنے تک کچھ حتمی نہیں۔ مقداریں بدلنے سے پہلے سے شامل تصاویر اور مسائل برقرار رہتے ہیں۔')}
     onSubmit={async () => { await api('/erp/qc/inspections/update', { id: i.id, acceptedMilli: milli(accepted, t('Accepted quantity')), rejectedMilli: milli(rejected, t('Rejected quantity')), note }); await onSaved(); }}>
     <div className="live-fields"><Field>{t(`Accepted quantity (${i.unit})`, `قبول شدہ مقدار (${i.unit})`)}<input inputMode="decimal" value={accepted} onChange={e => setAccepted(e.target.value)} /></Field><Field>{t(`Rejected quantity (${i.unit})`, `مسترد مقدار (${i.unit})`)}<input inputMode="decimal" value={rejected} onChange={e => setRejected(e.target.value)} /></Field></div>
     <Field>{t('Note (optional)', 'نوٹ (اختیاری)')}<textarea value={note} onChange={e => setNote(e.target.value)} rows={2} maxLength={2000} /></Field>
@@ -95,8 +96,8 @@ function EditDraft({ inspection: i, onSaved, onCancel }: { inspection: Inspectio
 }
 // Voiding a photo needs a reason; the photo stays on record and leaves the report.
 function VoidPhoto({ photo, onSaved, onCancel }: { photo: Photo; onSaved: () => Promise<void>; onCancel: () => void }) {
-  const { t } = useLanguage(); const [id] = useState(newId), [reason, setReason] = useState('');
-  return <AsyncForm title={t('Void this photo', 'یہ تصویر منسوخ کریں')} submit={t('Void photo', 'تصویر منسوخ کریں')} onCancel={onCancel}
+  const { t } = useLanguage(); const [id] = useState(newId), [reason, setReason] = useKeptDraft(`inspect.void:${photo.id}/reason`, '');
+  return <AsyncForm title={t('Void this photo', 'یہ تصویر منسوخ کریں')} submit={t('Void photo', 'تصویر منسوخ کریں')} kept={`inspect.void:${photo.id}`} onCancel={onCancel}
     note={t('The photo is hidden from the report and kept on record. Upload the right photo afterwards.', 'تصویر رپورٹ سے ہٹ جائے گی اور ریکارڈ میں محفوظ رہے گی۔ بعد میں درست تصویر شامل کریں۔')}
     onSubmit={async () => { await api('/erp/qc/photos/void', { id, photoId: photo.id, reason }); await onSaved(); }}>
     <Field>{t('Reason (3 to 500 characters)', 'وجہ (3 سے 500 حروف)')}<textarea value={reason} onChange={e => setReason(e.target.value)} minLength={3} maxLength={500} required rows={2} /></Field>
@@ -104,8 +105,8 @@ function VoidPhoto({ photo, onSaved, onCancel }: { photo: Photo; onSaved: () => 
 }
 // Reopening a submitted inspection needs a reason; the supervisor's decision must not have been made yet.
 function Reopen({ inspection: i, onSaved, onCancel }: { inspection: Inspection; onSaved: () => Promise<void>; onCancel: () => void }) {
-  const { t } = useLanguage(); const [id] = useState(newId), [reason, setReason] = useState('');
-  return <AsyncForm title={t('Reopen to correct', 'درست کرنے کے لیے دوبارہ کھولیں')} detail={i.lot_reference} submit={t('Reopen inspection', 'معائنہ دوبارہ کھولیں')} onCancel={onCancel}
+  const { t } = useLanguage(); const [id] = useState(newId), [reason, setReason] = useKeptDraft(`inspect.reopen:${i.id}/reason`, '');
+  return <AsyncForm title={t('Reopen to correct', 'درست کرنے کے لیے دوبارہ کھولیں')} detail={i.lot_reference} submit={t('Reopen inspection', 'معائنہ دوبارہ کھولیں')} kept={`inspect.reopen:${i.id}`} onCancel={onCancel}
     note={t('It returns to a draft you can edit, photograph and submit again. Only possible before the supervisor decides.', 'یہ مسودے میں واپس آ جائے گا جسے آپ بدل، تصویر لے اور دوبارہ جمع کر سکتے ہیں۔ صرف سپروائزر کے فیصلے سے پہلے ممکن ہے۔')}
     onSubmit={async () => { await api('/erp/qc/inspections/reopen', { id, inspectionId: i.id, reason }); await onSaved(); }}>
     <Field>{t('Reason (3 to 500 characters)', 'وجہ (3 سے 500 حروف)')}<textarea value={reason} onChange={e => setReason(e.target.value)} minLength={3} maxLength={500} required rows={2} /></Field>

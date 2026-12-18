@@ -25,7 +25,8 @@ const items = (guard: Guard): Guard => v => obj(v) && Object.keys(v).length === 
 const isSpecResponse: Guard = v => obj(v) && Object.keys(v).length === 3 && isPurchaseSpec(v.spec) && typeof v.current === 'boolean' && Array.isArray(v.versions) && v.versions.every((n: unknown) => Number.isSafeInteger(n) && (n as number) >= 1);
 const isProgress: Guard = v => obj(v) && v.schema_version === '2' && v.state === 'IN_PROGRESS' && typeof v.request_id === 'string' && /^[0-9a-f-]{36}$/.test(v.request_id) && v.status_url === `/api/qc/v2/requests/${v.request_id}` && Object.keys(v).length === 4;
 export function createQCClient(options: QCClientOptions = {}) {
- const send = options.fetch ?? globalThis.fetch.bind(globalThis), store = options.store ?? qcDrafts(), now = options.now ?? Date.now;
+ // Looked up on each call, not bound once: the idle lock wraps fetch to see running uploads, possibly after this client exists.
+ const send: typeof fetch = options.fetch ?? ((input, init) => globalThis.fetch(input, init)), store = options.store ?? qcDrafts(), now = options.now ?? Date.now;
  const later = options.setTimeout ?? ((fn, ms) => setTimeout(fn, ms)), cancel = options.clearTimeout ?? (handle => clearTimeout(handle as ReturnType<typeof setTimeout>));
  const sleep = options.sleep ?? ((ms: number, signal?: AbortSignal) => new Promise<void>((resolve, reject) => {
   if (signal?.aborted) { reject(new QCError('ABORTED')); return; }

@@ -1,9 +1,10 @@
 import { handleQC, isQCPath, qcErrorBoundary } from './qc.mjs';
 import { integrationApi } from './integration.mjs';
 /** Shared inventory API: PIN sessions (server/auth.mjs) give identity, D1 supplies durable SQL. */
-import { CHOSEN_PIN_SQL, ROLE_PERMISSIONS, SESSION_MS, checkPin, hashPin, mustChoosePin, nameKey, randomHex, sessionCookie, sessionToken, sha256, staleHash, temporaryPin, validPin, weakPin } from './auth.mjs';
+import { CHOSEN_PIN_SQL, ROLE_PERMISSIONS, SESSION_MS, hashPin, mustChoosePin, nameKey, randomHex, sessionCookie, sessionToken, sha256, staleHash, temporaryPin, validPin, weakPin } from './auth.mjs';
 import { adminApi } from './admin.mjs';
 import { ErpProblem, audit, role } from './erp-utils.mjs';
+import { checkStaffPin } from './pin-check.mjs';
 import { supplierPortal } from './supplier-portal.mjs';
 import { staffProcurement, approvalHandlers } from './procurement.mjs';
 import { receiving } from './receiving.mjs';
@@ -20,6 +21,7 @@ import { analyticsApi } from './analytics.mjs';
 import { dispatchApi, approvalHandlers as dispatchHandlers } from './dispatch.mjs';
 import { buyerRatingsApi } from './buyer-ratings.mjs';
 import { chatApi } from './chat.mjs';
+import { rollsApi } from './rolls.mjs';
 const erp = { admin: adminApi, analytics: analyticsApi, notifications: notificationsApi, sales: salesApi, products: salesApi, shipments: trackingApi, tracking: trackingApi, qc: qualityApi, stock: stockApi, dispatch: dispatchApi, 'buyer-ratings': buyerRatingsApi, chat: chatApi };
 erp.approvals = (rq, env, m, p, d) => approvalsApi(rq, env, m, p, d, { ...approvalHandlers, ...qualityHandlers, ...stockHandlers, ...dispatchHandlers });
 const STAGES = ['raw', 'wip', 'finished', 'cops'];
@@ -143,6 +145,8 @@ async function route(request, env) {
   }
   if (path === '/api/erp/qc/photos' && request.method === 'POST') return qualityApi(request, env, member, path, null);
   if (path === '/api/erp/chat/photos' && request.method === 'POST') return chatApi(request, env, member, path, null);
+  // Roll inspections read their own larger body (thumbnails), so they are routed before the 64 KB JSON read.
+  if (path === '/api/rolls' || path.startsWith('/api/rolls/')) return rollsApi(request, env, member, path, url);
   const data = request.method === 'POST' ? await body(request) : null;
   const w = member.workspace_id;
   if (path === '/api/erp/inbound' || path.startsWith('/api/erp/receipts')) return receiving(request, env, member, path, data);
@@ -159,10 +163,23 @@ async function route(request, env) {
     return json({ inspections, qualityEvents, photos, nextOffset: [inspections, qualityEvents, photos].some(items => items.length === 100) ? offset + 100 : null });
   }
   if (path === '/api/products' && data) {
-    role(member, data, 'supervisor', 'purchase_manager'); keys(data, ['sku', 'name', 'barcode', 'productType', 'interventionReason']);
-    const item = { id: uuid(), sku: text(data.sku, 'SKU', 1, 80), name: text(data.name, 'Material name', 2, 160), barcode: data.barcode ? text(data.barcode, 'Barcode', 1, 120) : null, product_type: data.productType == null ? null : text(data.productType, 'Product type', 1, 60) };
-    try { await statement(db, 'INSERT INTO products(id,workspace_id,sku,name,barcode,product_type,created_at) VALUES(?,?,?,?,?,?,?)', item.id, w, item.sku, item.name, item.barcode, item.product_type, Date.now()).run(); }
-    catch { fail(409, 'That SKU or barcode already exists in this workspace.'); }
+    const intervention = role(member, data, 'supervisor', 'purchase_manager'); keys(data, ['id', 'sku', 'name', 'barcode', 'productType', 'interventionReason']);
+    const item = { id: data.id === undefined ? uuid() : id(data.id), sku: text(data.sku, 'SKU', 1, 80), name: text(data.name, 'Material name', 2, 160), barcode: data.barcode ? text(data.barcode, 'Barcode', 1, 120) : null, product_type: data.productType == null ? null : text(data.productType, 'Product type', 1, 60) };
+    // The id is the app's request id (SECURITY.md 3.11). products has no creator column, so who added it is read from
+    // its product.created audit row, written in the same batch: the same person's resend with the same values gets
+    // the saved material back; any other use of the id is 409 and never names it.
+    const replay = async () => {
+      const saved = await first(db, 'SELECT * FROM products WHERE id=?', item.id);
+      if (!saved) return null;
+      const mine = saved.workspace_id === w && await first(db, "SELECT 1 AS ok FROM erp_audit_events WHERE workspace_id=? AND action='product.created' AND record_id=? AND actor_id=?", w, item.id, userId);
+      if (!mine || saved.sku !== item.sku || saved.name !== item.name || saved.barcode !== item.barcode || saved.product_type !== item.product_type) fail(409, 'This request ID was already used for different values.');
+      return json(item);
+    };
+    const done = await replay(); if (done) return done;
+    try {
+      await db.batch([statement(db, 'INSERT INTO products(id,workspace_id,sku,name,barcode,product_type,created_at) VALUES(?,?,?,?,?,?,?)', item.id, w, item.sku, item.name, item.barcode, item.product_type, Date.now()),
+        audit(db, member, 'product.created', item.id, { name: item.name, sku: item.sku }, 'staff', { objectType: 'product', intervention })]);
+    } catch { const raced = await replay(); if (raced) return raced; fail(409, 'That SKU or barcode already exists in this workspace.'); }
     return json(item, 201);
   }
   if (path === '/api/lots' && data) fail(410, 'Batches are created when the supervisor records finished goods or accepts an inspection report. Use POST /api/erp/stock/finished.');
@@ -179,10 +196,21 @@ async function route(request, env) {
     const note = text(data.note, 'Inspection note', 3, 2000);
     const result = data.result ?? null;
     if (result && (typeof result !== 'object' || !['PASS', 'FLAG', 'INSUFFICIENT_EVIDENCE'].includes(result.verdict) || typeof result.scan_id !== 'string' || typeof result.model_version !== 'string' || /stub/i.test(result.model_version))) fail(422, 'A real TexPilot result is required. Manual inspection is also available.');
-    const existing = await first(db, 'SELECT id FROM inspections WHERE id=? AND workspace_id=?', inspectionId, w);
-    if (existing) return json({ id: existing.id });
-    await statement(db, 'INSERT INTO inspections(id,workspace_id,lot_id,label_text,note,source,result_json,actor,actor_name,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)',
-      inspectionId, w, lotId, labelText, note, result ? 'client-texpilot' : 'manual', result ? JSON.stringify(result) : null, userId, member.name, Date.now()).run();
+    // A retry (an answer lost, the note sent again) returns the saved note: same id, same person, same workspace and values.
+    // Anything else with that id is 409, and never names the saved note. The id is a global key, so another factory's id is 409 too.
+    const resultJson = result ? JSON.stringify(result) : null;
+    const replay = async () => {
+      const saved = await first(db, 'SELECT * FROM inspections WHERE id=?', inspectionId);
+      if (!saved) return null;
+      if (saved.workspace_id !== w || saved.actor !== userId || saved.lot_id !== lotId || saved.label_text !== labelText || saved.note !== note || saved.result_json !== resultJson)
+        fail(409, 'This request ID was already used for a different inspection note.');
+      return json({ id: inspectionId, qualityChanged: false });
+    };
+    const done = await replay(); if (done) return done;
+    try {
+      await statement(db, 'INSERT INTO inspections(id,workspace_id,lot_id,label_text,note,source,result_json,actor,actor_name,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)',
+        inspectionId, w, lotId, labelText, note, result ? 'client-texpilot' : 'manual', resultJson, userId, member.name, Date.now()).run();
+    } catch (error) { const raced = await replay(); if (raced) return raced; throw error; }
     return json({ id: inspectionId, qualityChanged: false }, 201);
   }
   if (path === '/api/lookup' && request.method === 'GET') {
@@ -283,7 +311,7 @@ async function authRoute(request, env, path) {
       address, now + LOGIN_WINDOW_MS, now, now, now + LOGIN_WINDOW_MS).run();
     const user = await first(db, 'SELECT * FROM users WHERE name_key=?', name);
     if (!user) { await failed(); fail(401, 'That name and PIN do not match.'); }
-    const check = await checkPin(db, user, pin, now);
+    const check = await checkStaffPin(db, user, pin, now, 'sign-in');
     if (!check.ok) { await failed(); fail(check.locked ? 429 : 401, check.message); }
     if (user.deactivated_at !== null) fail(403, 'This account is deactivated. Ask an admin.');
     if (user.portal_role === null) fail(403, 'An admin must assign your role first.');
@@ -307,7 +335,7 @@ async function authRoute(request, env, path) {
     const session = await sessionUser(db, request, { chosenPin: false });
     if (!session) fail(401, 'Sign in with your name and PIN.');
     const currentPin = pinOf(data.currentPin, 'Your current PIN'), newPin = pinOf(data.newPin, 'The new PIN');
-    const now = Date.now(), check = await checkPin(db, session.user, currentPin, now);
+    const now = Date.now(), check = await checkStaffPin(db, session.user, currentPin, now, 'pin-change');
     if (!check.ok) fail(check.locked ? 429 : 403, check.locked ? check.message : 'Your current PIN is not right.');
     if (newPin === currentPin) fail(422, 'Choose a PIN that is different from your current one.');
     if (weakPin(newPin)) fail(422, 'That PIN is too easy to guess. Avoid repeated digits, runs like 1234 and common PINs.');
@@ -346,7 +374,7 @@ export async function inventoryApi(request, env) {
   // Without an R2 binding, photos live in D1 (server/d1-bucket.mjs).
   if (!env.BUCKET && env.DB) env = { ...env, BUCKET: d1Bucket(env.DB) };
   try { return await route(request, env); } catch (error) {
-    if (error instanceof Problem || error instanceof ErpProblem) return json({ error: error.message }, error.status);
+    if (error instanceof Problem || error instanceof ErpProblem) return json({ error: error.message, ...(error.code ? { code: error.code } : {}) }, error.status);
     console.error('Inventory request failed:', error instanceof Error ? error.message : 'unknown');
     return json({ error: 'The server could not complete this request. No success was confirmed. Refresh and try again.' }, 500);
   }

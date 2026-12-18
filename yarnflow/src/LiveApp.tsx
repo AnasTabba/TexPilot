@@ -1,9 +1,8 @@
 import { useLanguage } from './shared/i18n';
 import { clearReportingCache } from './AnalyticsKit';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AsyncForm, Field, errorMessage, type FormProblem } from './shared/forms';
-import { ArrowRight, ScanLine, Boxes, CheckCheck, ClipboardList, Factory, Plus, Printer, RefreshCw, ShieldCheck, WifiOff, X, CheckCircle2, TriangleAlert, Bell, Settings, Menu, Truck, Search, ChevronRight, ArrowRightLeft, ClipboardCheck, ScanBarcode, LogOut } from 'lucide-react';
-import QRCode from 'qrcode';
+import { ArrowRight, ScanLine, Boxes, CheckCheck, ClipboardList, Factory, Plus, Printer, RefreshCw, ShieldCheck, WifiOff, X, CheckCircle2, TriangleAlert, Bell, Settings, Menu, Truck, Search, ChevronLeft, ChevronRight, ArrowRightLeft, ClipboardCheck, ScanBarcode, LogOut } from 'lucide-react';
 import { QualityBadge, movedName, when, yarnName } from './WorkspaceDashboard';
 import { moveIcon } from './icons';
 import { Dashboard, Notifications, type Inbox, type Notice } from './Notifications';
@@ -13,27 +12,35 @@ import AppSettings from './AppSettings';
 import { portal } from './PortalCommon';
 import { EmptyIso } from './shared/iso/EmptyIso';
 import { APP_SETTINGS, CHAT, COMMON, NAV, PROFILE, type Section } from './roles';
-import Chat from './Chat';
-import Inspections from './Inspections';
-import IncomingFabricQC from './IncomingFabricQC';
+// The screens below load their code when first opened (see lazyScreen further down). Each `?styles` import
+// keeps that screen's CSS in the first download, at the place its import always stood, so the override
+// layers (warm-*.css, polish.css) still come last and win (vite-screen-styles.ts).
+import './Chat?styles';
+import './Inspections?styles';
+import './IncomingFabricQC?styles';
 import { clearQCDrafts } from './qc-client';
 import { qcDrafts } from './qc-drafts';
-import InspectArrival, { type Arrival } from './InspectArrival';
+import './InspectArrival?styles';
+import type { Arrival } from './InspectArrival';
 import ToProduction, { ReverseControl, type ProductionJob } from './ToProduction';
-import AdminScreens, { ADMIN_SECTIONS } from './AdminScreens';
-import { SalesScreens, SALES_SECTIONS } from './SalesScreens';
-import { DispatchScreens, DISPATCH_SECTIONS } from './DispatchScreens';
-import { SupervisorScreens, SUPERVISOR_SECTIONS } from './SupervisorScreens';
-import Review from './Review';
+import './AdminScreens?styles';
+import './SalesScreens?styles';
+import './DispatchScreens?styles';
+import './SupervisorScreens?styles';
+import './Review?styles';
+import { ADMIN_SECTIONS, DISPATCH_SECTIONS, SALES_SECTIONS, SUPERVISOR_SECTIONS } from './screen-sections';
 import { parseHash } from './routes.ts';
-import SignIn, { Avatar } from './shared/SignIn';
-import Team, { permissionInfo } from './Team';
-import Procurement from './Procurement';
+import SignIn, { Avatar, PinConfirmHost } from './shared/SignIn';
+import { IdleWarning, useIdleLock } from './shared/IdleLock';
+import { forgetAllKept, forgetKept, keepOnly, KeptDrafts, keptStorage, readKept, writeKept, type DraftOwner } from './shared/kept-draft';
+import './Team?styles';
+import './Procurement?styles';
+import { permissionInfo } from './permission-info';
 import CommandPalette, { type PaletteItem } from './CommandPalette';
-import BarcodeScanner from './BarcodeScanner';
+import './BarcodeScanner?styles';
 import { AttachScan, type ScanResult } from './scanner/inspection';
 import { LotRolls } from './lot-rolls';
-import { clearPendingSignOut, markPendingSignOut, pendingSignOut, postLogout, PENDING_SIGN_OUT_KEY } from './shared/session';
+import { announceIdleLock, announceSignOut, clearPendingSignOut, IDLE_LOCK_KEY, markPendingSignOut, pendingSignOut, postLogout, PENDING_SIGN_OUT_KEY, SIGNED_OUT_KEY } from './shared/session';
 import { Cone, materialHue } from './Cone';
 import { EmptyState, RowCard, Sheet, StatusTag } from './shared/ui';
 import { PARTLY_DISPATCHED_LABEL, STOCK_STATUS_LABEL, inFilter, lotStockStatus, type NextStepKey } from './stock-status';
@@ -41,6 +48,21 @@ import { adjustProblems, finishedProblems, inspectionProblems, productProblems }
 import { phoneBarIds } from './stock-nav';
 import './stock-shell.css';
 import { roleLabel, can, gramsFromKg, InventoryError, inventoryRequest as api, stageName, timestamp, weight, type Permission, type Role, type StockLot, type StockMovement, type StockStage, type WorkspaceState } from './inventory-client';
+import { lazyScreen } from './shared/lazy-screen';
+// Screens other than Home, Stock and a batch load their code the first time they open: a phone on weak
+// data then downloads only what the first page needs. The service worker still saves every file for offline.
+const Chat = lazyScreen(() => import('./Chat'));
+const Inspections = lazyScreen(() => import('./Inspections'));
+const IncomingFabricQC = lazyScreen(() => import('./IncomingFabricQC'));
+const InspectArrival = lazyScreen(() => import('./InspectArrival'));
+const AdminScreens = lazyScreen(() => import('./AdminScreens'));
+const SalesScreens = lazyScreen(() => import('./SalesScreens'));
+const DispatchScreens = lazyScreen(() => import('./DispatchScreens'));
+const SupervisorScreens = lazyScreen(() => import('./SupervisorScreens').then(module => ({ default: module.SupervisorScreens })));
+const Review = lazyScreen(() => import('./Review'));
+const Team = lazyScreen(() => import('./Team'));
+const Procurement = lazyScreen(() => import('./Procurement'));
+const BarcodeScanner = lazyScreen(() => import('./BarcodeScanner'));
 
 type FormType = 'product' | 'finished' | 'adjust' | 'inspection';
 type Action = { type: FormType; lotId?: string; productId?: string };
@@ -86,6 +108,16 @@ function rememberOpenForm(action: Action | null, lotId: string) {
     if (action?.type === 'adjust' && action.lotId && action.lotId === lotId) sessionStorage.setItem(OPEN_FORM_KEY(action.lotId), 'adjust');
   } catch { /* Without session storage a refresh simply returns to the batch page; the draft values are still kept. */ }
 }
+// What was open when the idle lock fired, kept for the same person (kept-draft.ts) and reopened after their PIN:
+// the stock form (its typed values are in its own localStorage draft), and the arrival inspection or production
+// sheet (their fields keep their own drafts). Another person's sign-in deletes it unread.
+const LOCKED_SCREEN = 'live.locked-screen';
+type LockedScreen = { action: Action | null; arrivalId: string; producing: ProductionJob | null };
+const FORM_TYPES: readonly string[] = ['product', 'finished', 'adjust', 'inspection'];
+const validAction = (value: unknown): value is Action => !!value && typeof value === 'object' && FORM_TYPES.includes((value as Action).type)
+  && ['lotId', 'productId'].every(field => (value as Record<string, unknown>)[field] === undefined || typeof (value as Record<string, unknown>)[field] === 'string');
+const validJob = (value: unknown): value is ProductionJob => !!value && typeof value === 'object' && ['lotId', 'batch', 'productName'].every(field => typeof (value as Record<string, unknown>)[field] === 'string')
+  && typeof (value as ProductionJob).rawGrams === 'number' && [undefined, 'start', 'finish'].includes((value as ProductionJob).mode);
 function saveFile(name: string, value: unknown) {
   const url = URL.createObjectURL(new Blob([JSON.stringify(value, null, 2)], { type: 'application/json' }));
   const a = document.createElement('a'); a.href = url; a.download = name; a.click();
@@ -116,7 +148,7 @@ function InventoryForm({ action, state, onSaved, onCancel }: { action: Action; s
   async function submit() {
     let lotId = draft.lotId, pending = false;
     const counted = () => { if (!/^\d+$/.test(draft.cartons) || !/^\d+$/.test(draft.cones)) throw new Error('Cartons and cones must be whole numbers.'); return { cartons: Number(draft.cartons), cones: Number(draft.cones) }; };
-    if (action.type === 'product') await api('/products', { sku: draft.sku, name: draft.name, barcode: draft.barcode, ...stepIn });
+    if (action.type === 'product') await api('/products', { id: draft.id, sku: draft.sku, name: draft.name, barcode: draft.barcode, ...stepIn });
     else if (action.type === 'finished') { lotId = (await api<{ lotId: string }>('/erp/stock/finished', { id: draft.id, productId: draft.productId, batch: draft.batch, grams: gramsFromKg(draft.kg), ...counted(), note: draft.note, ...stepIn })).lotId; }
     else if (action.type === 'adjust') {
       const grams = gramsFromKg(draft.kg);
@@ -146,7 +178,9 @@ function InventoryForm({ action, state, onSaved, onCancel }: { action: Action; s
     : action.type === 'finished' ? finishedProblems({ productId: draft.productId, batch: draft.batch, kg: draft.kg, cartons: draft.cartons, cones: draft.cones, note: draft.note, isAdmin, intervention: draft.intervention })
     : action.type === 'adjust' ? adjustProblems({ lotId: draft.lotId, kg: draft.kg, reason: draft.reason, change: draft.change, stage, availableGrams: available?.grams || 0, isAdmin, intervention: draft.intervention })
     : inspectionProblems({ lotId: draft.lotId, labelText: draft.labelText, note: draft.note });
-  return <AsyncForm title={titles[action.type]} detail={t("Review the entry, then save it for the whole team.")} submit={action.type === 'inspection' ? t("Save inspection") : t("Save entry")} onSubmit={submit} onCancel={onCancel} validate={validate} review={<dl>{summary.map(([label, value]) => <div key={label}><dt>{t(label)}</dt><dd>{value}</dd></div>)}</dl>}>
+  // Cancel and Close drop the draft; leaving the page (or an idle lock) keeps it for this person.
+  const cancel = () => { try { localStorage.removeItem(key); } catch { /* Nothing kept to drop. */ } onCancel(); };
+  return <AsyncForm title={titles[action.type]} detail={t("Review the entry, then save it for the whole team.")} submit={action.type === 'inspection' ? t("Save inspection") : t("Save entry")} onSubmit={submit} onCancel={cancel} validate={validate} review={<dl>{summary.map(([label, value]) => <div key={label}><dt>{t(label)}</dt><dd>{value}</dd></div>)}</dl>}>
     {draftError && <p className="live-error" role="alert">{t("This browser could not save the draft. Keep this form open until you finish.")}</p>}
     {action.type === 'product' && <><Field>{t("Material name")}<input name="name" value={draft.name} onChange={e => set('name', e.target.value)} minLength={2} maxLength={160} placeholder={t("e.g. Cotton combed 30/1")} required /></Field><Field>{t("SKU")}<input name="sku" value={draft.sku} onChange={e => set('sku', e.target.value)} maxLength={80} autoCapitalize="characters" placeholder="e.g. COT-30" required /></Field><Field>{t("Product barcode (optional)")}<input name="barcode" value={draft.barcode} onChange={e => set('barcode', e.target.value)} maxLength={120} autoCapitalize="off" /></Field><p className="live-muted">{t("All weights use kg, stored as whole grams. Each batch gets its own printable QR label.")}</p></>}
     {action.type === 'finished' && <><Field>{t("Material")}<select name="productId" value={draft.productId} onChange={e => set('productId', e.target.value)} required><option value="" disabled>{t("Choose a material")}</option>{state.products.map(p => <option key={p.id} value={p.id}>{p.name}, {p.sku}</option>)}</select></Field><Field>{t("Batch / dye lot")}<input name="batch" value={draft.batch} onChange={e => set('batch', e.target.value)} maxLength={100} required /></Field><div className="live-fields"><Field>{t("Weight (kg)")}<input name="kg" value={draft.kg} onChange={e => set('kg', e.target.value)} dir="ltr" inputMode="decimal" placeholder="0.000" required /></Field><Field>{t("Cartons")}<input name="cartons" value={draft.cartons} onChange={e => set('cartons', e.target.value)} dir="ltr" inputMode="numeric" pattern="[0-9]+" required /></Field><Field>{t("Cones")}<input name="cones" value={draft.cones} onChange={e => set('cones', e.target.value)} dir="ltr" inputMode="numeric" pattern="[0-9]+" required /></Field></div><p className="live-muted">{t("Raw stock arrives when you accept an inspection report. Finished goods are recorded here.")}</p></>}
@@ -190,7 +224,7 @@ function LotDetail({ lot, state, onAction, onProduce, onFinish, onDispatch, onCh
       setEvidenceError('');
     } catch (error) { setEvidenceError(errorMessage(error)); } finally { setEvidenceBusy(false); }
   }
-  useEffect(() => { let alive = true; QRCode.toDataURL(`YF:${lot.id}`, { width: 240, margin: 2, errorCorrectionLevel: 'M' }).then(value => { if (alive) setQr(value); }).catch(() => setQrError(t("Could not generate the QR image. Refresh to try again."))); return () => { alive = false; }; }, [lot.id]);
+  useEffect(() => { let alive = true; import('qrcode').then(({ default: QRCode }) => QRCode.toDataURL(`YF:${lot.id}`, { width: 240, margin: 2, errorCorrectionLevel: 'M' })).then(value => { if (alive) setQr(value); }).catch(() => setQrError(t("Could not generate the QR image. Refresh to try again."))); return () => { alive = false; }; }, [lot.id]);
   const lotMoves = state.movements.filter(m => m.lot_id === lot.id);
   const lotBalances = state.balances.filter(b => b.lot_id === lot.id);
   const at = (...stages: StockStage[]) => lotBalances.filter(b => stages.includes(b.stage)).reduce((sum, b) => sum + b.grams, 0);
@@ -263,7 +297,7 @@ function LotDetail({ lot, state, onAction, onProduce, onFinish, onDispatch, onCh
         {(from || to) && <span className="bp-stages">{from && <span>{from}</span>}{from && to && <ArrowRight size={14} aria-hidden="true" className="bp-arrow" />}{to && <span>{to}</span>}</span>}
         <span className="bp-who">{m.actor_name || t('System', 'سسٹم')}, <time dateTime={new Date(m.created_at).toISOString()}>{when.format(m.created_at, language)}</time>{m.cartons || m.cones ? `, ${m.cartons} ${t('cartons', 'کارٹن')}, ${m.cones} ${t('cones', 'کونز')}` : ''}</span>
         {m.note && <span className="bp-note">{isReversal ? t('Reason', 'وجہ') : t('Note', 'نوٹ')}: <bdi>{m.note}</bdi></span>}
-        {reversible && <ReverseControl label={t("Reverse", 'واپس کریں')} confirm={isBatch ? t("Reverse batch entry", 'بیچ کا اندراج واپس کریں') : t("Reverse movement", 'یہ اندراج واپس کریں')} impact={impact} isAdmin={state.member.role === 'admin'} adminIntervention run={async ({ id, reason, interventionReason }) => { await api(isBatch ? '/erp/stock/batches/reverse' : '/erp/stock/transfers/reverse', { id, movementId: m.id, reason, ...(interventionReason ? { interventionReason } : {}) }); await onChanged(isBatch ? t("Batch entry reversed. Its finished stock is taken back out.", 'بیچ کا اندراج واپس ہو گیا۔ اس کا تیار اسٹاک واپس نکال لیا گیا۔') : t("Movement reversed. Stock is back where it was.", 'اندراج واپس ہو گیا۔ اسٹاک پہلی جگہ پر واپس ہے۔')); }} />}
+        {reversible && <ReverseControl keepAs={`lot.reverse:${m.id}`} label={t("Reverse", 'واپس کریں')} confirm={isBatch ? t("Reverse batch entry", 'بیچ کا اندراج واپس کریں') : t("Reverse movement", 'یہ اندراج واپس کریں')} impact={impact} isAdmin={state.member.role === 'admin'} adminIntervention run={async ({ id, reason, interventionReason }) => { await api(isBatch ? '/erp/stock/batches/reverse' : '/erp/stock/transfers/reverse', { id, movementId: m.id, reason, ...(interventionReason ? { interventionReason } : {}) }); await onChanged(isBatch ? t("Batch entry reversed. Its finished stock is taken back out.", 'بیچ کا اندراج واپس ہو گیا۔ اس کا تیار اسٹاک واپس نکال لیا گیا۔') : t("Movement reversed. Stock is back where it was.", 'اندراج واپس ہو گیا۔ اسٹاک پہلی جگہ پر واپس ہے۔')); }} />}
       </div>
       <span className="bp-kg" dir="ltr">{kgOf}<small> kg</small></span>
     </li>;
@@ -327,6 +361,8 @@ export default function LiveApp() {
   const [error, setError] = useState(''); const [authNeeded, setAuthNeeded] = useState(true);
   // True when the sign-in screen opened because a signed-in session expired, so it can say so.
   const [sessionEnded, setSessionEnded] = useState(false);
+  // The name of the person whose screen locked itself after no use; the sign-in opens on their PIN pad.
+  const [lockedName, setLockedName] = useState('');
   const [loading, setLoading] = useState(true); const [, setRefreshing] = useState(false);
   const [endingSession, setEndingSession] = useState(false);
   const [route, setRoute] = useState(routeFromHash); const [hash, setHash] = useState(location.hash); const [selectedId, setSelectedId] = useState(lotFromHash);
@@ -337,6 +373,7 @@ export default function LiveApp() {
   const [inspecting, setInspecting] = useState<Arrival | null>(null);
   const [producing, setProducing] = useState<ProductionJob | null>(null);
   const [matches, setMatches] = useState<{ id: string; batch: string; name: string }[]>([]);
+  const [allStockRows, setAllStockRows] = useState(false); // see the Stock list's first-screenful effect below
   const [exportBusy, setExportBusy] = useState(false); const [, setIntegration] = useState('');
   const [inbox, setInbox] = useState<Inbox>({ notifications: [], unread: 0 });
   const [chatUnread, setChatUnread] = useState(0);
@@ -364,6 +401,9 @@ export default function LiveApp() {
     sessionLocked.current = true; requestSequence.current++; clearReportingCache();
     setMoreOpen(false); setState(null); setAuthNeeded(true); setLoading(false); setRefreshing(false);
     setError(''); setNotice(''); setAction(null); setHistory([]); setMoreHistory(true);
+    setInspecting(null); setProducing(null);
+    // Drafts are kept only across an idle lock (preserveRoute, this tab). An explicit sign-out, here or in another tab, drops them all.
+    if (!preserveRoute || remote) forgetAllKept(keptStorage());
     setLabelScanOpen(false); setMatches([]); setQuery(''); setPaletteOpen(false); setIntegration(''); setInbox({ notifications: [], unread: 0 }); inboxSeen.current = null; workspaceSnapshot.current = ''; setToast(null);
     if (!preserveRoute) location.hash = '/dashboard';
     // Remember the sign-out until the server confirms it: an offline request leaves the session
@@ -382,6 +422,8 @@ export default function LiveApp() {
     logoutRequest.current = request;
     return request;
   }, [purgeQCDrafts]);
+  // The person chose to sign out: tell the other tabs first, so one that is already locked deletes its drafts too.
+  const signOutByHand = () => { announceSignOut(); void signOut(); };
   useEffect(() => { workspaceIdRef.current = state?.workspace.id ?? ''; }, [state?.workspace.id]);
   // Another tab signed out or the workspace changed: drop this tab's status and drafts, never send
   // an old actor's upload. This is a local action, so an offline sign-out still hides the screen.
@@ -391,6 +433,8 @@ export default function LiveApp() {
   useEffect(() => {
     const lock = (event: StorageEvent) => {
       if (event.key === PENDING_SIGN_OUT_KEY && event.newValue === '1' && !sessionLocked.current) void signOut(false, true, true);
+      // A sign-out by hand in another tab also reaches a tab that is already locked (idle): its drafts go too.
+      if (event.key === SIGNED_OUT_KEY && event.newValue) forgetAllKept(keptStorage());
     };
     window.addEventListener('storage', lock);
     return () => window.removeEventListener('storage', lock);
@@ -413,6 +457,8 @@ export default function LiveApp() {
       // Start (or confirm) the QC draft session before its screen can render; a changed actor or
       // workspace purges earlier drafts and bumps the generation they were captured under.
       qcDrafts().begin({ actorId: result.member.user_id, workspaceId: result.workspace.id });
+      // Shared phones: drafts kept across an idle lock belong to one person. Anyone else's are deleted before any screen reads them.
+      keepOnly(keptStorage(), { workspaceId: result.workspace.id, userId: result.member.user_id });
       if (snapshot !== workspaceSnapshot.current) { workspaceSnapshot.current = snapshot; setState(result); }
       setAuthNeeded(false); setSessionEnded(false); setSavedAt(Date.now()); setError('');
       // The inbox rides the same refresh; a failed read keeps the last count rather than blocking the workspace.
@@ -444,7 +490,45 @@ export default function LiveApp() {
   // The chat badge shows as soon as someone signs in, not only after the first 20 s poll.
   const signedInId = state?.member.user_id;
   useEffect(() => { if (signedInId) void portal<{ unread: number }>('/chat/unread').then(chat => setChatUnread(current => current === chat.unread ? current : chat.unread), () => {}); }, [signedInId]);
-  useEffect(() => { const update = () => { setMoreOpen(false); const alias = aliases[location.hash.split('/')[1]]; if (alias) setView(alias[1]); setRoute(routeFromHash()); setHash(location.hash); setSelectedId(lotFromHash()); setAction(null); setLabelScanOpen(false); }; window.addEventListener('hashchange', update); return () => window.removeEventListener('hashchange', update); }, []);
+  // Shared phones: after IDLE_LOCK_MINUTES with no touch, key or scroll, sign out and ask for the PIN
+  // again. Kept for the same person (same user id, same workspace) when they sign back in: the page (route), the
+  // form or sheet that was open (LOCKED_SCREEN) and what was typed in it (useKeptDraft, in this tab's
+  // sessionStorage; the stock form's own localStorage draft). Never a PIN. Another person's sign-in deletes all of it
+  // unread (keepOnly in refresh), an explicit sign-out deletes it, and a form's save or Cancel deletes its draft.
+  // Lost: photos chosen in a form (QC draft photos are purged at every sign-out) and a fabric scan result.
+  const signedInName = state && !authNeeded ? state.member.name : '';
+  const draftOwner = useMemo<DraftOwner | null>(() => state && !authNeeded ? { workspaceId: state.workspace.id, userId: state.member.user_id } : null, [state?.workspace.id, state?.member.user_id, authNeeded]); // eslint-disable-line react-hooks/exhaustive-deps
+  const lockIdle = useCallback(() => {
+    if (draftOwner && (action || inspecting || producing)) writeKept<LockedScreen | null>(keptStorage(), draftOwner, LOCKED_SCREEN, { action, arrivalId: inspecting?.id ?? '', producing }, null);
+    setLockedName(signedInName); setSessionEnded(false); announceIdleLock(); void signOut(false, true);
+  }, [signedInName, signOut, draftOwner, action, inspecting, producing]);
+  // An idle lock in another tab ended the shared session (and marks a pending sign-out, which reads as a sign-out
+  // elsewhere): lock this tab as an idle lock first, so its open form is kept for the same person too.
+  useEffect(() => {
+    const other = (event: StorageEvent) => { if (event.key === IDLE_LOCK_KEY && event.newValue && signedInName && !sessionLocked.current) lockIdle(); };
+    window.addEventListener('storage', other);
+    return () => window.removeEventListener('storage', other);
+  }, [lockIdle, signedInName]);
+  // The same person is back after an idle lock: reopen what they had open. Done once; the entry is then deleted.
+  useEffect(() => {
+    if (!draftOwner || !state) return;
+    const storage = keptStorage();
+    const kept = readKept<LockedScreen | null>(storage, draftOwner, LOCKED_SCREEN, null);
+    if (!kept) return;
+    forgetKept(storage, draftOwner, LOCKED_SCREEN);
+    if (validAction(kept.action)) setAction(kept.action);
+    const arrival = kept.arrivalId ? state.qcArrivals?.find(candidate => candidate.id === kept.arrivalId) : undefined;
+    if (arrival) setInspecting(arrival);
+    // The production sheet reopens only while it could still be opened, with the stock as it is now (someone may have moved it meanwhile).
+    const job = validJob(kept.producing) ? kept.producing : null, lot = job && state.lots.find(candidate => candidate.id === job.lotId);
+    if (job && lot && lot.quality === 'approved' && (state.member.role === 'supervisor' || state.member.role === 'admin')) {
+      const grams = state.balances.filter(b => b.lot_id === lot.id && b.stage === (job.mode === 'finish' ? 'wip' : 'raw')).reduce((sum, b) => sum + b.grams, 0);
+      const started = job.mode !== 'finish' && state.balances.some(b => b.lot_id === lot.id && b.stage !== 'raw' && b.grams > 0);
+      if (grams > 0 && !started) setProducing({ ...job, batch: lot.batch, rawGrams: grams });
+    }
+  }, [draftOwner]); // eslint-disable-line react-hooks/exhaustive-deps
+  const idleSeconds = useIdleLock(signedInName !== '', lockIdle);
+  useEffect(() => { const update = () => { setMoreOpen(false); setAllStockRows(false); const alias = aliases[location.hash.split('/')[1]]; if (alias) setView(alias[1]); setRoute(routeFromHash()); setHash(location.hash); setSelectedId(lotFromHash()); setAction(null); setLabelScanOpen(false); }; window.addEventListener('hashchange', update); return () => window.removeEventListener('hashchange', update); }, []);
   useEffect(() => { const network = () => { setOnline(navigator.onLine); void refresh(true); }; window.addEventListener('online', network); window.addEventListener('offline', network); return () => { window.removeEventListener('online', network); window.removeEventListener('offline', network); }; }, [refresh]);
   // A form or reversal opens at its top, not wherever the page was scrolled to when it was asked for.
   useLayoutEffect(() => { if (action) window.scrollTo({ top: 0, behavior: 'instant' }); }, [action]);
@@ -454,6 +538,19 @@ export default function LiveApp() {
   // person was reading (split views) and jumping away would lose their place. In-app links already scroll in navigate().
   const pageKey = `${route}:${selectedId}`; const lastPageKey = useRef(pageKey);
   useLayoutEffect(() => { if (lastPageKey.current !== pageKey) { lastPageKey.current = pageKey; window.scrollTo({ top: 0, behavior: 'instant' }); } }, [pageKey]);
+  // Stock draws its first screenful of batch rows at once and the rest two frames later, so tapping Stock shows a
+  // usable list sooner on a cheap phone when a mill has a hundred or more batches. Every row is there a moment later.
+  // Each page change starts it over (navigate and the hash listener), in the same render as the change itself.
+  const stockListShown = route === 'inventory' && !selectedId && !action;
+  useEffect(() => {
+    if (!stockListShown || allStockRows) return;
+    let frame = requestAnimationFrame(() => { frame = requestAnimationFrame(() => setAllStockRows(true)); });
+    return () => cancelAnimationFrame(frame);
+  }, [stockListShown, allStockRows]);
+  // The page a batch was opened from (Home, Stock, or wherever a link or search led), so the phone's Back returns there.
+  // The hash is kept too, so a filtered Stock list (Needs QC) comes back filtered.
+  const openedFrom = useRef({ route: 'inventory', hash: '#/inventory' });
+  useEffect(() => { if (!selectedId) openedFrom.current = { route, hash: location.hash || '#/dashboard' }; }, [route, selectedId, hash]);
   // The white pill in both navs glides to the current tab (yarnflow.css reads --glide-*); segmented controls glide the same way.
   useLayoutEffect(() => {
     const selector = '.live-sidebar nav, .live-bottom-nav, .live-segments';
@@ -501,11 +598,12 @@ export default function LiveApp() {
     discover();
     return () => { watch.disconnect(); flips.disconnect(); if (frame) cancelAnimationFrame(frame); };
   }, []);
-  function navigate(to: string, lotId = '') { setMoreOpen(false); const alias = aliases[to]; if (alias) { to = alias[0]; setView(alias[1]); } else if (to === 'inventory' && !lotId) setView('all'); location.hash = '/' + to + (lotId ? '/' + lotId : ''); setRoute(to); setSelectedId(lotId); setLabelScanOpen(false); setAction(null); setMatches([]); setQuery(''); setNotice(''); window.scrollTo({ top: 0, behavior: 'instant' }); }
+  function navigate(to: string, lotId = '') { setMoreOpen(false); setAllStockRows(false); const alias = aliases[to]; if (alias) { to = alias[0]; setView(alias[1]); } else if (to === 'inventory' && !lotId) setView('all'); location.hash = '/' + to + (lotId ? '/' + lotId : ''); setRoute(to); setSelectedId(lotId); setLabelScanOpen(false); setAction(null); setMatches([]); setQuery(''); setNotice(''); window.scrollTo({ top: 0, behavior: 'instant' }); }
   async function saved(message: string, lotId?: string) { setAction(null); if (lotId) navigate('inventory', lotId); setNotice(message); await refresh(); }
   if (loading || endingSession) return <main className="live-loading" aria-busy="true"><Cone hue="var(--brand)" size={48} /><h1>{endingSession ? t('Signing out…', 'سائن آؤٹ ہو رہا ہے…') : t("Opening stock…")}</h1><p>{endingSession ? t('Your PIN is needed to open the workspace again.', 'ورک اسپیس دوبارہ کھولنے کے لیے پن درج کرنا ہوگا۔') : t("Loading stock records.")}</p></main>;
-  if (!state && authNeeded) return <SignIn sessionEnded={sessionEnded} onSignedIn={async () => {
+  if (!state && authNeeded) return <SignIn sessionEnded={sessionEnded} lockedName={lockedName} onSignedIn={async () => {
     await logoutRequest.current;
+    setLockedName('');
     if (document.hidden) { await signOut(true); return; }
     // The login just issued a fresh server session, so the pending sign-out no longer applies.
     clearPendingSignOut();
@@ -535,12 +633,18 @@ export default function LiveApp() {
   const batchName = (lotId: string) => workspace.lots.find(l => l.id === lotId)?.batch || lotId;
   // Filters, counts and tags all read one display status (stock-status.ts): a batch dispatched down to 0 kg
   // leaves Needs QC / In production / To dispatch and stays under All. lot.quality itself is not changed.
-  const statusOf = (lot: StockLot) => lotStockStatus(lot, workspace.balances, workspace.movements);
+  // Balances and movements grouped by batch once per render, and each batch's status worked out once: the Stock list,
+  // its filter counts and its tags used to rescan every balance and movement for every batch several times over, which
+  // made opening Stock slow on a phone once a mill has a hundred batches. Same inputs, same answers (stock-status.ts).
+  const byLot = <T extends { lot_id: string }>(rows: readonly T[]) => { const map = new Map<string, T[]>(); for (const row of rows) { const list = map.get(row.lot_id); if (list) list.push(row); else map.set(row.lot_id, [row]); } return map; };
+  const balancesByLot = byLot(workspace.balances), movementsByLot = byLot(workspace.movements);
+  const statuses = new Map<string, ReturnType<typeof lotStockStatus>>();
+  const statusOf = (lot: StockLot) => { let status = statuses.get(lot.id); if (!status) { status = lotStockStatus(lot, balancesByLot.get(lot.id) ?? [], movementsByLot.get(lot.id) ?? []); statuses.set(lot.id, status); } return status; };
   const inView = (lot: StockLot, v: View) => inFilter(statusOf(lot), v);
   const filtered = workspace.lots.filter(lot => [lot.batch, lot.supplier, productName(lot.id), workspace.products.find(p => p.id === lot.product_id)?.sku].join(' ').toLowerCase().includes(query.toLowerCase()) && inView(lot, view));
   const views: [View, string][] = [['all', t("All")], ['quality', t("Needs QC")], ['production', t("In production")], ['dispatch', t("To dispatch")]];
   const totalFor = (v: View) => workspace.lots.filter(l => inView(l, v)).length + ((v === 'all' || v === 'quality') ? workspace.qcArrivals?.length ?? 0 : 0);
-  const lotGrams = (lotId: string) => workspace.balances.filter(b => b.lot_id === lotId).reduce((sum, b) => sum + b.grams, 0);
+  const lotGrams = (lotId: string) => (balancesByLot.get(lotId) ?? []).reduce((sum, b) => sum + b.grams, 0);
   const rawOf = (lotId: string) => workspace.balances.filter(b => b.lot_id === lotId && b.stage === 'raw').reduce((sum, b) => sum + b.grams, 0);
   // Supervisors and admins send approved raw stock to production; the action appears only where it can be done.
   // Only QC-passed raw stock that has not started production yet; a batch with any WIP or later stock is already in production.
@@ -567,12 +671,14 @@ export default function LiveApp() {
     // "Combed cotton Ne 30/1": the material on the title line and its count on the quiet line, so both read whole on a phone.
     const splitCount = (name: string): [string, string] => { const whole = yarnName(name); const found = whole.match(/^(.*?)[\s\u00a0]+((?:Ne|Nm|Tex)[\s\u00a0]*\d.*)$/); return found ? [found[1], found[2]] : [whole, '']; };
     const batchCount = (n: number) => n === 1 ? t('1 batch', '1 بیچ') : t(`${n} batches`, `${n} بیچ`);
+    let rowBudget = allStockRows ? Infinity : 20;
+    const firstRows = <T,>(rows: T[]) => { const shown = rows.slice(0, Math.max(0, rowBudget)); rowBudget -= shown.length; return shown; };
     return <div className="yf-stock-content ws-content">
       <div className="yf-stock-groups ws-groups">{groups.length ? groups.map(({ p, lots, waiting }) => <section className="yf-stock-group ws-card" key={p.id} aria-label={p.name}>
         <header className="ws-card-head"><span className="ws-cone" aria-hidden="true"><Cone hue={materialHue(workspace.products, p.id)} size={30} /></span><span className="ws-card-name"><strong>{splitCount(p.name)[0]}</strong><small>{splitCount(p.name)[1] && <><bdi dir="ltr">{splitCount(p.name)[1]}</bdi>, </>}{batchCount(lots.length + waiting.length)}</small></span><strong className="yf-material-total ws-card-total" dir="ltr">{weight(lots.reduce((sum, l) => sum + lotGrams(l.id), 0) + waiting.reduce((sum, a) => sum + arrivalGrams(a), 0))}<small>kg</small></strong></header>
         {(lots.length > 0 || waiting.length > 0) && <div className="ws-rows">
-          {lots.map(lot => <RowCard key={lot.id} title={lot.batch} titleContext={t('Batch', 'بیچ')} detail={lotDetail(lot)} status={lotTag(lot)} value={<span dir="ltr">{weight(lotGrams(lot.id))}<small> kg</small></span>} onClick={() => navigate('inventory', lot.id)} className="yf-stock-row ws-row" />)}
-          {waiting.map(a => <RowCard key={a.id} title={a.reference} titleContext={t('Arrival', 'آمد')} detail={`${a.supplier_name}, ${t('Arrival', 'آمد')}`} status={dot('warn', t('Needs inspection', 'معائنہ درکار ہے'))} value={<span dir="ltr">{weight(arrivalGrams(a))}<small> kg</small></span>} onClick={canInspect ? () => setInspecting(a) : undefined} className="yf-stock-row ws-row is-arrival" />)}
+          {firstRows(lots).map(lot => <RowCard key={lot.id} title={lot.batch} titleContext={t('Batch', 'بیچ')} detail={lotDetail(lot)} status={lotTag(lot)} value={<span dir="ltr">{weight(lotGrams(lot.id))}<small> kg</small></span>} onClick={() => navigate('inventory', lot.id)} className="yf-stock-row ws-row" />)}
+          {firstRows(waiting).map(a => <RowCard key={a.id} title={a.reference} titleContext={t('Arrival', 'آمد')} detail={`${a.supplier_name}, ${t('Arrival', 'آمد')}`} status={dot('warn', t('Needs inspection', 'معائنہ درکار ہے'))} value={<span dir="ltr">{weight(arrivalGrams(a))}<small> kg</small></span>} onClick={canInspect ? () => setInspecting(a) : undefined} className="yf-stock-row ws-row is-arrival" />)}
         </div>}
         {!lots.length && !waiting.length && <p className="yf-stock-empty ws-empty">{t('No batches match this filter.', 'اس فلٹر میں کوئی بیچ نہیں۔')}</p>}
       </section>) : <EmptyState emptyIso={workspace.products.length ? 'inbox' : 'stock'} message={workspace.products.length ? t('Nothing matches. Try another name, batch or filter.', 'کچھ نہیں ملا۔ دوسرا نام، بیچ یا فلٹر آزمائیں۔') : canAddMaterial ? t('Start by adding your first material.', 'اپنا پہلا مٹیریل شامل کریں۔') : t('Materials are added by the supervisor or purchase manager.', 'مٹیریل سپروائزر یا پرچیز مینیجر شامل کرتا ہے۔')} />}</div>
@@ -593,9 +699,9 @@ export default function LiveApp() {
         <div className="hx-body">
           <strong>{t(movedName[m.action] || m.action)}</strong>
           <button className="live-text-button hx-batch" onClick={() => { navigate('inventory', m.lot_id); }}>{yarnName(productName(m.lot_id))}, <bdi>{batchName(m.lot_id)}</bdi></button>
-          <span className="hx-meta">{m.from_stage ? t(stageName[m.from_stage]) : t('External')} → {m.to_stage ? t(stageName[m.to_stage]) : m.action === 'waste' ? t('Waste') : t('Dispatched')}, {m.actor_name}{m.note && <>, <q><bdi>{m.note}</bdi></q></>}</span>
+          <span className="hx-meta">{m.from_stage ? t(stageName[m.from_stage]) : t('External')} {language === 'ur' ? '←' : '→'} {m.to_stage ? t(stageName[m.to_stage]) : m.action === 'waste' ? t('Waste') : t('Dispatched')}, {m.actor_name}{m.note && <>, <q><bdi>{m.note}</bdi></q></>}</span>
         </div>
-        <div className="hx-side"><span className="hx-kg" dir="ltr">{weight(m.grams)} <small>kg</small></span><time dateTime={new Date(m.created_at).toISOString()}>{clock.format(m.created_at)}</time></div>
+        <div className="hx-side"><span className="hx-kg" dir="ltr">{weight(m.grams)} <small>kg</small></span><time dir="ltr" dateTime={new Date(m.created_at).toISOString()}>{clock.format(m.created_at)}</time></div>
       </li>; })}</ol>
     </section>)}</div> : <div className="live-empty"><EmptyIso kind="orders" /><ClipboardList size={32} aria-hidden="true" /><h3>{t("No movements yet")}</h3><p>{t("Receive stock into a batch to start its audit history.")}</p></div>;
   }
@@ -639,15 +745,19 @@ export default function LiveApp() {
   const barSection = (id: string | undefined) => shown.find(section => section.id === id) || stockSection;
   const moreIsActive = !phonePrimaryIds.includes(page);
   const moreSections = shown.filter(section => !phonePrimaryIds.includes(section.id));
-  const whoAmI = <div className="yf-me"><button className="yf-me-open" onClick={() => navigate('profile')} ><Avatar name={me.name} /><span><strong>{me.name}</strong><span>{t(...roleLabel[me.role])}</span></span><span className="yf-sr-only">{t('Open my profile', 'میری پروفائل کھولیں')}</span></button><button className="live-icon-button yf-signout" onClick={() => { if (window.confirm(t('Sign out of Yarnflow?', 'کیا آپ یارن فلو سے سائن آؤٹ کرنا چاہتے ہیں؟'))) void signOut(); }} aria-label={`${t('Sign out')} ${me.name}`} title={t("Sign out")}><LogOut size={20} aria-hidden="true" /><span>{t('Sign out', 'سائن آؤٹ')}</span></button></div>;
+  const whoAmI = <div className="yf-me"><button className="yf-me-open" onClick={() => navigate('profile')} ><Avatar name={me.name} /><span><strong>{me.name}</strong><span>{t(...roleLabel[me.role])}</span></span><span className="yf-sr-only">{t('Open my profile', 'میری پروفائل کھولیں')}</span></button><button className="live-icon-button yf-signout" onClick={() => { if (window.confirm(t('Sign out of Yarnflow?', 'کیا آپ یارن فلو سے سائن آؤٹ کرنا چاہتے ہیں؟'))) signOutByHand(); }} aria-label={`${t('Sign out')} ${me.name}`} title={t("Sign out")}><LogOut size={20} aria-hidden="true" /><span>{t('Sign out', 'سائن آؤٹ')}</span></button></div>;
+  // An open batch gets a Back button on phones, in the avatar's place: back to the page it was opened from.
+  const backTo = selected && !action ? (pages.find(section => section.id === openedFrom.current.route && section.id !== 'inventory') ?? stockSection) : null;
+  const backLabel = backTo ? t(`Back to ${backTo.en}`, `${backTo.ur} پر واپس`) : '';
+  const backButton = backTo && <button type="button" className="live-icon-button yf-back" onClick={() => { const { route: from, hash: back } = openedFrom.current; if (from === backTo.id) location.hash = back; else navigate(backTo.id); }} aria-label={backLabel} title={backLabel}><ChevronLeft size={24} aria-hidden="true" /></button>;
   // Settings is the admin screen; everyone else's settings (language) live on their profile.
   const settingsPage = 'app-settings';
   const unread = inbox.unread;
   const actionIcons = <>
     <button className="live-icon-button" onClick={() => navigate('notifications')} aria-current={page === 'notifications' ? 'page' : undefined} aria-label={`${t('Notifications', 'اطلاعات')}${unread > 0 ? `, ${unread} ${t('unread', 'نہ پڑھی ہوئی')}` : ''}`} title={t('Notifications', 'اطلاعات')}><Bell size={22} aria-hidden="true" />{unread > 0 && <b className="yf-nav-count" aria-hidden="true">{unread}</b>}</button>
-    <button className="live-icon-button yf-profile-shortcut" onClick={() => navigate('profile')} aria-label={t('Open my profile', 'میری پروفائل کھولیں')} title={t('My profile', 'میری پروفائل')}><Avatar name={me.name} /></button>
+    {!backTo && <button className="live-icon-button yf-profile-shortcut" onClick={() => navigate('profile')} aria-label={t('Open my profile', 'میری پروفائل کھولیں')} title={t('My profile', 'میری پروفائل')}><Avatar name={me.name} /></button>}
   </>;
-  return <div className="live-app"><a className="skip-link" href="#live-main" onClick={event => { event.preventDefault(); document.getElementById('live-main')?.focus(); }}>{t("Skip to content")}</a>
+  return <KeptDrafts owner={draftOwner}><div className="live-app"><a className="skip-link" href="#live-main" onClick={event => { event.preventDefault(); document.getElementById('live-main')?.focus(); }}>{t("Skip to content")}</a>
     <aside className="live-sidebar"><div className="yf-rail-head">{brand}</div><div className="live-factory">{workspace.workspace.name}</div><nav aria-label={t("Main navigation")}>{jobGroups(shown.filter(section => section.id !== 'notifications')).map(({ group, items }) => <div className="yf-nav-group" key={group.en}><span className="yf-nav-label" aria-hidden="true">{t(group.en, group.ur)}</span>{items.map(({ id, en, ur, icon: Icon }) => <button key={id} aria-current={page===id?'page':undefined} className={page===id?'active':''} onClick={()=>navigate(id)}><Icon size={19} aria-hidden="true" /><span>{t(en, ur)}</span>{badge(id)}</button>)}</div>)}</nav>{whoAmI}</aside>
     <Sheet open={labelScanOpen} title={t('Scan batch label', 'بیچ کا لیبل اسکین کریں')} onClose={() => { setLabelScanOpen(false); setMatches([]); }}>
       {labelScanOpen && <BarcodeScanner onFound={lookup} />}
@@ -656,18 +766,18 @@ export default function LiveApp() {
     {inspecting && <InspectArrival arrival={inspecting} isAdmin={me.role === 'admin'} onClose={() => setInspecting(null)} onDone={async message => { setInspecting(null); setNotice(message); await refresh(true); }} />}
     {producing && <ToProduction {...producing} isAdmin={me.role === 'admin'} onClose={() => setProducing(null)} onDone={async message => { setProducing(null); setNotice(message); await refresh(true); }} />}
     <Sheet open={moreOpen} title={t('More', 'مزید')} onClose={() => setMoreOpen(false)} className="yf-phone-more-sheet mm-sheet">
-      <button type="button" className="mm-me" onClick={() => navigate('profile')}><Avatar name={me.name} large /><span><strong>{me.name}</strong><small>{t(...roleLabel[me.role])}, <bdi>{workspace.workspace.name}</bdi></small></span><ChevronRight size={20} aria-hidden="true" /></button>
+      <button type="button" className="mm-me" onClick={() => navigate('profile')}><Avatar name={me.name} large /><span><strong>{me.name}</strong><small>{t(...roleLabel[me.role])}{t(', ', '، ')}<bdi>{workspace.workspace.name}</bdi></small></span><ChevronRight size={20} aria-hidden="true" /></button>
       <nav className="yf-phone-more-list mm-groups" aria-label={t('More sections', 'مزید حصے')}>
         {jobGroups(moreSections).map(({ group, items }) => <section className="mm-group" key={group.en} aria-label={t(group.en, group.ur)}><h3 aria-hidden="true">{t(group.en, group.ur)}</h3><div className="mm-grid">
           {items.map(({ id, en, ur, icon: Icon }) => <button key={id} type="button" className="mm-tile" aria-current={page === id ? 'page' : undefined} onClick={() => navigate(id)}><span className="mm-icon"><Icon size={24} aria-hidden="true" />{badge(id)}</span><span className="mm-label">{t(en, ur)}</span></button>)}
         </div></section>)}
         <section className="mm-group" aria-label={t('Account', 'اکاؤنٹ')}><h3 aria-hidden="true">{t('Account', 'اکاؤنٹ')}</h3><div className="mm-grid">
           <button type="button" className="mm-tile" aria-current={page === settingsPage ? 'page' : undefined} onClick={() => navigate(settingsPage)}><span className="mm-icon"><Settings size={24} aria-hidden="true" /></span><span className="mm-label">{t('Settings', 'ترتیبات')}</span></button>
-          <button type="button" className="mm-tile is-signout" onClick={() => { setMoreOpen(false); if (window.confirm(t('Sign out of TexPilot?', 'کیا آپ ٹیکس پائلٹ سے سائن آؤٹ کرنا چاہتے ہیں؟'))) void signOut(); }}><span className="mm-icon"><LogOut size={24} aria-hidden="true" /></span><span className="mm-label">{t('Sign out', 'سائن آؤٹ')}</span></button>
+          <button type="button" className="mm-tile is-signout" onClick={() => { setMoreOpen(false); if (window.confirm(t('Sign out of TexPilot?', 'کیا آپ ٹیکس پائلٹ سے سائن آؤٹ کرنا چاہتے ہیں؟'))) signOutByHand(); }}><span className="mm-icon"><LogOut size={24} aria-hidden="true" /></span><span className="mm-label">{t('Sign out', 'سائن آؤٹ')}</span></button>
         </div></section>
       </nav>
     </Sheet>
-    <div className="live-main-shell"><header className="live-topbar">{brand}<p className="live-topbar-title">{crumbName && crumbName !== pageTitle && <span className="yf-crumb-group">{crumbName}<ChevronRight size={14} aria-hidden="true" /></span>}{pageTitle}</p><div className="live-head-actions"><button className="yf-search" onClick={() => setPaletteOpen(true)} aria-label={`${t("Search")} ${shortcut}: ${t("Search pages and batches")}`} aria-keyshortcuts="Control+K Meta+K" title={`${t("Search")} (${shortcut})`}><Search size={20} aria-hidden="true" /><span>{t("Search")}</span>{" "}<kbd aria-hidden="true">{shortcut}</kbd></button>{actionIcons}</div></header>
+    <div className="live-main-shell"><header className="live-topbar">{brand}{backButton}<p className="live-topbar-title">{crumbName && crumbName !== pageTitle && <span className="yf-crumb-group">{crumbName}<ChevronRight size={14} aria-hidden="true" /></span>}{pageTitle}</p><div className="live-head-actions"><button className="yf-search" onClick={() => setPaletteOpen(true)} aria-label={`${t("Search")} ${shortcut}: ${t("Search pages and batches")}`} aria-keyshortcuts="Control+K Meta+K" title={`${t("Search")} (${shortcut})`}><Search size={20} aria-hidden="true" /><span>{t("Search")}</span>{" "}<kbd aria-hidden="true">{shortcut}</kbd></button>{actionIcons}</div></header>
     <main id="live-main" key={`${route}:${selected?.id || ''}:${action?.type || ''}`} className="live-content" data-page={action ? 'form' : selected ? 'batch' : page} tabIndex={-1}>
       <div className="live-page-heading"><div><h1>{pageTitle}</h1><p hidden={!!(action || selected) || !['dashboard', 'inventory', 'scanner', 'activity', 'notifications', 'help', 'lots', 'team', 'procurement', 'profile'].includes(page)}>{page === 'dashboard' && !action && !selected ? `${workspace.workspace.name}, ${today}` : page === 'inventory' ? t("Your materials and their batches, from delivery to dispatch.") : page === 'activity' ? t("Every stock movement, oldest records kept.") : page === 'notifications' ? t('What needs your attention, newest first.', 'جن چیزوں پر توجہ چاہیے، تازہ ترین پہلے۔') : page === 'help' ? t("Answers to common questions.") : page === 'lots' ? t("Batches waiting for you, and your inspection drafts.", "آپ کے منتظر بیچ اور معائنے کے مسودے۔") : page === 'team' ? t("Who can sign in, and what each person can record.") : page === 'procurement' ? t("Buying from suppliers: directory, bids, orders and incoming stock.", "سپلائرز سے خریداری: ڈائریکٹری، بولیاں، آرڈر اور آنے والا اسٹاک۔") : page === 'profile' ? t("Your access, and the records everyone shares.") : ''}</p></div></div>
       {error && <div className="live-error" role="alert"><TriangleAlert size={20} aria-hidden="true" />{t(error)}<button className="live-text-button" onClick={() => void refresh()}>{t("Retry connection")}</button></div>}
@@ -681,7 +791,7 @@ export default function LiveApp() {
       {page === 'activity' && <section className="live-panel"><div className="live-panel-heading"><h2>{t("Stock movement register")}</h2><span>Asia/Karachi</span></div>{activityList([...workspace.movements, ...history.filter(h => !workspace.movements.some(m => m.id === h.id))])}{workspace.movements.length >= 100 && moreHistory && <button className="button" disabled={historyBusy} onClick={async () => { setHistoryBusy(true); try { const page = await api<{ movements: StockMovement[] }>('/movements?offset=' + (100 + history.length)); setHistory(previous => [...previous, ...page.movements]); setMoreHistory(page.movements.length === 100); } catch (error) { setError(errorMessage(error)); } finally { setHistoryBusy(false); } }}>{historyBusy ? t("Loading…") : t("Load earlier movements")}</button>}</section>}
       {page === 'chat' && <Chat member={me} state={workspace} navigate={navigate} onUnread={setChatUnread} />}
       {page === 'app-settings' && <AppSettings />}
-      {page === 'profile' && <Profile state={workspace} backupBusy={exportBusy} onBackup={() => void backup()} />}
+      {page === 'profile' && <Profile state={workspace} backupBusy={exportBusy} onBackup={() => void backup()} onSessionEnded={() => { setSessionEnded(true); void signOut(); }} />}
       {page==='team' && <Team me={me} onChanged={() => refresh(true)} />}
       {page==='lots' && <Inspections />}
       {page === 'incoming-qc' && <IncomingFabricQC member={me} workspaceId={workspace.workspace.id} sessionGeneration={qcSessionGeneration} sampleId={routeId} />}
@@ -703,5 +813,7 @@ export default function LiveApp() {
     </nav>
   <CommandPalette items={paletteItems} open={paletteOpen} onOpenChange={setPaletteOpen} />
   <NoticeToast notice={toast} onDismiss={dismissToast} />
-  </div>;
+  <IdleWarning secondsLeft={idleSeconds} />
+  <PinConfirmHost name={me.name} />
+  </div></KeptDrafts>;
 }

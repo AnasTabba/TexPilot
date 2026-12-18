@@ -154,7 +154,7 @@ html[dir="rtl"] .rl-roll { padding: 12px 12px 12px 16px; }
 .rl-bands em { position: relative; top: 15px; color: var(--ink-3); font-size: 11px; font-style: normal; font-weight: 600; }
 .rl-bands i {
   position: absolute; top: 3px; width: 20px; height: 20px; margin-left: -10px; border: 4px solid var(--ink); border-radius: 50%;
-  background: var(--panel); box-shadow: 0 2px 6px rgba(17, 17, 20, 0.25); transition: left 420ms var(--ease-out);
+  background: var(--panel); box-shadow: 0 2px 6px rgba(17, 17, 20, 0.25); transition: left 200ms var(--ease-out);
 }
 .rl-score .rl-bands { margin-bottom: 10px; }
 
@@ -319,7 +319,7 @@ html[dir="rtl"] .rl-stop[data-done] .rl-defect.is-folded { padding: 10px 16px 10
 /* The interval: a pill from the low to the high end, instead of one ring. */
 .rl-bands-range {
   position: absolute; top: 4px; height: 18px; margin-left: -2px; border: 4px solid var(--ink); border-radius: 9px;
-  background: var(--panel); box-shadow: 0 2px 6px rgba(17, 17, 20, 0.25); transition: left 420ms var(--ease-out), width 420ms var(--ease-out);
+  background: var(--panel); box-shadow: 0 2px 6px rgba(17, 17, 20, 0.25); transition: left 200ms var(--ease-out), width 200ms var(--ease-out);
 }
 
 /* Coverage: the roll as a bar. Photographed stretches in ink, holes in peach, photos to take again pinned. */
@@ -502,6 +502,12 @@ html[dir="rtl"] .sc-status.is-off:has(.sc-status-actions) { padding: 12px 16px 1
   .rl-side { display: contents; }
   .rl-flow { order: 5; }
   .rl-finish-wrap { order: 10; margin-top: 6px; }
+  /* While the roll is open the next photo comes straight after the score, so it is on the first screen and the
+   * newest marks sit right under it; the coverage strip, the map and the batch follow the photos, before Finish. */
+  .rl-session-grid[data-open] .rl-flow { display: contents; }
+  .rl-session-grid[data-open] .rl-flow > * { order: 5; }
+  .rl-session-grid[data-open] .rl-flow > .rl-capture { order: 1; }
+  .rl-session-grid[data-open] :is(.rl-cover, .rl-map-card, .rl-lot) { order: 7; }
 }
 @media (max-width: 370px) {
   .rl-source button { font-size: 13px; padding: 0 6px; }
@@ -562,3 +568,39 @@ html[dir="rtl"] .sc-status.is-off:has(.sc-status-actions) { padding: 12px 16px 1
 .rl-scan-problem svg { flex: none; margin-top: 2px; color: var(--peach-ink); }
 .rl-scan .sc-actions > .sc-pill { flex: 1 1 0; }
 @media (min-width: 980px) { .rl-scan-view { aspect-ratio: 16 / 9; } .rl-scan-frame { width: 34%; } }
+
+/* Saved to the factory, or waiting: one quiet line under the report's title (roll-sync.ts). */
+.rl-save { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 8px; margin: 2px 0 0; color: var(--ink-3); font-size: 14px; line-height: 1.4; }
+.rl-save svg { flex: none; margin-top: 2px; }
+/* The words wrap beside their icon, never under it. */
+.rl-save > span { flex: 1 1 0; min-width: 0; }
+.rl-save > .sc-pill { margin-inline-start: 24px; }
+.rl-save[data-state="saved"] { color: var(--ok); }
+.rl-save[data-state="refused"] span { flex: 1 1 200px; color: var(--ink-2); }
+
+/* ---------- 18 Dec: inspection pace ---------- */
+.rl-nowrap { white-space: nowrap; }
+/* Who inspected: on phones in the report's first line (desktop shows it in the facts card). */
+@media (min-width: 980px) { .rl-by { display: none; } }
+/* A roll with no photo: a quiet no-photo mark, not an empty dark disc. */
+.rl-roll-photo.is-empty { display: grid; place-items: center; background: var(--sunken); color: var(--ink-2); box-shadow: none; }
+/* Under the camera buttons: go to the next mark to confirm, and add one by hand. */
+.rl-capture-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 8px; }
+.rl-link.is-strong { color: var(--peach-ink); }
+@media (max-width: 979px) {
+  /* While inspecting, the score stays in sight but small, so the camera and the first marks share the first screen. */
+  .rl-session-grid[data-open] .rl-score { gap: 12px; padding: 16px 18px; border-radius: 24px; }
+  .rl-session-grid[data-open] .rl-score-number { font-size: 42px; }
+  .rl-session-grid[data-open] .rl-verdict-word { font-size: 34px; }
+  .rl-session-grid[data-open] .rl-score .rl-grade { width: 64px; height: 64px; box-shadow: none; }
+  .rl-session-grid[data-open] .rl-score .rl-grade b { font-size: 32px; }
+  .rl-session-grid[data-open] .rl-score .rl-grade[data-grade="R"] b { font-size: 13px; }
+  .rl-session-grid[data-open] .rl-score .rl-grade.is-split b { font-size: 22px; }
+  .rl-session-grid[data-open] .rl-score .rl-bands { margin-bottom: 6px; }
+  .rl-session-grid[data-open] .rl-capture { gap: 10px; padding-block: 14px; }
+  .rl-session-grid[data-open] .rl-stepper input { min-height: 52px; }
+}
+@media (max-width: 979px) {
+  /* Once photos are coming in, the first-visit note on how the score is counted steps aside for the photos. */
+  .rl-session-grid[data-open]:has(.rl-stop) .rl-score-note { display: none; }
+}

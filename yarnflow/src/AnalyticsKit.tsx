@@ -5,6 +5,7 @@ import { kg, moneyFigure, StatusTag } from './PortalCommon';
 import { RangeSelect, RANGES, reportingWindow, useRange, type Range } from './RangeSelect';
 import './analytics.css';
 import './sales-ui.css';
+import { factoryDateTime } from './shared/clock';
 
 /** A headline figure. With no value and a hint, the figure reads as a dash with the hint beneath it ("None yet"). */
 export type Kpi = { label: string; value: string | null; period?: string; hint?: string; exact?: string };
@@ -139,7 +140,7 @@ export function useReportingSummary(member: Member, range: Range = 'all') {
 
 export function ReportingPeriodLabel({ period }: { period: ReportingPeriod }) {
   const { language, t } = useLanguage();
-  const format = new Intl.DateTimeFormat(language === 'ur' ? 'ur-PK' : 'en-GB', { timeZone: 'Asia/Karachi', dateStyle: 'medium', timeStyle: 'short' });
+  const format = { format: (value: number) => factoryDateTime(value, language, { day: 'numeric', month: 'short', year: 'numeric' }) };
   return <span className="ak-period">{period.allTime ? t('All time', 'تمام وقت') : format.format(period.from)}, {t('through', 'تک')} <bdi>{format.format(period.to)}</bdi>, {t('Factory time', 'فیکٹری کا وقت')}</span>;
 }
 
@@ -163,7 +164,7 @@ export function AdminAnalytics({ member }: { member: Member }) {
   const currentStock = t('Current stock', 'موجودہ اسٹاک');
   // Empty figures read as words, not zeros: "yet" for all time, "in this period" for a chosen range.
   const none = (allEn: string, allUr: string, periodEn: string, periodUr: string) => range === 'all' ? t(allEn, allUr) : t(periodEn, periodUr);
-  const refreshTime = report.savedAt === null ? '' : new Intl.DateTimeFormat(language === 'ur' ? 'ur-PK' : 'en-GB', { timeZone: 'Asia/Karachi', dateStyle: 'medium', timeStyle: 'short' }).format(report.savedAt);
+  const refreshTime = report.savedAt === null ? '' : factoryDateTime(report.savedAt, language, { day: 'numeric', month: 'short', year: 'numeric' });
   const kpis = useMemo<Kpi[]>(() => {
     if (!d) return [];
     // Big rupee figures read the way a mill reads them ("PKR 2.94 crore"); the exact amount stays on hover and for screen readers.

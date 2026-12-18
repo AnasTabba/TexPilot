@@ -1,13 +1,16 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from 'react';
-import { Camera, Check, FileText, Hourglass, Minus, Pencil, Plus, RotateCcw, Ruler, ScanLine, Upload, WifiOff, X } from 'lucide-react';
-import { analyzeMaterial, calibrateWeave, noFabricFound, roughScaleMissing, ScanError, scanTimedOut, validateImage, type RollFinding } from '../scanner-client';
+import { ArrowDown, Camera, Check, FileText, Hourglass, Minus, Pencil, Plus, RotateCcw, Ruler, ScanLine, Upload, WifiOff, X } from 'lucide-react';
+import { calibrateWeave, fabricRefused, noFabricFound, roughScaleMissing, ScanError, scanTimedOut, validateImage, type RollFinding, type ScanResult } from '../scanner-client';
+import { fabricLabel, rememberFabric, savedFabric } from '../fault-fabric';
+import { scanRollPhoto } from './roll-scan';
 import FaultView from '../FaultView';
 import DefectCard, { cropStyle, suggest } from './DefectCard';
 import RollMap, { defectItems } from './RollMap';
-import { ScoreCard, SamplePill, SubHeader } from './roll-parts';
+import { bringIntoView, count, ScoreCard, SamplePill, SubHeader } from './roll-parts';
 import { LotPicker } from './LotPicker';
 import { boxLengthCm } from './roll-score';
 import { newId, thumbnail, type Defect, type Roll, type Stop } from './roll-store';
+import type { SaveRoll } from './roll-keeper';
 import { fmtM, summarize, TYPE_EN, TYPE_UR } from './roll-summary';
 import { SAMPLE_MODEL, SAMPLE_SHOTS, sampleGrade } from './sample-roll';
 import { coverageOf, findingText, frameOf, useServerGrade, withScanner } from './roll-grade';
@@ -27,7 +30,7 @@ function nextMetre(roll: Roll): number {
 export default function RollSession({ t, roll, save, go, onSample }: {
   t: T;
   roll: Roll;
-  save: (next: Roll) => void;
+  save: SaveRoll;
   go: (hash: string) => void;
   onSample: () => void;
 }) {
@@ -50,8 +53,6 @@ export default function RollSession({ t, roll, save, go, onSample }: {
   const [needWidth, setNeedWidth] = useState<{ file: File; stopId: string } | null>(null);
   const [widthCm, setWidthCm] = useState('');
   const [widthTried, setWidthTried] = useState(false);
-  const latestRoll = useRef(roll);
-  latestRoll.current = roll;
   const widthAsk = useRef<HTMLFormElement>(null);
   // The new photo scrolls itself into view first; then bring the question up so it is not missed.
   useEffect(() => {
@@ -74,14 +75,17 @@ export default function RollSession({ t, roll, save, go, onSample }: {
   const open = roll.status === 'open';
 
   function addStop(stop: Stop, extra: Partial<Roll> = {}) {
-    // The photo's own width on the cloth when the card or the weave gave it; else the roll's estimate.
-    const acrossCm = frameOf(roll, stop).mm[0] / 10;
-    const defects: Defect[] = stop.regions.map((r, i) => {
-      const sizeCm = Math.round(boxLengthCm(r.box, acrossCm, stop.ratio) * 10) / 10;
-      return { id: newId(), stopId: stop.id, region: i, metre: stop.metre, type: null, points: null, suggested: suggest(sizeCm, null), sizeCm, source: 'ai', status: 'open' };
+    // Onto the roll as it is now, not as it was when the scan started: marks confirmed and grades saved meanwhile stay.
+    save(base => {
+      // The photo's own width on the cloth when the card or the weave gave it; else the roll's estimate.
+      const acrossCm = frameOf(base, stop).mm[0] / 10;
+      const defects: Defect[] = stop.regions.map((r, i) => {
+        const sizeCm = Math.round(boxLengthCm(r.box, acrossCm, stop.ratio) * 10) / 10;
+        return { id: newId(), stopId: stop.id, region: i, metre: stop.metre, type: null, points: null, suggested: suggest(sizeCm, null), sizeCm, source: 'ai', status: 'open' };
+      });
+      return { ...base, ...extra, stops: [...base.stops, stop], defects: [...base.defects, ...defects], updatedAt: Date.now() };
     });
-    save({ ...roll, ...extra, stops: [...roll.stops, stop], defects: [...roll.defects, ...defects], updatedAt: Date.now() });
-    requestAnimationFrame(() => latest.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    requestAnimationFrame(() => bringIntoView(latest.current));
   }
 
   async function scanFile(file: File, at = metreNumber) {
@@ -101,7 +105,25 @@ export default function RollSession({ t, roll, save, go, onSample }: {
         ? withScanner(endpoint => calibrateWeave(endpoint, file, { ends: scale.endsPerInch, picks: scale.picksPerInch, approxWidthMm: scale.approxWidthMm }, controller.signal))
           .catch(e => roughScaleMissing(e) ? 'need-width' as const : null)
         : Promise.resolve(null);
-      const result = await withScanner(endpoint => analyzeMaterial(endpoint, file, null, '', controller.signal, true));
+      const fabric = roll.faultFabric ?? null;
+      const check = (name: string | null) => withScanner(endpoint => scanRollPhoto(endpoint, file, name, controller.signal));
+      let result: ScanResult;
+      let fabricGone = false;
+      try {
+        result = await check(fabric);
+      } catch (e) {
+        if (!fabric || !fabricRefused(e) || controller.signal.aborted) throw e;
+        // The scanner no longer knows the fabric picked at setup: this roll goes back to Auto, and the photo is
+        // checked again straight away so nothing is lost.
+        save(now => {
+          if (now.faultFabric !== fabric) return now;
+          const { faultFabric: _gone, ...rest } = now;
+          return { ...rest, updatedAt: Date.now() };
+        });
+        if (savedFabric() === fabric) rememberFabric(null);
+        fabricGone = true;
+        result = await check(null);
+      }
       if (controller.signal.aborted) return;
       if (scanTimedOut(result)) { keepForRetry(); return; }
       const measured = await weave;
@@ -110,6 +132,7 @@ export default function RollSession({ t, roll, save, go, onSample }: {
       if (noFabricFound(result)) setNote(t('No fabric found in that photo. Add defects by hand if you see any.', 'اس تصویر میں کپڑا نہیں ملا۔ کوئی خرابی دیکھیں تو ہاتھ سے شامل کریں۔'));
       else if (!fault) setNote(t('The fault check did not run on this photo. Add defects by hand if you see any.', 'اس تصویر پر خرابی کی جانچ نہیں ہوئی۔ کوئی خرابی دیکھیں تو ہاتھ سے شامل کریں۔'));
       else if (scale?.mode === 'weave' && !woven && measured !== 'need-width') setNote(t('The threads could not be counted in this photo, so its size is the estimate.', 'اس تصویر میں دھاگے نہیں گنے جا سکے، اس لیے اس کا سائز اندازہ ہے۔'));
+      else if (fabricGone) setNote(t('That fabric type is no longer on the scanner, so this photo and the rest of the roll use Auto.', 'یہ کپڑے کی قسم اب اسکینر میں نہیں، اس لیے یہ تصویر اور باقی رول خودکار سے جانچے جائیں گے۔'));
       const regions = [...(fault?.regions ?? [])].sort((a, b) => b.score - a.score);
       const stopId = newId();
       setNeedWidth(measured === 'need-width' ? { file, stopId } : null);
@@ -146,25 +169,26 @@ export default function RollSession({ t, roll, save, go, onSample }: {
     if (!(cm >= 1 && cm <= 1000) || scale?.mode !== 'weave') return;
     const pending = needWidth;
     const next = { ...scale, approxWidthMm: cm * 10 };
-    save({ ...roll, scale: next, updatedAt: Date.now() });
+    save(now => now.scale?.mode === 'weave' ? { ...now, scale: { ...now.scale, approxWidthMm: next.approxWidthMm }, updatedAt: Date.now() } : now);
     setNeedWidth(null); setWidthTried(false);
     if (!pending) return;
     setNote(t('Counting the threads in that photo again…', 'اس تصویر میں دھاگے دوبارہ گنے جا رہے ہیں…'));
     try {
       const woven = await withScanner(endpoint => calibrateWeave(endpoint, pending.file, { ends: next.endsPerInch, picks: next.picksPerInch, approxWidthMm: next.approxWidthMm }));
-      const now = latestRoll.current;
-      const stop = now.stops.find(s => s.id === pending.stopId);
-      if (!stop) return;
-      const measuredStop: Stop = { ...stop, frameMm: woven.frame_mm, relUncertainty: woven.rel_uncertainty, scaleSource: 'weave' };
       const acrossCm = woven.frame_mm[0] / 10;
-      // Sizes of the marks the inspector has not touched yet follow the measured scale.
-      const defects = now.defects.map(d => {
-        const r = d.region != null ? stop.regions[d.region] : undefined;
-        if (d.stopId !== stop.id || d.source !== 'ai' || d.status !== 'open' || d.points != null || !r) return d;
-        const sizeCm = Math.round(boxLengthCm(r.box, acrossCm, stop.ratio) * 10) / 10;
-        return { ...d, sizeCm, suggested: suggest(sizeCm, d.type) };
+      save(now => {
+        const stop = now.stops.find(s => s.id === pending.stopId);
+        if (!stop) return now;
+        const measuredStop: Stop = { ...stop, frameMm: woven.frame_mm, relUncertainty: woven.rel_uncertainty, scaleSource: 'weave' };
+        // Sizes of the marks the inspector has not touched yet follow the measured scale.
+        const defects = now.defects.map(d => {
+          const r = d.region != null ? stop.regions[d.region] : undefined;
+          if (d.stopId !== stop.id || d.source !== 'ai' || d.status !== 'open' || d.points != null || !r) return d;
+          const sizeCm = Math.round(boxLengthCm(r.box, acrossCm, stop.ratio) * 10) / 10;
+          return { ...d, sizeCm, suggested: suggest(sizeCm, d.type) };
+        });
+        return { ...now, stops: now.stops.map(s => s.id === stop.id ? measuredStop : s), defects, updatedAt: Date.now() };
       });
-      save({ ...now, stops: now.stops.map(s => s.id === stop.id ? measuredStop : s), defects, updatedAt: Date.now() });
       setNote(t('Measured from the threads. The next photos will be too.', 'دھاگوں سے ناپ لیا گیا۔ اگلی تصاویر بھی ایسے ہی ناپی جائیں گی۔'));
     } catch {
       setNote(t('Width saved. The threads could not be counted in that photo, so its size is the estimate.', 'چوڑائی محفوظ ہو گئی۔ اس تصویر میں دھاگے نہیں گنے جا سکے، اس لیے اس کا سائز اندازہ ہے۔'));
@@ -189,17 +213,34 @@ export default function RollSession({ t, roll, save, go, onSample }: {
   }
 
   function updateDefect(next: Defect) {
-    save({ ...roll, defects: roll.defects.map(d => d.id === next.id ? next : d), updatedAt: Date.now() });
+    const was = roll.defects.find(d => d.id === next.id);
+    save(now => ({ ...now, defects: now.defects.map(d => d.id === next.id ? next : d), updatedAt: Date.now() }));
+    // A mark just settled: go on to the next one still open, so the inspector never hunts for it. With none left,
+    // back to the camera for the next photo.
+    if (was?.status === 'open' && next.status !== 'open') {
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        const here = document.getElementById(`df-${next.id}`);
+        const left = [...document.querySelectorAll<HTMLElement>('.rl-session .rl-defect:not(.is-folded)')];
+        const after = here ? left.find(el => here.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) : undefined;
+        const target = after ?? left[0];
+        // On another photo, show that photo first: the mark is read on it.
+        const stop = target?.closest('.rl-stop');
+        bringIntoView(target ? (stop && stop !== here?.closest('.rl-stop') ? stop : target) : document.querySelector('.rl-capture'), target ? 'start' : 'center');
+      }));
+    }
+  }
+  function nextOpen() {
+    bringIntoView(document.querySelector('.rl-session .rl-defect:not(.is-folded)'));
   }
   function addByHand() {
     const d: Defect = { id: newId(), metre: metreOk ? metreNumber : 0, type: null, points: null, suggested: 1, source: 'hand', status: 'open' };
-    save({ ...roll, defects: [...roll.defects, d], updatedAt: Date.now() });
-    requestAnimationFrame(() => document.getElementById(`df-${d.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+    save(now => ({ ...now, defects: [...now.defects, d], updatedAt: Date.now() }));
+    requestAnimationFrame(() => bringIntoView(document.getElementById(`df-${d.id}`), 'center'));
   }
   function finish() {
     const m = Number(inspected);
     if (!(m > 0 && m <= roll.lengthM)) return;
-    save({ ...roll, status: 'done', inspectedM: m, finishedAt: Date.now(), updatedAt: Date.now() });
+    save(now => ({ ...now, status: 'done', inspectedM: m, finishedAt: Date.now(), updatedAt: Date.now() }));
     go(`#rolls/${roll.id}/report`);
   }
   function step(by: number) {
@@ -212,6 +253,7 @@ export default function RollSession({ t, roll, save, go, onSample }: {
   const stopsNewest = [...roll.stops].reverse();
   const hand = roll.defects.filter(d => d.source === 'hand');
   const openCount = s.open.length;
+  const comma = t(', ', '، ');
 
   return (
     <div className="rl-session">
@@ -219,12 +261,13 @@ export default function RollSession({ t, roll, save, go, onSample }: {
         title={<>{t(`Roll ${roll.rollNo}`, `رول ${roll.rollNo}`)}</>}
         end={roll.sample ? <SamplePill t={t} /> : null} />
       <p className="rl-meta">
-        {roll.fabric && <><bdi>{roll.fabric}</bdi>, </>}<bdi dir="ltr">{fmtM(roll.lengthM)} m × {fmtM(roll.width)} {roll.widthUnit}</bdi>
-        {roll.lot && <>, {t('Batch', 'بیچ')} <bdi>{roll.lot.code}</bdi></>}
-        {!open && <>, {t('Finished', 'مکمل')}</>}
+        {roll.fabric && <><bdi>{roll.fabric}</bdi>{comma}</>}<bdi dir="ltr">{fmtM(roll.lengthM)} m × {fmtM(roll.width)} {roll.widthUnit}</bdi>
+        {roll.lot && <>{comma}{t('Batch', 'بیچ')} <bdi>{roll.lot.code}</bdi></>}
+        {!open && <>{comma}{t('Finished', 'مکمل')}</>}
       </p>
+      {roll.faultFabric && <p className="rl-meta">{t('Fault check: ', 'خرابی کی جانچ: ')}<bdi dir="ltr">{fabricLabel(roll.faultFabric)}</bdi></p>}
 
-      <div className="rl-session-grid">
+      <div className="rl-session-grid" data-open={open || undefined}>
         <div className="rl-side">
           {graded && <SourceSwitch t={t} source={source} onSource={v => { setChosen(v); setActive(null); setFinding(null); }} />}
           {source === 'server' && graded
@@ -243,7 +286,7 @@ export default function RollSession({ t, roll, save, go, onSample }: {
                 <>
                   <div className="rl-card-head">
                     <h3 id="rl-map-title">{t('Along the roll', 'رول کے ساتھ ساتھ')}</h3>
-                    <small>{t(`${report.defects.length} faults found by TexPilot`, `ٹیکس پائلٹ کو ${report.defects.length} خرابیاں ملیں`)}</small>
+                    <small>{report.defects.length === 1 ? t('1 fault found by TexPilot', 'ٹیکس پائلٹ کو 1 خرابی ملی') : t(`${report.defects.length} faults found by TexPilot`, `ٹیکس پائلٹ کو ${report.defects.length} خرابیاں ملیں`)}</small>
                   </div>
                   <RollMap t={t} lengthM={roll.lengthM} items={serverItems(report, t)} active={active} onActive={setActive}
                     highlight={finding?.defect_ids} highlightLabel={finding ? findingText(finding, t, report).title : undefined} />
@@ -261,7 +304,7 @@ export default function RollSession({ t, roll, save, go, onSample }: {
                 </div>
                 <RollMap t={t} lengthM={roll.lengthM} items={defectItems(s.confirmed, t)} active={active} onActive={setActive} photoMetres={roll.stops.map(x => x.metre)} />
                 {activeDefect ? (
-                  <button type="button" className="rl-map-detail" onClick={() => document.getElementById(`df-${activeDefect.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>
+                  <button type="button" className="rl-map-detail" onClick={() => bringIntoView(document.getElementById(`df-${activeDefect.id}`), 'center')}>
                     {activeStop && activeDefect.region !== undefined && activeStop.regions[activeDefect.region]
                       ? <span className="sc-thumb" style={cropStyle(activeStop.photo, activeStop.regions[activeDefect.region].box, activeStop.ratio)} aria-hidden="true" />
                       : <span className="sc-thumb is-hand" aria-hidden="true"><Pencil size={18} /></span>}
@@ -282,7 +325,9 @@ export default function RollSession({ t, roll, save, go, onSample }: {
             finishing ? (
               <section className="rl-card rl-finish" aria-labelledby="rl-finish-title">
                 <h3 id="rl-finish-title">{t('Finish this roll?', 'یہ رول مکمل کریں؟')}</h3>
-                {openCount > 0 && <p className="rl-warn">{t(`${openCount} marks are not confirmed. They will not be scored.`, `${openCount} نشانوں کی تصدیق نہیں ہوئی۔ ان کے پوائنٹس نہیں گنے جائیں گے۔`)}</p>}
+                {openCount > 0 && <p className="rl-warn">{openCount === 1
+                  ? t('1 mark is not confirmed. It will not be scored.', '1 نشان کی تصدیق نہیں ہوئی۔ اس کے پوائنٹس نہیں گنے جائیں گے۔')
+                  : t(`${openCount} marks are not confirmed. They will not be scored.`, `${openCount} نشانوں کی تصدیق نہیں ہوئی۔ ان کے پوائنٹس نہیں گنے جائیں گے۔`)}</p>}
                 <label className="rl-field">
                   <span>{t('Length inspected (m)', 'جانچی گئی لمبائی (میٹر)')}</span>
                   <input inputMode="decimal" dir="ltr" value={inspected} onChange={e => setInspected(e.target.value)}
@@ -302,7 +347,7 @@ export default function RollSession({ t, roll, save, go, onSample }: {
             )
           ) : (
             <div className="sc-actions">
-              <button type="button" className="sc-pill is-pale" onClick={() => save({ ...roll, status: 'open', inspectedM: null, finishedAt: null, updatedAt: Date.now() })}>
+              <button type="button" className="sc-pill is-pale" onClick={() => save(now => ({ ...now, status: 'open', inspectedM: null, finishedAt: null, updatedAt: Date.now() }))}>
                 {t('Reopen', 'دوبارہ کھولیں')}
               </button>
               <button type="button" className="sc-pill is-ink" onClick={() => go(`#rolls/${roll.id}/report`)}>
@@ -312,14 +357,16 @@ export default function RollSession({ t, roll, save, go, onSample }: {
           )}
           </div>
           <LotPicker t={t} value={roll.lot ?? null} onChange={lot => {
-            const { lot: _old, ...rest } = roll;
-            save({ ...rest, ...(lot ? { lot } : {}), updatedAt: Date.now() });
+            save(now => {
+              const { lot: _old, ...rest } = now;
+              return { ...rest, ...(lot ? { lot } : {}), updatedAt: Date.now() };
+            });
           }} />
         </div>
 
         <div className="rl-flow">
           {open && (
-            <section className="rl-card rl-capture" aria-labelledby="rl-capture-title" aria-busy={!!scanning}>
+            <section className="rl-card rl-capture" aria-labelledby="rl-capture-title" aria-busy={!!scanning} data-idle-hold={scanning ? '' : undefined}>
               {scanning ? (
                 <div className="rl-scanning">
                   <div className="rl-scanning-photo">
@@ -371,9 +418,16 @@ export default function RollSession({ t, roll, save, go, onSample }: {
                       </>
                     )}
                   </div>}
-                  <button type="button" className="rl-link" onClick={addByHand}>
-                    <Pencil size={16} aria-hidden="true" />{t('Add a defect by hand', 'خرابی ہاتھ سے شامل کریں')}
-                  </button>
+                  <div className="rl-capture-links">
+                    {openCount > 0 && (
+                      <button type="button" className="rl-link is-strong" onClick={nextOpen}>
+                        <ArrowDown size={16} aria-hidden="true" />{count(t, openCount, ['mark to confirm', 'marks to confirm'], ['نشان کی تصدیق باقی', 'نشانوں کی تصدیق باقی'])}
+                      </button>
+                    )}
+                    <button type="button" className="rl-link" onClick={addByHand}>
+                      <Pencil size={16} aria-hidden="true" />{t('Add a defect by hand', 'خرابی ہاتھ سے شامل کریں')}
+                    </button>
+                  </div>
                 </>
               )}
               {unsure && !scanning && (
@@ -427,7 +481,7 @@ export default function RollSession({ t, roll, save, go, onSample }: {
               {hand.map((d, i) => (
                 <DefectCard key={`${d.id}-${d.status}`} t={t} defect={d} number={i + 1} lengthM={roll.lengthM}
                   highlight={active === d.id} onChange={updateDefect}
-                  onRemove={() => save({ ...roll, defects: roll.defects.filter(x => x.id !== d.id), updatedAt: Date.now() })} />
+                  onRemove={() => save(now => ({ ...now, defects: now.defects.filter(x => x.id !== d.id), updatedAt: Date.now() }))} />
               ))}
             </section>
           )}

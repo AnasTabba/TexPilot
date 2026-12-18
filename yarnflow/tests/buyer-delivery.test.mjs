@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { portalFixture } from './portal-fixture.mjs';
+import { portalFixture, PIN } from './portal-fixture.mjs';
 import { inventoryApi } from '../server/inventory.mjs';
 const uuid = () => crypto.randomUUID();
 async function setup() {
@@ -13,7 +13,7 @@ async function setup() {
  const lotId = await f.addFinished({grams:10000});
  const requested = await f.call('/erp/dispatch',{id:uuid(),orderId:sale.data.order.id,lotId,quantityMilli:5000,grams:5000,cartons:0,cones:0},'Danish');
  assert.equal(requested.status,201,requested.text);
- await f.call('/erp/dispatch/requests/decide',{requestId:requested.data.requestId,decision:'approve'},'Sana');
+ await f.call('/erp/dispatch/requests/decide',{pin:PIN,requestId:requested.data.requestId,decision:'approve'},'Sana');
  const sent=await f.call('/erp/dispatch/dispatched',{dispatchId:requested.data.dispatch.id},'Danish');
  assert.equal(sent.status,201,sent.text);
  const salesDispatchId=sent.data.dispatch.sales_dispatch_id;

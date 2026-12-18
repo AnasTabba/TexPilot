@@ -2,8 +2,10 @@ import React from "react";
 import { createRoot } from "react-dom/client";
 import "@fontsource-variable/dm-sans";
 import LiveApp from "./LiveApp";
-import SupplierPortal from './SupplierPortal';
-import BuyerPortal from './BuyerPortal';
+// The portals load their code only on #/supplier and #/buyer; their CSS stays here, in its old place (vite-screen-styles.ts).
+import "./SupplierPortal?styles";
+import "./BuyerPortal?styles";
+import { lazyScreen } from './shared/lazy-screen';
 import { useEffect, useState } from 'react';
 import { LanguageProvider } from "./shared/i18n";
 import "./yarnflow.css";
@@ -11,6 +13,9 @@ import "./warm-home.css";
 import "./warm-pages.css";
 import "./polish.css";
 import { applyStoredTheme } from "./AppSettings";
+// The supplier and buyer portals (#/supplier, #/buyer) are separate apps for outside users: load their code only there.
+const SupplierPortal = lazyScreen(() => import("./SupplierPortal"));
+const BuyerPortal = lazyScreen(() => import("./BuyerPortal"));
 applyStoredTheme();
 // crypto.randomUUID exists only on HTTPS and localhost; phones testing over the LAN use plain
 // HTTP. getRandomValues works everywhere, so build the same random v4 UUID from it.

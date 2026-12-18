@@ -41,7 +41,12 @@ The app runs as one Cloudflare Worker (`server/cloudflare.mjs`) with a D1 (SQLit
 - The counter is updated with **one atomic SQL statement**, which also checks that the account is not locked. Twenty guesses sent at the same moment still get at most 4 "wrong PIN" answers before the lock, because each request has to win its own update. There is a test for this.
 - Names are matched case-insensitively and with spaces trimmed (`nameKey`), so "FAHAD" and " fahad " share Fahad's one counter.
 - A correct PIN resets the counter. An admin PIN reset clears the lock.
-- The same check protects the QC re-authentication PIN prompt (`server/qc.mjs`) and the "current PIN" on the change-PIN screen. Neither of them is a way around the lock.
+- The same check protects the QC re-authentication PIN prompt (`server/qc.mjs`), the "current PIN" on the change-PIN screen, and the PIN typed again before a decision (section 3.4). None of them is a way around the lock: a wrong PIN in any of them counts toward the same lock, and a locked account cannot sign in, change its PIN or decide anything. A person who is already signed in stays signed in while locked.
+- Every staff PIN check goes through one function, `checkStaffPin` in `server/pin-check.mjs`.
+
+**Wrong PINs and locks are recorded (new).** Each wrong PIN, wherever it was typed, writes `user.pin_failed` to the audit trail (`erp_audit_events`), and the wrong PIN that sets a lock also writes `user.locked`. The row names the account, where the PIN was typed (`sign-in`, `decision`, `pin-change` or `qc-check`) and the count, and for a lock its length in minutes or "until an admin resets the PIN". The actor is `system:pin-check`, shown as "System", because nobody knows who typed it. The PIN typed is never written. Attempts refused while the account is already locked check no PIN and are not written, so a script cannot flood the trail: at most 49 rows per account before the hard lock. Sign-in attempts with a name that does not exist are not written either (there is no account to file them under, and the text is whatever was typed); the per-address limit still counts them.
+
+**Admins are told when an account locks (new).** The same wrong PIN that sets a lock sends every active admin a notification, "Account locked after wrong PINs", with the person's name. It opens the Team screen, where the admin sees the lock and can reset the PIN. All of this uses existing tables: no schema change.
 
 **Limit per network address.** One IP address (Cloudflare's `CF-Connecting-IP`) may make 30 failed sign-ins in 15 minutes, across all names together. After that it gets "Too many attempts". Only failures count, so a busy shift on the factory Wi-Fi is not blocked. This slows someone spreading guesses over many names. It reuses the existing `portal_rate_limits` table, so no database change is needed.
 
@@ -51,6 +56,17 @@ The app runs as one Cloudflare Worker (`server/cloudflare.mjs`) with a D1 (SQLit
 - Signing in with a temporary PIN gives a half-session. The app shows "Choose your own PIN" (English and Urdu). Every other API, including QC v2, answers 401 for a half-session until a new PIN is chosen through `POST /api/auth/pin`.
 - Three older cases are marked temporary at their next sign-in: seed admins still on the starting PIN, anyone whose existing PIN is on the weak list, and anyone created or reset by the new code.
 - Changing the PIN asks for the current PIN, refuses a weak PIN or the same PIN, ends that person's sessions on other devices, and writes `user.pin_changed` to the audit trail. The PIN itself is never written there.
+
+**Change PIN for anyone signed in (new).** My profile > PIN and security > Change PIN in the factory app, and the ••• menu > Change PIN in the scanner app (`/scan`). It uses the same number pad as the forced change (`src/shared/SignIn.tsx`, `PinChooser` and `ChangePin`) and the same `POST /api/auth/pin`: current PIN, new PIN, new PIN again. The server's messages are shown in English or Urdu (wrong current PIN, weak PIN, same PIN, lock). A wrong current PIN counts toward the sign-in lock like any other wrong PIN. The confirmation says that other phones and computers signed in as that person must sign in again.
+
+**Idle lock on shared phones (new).** After **15 minutes** with no touch, key or mouse wheel (`IDLE_LOCK_MINUTES` in `src/shared/idle-lock.ts`, one constant for both apps), the app signs out through `/api/auth/logout` and opens the PIN pad for the same name, with the line "Locked because nobody used it for 15 minutes". "Not <name>?" goes back to the names.
+- The last minute shows a warning bar; any touch keeps the app open.
+- It never fires while a write request (any `fetch` that is not GET or HEAD: a save, a photo upload, a scan) is running, or while a scan screen marks itself `data-idle-hold`. A request open for more than 5 minutes stops holding it off, and so does a scan still marked as running when a phone wakes more than a minute after the lock was due (it slept through the scan). The 15 minutes start again when the request or scan ends. A page that scrolls by itself (a chat showing a new message, a list that refreshes) is not use.
+- The last use is kept in `localStorage` (`yarnflow.lastActive`), so a tab reopened or a phone woken after the idle time locks before it shows anything, and use in one tab keeps the others open. A changed clock that puts the stored time in the future counts as "used now".
+- What is kept: the page (route) in the factory app, the form or sheet that was open, and the values typed into it, for the **same person in the same workspace** when they sign back in (`useKeptDraft` in `src/shared/kept-draft.ts`, `LOCKED_SCREEN` in `src/LiveApp.tsx`). Drafts live in this tab's `sessionStorage` under `yarnflow.kept:<workspace id>:<user id>:<form>`, so closing the tab ends them. The stock form keeps its own `localStorage` draft per workspace and person, as before. Roll inspections in `/scan` are kept on the phone, as before.
+- Shared phones: when anyone signs in, every draft that belongs to another person or workspace is deleted before a screen shows (`keepOnly` in LiveApp's `refresh`), so another person never sees it. An explicit sign-out, or a session ended elsewhere, deletes all drafts, also in another tab of the same browser that is already locked (`announceSignOut`, a `storage` event); an idle lock in another tab of the same browser locks this tab the same way and keeps them. A kept value that can no longer be chosen (a suspended buyer, a removed material) is not restored, and a production sheet reopens only on stock that can still move, with today's quantity. A form's Save or Cancel deletes its draft and only its own: forms that can be open together (the payment and credit note of one invoice, the forms of one dispatch) each have their own key. A value equal to what the form started from is not kept. A form whose server deduplicates by request id keeps that id with its draft (`useKeptRequestId`: ratings, corrections and reversals, arrivals and their inspections, payments, credit notes, production moves, the daily report, dispatch requests, stock issues, quotations, stock questions and adding a person), so a send whose answer was lost, sent again after the lock, is saved once (section 3.11).
+- Never kept: a PIN or any field named like a secret (pin, password, passcode, secret, token; `isSecretName`, checked again when writing and reading), photos chosen in a form (a file cannot be stored; QC draft photos are purged at every sign-out, as before), the incoming fabric QC sample (memory only by design), search and filter boxes, and a single fabric scan result. The other `/scan` screens keep nothing: its session names no user id to key a draft on.
+- Tests: `tests/idle-lock.test.ts` (fake timers), `tests/kept-draft.test.ts` (same person restores, another person or workspace does not, cleared on save, secrets never written), `e2e/idle-lock.spec.ts` (focus in and out of Change PIN, the warning over the open sheet, the lock itself) and `e2e/kept-drafts.spec.ts` (typed text comes back for the same person after the lock, and not for another person).
 
 **Why PINs are not unique across people.** We considered making every person's PIN unique and decided against it. If PINs were unique, "that PIN is already taken" would tell the user that someone else has exactly that PIN. With 10,000 PINs and a public list of names, a curious person could find colleagues' PINs by trying to set them. The name plus PIN pair is the credential. The lockout protects each pair, and two people sharing a PIN learn nothing from it.
 
@@ -63,7 +79,7 @@ The app runs as one Cloudflare Worker (`server/cloudflare.mjs`) with a D1 (SQLit
 ### 3.3 Authorisation
 
 - Every staff API loads the person from the session (`currentMember`) and checks the role and permissions for that action (`role()`, `allow()`, `viewer()` in `server/erp-utils.mjs`). An admin who steps into another role's work must give an "intervention reason", which is audited.
-- Queries are scoped to the person's workspace. The app has one workspace per deployment (single tenant). The buyer and supplier portals scope every query to the signed-in buyer or supplier.
+- Queries are scoped to the person's workspace. The app has one workspace per deployment (single tenant). The buyer and supplier portals scope every query to the signed-in buyer or supplier. Section 3.10 checks this route by route with a second workspace.
 - All SQL uses bound parameters (`?`). User input is never concatenated into SQL.
 
 ### 3.4 Maker-checker: nobody approves their own work (new)
@@ -78,6 +94,24 @@ A second person must check every decision, and this applies to admins too:
 | Review a QC v2 sample (adjudication) | Whoever picked, registered or photographed that sample |
 
 The server refuses these with **403** and a plain message ("You worked on this inspection, so another person must decide it."), translated into Urdu in the app. An admin may still **reject** their own approval request, because that only withdraws it.
+
+**PIN re-entry before each of these decisions (new).** The four routes above (`/erp/qc/reports/decide`, `/erp/qc/rejections/decide`, `/erp/qc/claims/decide`, `/erp/approvals/decide`) need the person's PIN again in the request (`pin`), for every decision on them, approve or reject. Someone who picks up a phone that is still signed in cannot decide in that person's name.
+
+The same check covers two decisions that are outside maker-checker:
+
+| Decision | Route | Why it is a decision |
+|---|---|---|
+| Approve or hold a dispatch (sales manager) | `/erp/dispatch/requests/decide` | It decides whether goods may leave for the buyer: approval is what lets the dispatcher send the batch out, and a hold stops it with a term and a reason. |
+| Accept or reject a stock issue (supervisor) | `/erp/dispatch/stock-issues/decide` | It decides whether a reported shortage or mismatch is real: accepting can change the stock at once (a correction), or park the correction for an admin above a threshold; rejecting closes the issue. |
+
+Left out on purpose, because they carry out or report something rather than decide it: requesting or re-requesting a dispatch (`/erp/dispatch`, `/request`), the sales manager's hold notice (`/hold-notices`, a request that the dispatcher then acknowledges), the dispatcher's acknowledgement of that notice (`/hold`), sending an approved dispatch out (`/dispatched`, only possible after the approval above), undoing a dispatch before delivery (`/dispatched/reverse`, a reasoned correction like a stock adjustment), confirming delivery (`/delivered`) and raising a stock issue (`/stock-issues`). The admin's decision on a parked stock-issue correction already goes through `/erp/approvals/decide`.
+
+- The check comes after the request is validated and after maker-checker, just before anything is written (`decisionPin` in `server/pin-check.mjs`). It is the same counted check as sign-in, so a wrong PIN counts toward the same lock.
+- Missing or malformed PIN: **422**, code `PIN_REQUIRED`. Wrong PIN: **403**, code `PIN_WRONG`, "That PIN is not right. Nothing was decided." Locked, or this wrong PIN set the lock: **429**, code `PIN_LOCKED`, with the lock message. Nothing is decided in any of these cases. The error answers now carry `code` next to `error` when the server sets one.
+- The PIN is not stored, audited or put in any notification.
+- In the app, `inventoryRequest` (`src/shared/session.ts`, `PIN_DECISIONS`) sends these six routes through a small PIN sheet (`PinConfirmHost` in `src/shared/SignIn.tsx`, mounted in `LiveApp`). It uses the sign-in number pad, in English and Urdu. A wrong PIN keeps the sheet open and says so; a lock shows the lock message until the sheet is closed; Cancel decides nothing ("Nothing was decided. The PIN was not entered."). Any other refusal (already decided, maker-checker, offline) closes the sheet and shows where the decision was made, as before. No screen had to change.
+- QC v2 keeps its own PIN step (`POST /api/qc/v2/reauth`, a short-lived proof bound to the payload, used for model releases; the app has a client call for it but no screen asks for it yet). The decisions above reuse its server check (the counted `checkPin`) but send the PIN with the decision itself, because a proof needs a store of its own and this change adds no table.
+- The dispatch approval and the stock-issue decision are still outside maker-checker (for example, an admin who stepped in to raise a stock issue may also decide it); only the PIN is new there.
 
 There is no exception for a factory with a single admin. That is a decision for the owner (section 5).
 
@@ -102,6 +136,8 @@ Before this change, Cloudflare served the HTML with no security headers. The CSP
 - `Permissions-Policy`: the camera is allowed only for this site (the scanner needs it). Microphone, location, payment and USB are off.
 - `Strict-Transport-Security` for one year.
 
+**JSON API answers (new).** The Worker (`server/cloudflare.mjs`, `apiHeaders`) adds `X-Content-Type-Options: nosniff` to every `/api/*` answer and `Cache-Control: no-store` to every JSON answer, whichever handler made it. Most handlers already did this; the early refusals of the scanner pass-through and the scanner's own answers did not (a scanner answer could ask to be cached). Files such as photos and invoices keep their own `Cache-Control` (they already say `no-store`), or get `no-store` if they set none.
+
 The local dev server sends the same headers. We checked the sign-in flow, the home screen and `/scan` in Chromium: no CSP violations were reported, and loading the app in a frame was blocked. The Vite dev server (`npm run dev`) does not use these headers, so development is not affected.
 
 ### 3.7 The scanner pass-through `/api/v1/*`
@@ -118,7 +154,138 @@ There are no secrets in the repository or in the browser bundle. We checked the 
 
 ### 3.9 Audit trail
 
-Business actions, admin changes to people and PIN changes go to `erp_audit_events` (sign-in attempts themselves are not logged there; see the next steps) with the actor, role and any intervention reason. Database triggers stop decided records from being rewritten or deleted (see `tests/approvals.test.mjs`).
+Business actions, admin changes to people, PIN changes, and wrong PINs and locks (section 3.1) go to `erp_audit_events` with the actor, role and any intervention reason. Successful sign-ins are not logged there. Database triggers stop decided records from being rewritten or deleted (see `tests/approvals.test.mjs`).
+
+### 3.9a Roll inspections saved from the phone (new, `server/rolls.mjs`)
+
+A finished roll inspection is sent from the phone to `POST /api/rolls` and kept as a record (`roll_inspections`, migration
+0035). Who: a quality inspector, a supervisor or an admin (an admin needs no intervention reason here: the upload is the
+phone's automatic send of the admin's own inspection, not a decision on someone else's work); every other role gets 403.
+Every signed-in role may read the factory's rolls (the batch page and Home show them). A roll belongs to the person who
+saved it: the row's inspector is the signed-in person, a roll in another person's name is refused (403
+`ROLL_OTHER_INSPECTOR`; the phone keeps it for them), and only that person gets the row back on a retry or may correct it.
+Checks before anything is written: finished rolls only, never a sample roll; at most 200 photos and 500 defects; each
+photo a JPEG of at most 60 KB (checked by its first bytes); the body without photos at most 1 MB; a linked stock batch
+must be in the caller's factory. The grade, score, fault count and flagged metres are worked out on the server from the
+roll, not taken from the phone's summary. Photos go to photo storage under `rolls/<factory>/<roll>/<send>/<stop>.jpg` and
+are served only after the factory-scoped lookup. There is no delete or edit route, and database triggers refuse a delete,
+an `INSERT OR REPLACE`, or any change except marking a row replaced, once, by the correction that names it. Each save
+writes `roll.saved` or `roll.corrected` to the audit trail. A database without the table answers 503 `ROLLS_NOT_READY` on
+every roll route before writing anything; the phone keeps the roll queued. Tests: `tests/rolls.test.mjs`,
+`tests/roll-sync.test.ts`, the roll probes in `tests/idor.test.mjs`, and `e2e/roll-sync.spec.ts`.
+
+**Adversarial review (17 Dec 2026).** Each problem below has a test that failed before the fix.
+
+| Checked | Result |
+|---|---|
+| Roles on every route; factory scoping of reads, photos, batch, correction target | Fine (IDOR probes, section 3.10) |
+| Another person of the factory sends a roll id already saved (it is printed in the roll's QR label) | **Fixed:** was 200 with the other person's row, so their phone marked a roll saved that was not; now 409, message only |
+| Correcting another person's roll | **Fixed:** any inspector could replace a colleague's record (say a reject with an A); now 403 `ROLL_NOT_YOURS` |
+| A roll sent in another person's name (forged name in the report and PDF; a shared phone that changed hands mid-run) | **Fixed:** refused; the phone's uploader also stops once its person signs out |
+| Grade and counts in the list, Home and audit | **Fixed:** were the phone's summary, so a request could list a reject as A; now worked out on the server (same arithmetic as the phone, checked by a test) |
+| Body contents | **Fixed:** the body stored whatever was sent; now only a roll's own fields, each of its kind (enums, finite numbers, 1e400 refused), strings at most 2000 characters, depth at most 8. The device that draws a factory roll checks it again and drops a server grade that does not parse |
+| Two sends of one id at once from two people | **Fixed:** the losing send's photos overwrote the saved row's; each send now has its own photo keys, and a refused send's photos are deleted |
+| `INSERT OR REPLACE` | **Fixed in 0035 (never applied):** it rewrote a kept row without firing the delete trigger. Also: a new row starts unreplaced, a correction names an unreplaced row of its factory, and a replacement mark must name the row that corrects it, so the chain cannot branch or loop |
+| A malformed `%` escape in a roll or photo address | **Fixed:** was a 500; now 422 |
+| Request size (streamed, cut at 18 MB), photo size and type (JPEG magic bytes, served as `image/jpeg` with `nosniff`, `private,no-store`), photo key and stop id patterns (no path traversal), photos only through the scoped lookup, POST behind the Origin check | Fine |
+| A roll id of another factory | 409, never its row. Ids are global keys, so another factory that reads a label could take an id first and block that roll's save; only matters once the app hosts several factories (section 3.10) |
+| Text in the report and PDF | Fine: React escapes text, jsPDF writes text only, links use server-built paths and `encodeURIComponent`, photos come back as base64 data URLs |
+| Sample rolls; a database without the table | Fine: a sample is refused (and never queued by the phone); 503 before any read or write that matters |
+
+Still open: one inspector can fill photo storage with many rolls (as with other uploads; no per-person quota); the phone's
+finished time is taken as given. Record tables guarded only by delete and update triggers (for example
+`approval_requests`) share the `INSERT OR REPLACE` gap in SQLite with recursive triggers off (the default). No route uses
+`REPLACE`, so only someone with direct database access could use it; closing it needs a migration per table.
+Checked 18 Dec: no server file or migration uses `INSERT OR REPLACE`, `REPLACE INTO`, `UPDATE OR REPLACE` or an
+`ON CONFLICT REPLACE` column clause (the server's only conflict clauses are `INSERT OR IGNORE`, which never overwrites, and
+upserts, which fire the update triggers). `tests/no-replace.test.mjs` fails the build if any of these appears, so the gap
+stays closed to the app. A schema-level guard on every kept table (a BEFORE INSERT trigger that refuses an existing id)
+is left for a later migration, since it changes the live database.
+
+### 3.10 Record ownership across factories: IDOR audit (new)
+
+Each request takes its factory from the session: a staff session gives the person's `workspace_id`, and a portal session gives the buyer's or supplier's own row and its factory. Nothing in the request body or URL can choose the factory. Every route that takes a record id looks the record up with that factory in the same `WHERE` clause. The portals also match their own buyer or supplier there. A record of another factory therefore answers **404 "not found"**, the same as an id that does not exist. Request ids chosen by the client (for safe retries) are global keys. Reusing another factory's id answers 409 or 404 and never returns that record. Photo files are stored under a key that starts with the workspace id, and they are only served after the scoped database lookup.
+
+**Routes reviewed** (every route in `server/`):
+
+| Module | Routes | Record ids taken from the request | Result |
+|---|---|---|---|
+| Sign-in, workspace, legacy stock (`auth.mjs`, `inventory.mjs`) | `/auth/*`, `/workspace`, `/photos`, `/photos/:id`, `/lots/:id/evidence`, `/lookup`, `/movements`, `/export`, `/model`, `/products`, `/inspections`, `/integrations/inventree` | photo, lot, inspection | Scoped. `/auth/people` is public by design (see below) |
+| QC v1 (`quality.mjs`) | 7 reads, 16 writes, photo upload | lot, order, shipment, product, inspection, issue, photo, claim | Scoped. Retries check the factory |
+| QC v2 (`qc.mjs`, `qc-store.mjs`, `qc-recalls.mjs`, `qc-retention.mjs`) | all `/api/qc/v2/*` | spec, release, consent, selection, sample, capture set, capture | Scoped. Checked by searching for id lookups without the factory (the only ones use server-made request ids), and already tested in `tests/qc-faults.test.mjs` |
+| Stock and receiving (`stock.mjs`, `stock-ledger.mjs`, `receiving.mjs`) | 6 reads, 11 writes, `/erp/receipts/reverse` | lot, movement, product, stock query, report, receipt, buyer RFQ | Scoped |
+| Dispatch and delivery (`dispatch.mjs`, `delivery.mjs`) | 2 reads, 10 writes | sale order, lot, dispatch, dispatch request, stock issue | Scoped |
+| Sales and buyer ratings (`sales.mjs`, `buyer-ratings.mjs`) | 6 reads, 17 writes | buyer, buyer RFQ, quote revision, invoice, payment, product, rating | Scoped. **Fixed:** two retry checks (finding 2) |
+| Procurement and tracking (`procurement.mjs`, `tracking.mjs`, `datalooplabs.mjs`) | 7 reads, 19 writes | supplier, RFQ, bid, order, approval, rating, shipment | Scoped. Tracking key: see below |
+| Approvals, admin, notifications, chat, analytics (`governance.mjs`, `admin.mjs`, `notify.mjs`, `chat.mjs`, `analytics.mjs`) | 17 reads, 14 writes | approval, person, notification, thread, message, shared record | Scoped |
+| Buyer portal (`buyer-portal.mjs`) | `/buyer/*` | invoice, quote revision, dispatch, PO | Own buyer and factory. **Fixed:** drafts (finding 1) |
+| Supplier portal (`supplier-portal.mjs`, portal part of `procurement.mjs`) | `/portal/*` | RFQ, bid, order, dispatch | Own supplier and factory |
+| Integration API (`integration.mjs`) | `/integration/v1/*` (token) | supplier, buyer, RFQ, quote | Refuses when there is more than one factory |
+| Roll inspections (`rolls.mjs`, new) | `POST /rolls`, `GET /rolls`, `/rolls/:id`, `/rolls/:id/photos/:stop` | roll, stock batch, roll it corrects | Scoped. A batch or roll of another factory answers 404; reusing another factory's (or another person's) roll id answers 409 (section 3.9a) |
+
+**Findings and fixes.** No route let one factory read or change another factory's record. No route let one buyer or supplier reach another's. Two smaller holes are fixed, each with a test that failed before the fix:
+
+1. **The buyer portal showed draft quotes.** `/api/buyer/workspace` returned every quote revision of the buyer, including drafts the sales team had not sent, or had withdrawn back to draft. A draft shows its rate, credit days and internal note. A hidden newer draft also stopped the buyer approving the quote that was actually sent. The portal now returns only sent and approved revisions, which is what the withdraw route already promised ("the quotation the buyer can see now").
+2. **Two retry checks ignored the factory.** Withdrawing a quote and reopening a rejected buyer first looked for an earlier identical request in the audit log, by record id and request id only. Someone in another factory who knew both ids got "done" back. No data was shown and nothing changed. Both lookups now include the factory.
+
+**Roles (RBAC).** We checked every write route that takes a record id with a person of each role. Each route admits exactly one owning role, plus the admin with an intervention reason. Two routes are wider: everyone may use chat, and both the supervisor and the sales manager may set a material's product type. These routes are admin only: claim decisions, approvals, reopening a buyer, a buyer's credit limit, and people management. This matches section 3.3 and the owners the app shows on its correction and intervention forms.
+
+**How it is tested** (`tests/idor.test.mjs`). A second factory is one more `workspaces` row and its people, so no schema change is needed. Factory A is filled through the API with a record of nearly every kind. Factory B then runs the following checks:
+- **Staff routes:** factory B's people send 117 requests to 94 routes (roll inspections included) with factory A's ids. Every request is refused, and the answer carries only the error message. The refusal is 404, or 409 for a reused request id. A report correction that names factory A's voided report gets 422, because the voided report is looked up in factory B only. Marking factory A's notifications read answers "0 read". A snapshot of every table shows that nothing of factory A was added, changed or removed. The same requests from factory A's own people do not get 404, which proves the requests were valid.
+- **Lists, dashboards and exports:** 47 reads by factory B (plus a few per role) contain none of factory A's ids (more than 100).
+- **Portals:** another buyer and another supplier, in the same factory and in factory B, get 404 for buyer 1's invoice and quote, and for supplier 1's RFQ, order and dispatch, and see none of them in their workspace. Self-registration and the integration API refuse once there are two factories.
+- **Roles:** the role table above.
+- **Check on the tests themselves:** removing the factory filter from one lookup and from one list makes the tests fail.
+
+**Still open before the app hosts several factories** (by design or not yet done; none of these affects the single-factory app):
+- `/api/auth/people`, before sign-in, lists the names and roles of the people in *every* factory, plus the first factory's name (section 5, "Public name list"). Sign-in by name needs the factory chosen first, for example a URL or code per factory.
+- Staff names are unique across all factories (`users.name_key` is `UNIQUE`, and sign-in uses the name only). So "That name is already taken" tells an admin that a name exists in another factory. Supplier and buyer portal emails are global in the same way. Changing this needs a schema change, which was out of scope.
+- Portal self-registration and the integration API (fixed tokens) have no factory to scope by, so they refuse when there is more than one. They will need a token or URL per factory.
+- The shipment-tracking key `DATALOOPLABS_API_KEY` is one Worker secret, but each factory's admin sets the provider's base URL. An admin of one factory could point that URL at their own server and receive the shared key. With one factory, the admin already controls the key. Before several factories: a key per factory, or pin the host in the deployment's contract.
+- Request ids are global keys, so reusing another factory's id answers 409 rather than 404. The ids are random UUIDs and no other factory ever sees them, so this tells an attacker nothing in practice.
+- Reviewed in the code but not sent as requests from factory B: chat photo upload and download, the legacy `/api/photos/:id`, and the QC v2 routes (`tests/qc-faults.test.mjs` already covers them). Also not sent: buyer delivery confirmation by a factory B buyer (`tests/buyer-delivery.test.mjs` covers another buyer). Scheduled jobs loop over the workspaces and pass each one's id.
+
+### 3.11 Safe retries (new, 18 Dec 2026)
+
+On the factory floor a phone often sends a write and loses the answer (bad signal), and the person taps again, or the
+screen locks and the form comes back after the PIN. Each create route below takes the record id from the app (a random
+UUID). The rule: the same id from the **same person in the same workspace** with the same values returns the stored
+record and writes nothing more; the same id with other values is **409**; another person's or another factory's use of
+the id is 409 (or 404 when the record it names is not in that factory) and never returns the record. The app keeps one id
+per form until it is saved (`useKeptRequestId`, or the form's own kept draft), also across an idle lock, and a saved form
+starts a new id. No schema change: the checks use existing columns (`created_by`, `movements.actor`, `request_hash`).
+
+Fixed now (each has a "lost answer, sent again" test that failed before, in `tests/safe-retries.test.mjs` and
+`e2e/kept-drafts.spec.ts`; the last three rows, added later the same day, have the unit tests only):
+
+| Route | Was | Now |
+|---|---|---|
+| `POST /erp/dispatch` (new dispatch), `/erp/dispatch/stock-issues` | Server deduped (person included), but the app made a new id on every send, so a resend made a second request or issue | The app keeps the id until saved |
+| `POST /erp/stock/queries` (stock question), `/erp/sales/quotes` (draft quotation) | Same: a new id on every send | Same fix (the quotation has no e2e test of its own) |
+| `POST /erp/stock/production`, `/finish`, `/finished`, `/transfers/reverse`, `/batches/reverse`, `/erp/dispatch/dispatched/reverse` | Deduped by id, values and workspace, but another person's send with the same id got the first person's move back | Another person gets 409 (`movements.actor`) |
+| `POST /api/inspections` (older inspection note) | Any send with a known id answered "saved", whatever it held; another factory's id was a 500 | Values, person and workspace are checked; anything else is 409 |
+| `POST /erp/admin/users` (add a person) | The server made the id, so a resend after a lost answer was told "That name is already taken" although the person was saved | The app sends a kept id (`team.add/requestId`); the same admin (`users.created_by`) with the same name, role and starting PIN gets the person back (200). Another admin or factory gets 409. A new request for a taken name is still "already taken". Once the new person has chosen their own PIN, a late resend is 409 too |
+| `POST /api/products` (add a material) | Same: "That SKU or barcode already exists" | The app sends its form draft's id. `products` has no creator column, so the route now writes a `product.created` audit row in the same batch and a resend is matched on it (`erp_audit_events.actor_id`) plus workspace, SKU, name, barcode and type. Another person or factory gets 409 |
+| `POST /api/buyer/register`, `/api/portal/register` (buyer and supplier sign-up) | Same: "This email is already registered" | The form sends one id per opening. There is no session, so "the same person" is whoever knows the password: a resend with the same details (`request_hash` on `buyers`/`suppliers`, the column the integration sign-up already uses) and a password that matches the stored hash gets the same answer. Any other password or detail is 409 and names nothing. A new sign-up for a taken email is still "already registered" |
+
+Already safe (deduped by the client's id; "person" says whether another person of the same factory gets 409):
+
+| Route | Person checked | App keeps the id across a lock |
+|---|---|---|
+| Stock adjustments, stock questions, the daily report (`/erp/stock/adjustments`, `/queries`, `/reports`) | yes | yes |
+| Chat messages and photos, roll inspections (`/rolls`), delivery confirmation | yes | chat retries its own queue; rolls wait on the phone |
+| Payments, credit notes, payment reversal, invoice void, issue invoice (`/erp/sales/*`), buyer ratings | no (same factory and values) | yes (issue invoice: per opening) |
+| Arrivals, inspections, issues, photos (`/erp/qc/lots`, `/inspections`, `/issues`, `/photos`) | no | yes (photos: per file) |
+| RFQs, supplier ratings, bill of lading (`/erp/rfqs`, `/erp/suppliers/ratings`, `/rate`, `/erp/shipments`) | no | RFQ and ratings yes; bill of lading per opening |
+| Corrections keyed by a request id in `erp_reversals` or the audit trail (quote withdraw, buyer reopen, rating void, RFQ reopen, bid reject undo, order cancel, approval undo, shipment correction, person restore, QC undo and cancel) | no | yes (`CorrectionForm`, `ReverseControl`) |
+| Note a sale (`/erp/sales/sales`): one order per quotation revision | n/a | per opening |
+| Portals: buyer RFQ, supplier bid and dispatch | own buyer or supplier | n/a |
+
+Where "no", a colleague would need the exact id and the exact values to get the saved record back, and it is a record
+of their own factory that they may read anyway; nothing is written twice. Adding a person, adding a material and the portal
+sign-ups still accept a request with no id (an app version from before this change): the server then makes the id and
+behaves as before. State changes (approve, hold, dispatched, delivered, decisions) are guarded by the record's status and need
+no request id.
 
 ## 4. What changed for people, and how it is deployed
 
@@ -139,7 +306,7 @@ Business actions, admin changes to people and PIN changes go to `erp_audit_event
 ## 5. Decisions for the owner
 
 - **Single admin on shift.** Maker-checker has no bypass. If only one admin is working, their own requests wait for another admin. A "break-glass" exception would need its own audit and alert design.
-- **Hard lock trade-off.** Someone who knows a colleague's name can lock that account by entering 50 wrong PINs. This is the price of stopping guessing. An admin reset fixes it. If **every** admin is hard-locked, the owner has to clear `locked_until` in the D1 database directly.
+- **Hard lock trade-off.** Someone who knows a colleague's name can lock that account by entering 50 wrong PINs. This is the price of stopping guessing. An admin reset fixes it. If **every** admin is hard-locked, the owner has to clear `locked_until` in the D1 database directly. The same holds for wrong PINs typed in the decision PIN sheet on a phone someone left signed in; every admin now gets a notice when that happens.
 - **Remove the preview flag** once the live app runs this code.
 - **Public name list.** `/api/auth/people` shows names and roles to anyone, so the sign-in screen can show name tiles. This makes names public. The PIN and the lockout carry the security.
 - **Release signatory** on dispatch documents is a typed name, not a signature.
@@ -147,14 +314,13 @@ Business actions, admin changes to people and PIN changes go to `erp_audit_event
 ## 6. Next steps (not done)
 
 1. **Pepper**: an HMAC of the PIN with a Worker secret before PBKDF2. A stolen database alone would then be useless for PINs.
-2. **PIN re-entry** before approvals outside QC v2 (QC v2 already asks for it).
-3. **Idle auto-lock** on shared phones: return to the PIN screen after a few minutes without use.
-4. A **Change PIN** button under My profile. Today the change happens only when it is required.
-5. **Alert admins** when an account locks, and keep a log of failed sign-ins.
-6. **6-digit PINs** for admins.
-7. **Cloudflare rate-limiting rules** at the edge, in front of the Worker.
-8. A deeper **IDOR audit**. Many queries load a record by id and then check its workspace. That is safe while there is one workspace, but each route should be reviewed before the app hosts several factories.
-9. Add security headers (`nosniff`, `Cache-Control: no-store`) to the JSON API answers too.
+2. ~~**PIN re-entry** before approvals outside QC v2~~: done for the four maker-checker decisions and for the dispatch approval and stock-issue decisions (section 3.4).
+3. ~~**Idle auto-lock**~~ and ~~**Change PIN**~~: done (section 3.1). Open forms and their typed values now survive an idle lock for the same person (section 3.1).
+4. ~~**Alert admins** when an account locks, and keep a log of failed sign-ins~~: done (section 3.1). Not logged: sign-in attempts with a name that does not exist.
+5. **6-digit PINs** for admins.
+6. **Cloudflare rate-limiting rules** at the edge, in front of the Worker.
+7. ~~A deeper **IDOR audit**~~: done (section 3.10). Every route was reviewed and tested with a second factory, and two holes were fixed. Before the app hosts several factories, the items under "Still open" in 3.10 remain: the public name list across factories, global names and emails, per-factory portal tokens and the shared tracking key.
+8. ~~Add security headers (`nosniff`, `Cache-Control: no-store`) to the JSON API answers too~~: done (section 3.6).
 
 ## 7. Tests
 
@@ -166,7 +332,15 @@ Business actions, admin changes to people and PIN changes go to `erp_audit_event
 - lockout (name variants, parallel guesses, escalation, hard lock, admin reset);
 - the IP limit;
 - maker-checker on inspections and approvals;
-- the headers file;
+- PIN re-entry on all six decision routes (missing, malformed, wrong and right PIN; nothing decided without it; no PIN in the audit trail): the four maker-checker routes, and approving and holding a dispatch, accepting a stock issue with a correction (no stock moves without the PIN), accepting one that waits for an admin (nothing parked without it) and rejecting one; and its lock (wrong decision PINs lock the account, the right PIN is refused while locked, sign-in is locked too);
+- wrong PINs and locks in the audit trail, and the lock notice to every admin;
+- the headers file, and `nosniff` plus `no-store` on every JSON API answer (including the scanner pass-through's refusals and answers);
 - the scanner pass-through.
 
-`tests/approvals.test.mjs` and `tests/rbac.test.mjs` cover approvals and roles. `e2e/inventory.spec.ts` drives the "Choose your own PIN" screen in a real browser.
+`tests/idor.test.mjs` covers record ownership with a second factory (section 3.10): factory A's ids are refused on every staff route that takes one, and nothing of factory A changes. Factory B's lists and exports show none of factory A's records. Buyers and suppliers cannot reach each other's records. Drafts stay out of the buyer portal, and each write route admits its owning role only.
+
+`tests/safe-retries.test.mjs` covers safe retries (section 3.11): a send repeated after a lost answer writes once, and other values, another person or another factory get 409 and never the record. `e2e/kept-drafts.spec.ts` sends a new dispatch, a stock issue and a stock question whose answer is lost, locks the phone, and checks that the second send carries the same id and saves once.
+
+`tests/idle-lock.test.ts` covers the idle lock with fake timers: the countdown, activity, never during a scan or upload, a phone that wakes late, a stale or future stored time, and the write tracker.
+
+`tests/approvals.test.mjs` and `tests/rbac.test.mjs` cover approvals and roles; every test that decides sends the fixture PIN (`PIN` in `tests/portal-fixture.mjs`). `e2e/inventory.spec.ts` drives the "Choose your own PIN" screen in a real browser, `e2e/procurement.spec.ts` drives the decision PIN sheet (a wrong PIN, then the right one), and `e2e/dispatch-pin.spec.ts` drives it on a stock-issue decision (Cancel and a wrong PIN decide nothing, the right PIN decides). The dispatch approval has no e2e because the test database has no sale order; the server tests cover it.

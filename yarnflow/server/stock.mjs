@@ -6,6 +6,7 @@ import { movementQueries, reversalIntervention, reversalQueries } from './stock-
 
 const MAX_GRAMS = 9_000_000_000_000, NEGATIVE = 'This would make stock negative.';
 const LEGACY = 'Legacy cops/WIP stock is read-only; an authorized migration is required.';
+// A retry is the same request id from the same person in the same workspace, with the same values; anything else is 409.
 const REUSED = 'This request ID was already used for different values.';
 const NOT_ENOUGH_RAW = 'There is not enough raw stock for this quantity.';
 const NOT_ENOUGH_WIP = 'Not enough work-in-progress stock in this batch.';
@@ -131,9 +132,9 @@ export async function stockApi(request, env, member, path, data) {
     const id = recordId(data.id), movementId = recordId(data.movementId), why = multiline(data.reason, 'Reason', 3, 500);
     const hash = `reverse:${movementId}:${why}`;
     const replay = async () => {
-      const previous = await one(db, 'SELECT id,lot_id,request_hash FROM movements WHERE id=? AND workspace_id=?', id, w);
+      const previous = await one(db, 'SELECT id,lot_id,request_hash,actor FROM movements WHERE id=? AND workspace_id=?', id, w);
       if (!previous) return null;
-      if (previous.request_hash !== hash) fail(409, REUSED);
+      if (previous.request_hash !== hash || previous.actor !== member.user_id) fail(409, REUSED);
       return json({ lotId: previous.lot_id, movementId: id, reverses: movementId });
     };
     const done = await replay(); if (done) return done;
@@ -205,9 +206,9 @@ export async function stockApi(request, env, member, path, data) {
     const cartons = integer(data.cartons ?? 0, 'Cartons', 0, 1_000_000_000), cones = integer(data.cones ?? 0, 'Cones', 0, 1_000_000_000), note = text(data.note ?? '', 'Note', 0, 1000);
     const sourceId = `finished:${JSON.stringify([productId, batch, grams, cartons, cones, note])}`;
     const replay = async () => {
-      const previous = await one(db, 'SELECT id,lot_id,request_hash FROM movements WHERE id=? AND workspace_id=?', id, w);
+      const previous = await one(db, 'SELECT id,lot_id,request_hash,actor FROM movements WHERE id=? AND workspace_id=?', id, w);
       if (!previous) return null;
-      if (previous.request_hash !== `source:${sourceId}`) fail(409, REUSED);
+      if (previous.request_hash !== `source:${sourceId}` || previous.actor !== member.user_id) fail(409, REUSED);
       return json({ lotId: previous.lot_id, movementId: id });
     };
     const done = await replay(); if (done) return done;
@@ -233,9 +234,9 @@ export async function stockApi(request, env, member, path, data) {
     const id = recordId(data.id), lotId = recordId(data.lotId), grams = integer(data.grams, 'Weight in grams', 1, MAX_GRAMS), note = text(data.note ?? '', 'Note', 0, 1000);
     const hash = `source:production:${JSON.stringify([lotId, grams, note])}`;
     const replay = async () => {
-      const previous = await one(db, 'SELECT id,lot_id,request_hash FROM movements WHERE id=? AND workspace_id=?', id, w);
+      const previous = await one(db, 'SELECT id,lot_id,request_hash,actor FROM movements WHERE id=? AND workspace_id=?', id, w);
       if (!previous) return null;
-      if (previous.request_hash !== hash) fail(409, REUSED);
+      if (previous.request_hash !== hash || previous.actor !== member.user_id) fail(409, REUSED);
       return json({ lotId: previous.lot_id, movementId: id });
     };
     const done = await replay(); if (done) return done;
@@ -268,9 +269,9 @@ export async function stockApi(request, env, member, path, data) {
     const id = recordId(data.id), lotId = recordId(data.lotId), grams = integer(data.grams, 'Weight in grams', 1, MAX_GRAMS), note = text(data.note ?? '', 'Note', 0, 1000);
     const hash = `source:finish:${JSON.stringify([lotId, grams, note])}`;
     const replay = async () => {
-      const previous = await one(db, 'SELECT id,lot_id,request_hash FROM movements WHERE id=? AND workspace_id=?', id, w);
+      const previous = await one(db, 'SELECT id,lot_id,request_hash,actor FROM movements WHERE id=? AND workspace_id=?', id, w);
       if (!previous) return null;
-      if (previous.request_hash !== hash) fail(409, REUSED);
+      if (previous.request_hash !== hash || previous.actor !== member.user_id) fail(409, REUSED);
       return json({ lotId: previous.lot_id, movementId: id });
     };
     const done = await replay(); if (done) return done;

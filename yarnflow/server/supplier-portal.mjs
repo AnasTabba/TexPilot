@@ -32,20 +32,32 @@ export async function supplierPortal(request,env,path) {
     return json({factory:factories.length===1?factories[0].name:null,registrationAvailable:factories.length===1,categories:await categories(db)});
   }
   if(path==='/api/portal/register'&&data) {
-    keys(data,['company','contactName','email','phone','city','categories','password']);
+    keys(data,['id','company','contactName','email','phone','city','categories','password']);
     await throttle(db,request,'register',10,3600_000);
     const factories=await all(db,'SELECT id FROM workspaces ORDER BY created_at LIMIT 2');
     if(factories.length!==1)fail(503,'Supplier registration needs a factory-specific setup. Contact the factory admin.');
     const s=supplierData({name:data.company,...data});const pw=password(data.password);const ids=await categoryIds(db,data.categories);
+    // The id is the app's request id (SECURITY.md 3.11). A resend after a lost answer with the same details and the same
+    // password (only the person who registered knows it) gets the same answer; any other use of the id is 409.
+    const id=data.id===undefined?crypto.randomUUID():recordId(data.id),requestHash=await sha256(JSON.stringify({...s,categories:[...ids].sort()}));
+    const saved={pending:true,message:'Registration saved. Sign in to check its status. An admin must approve your company before you can bid.'};
+    const replay=async()=>{
+      const previous=await one(db,'SELECT s.workspace_id,s.request_hash,u.password_hash,u.password_salt FROM suppliers s LEFT JOIN supplier_users u ON u.supplier_id=s.id WHERE s.id=?',id);
+      if(!previous)return null;
+      const same=previous.workspace_id===factories[0].id&&previous.request_hash===requestHash&&previous.password_salt&&equal(await passwordHash(pw,previous.password_salt),previous.password_hash);
+      if(!same)fail(409,'This registration ID was used for different values.');
+      return json(saved);
+    };
+    const done=await replay();if(done)return done;
     const existing=await one(db,'SELECT id FROM supplier_users WHERE email=?',s.email);
     if(existing)fail(409,'This email is already registered. Sign in or contact the factory admin.');
     if((await one(db,"SELECT COUNT(*) AS n FROM suppliers WHERE workspace_id=? AND status='pending'",factories[0].id)).n>=500)fail(429,'The factory must review waiting registrations before accepting more.');
-    const id=crypto.randomUUID(),userId=crypto.randomUUID(),salt=randomHex(16),hash=await passwordHash(pw,salt);
-    try {await db.batch([query(db,"INSERT INTO suppliers(id,workspace_id,name,contact_name,email,phone,city,website,source_url,status,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,'','','pending',?,?,?)",id,factories[0].id,s.name,s.contact,s.email,s.phone,s.city,'supplier:'+userId,now,now),
+    const userId=crypto.randomUUID(),salt=randomHex(16),hash=await passwordHash(pw,salt);
+    try {await db.batch([query(db,"INSERT INTO suppliers(id,workspace_id,name,contact_name,email,phone,city,website,source_url,status,request_hash,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,'','','pending',?,?,?,?)",id,factories[0].id,s.name,s.contact,s.email,s.phone,s.city,requestHash,'supplier:'+userId,now,now),
       ...categoryQueries(db,id,ids),query(db,'INSERT INTO supplier_users(id,supplier_id,email,name,password_hash,password_salt,created_at) VALUES(?,?,?,?,?,?,?)',userId,id,s.email,s.contact,hash,salt,now),
       audit(db,{workspace_id:factories[0].id,user_id:userId},'supplier.registered',id,{categories:ids},'supplier')]);}
-    catch {fail(409,'The registration could not be saved. This email may already be registered.');}
-    return json({pending:true,message:'Registration saved. Sign in to check its status. An admin must approve your company before you can bid.'},201);
+    catch {const raced=await replay();if(raced)return raced;fail(409,'The registration could not be saved. This email may already be registered.');}
+    return json(saved,201);
   }
   if(path==='/api/portal/login'&&data) {
     keys(data,['email','password']);await throttle(db,request,'login',30,15*60_000);

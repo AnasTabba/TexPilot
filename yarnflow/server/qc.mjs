@@ -2,7 +2,8 @@
 import * as store from './qc-store.mjs';
 import { ERROR_STATUS, LIMITS, SCHEMA, canonicalJson, sha256Hex, violation, withDefaults } from './qc-contract.mjs';
 import { all, one, query, json, keys, text, integer, recordId, reason, role, readJson, ErpProblem } from './erp-utils.mjs';
-import { checkPin, randomHex, validPin } from './auth.mjs';
+import { randomHex, validPin } from './auth.mjs';
+import { checkStaffPin } from './pin-check.mjs';
 import { issueQCAssertion } from './qc-service-auth.mjs';
 import { sendQCToScanner } from './scanner-proxy.mjs';
 const PREFIX = '/api/qc/v2', encoder = new TextEncoder(), UUID = /^[a-f\d]{8}(-[a-f\d]{4}){3}-[a-f\d]{12}$/;
@@ -182,7 +183,7 @@ export async function handleQC(request, env, authContext) {
       const replay = await callStore('replayOf',db,ctx,idem); if (replay) return reply(replay);
       const user = await one(db,'SELECT * FROM users WHERE id=? AND workspace_id=?',ctx.user_id,w); if (!user) fail('FORBIDDEN');
       // The same counted check as sign-in: a wrong PIN here counts towards the same lockout.
-      const check = await checkPin(db,user,data.pin,now); if (!check.ok) fail(check.locked && user.locked_until <= now ? 'CAPACITY_LIMIT' : 'FORBIDDEN');
+      const check = await checkStaffPin(db,user,data.pin,now,'qc-check'); if (!check.ok) fail(check.locked && user.locked_until <= now ? 'CAPACITY_LIMIT' : 'FORBIDDEN');
       const begun = await callStore('beginRequest',db,ctx,idem,now);
       if (begun.replay) return reply(begun.replay);
       if (begun.pending) fail('CONFLICT');

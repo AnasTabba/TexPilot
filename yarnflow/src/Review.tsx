@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useKeptDraft } from './shared/kept-draft';
 import { LoadingCards } from './shared/ui';
 import { ArrowUpRight, Ban, Check, CheckCheck, CircleX, RefreshCw, RotateCcw, TriangleAlert } from 'lucide-react';
 import { AsyncForm, Field, errorMessage } from './shared/forms';
@@ -19,10 +20,10 @@ const undoPath = { accepted: '/erp/qc/reports/undo', returned: '/erp/qc/reports/
 export default function Review() {
   const { t, language } = useLanguage();
   const [reports, setReports] = useState<Submission[] | null>(null), [rejections, setRejections] = useState<Submission[]>([]), [currency, setCurrency] = useState('PKR');
-  const [error, setError] = useState(''), [notice, setNotice] = useState(''), [form, setForm] = useState<Decision>(null), [busy, setBusy] = useState(false);
-  const [reason, setReason] = useState(''), [outcome, setOutcome] = useState('re_inspect');
-  const [view, setView] = useState<'pending' | 'escalated' | 'decided'>('pending'), [escalated, setEscalated] = useState<Submission[] | null>(null);
-  const [decided, setDecided] = useState<Decided[] | null>(null), [undo, setUndo] = useState<(Decided & { id: string }) | null>(null), [undoReason, setUndoReason] = useState('');
+  const [error, setError] = useState(''), [notice, setNotice] = useState(''), [form, setForm] = useKeptDraft<Decision>(`review.decision/form`, null), [busy, setBusy] = useState(false);
+  const [reason, setReason] = useKeptDraft(`review.decision/reason`, ''), [outcome, setOutcome] = useKeptDraft(`review.decision/outcome`, 're_inspect');
+  const [view, setView] = useKeptDraft<'pending' | 'escalated' | 'decided'>(`review/view`, 'pending'), [escalated, setEscalated] = useState<Submission[] | null>(null);
+  const [decided, setDecided] = useState<Decided[] | null>(null), [undo, setUndo] = useKeptDraft<(Decided & { id: string }) | null>(`review.undo/undo`, null), [undoReason, setUndoReason] = useKeptDraft(`review.undo/undoReason`, '');
   const load = useCallback(async () => {
     try {
       const [a, b, c] = await Promise.all([api<{ reports: Submission[] }>('/erp/qc/reports'), api<{ rejections: Submission[]; currency: string }>('/erp/qc/rejections'), api<{ rejections: Submission[] }>('/erp/qc/rejections?status=escalated')]);
@@ -34,12 +35,12 @@ export default function Review() {
   useEffect(() => { void load(); }, [load]);
   const decide = async (path: string, body: Record<string, string>, message: string) => {
     setBusy(true); setError('');
-    try { await api(path, body); setNotice(message); setForm(null); setReason(''); await load(); } catch (e) { await load(); setError(errorMessage(e, language)); } finally { setBusy(false); }
+    try { await api(path, body); setNotice(message); setForm(null); setReason(''); setOutcome('re_inspect'); await load(); } catch (e) { await load(); setError(errorMessage(e, language)); } finally { setBusy(false); }
   };
   const evidence = (i: Submission) => <><p>{i.supplier_name}, {t('submitted', 'جمع')} {factoryTime(i.submitted_at)}</p>{i.note && <p className="erp-multiline">{i.note}</p>}
     {i.photos.length > 0 && <div className="live-actions">{i.photos.map(p => <a key={p.id} href={`/api/erp/qc/photos/${p.id}`} target="_blank" rel="noreferrer"><img src={`/api/erp/qc/photos/${p.id}`} alt={t(`Photo taken ${factoryTime(p.taken_at)}`, `تصویر ${factoryTime(p.taken_at)}`)} width={96} height={96} loading="lazy" /></a>)}</div>}
     {i.issues.map(x => <p key={x.id} className="erp-shipment"><strong>{x.type}, {t(x.severity, ({ minor: 'معمولی', major: 'بڑا', critical: 'سنگین' } as Record<string, string>)[x.severity])}</strong> <span className="erp-multiline">{x.description}</span></p>)}</>;
-  const reasonForm = (i: Submission, kind: 'report-reject' | 'dismiss') => <AsyncForm title={kind === 'dismiss' ? t('Dismiss the rejection', 'مسترد کرنا خارج کریں') : t('Return the report', 'رپورٹ واپس کریں')} detail={i.lot_reference} submit={t('Save decision', 'فیصلہ محفوظ کریں')} onCancel={() => setForm(null)}
+  const reasonForm = (i: Submission, kind: 'report-reject' | 'dismiss') => <AsyncForm title={kind === 'dismiss' ? t('Dismiss the rejection', 'مسترد کرنا خارج کریں') : t('Return the report', 'رپورٹ واپس کریں')} detail={i.lot_reference} submit={t('Save decision', 'فیصلہ محفوظ کریں')} onCancel={() => { setForm(null); setReason(''); setOutcome('re_inspect'); }}
     onSubmit={() => decide(kind === 'dismiss' ? '/erp/qc/rejections/decide' : '/erp/qc/reports/decide', kind === 'dismiss' ? { inspectionId: i.id, decision: 'dismiss', dismissOutcome: outcome, reason } : { inspectionId: i.id, decision: 'reject', reason }, kind === 'dismiss' ? t('Rejection dismissed.', 'مسترد کرنا خارج ہو گیا۔') : t('Report returned for re-inspection.', 'رپورٹ دوبارہ معائنے کے لیے واپس کر دی گئی۔'))}>
     {kind === 'dismiss' && <Field>{t('What happens to the rejected quantity', 'مسترد مقدار کا کیا ہوگا')}<select value={outcome} onChange={e => setOutcome(e.target.value)}><option value="re_inspect">{t('Inspect it again', 'دوبارہ معائنہ')}</option><option value="accept_with_deviation">{t('Accept it with a deviation', 'انحراف کے ساتھ قبول کریں')}</option></select></Field>}
     <Field>{t('Reason', 'وجہ')}<textarea value={reason} onChange={e => setReason(e.target.value)} rows={3} minLength={5} maxLength={1000} required /></Field>
@@ -59,7 +60,7 @@ export default function Review() {
       {decided && !decided.length && <p className="live-muted">{t('No decisions to undo.', 'واپس لینے کے لیے کوئی فیصلہ نہیں۔')}</p>}
       <div className="erp-records">{decided?.map(({ kind, item }) => <article className="erp-record" key={`${kind}-${item.id}`}><h3>{item.lot_reference}, {item.product_name}</h3>
         <p>{kind === 'accepted' ? t('Accepted', 'قبول') : kind === 'returned' ? t('Returned for re-inspection', 'دوبارہ معائنے کے لیے واپس') : t('Rejection dismissed', 'مسترد کرنا خارج')}: <strong>{quantity(kind === 'dismissed' ? item.rejected_milli : item.accepted_milli)} {item.unit}</strong></p>
-        {undo?.item.id === item.id && undo.kind === kind ? <AsyncForm title={t('Undo this decision', 'یہ فیصلہ واپس لیں')} detail={item.lot_reference} submit={t('Undo decision', 'فیصلہ واپس لیں')} onCancel={() => setUndo(null)}
+        {undo?.item.id === item.id && undo.kind === kind ? <AsyncForm title={t('Undo this decision', 'یہ فیصلہ واپس لیں')} detail={item.lot_reference} submit={t('Undo decision', 'فیصلہ واپس لیں')} onCancel={() => { setUndo(null); setUndoReason(''); }}
           note={kind === 'accepted' ? t('The stock received for this report is reversed. Refused once any of that stock has moved or been used.', 'اس رپورٹ کا وصول شدہ اسٹاک واپس ہوگا۔ اگر اس اسٹاک میں سے کچھ حرکت یا استعمال ہو چکا ہو تو منظور نہیں ہوگا۔') : kind === 'returned' ? t('The report goes back to waiting for a decision.', 'رپورٹ دوبارہ فیصلے کے انتظار میں چلی جائے گی۔') : t('The rejected quantity goes back to waiting for a decision. Refused if the lot was inspected again.', 'مسترد مقدار دوبارہ فیصلے کے انتظار میں چلی جائے گی۔ اگر لاٹ دوبارہ معائنہ ہو چکی ہو تو منظور نہیں ہوگا۔')}
           onSubmit={async () => { await api(undoPath[kind], { id: undo.id, inspectionId: item.id, reason: undoReason }); setUndo(null); setUndoReason(''); setNotice(t('Decision undone. It is waiting for a decision again.', 'فیصلہ واپس ہو گیا۔ دوبارہ فیصلے کے انتظار میں ہے۔')); await load(); }}>
           <Field>{t('Reason (3 to 500 characters)', 'وجہ (3 سے 500 حروف)')}<textarea value={undoReason} onChange={e => setUndoReason(e.target.value)} minLength={3} maxLength={500} required rows={3} /></Field>

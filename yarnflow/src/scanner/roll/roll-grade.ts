@@ -1,13 +1,14 @@
 // TexPilot's server grade for a roll (POST /api/v1/roll/grade): the request built from the photos on this phone,
 // the coverage of the roll, and plain words for the verdict and the machine findings. The on-phone count in
 // roll-summary.ts stays the offline fallback; nothing here changes it.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   gradeRoll, normalizeEndpoint, ScanError,
   type FindingKind, type RollFinding, type RollFrameWire, type RollGradeRequest, type RollReportWire, type RollVerdict,
 } from '../scanner-client';
 import { CM_PER_INCH, gradeFor, type Grade, type GradeLimits } from './roll-score';
 import type { Roll, ServerGrade, Stop } from './roll-store';
+import { withGrade, type SaveRoll } from './roll-keeper.ts';
 import { fmtM } from './roll-summary';
 
 type T = (en: string, ur?: string) => string;
@@ -107,22 +108,22 @@ export type GradeState = 'idle' | 'grading' | 'offline';
 
 /** TexPilot's grade for this roll, asked again (after a short pause) whenever the photos or marks change.
  * The answer is saved with the roll, so it survives a reload and no signal. */
-export function useServerGrade(roll: Roll, save: (next: Roll) => void) {
+/** `enabled` false (a roll shown read-only from the factory) never asks TexPilot again; it shows the stored grade. */
+export function useServerGrade(roll: Roll, save: SaveRoll, enabled = true) {
   const request = useMemo(() => buildGradeRequest(roll), [roll]);
   const key = useMemo(() => request ? gradeKey(request) : null, [request]);
   const [state, setState] = useState<GradeState>('idle');
   const [attempt, setAttempt] = useState(0);
-  const latest = useRef(roll);
-  latest.current = roll;
   useEffect(() => {
-    if (roll.sample || !request || !key || roll.graded?.key === key) { setState('idle'); return; }
+    if (!enabled || roll.sample || !request || !key || roll.graded?.key === key) { setState('idle'); return; }
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       setState('grading');
       try {
         const report = await withScanner(endpoint => gradeRoll(endpoint, request, controller.signal));
         if (controller.signal.aborted) return;
-        save({ ...latest.current, graded: { key, report, at: Date.now() } });
+        // Onto the latest roll: a photo or mark saved while the answer was on its way stays (and asks again).
+        save(withGrade({ key, report, at: Date.now() }));
         setState('idle');
       } catch {
         if (!controller.signal.aborted) setState('offline');
