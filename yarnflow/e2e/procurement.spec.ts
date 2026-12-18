@@ -124,7 +124,9 @@ test('supplier registers, admin approves, RFQ is bid and awarded, and supplier r
    await signIn(inspector, 'Qasim');
    await openPage(inspector, /^Inspections/);
    await expect(inspector.getByRole('heading', { level: 1, name: 'Inspections', exact: true })).toBeVisible();
-   await expect(inspector.getByText('ERP-RCV-001,').first()).toBeVisible();
+   // Inspections is a list and a record page (19 Dec): on a phone the lot opens from its row; a desktop shows the first lot.
+   await expect(inspector.getByText('ERP-RCV-001').first()).toBeVisible();
+   if (await inspector.locator('nav.live-bottom-nav').isVisible()) await inspector.locator('.split-row').filter({ hasText: 'ERP-RCV-001' }).click();
    await inspector.getByRole('button', { name: 'Record inspection', exact: true }).click();
    await inspector.getByLabel('Accepted quantity (kg)', { exact: true }).fill('8');
    await inspector.getByLabel('Rejected quantity (kg)', { exact: true }).fill('2');
@@ -157,6 +159,8 @@ test('supplier registers, admin approves, RFQ is bid and awarded, and supplier r
    await signIn(supervisor, 'Saima');
    await openPage(supervisor, /^Review/);
    await expect(supervisor.getByRole('heading', { level: 1, name: 'Review', exact: true })).toBeVisible();
+   // Review is a list and a record page (19 Dec): on a phone the inspection opens from its row.
+   if (await supervisor.locator('nav.live-bottom-nav').isVisible()) await supervisor.locator('.split-row').filter({ hasText: 'ERP-RCV-001' }).click();
    await supervisor.getByRole('button', { name: 'Accept report', exact: true }).click();
    // A decision asks for the PIN again; a wrong one keeps the sheet open and decides nothing.
    const pinSheet = supervisor.getByRole('dialog', { name: 'Confirm with your PIN' });
