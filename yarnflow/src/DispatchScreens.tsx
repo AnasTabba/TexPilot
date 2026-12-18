@@ -41,11 +41,11 @@ function DispatchDetail({ row, member, call }: { row: Dispatch; member: Member; 
     : i > current ? t('Waiting', 'منتظر') : stepTimes[i] != null ? shortWhen(stepTimes[i]) : t('Done', 'مکمل');
   const open = ['pending_approval', 'approved', 'on_hold'].includes(row.status);
   // The thing to do comes first: the weight and the form for this status, then the steps, then the rarer actions.
-  return <article className="yf-dispatch-detail">
+  return <article className="split-record yf-dispatch-detail">
     <header className="live-panel yf-dispatch-head">
-      <div className="yf-dispatch-title"><h2>{row.buyer_name}</h2><DispatchStatus status={row.status} /></div>
-      <p className="yf-dispatch-ref">{t('Sale', 'فروخت')} <bdi>{row.order_reference}</bdi></p>
-      <dl className="yf-dispatch-facts">
+      <div className="split-title"><h2>{row.buyer_name}</h2><DispatchStatus status={row.status} /></div>
+      <p className="split-ref">{t('Sale', 'فروخت')} <bdi>{row.order_reference}</bdi></p>
+      <dl className="split-facts">
         <div className="is-key"><dt>{t('Weight', 'وزن')}</dt><dd><bdi>{kg(row.grams)}</bdi></dd></div>
         <div><dt>{t('Material', 'مٹیریل')}</dt><dd><bdi>{row.product_name}</bdi></dd></div>
         <div><dt>{t('Batch', 'بیچ')}</dt><dd><bdi>{row.lot_batch}</bdi></dd></div>
@@ -54,9 +54,9 @@ function DispatchDetail({ row, member, call }: { row: Dispatch; member: Member; 
         {row.status === 'delivered' && row.delivery_proof && <div><dt>{t('Delivery proof', 'ترسیل کا ثبوت')}</dt><dd>{row.delivery_proof}</dd></div>}
       </dl>
     </header>
-    {row.status === 'on_hold' && <p className="live-warning yf-dispatch-note"><TriangleAlert size={20} aria-hidden="true" /><span><strong>{t('On hold', 'روکی گئی')}:</strong> {row.hold_reason}</span></p>}
-    {row.status === 'pending_approval' && row.hold_notice_id && <p className="live-warning yf-dispatch-note"><TriangleAlert size={20} aria-hidden="true" /><span>{t('The sales manager sent a hold notice. Review it before proceeding.', 'سیلز مینیجر نے روکنے کا نوٹس بھیجا ہے۔ پہلے اسے دیکھیں۔')}</span></p>}
-    {row.status === 'pending_approval' && <p className="yf-dispatch-note"><Clock3 size={20} aria-hidden="true" /><span>{t('Waiting for the sales manager to approve this request.', 'سیلز مینیجر کی منظوری کا انتظار ہے۔')}</span></p>}
+    {row.status === 'on_hold' && <p className="live-warning split-note"><TriangleAlert size={20} aria-hidden="true" /><span><strong>{t('On hold', 'روکی گئی')}:</strong> {row.hold_reason}</span></p>}
+    {row.status === 'pending_approval' && row.hold_notice_id && <p className="live-warning split-note"><TriangleAlert size={20} aria-hidden="true" /><span>{t('The sales manager sent a hold notice. Review it before proceeding.', 'سیلز مینیجر نے روکنے کا نوٹس بھیجا ہے۔ پہلے اسے دیکھیں۔')}</span></p>}
+    {row.status === 'pending_approval' && <p className="split-note"><Clock3 size={20} aria-hidden="true" /><span>{t('Waiting for the sales manager to approve this request.', 'سیلز مینیجر کی منظوری کا انتظار ہے۔')}</span></p>}
     {row.status === 'on_hold' && <AsyncForm title={t('Re-request dispatch approval', 'ڈسپیچ کی منظوری دوبارہ مانگیں')} submit={t('Re-request approval', 'دوبارہ منظوری مانگیں')} kept={kept('request')}
       onSubmit={() => call('/request', { dispatchId: row.id, ...adminIntervention(requestIntervention) }, 'Approval requested again.')}>
       <InterventionField member={member} owners={['dispatch']} value={requestIntervention} onChange={setRequestIntervention} />

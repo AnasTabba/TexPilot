@@ -47,7 +47,7 @@
   :is(.yf-sales-screens, .yf-dispatch-screens, .ak-page, .invoice-screen) button:not(:disabled):active { transform: none; }
 }
 
-/* Split views: a filterable list on the left, the selected record on the right. Phones open the record as a sheet. */
+/* Split views: a filterable list on the left, the selected record on the right. On phones they are two pages (below). */
 .yf-split { display: grid; grid-template-columns: minmax(280px, 0.85fr) minmax(0, 1.5fr); gap: 24px; align-items: start; }
 .split-list-pane { position: sticky; top: 16px; display: grid; gap: 12px; min-width: 0; }
 .split-tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: var(--r-pill); background: var(--sunken); }
@@ -81,16 +81,64 @@
 .yf-dispatch-thread li small { color: var(--ink-2); font-size: 13px; }
 .yf-dispatch-thread li strong { font-size: 15px; }
 
+/* Rows with a key figure (a weight, an amount): the title and details, the figure in its own column so the figures
+   of the list line up at the end, and the status under them. `#live-main` keeps these ahead of the page-wide layers. */
+#live-main .split-row.has-figure { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "text figure" "status status"; align-items: start; gap: 8px 16px; min-height: 88px; }
+#live-main .split-row.has-figure .split-row-text { grid-area: text; }
+#live-main .split-row.has-figure .split-row-text strong { font-size: 17px; line-height: 1.3; overflow-wrap: break-word; }
+#live-main .split-row.has-figure .split-row-text small { overflow-wrap: break-word; }
+#live-main .split-row-figure { grid-area: figure; display: grid; justify-items: end; gap: 2px; font: 700 18px/1.3 var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; text-align: end; }
+#live-main .split-row-figure small { color: var(--ink-2); font-size: 14px; font-weight: 500; }
+#live-main .split-row.has-figure > .ui-status { grid-area: status; justify-self: start; }
+#live-main .split-back { display: none; }
+#live-main .split-none { display: grid; justify-items: center; gap: 16px; }
+#live-main .split-none .button { min-height: 48px; }
+
+/* A record page: a header card with the name, the status and the key figure first, then the action for its status. */
+.split-record { display: grid; gap: 16px; min-width: 0; }
+.split-title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.split-title h2 { min-width: 0; font: 700 22px/1.3 var(--font); overflow-wrap: break-word; }
+.split-ref { margin-block-start: 4px; color: var(--ink-2); font-size: 14px; }
+.split-ref bdi { white-space: nowrap; }
+.split-facts { display: grid; gap: 0; margin-block-start: 16px; }
+.split-facts > div { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); align-items: baseline; gap: 12px; padding-block: 10px; border-top: 1px solid var(--line); }
+.split-facts dt { color: var(--ink-2); font-size: 14px; font-weight: 500; }
+.split-facts dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.split-facts > .is-key dd { font: 700 28px/1.2 var(--font); font-variant-numeric: tabular-nums; }
+.split-facts dd.is-bad { color: var(--bad); }
+.split-facts dd.is-warn { color: var(--warn); }
+/* A plain line saying what happens next, or why something waits. */
+#live-main .split-note { display: flex; flex-wrap: nowrap; align-items: flex-start; gap: 10px; margin: 0; padding: 12px 16px; border-radius: var(--r-row); background: var(--panel); color: var(--ink); line-height: 1.45; }
+.split-note > svg { flex: none; margin-block-start: 1px; color: var(--ink-2); }
+.split-note > span { flex: 1; min-width: 0; }
+#live-main .split-note.live-warning { background: var(--warn-bg); }
+.split-note.live-warning > svg { color: var(--warn); }
+#live-main .split-note.live-warning.is-bad { background: var(--bad-bg); }
+.split-note.is-bad > svg { color: var(--bad); }
+
 @media (max-width: 860px) {
   .yf-split { display: block; }
   .split-list-pane { position: static; }
   .split-list { max-height: none; }
-  .split-detail { position: fixed; inset: 0; z-index: 40; overflow: auto; padding: calc(16px + var(--safe-top)) 16px calc(24px + var(--safe-bottom)); background: var(--ground); transform: translateX(100%); visibility: hidden; transition: transform 240ms var(--ease-out), visibility 240ms; }
-  .yf-split.has-detail .split-detail { transform: none; visibility: visible; }
-  .split-back { display: inline-flex; }
+  /* A record opens as its own page under the top bar, not as a sheet behind the top and bottom bars, so Back and
+     the record's main button stay in reach. */
+  #live-main .yf-split:not(.has-detail) .split-detail { display: none; }
+  #live-main .yf-split.has-detail .split-list-pane { display: none; }
+  #live-main .split-back { display: inline-flex; min-height: 48px; }
+  /* Refresh and its note go under the list, so the first screen is the work. */
+  #live-main :is(.yf-sales-screens, .yf-dispatch-screens) > .erp-toolbar { order: 1; }
+  #live-main .split-facts > .is-key dd { font-size: 26px; }
+}
+@media (max-width: 640px) {
+  /* A record's main button stays above the floating bottom bar while the page scrolls. A second button (Cancel, More
+     actions) sits before it on the same line, and above it when both labels do not fit. */
+  #live-main :is(.split-detail, .yf-sales-screens, .yf-dispatch-screens) .ui-action-bar { inset-block-end: calc(96px + var(--safe-bottom)); flex-direction: row; flex-wrap: wrap; align-items: stretch; padding: 8px; border-radius: 24px; background: var(--panel); box-shadow: var(--shadow-card); }
+  #live-main :is(.split-detail, .yf-sales-screens, .yf-dispatch-screens) .ui-action-bar > .ui-action { width: auto; min-height: 52px; white-space: nowrap; }
+  #live-main :is(.split-detail, .yf-sales-screens, .yf-dispatch-screens) .ui-action-bar > .ui-action-secondary { flex: 1 0 auto; padding-inline: 12px; }
+  #live-main :is(.split-detail, .yf-sales-screens, .yf-dispatch-screens) .ui-action-bar > .ui-action-primary { flex: 999 1 auto; }
+  #live-main :is(.split-detail, .yf-sales-screens, .yf-dispatch-screens) .live-form .ui-action-bar { width: auto; margin-inline: -12px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .split-detail { transition: none; }
   .split-row:active { transform: none; }
 }
 
