@@ -219,3 +219,25 @@ test('nobody can change stock through the old receive and QC writes', async ({ p
   const after = await workspace(page);
   expect(after.movements).toEqual(before.movements); expect(after.lots.find((l: { id: string }) => l.id === lot.id).quality).toBe(before.lots.find((l: { id: string }) => l.id === lot.id).quality);
 });
+
+// 18 Dec phone pass: the bottom bar shows each tab's name, and an open batch has a Back button that returns to the
+// page it was opened from, keeping a Stock filter.
+test('on a phone, Back on a batch returns to Home or to the filtered Stock list it came from', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  const bar = page.getByRole('navigation', { name: 'Phone navigation' });
+  for (const name of ['Home', 'Stock', 'More']) await expect(bar.getByText(name, { exact: true })).toBeVisible();
+
+  await page.locator('.hb-card').first().click();
+  await expect(page.locator('.live-topbar-title')).toContainText('Batch details');
+  await page.getByRole('button', { name: 'Back to Home', exact: true }).click();
+  await expect(page.locator('.live-content[data-page="dashboard"]')).toBeVisible();
+
+  await page.goto('/#/quality');
+  await expect(page.getByRole('button', { name: /Needs QC/ })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: /Batch LOT-1022/ }).click();
+  await expect(page.locator('.live-topbar-title')).toContainText('Batch details');
+  await page.getByRole('button', { name: 'Back to Stock', exact: true }).click();
+  await expect(page.getByRole('button', { name: /Needs QC/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: /Batch LOT-1022/ })).toBeVisible();
+});

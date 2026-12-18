@@ -592,10 +592,14 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
   .live-bottom-nav::before { display: none; }
   .live-bottom-nav button { position: relative; min-height: 56px; border-radius: 18px; color: rgba(255,255,255,.92); }
   .live-bottom-nav button.active { background: transparent; color: var(--peach); }
-  .live-bottom-nav button svg { width: 25px; height: 25px; }
+  .live-bottom-nav button svg { flex: none; width: 23px; height: 23px; }
   .live-bottom-nav button.active svg { stroke-width: 2.4; }
-  .yf-dock-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .live-bottom-nav .yf-nav-count { position: absolute; top: 8px; inset-inline-end: calc(50% - 22px); }
+  /* Each tab says its name under the icon: many people here read words, not glyphs, and Urdu readers need the word most. */
+  .live-bottom-nav button { gap: 4px; padding: 4px 2px 6px; }
+  .yf-dock-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: inherit; font-size: 13px; font-weight: 500; line-height: 1.3; }
+  .live-bottom-nav button.active .yf-dock-label { font-weight: 700; }
+  html[dir="rtl"] .yf-dock-label { font-size: 13.5px; line-height: 1.5; }
+  .live-bottom-nav .yf-nav-count { position: absolute; top: 2px; inset-inline-end: calc(50% - 24px); }
   .yf-dock-scan { display: grid; place-items: center; width: 62px; height: 62px; margin: 0 6px; border-radius: 20px; background: var(--peach); color: var(--ink); text-decoration: none; box-shadow: 0 10px 22px -10px rgba(242,162,115,.9); transition: transform 160ms var(--ease-out); }
   .yf-dock-scan:active { transform: scale(0.94); }
   .yf-dock-scan:focus-visible { outline: 3px solid var(--peach-soft); outline-offset: 3px; }
@@ -644,3 +648,8 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
   .live-topbar .yf-profile-shortcut { background: var(--panel); }
 }
 @media (max-width: 900px) { .live-topbar .yf-profile-shortcut > * { background: var(--peach-soft); color: var(--ink); } }
+/* An open batch: Back takes the avatar's place on phones (desktop has the sidebar and the breadcrumb). */
+.live-topbar .yf-back { display: none; }
+@media (max-width: 900px) {
+  .live-topbar .yf-back { display: grid; place-items: center; grid-column: 1; grid-row: 1; justify-self: start; width: 46px; height: 46px; padding: 0; border-radius: 16px; background: var(--panel); color: var(--ink); box-shadow: 0 1px 2px rgba(17,17,20,.05), 0 4px 14px -6px rgba(17,17,20,.16); }
+}
