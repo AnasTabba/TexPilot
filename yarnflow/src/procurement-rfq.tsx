@@ -44,10 +44,10 @@ function readDraft(owner: DraftOwner | null): Draft | null {
 const writeDraft = (owner: DraftOwner | null, draft: Draft | null) => { const key = draftKey(owner); if (!key) return; try { if (draft) sessionStorage.setItem(key, JSON.stringify(draft)); else sessionStorage.removeItem(key); } catch { /* Without storage the form still works; entries last while it is open. */ } };
 
 /**
- * New price request. The sheet around it carries the only heading and the only Close button.
+ * New price request. The record page around it carries the heading; Cancel (and Back on a phone) closes it.
  * Every field is checked with the server's own rules at once, so one save shows every problem.
  */
-export function RfqForm({ member, categories, labelledBy, onSaved }: { member: Member; categories: SupplierCategory[]; labelledBy: string; onSaved: (id: string) => Promise<void> }) {
+export function RfqForm({ member, categories, labelledBy, onSaved, onCancel }: { member: Member; categories: SupplierCategory[]; labelledBy: string; onSaved: (id: string) => Promise<void>; onCancel?: () => void }) {
  const { language, t } = useLanguage();
  const owner = useContext(KeptDraftOwner);
  const [restored] = useState(() => readDraft(owner));
@@ -110,7 +110,7 @@ export function RfqForm({ member, categories, labelledBy, onSaved }: { member: M
    {needsIntervention && <CheckedField id={fieldId('intervention')} label={labels.intervention} error={shown('intervention')}><textarea {...bind('intervention')} maxLength={1000} required /></CheckedField>}
   </fieldset>
   {serverError && <p className="live-error" role="alert"><TriangleAlert size={20} aria-hidden="true" />{serverError}</p>}
-  <ActionBar primary={{ label: busy ? t('Saving…', 'محفوظ ہو رہا ہے…') : t('Save draft price request', 'قیمت کی درخواست کا مسودہ محفوظ کریں'), icon: busy ? <LoaderCircle className="live-spinning" size={20} aria-hidden="true" /> : <CheckCheck size={20} aria-hidden="true" />, onClick: () => {}, type: 'submit', disabled: busy }} />
+  <ActionBar primary={{ label: busy ? t('Saving…', 'محفوظ ہو رہا ہے…') : t('Save draft price request', 'قیمت کی درخواست کا مسودہ محفوظ کریں'), icon: busy ? <LoaderCircle className="live-spinning" size={20} aria-hidden="true" /> : <CheckCheck size={20} aria-hidden="true" />, onClick: () => {}, type: 'submit', disabled: busy }} secondary={onCancel ? { label: t('Cancel', 'منسوخ کریں'), onClick: onCancel, disabled: busy } : undefined} />
   <p className="live-form-note">{t('Saving a draft does not send it. Publish after reviewing the requirements.', 'مسودہ محفوظ کرنے سے نہیں بھیجا جائے گا۔ ضروریات کا جائزہ لے کر شائع کریں۔')} {t('Your entries stay in this tab until you save, so closing this form does not lose them.', 'محفوظ کرنے تک آپ کے اندراجات اسی ٹیب میں رہتے ہیں، اس لیے یہ فارم بند کرنے سے ضائع نہیں ہوتے۔')}</p>
  </form>;
 }

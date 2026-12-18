@@ -7,7 +7,7 @@ import { signIn } from './helpers';
 
 // Content drawn by the lazily loaded screens themselves (the page heading comes from the app shell).
 const team = (page: Page, name = 'Add a person') => page.getByRole('button', { name, exact: true }).filter({ visible: true });
-const procurement = (page: Page) => page.getByRole('tablist', { name: 'Buying stages', exact: true });
+const procurement = (page: Page) => page.getByRole('group', { name: 'Buying stages', exact: true });
 const go = (page: Page, hash: string) => page.evaluate(h => { location.hash = h; }, hash);
 
 test.describe('lazily loaded screens', () => {
