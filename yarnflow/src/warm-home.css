@@ -3,16 +3,18 @@
 /* ===================== Home ===================== */
 .wd-home.wh { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; max-width: none; }
 .wh-hero-bg { display: none; }
-/* Phone order: the dial, the three counts, the batch cards, work waiting, then the floor figures and sales. */
+/* Phone order: what is on the floor and the three counts, then the work waiting on this person, then the batches
+   on the floor, rolls, the floor figures and sales. Work waiting comes before the batch cards so it is on the first screen. */
 .wh > .hg { order: 1; }
 .wh > .hs { order: 2; margin-top: -6px; }
-.wh > .hb { order: 3; margin-top: 6px; }
-.wh > .home-action { order: 4; }
-.wh > .hf-mix { order: 5; }
-.wh > .hf-week { order: 6; }
-.wh > .hf-sales, .wh > .home-figures:not(.hf-mix, .hf-week) { order: 7; }
-.wh > .wd-start { order: 8; }
-.wh > .home-updates { order: 9; }
+.wh > .home-action { order: 3; }
+.wh > .hb { order: 4; margin-top: 6px; }
+.wd-home.wh > .hr { order: 5; }
+.wh > .hf-mix { order: 6; }
+.wh > .hf-week { order: 7; }
+.wh > .hf-sales, .wh > .home-figures:not(.hf-mix, .hf-week) { order: 8; }
+.wh > .wd-start { order: 9; }
+.wh > .home-updates { order: 10; }
 /* An empty "Action needed" says nothing the counts card does not already say. */
 .wh > .home-action[data-empty] { display: none; }
 
@@ -90,6 +92,9 @@ html[dir="rtl"] .hf-week-totals strong { text-align: right; }
 .wh .home-action .wd-notice-item .ui-row-chevron svg { width: 16px; height: 16px; }
 .wh .home-action .wd-notice-item .ui-status { padding: 0; border: 0; background: none; color: var(--peach-ink); font-size: 12.5px; }
 .wh .home-action .wd-notice-item .ui-status svg { display: none; }
+/* Everything listed here is unread work, so the unread dot and the outline add nothing (screen readers still hear "Unread"). */
+.wh .home-action .wd-notice-item .nt-dot { display: none; }
+.wh .home-action .wd-notice-item > .ui-row-wrap { border: 0; border-radius: 24px; background: none; }
 
 /* ----- Desktop Home: a hero card (dial, counts, where the yarn is), the week beside it, then the floor and sales. ----- */
 @media (min-width: 901px) {
@@ -135,6 +140,7 @@ html[dir="rtl"] .hf-week-totals strong { text-align: right; }
   .wh > .home-updates { grid-area: updates; }
   /* The dial: greeting larger, pill in ink as the one strong action on the card. */
   .wh .hg-hello { color: var(--ink); font-size: 20px; font-weight: 600; letter-spacing: -.01em; }
+  .wh .hg-date { display: none; } /* The page heading above already gives the date. */
   .wh .hg-scan { background: var(--ink); color: var(--on-ink); }
 }
 @media (min-width: 901px) and (hover: hover) { .wh .hg-scan:hover { background: #000; } }
