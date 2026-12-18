@@ -566,7 +566,10 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
 .live-sidebar nav button { font-weight: 500; }
 .live-factory { border-bottom-color: var(--rail-line); }
 .live-main-shell { border-radius: var(--r-sheet) 0 0 var(--r-sheet); }
-.live-topbar { border-bottom: 0; background: var(--ground); }
+.live-topbar { border-bottom: 0; background: var(--ground); transition: box-shadow var(--motion-standard) var(--ease-out); }
+/* The top bar is solid cream, so cards never show through it. Once the page scrolls under it (data-scrolled, set by
+   useScrolledFlag) it gets the one hairline DESIGN.md allows plus a faint shade; box-shadow, so nothing moves. */
+.live-topbar[data-scrolled] { box-shadow: 0 1px 0 var(--line), 0 6px 14px -12px rgba(17, 17, 20, .22); }
 .yf-search { border: 0; background: var(--panel); box-shadow: var(--shadow-card); }
 .yf-search kbd, .yf-palette kbd { border: 0; background: var(--sunken); }
 .live-page-heading h1 { font-weight: 600; letter-spacing: -0.02em; }
@@ -575,7 +578,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
 .live-head-actions .live-icon-button { border-radius: 16px; }
 
 @media (max-width: 900px) {
-  .live-topbar { min-height: 72px; gap: 10px; padding: var(--safe-top) calc(16px + var(--safe-right)) 0 calc(20px + var(--safe-left)); border-bottom: 0; background: color-mix(in srgb, var(--ground) 90%, transparent); }
+  .live-topbar { min-height: 72px; gap: 10px; padding: var(--safe-top) calc(16px + var(--safe-right)) 0 calc(20px + var(--safe-left)); border-bottom: 0; background: var(--ground); }
   .live-topbar-title { font-size: 17px; font-weight: 600; color: var(--ink); }
   .live-topbar .live-head-actions { gap: 8px; }
   .live-topbar .live-head-actions .live-icon-button { width: 46px; height: 46px; border-radius: 16px; background: var(--panel); box-shadow: 0 1px 2px rgba(17,17,20,.05), 0 4px 14px -6px rgba(17,17,20,.16); }

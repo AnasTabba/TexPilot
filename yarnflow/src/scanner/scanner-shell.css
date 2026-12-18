@@ -2,9 +2,14 @@
 .sc-app { min-height: 100dvh; background: var(--ground); color: var(--ink); font-family: var(--font); }
 .sc-top {
   position: sticky; top: 0; z-index: 20; display: grid; grid-template-columns: 46px minmax(0, 1fr) 46px; align-items: center; gap: 10px;
-  width: min(100%, 1160px); margin-inline: auto; padding: calc(12px + var(--safe-top)) 16px 12px;
-  background: var(--ground);
+  width: min(100%, 1160px); margin-inline: auto;
+  /* Physical sides: a landscape notch is on the left or right whatever the reading direction. */
+  padding: calc(12px + var(--safe-top)) calc(16px + var(--safe-right)) 12px calc(16px + var(--safe-left));
+  background: var(--ground); transition: box-shadow 180ms var(--ease-out);
 }
+/* Same as the factory top bar: solid cream, and a hairline with a faint shade only once the page scrolls under it. */
+.sc-top[data-scrolled] { box-shadow: 0 1px 0 var(--line), 0 6px 14px -12px rgba(17, 17, 20, .22); }
+@media (prefers-reduced-motion: reduce) { .sc-top { transition: none; } }
 .sc-icon-spacer { width: 46px; height: 46px; }
 .sc-main { width: min(100%, 1160px); margin-inline: auto; padding: 6px 16px calc(32px + var(--safe-bottom)); }
 @media (min-width: 980px) {
