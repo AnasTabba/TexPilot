@@ -195,8 +195,12 @@ every roll route before writing anything; the phone keeps the roll queued. Tests
 Still open: one inspector can fill photo storage with many rolls (as with other uploads; no per-person quota); the phone's
 finished time is taken as given. Record tables guarded only by delete and update triggers (for example
 `approval_requests`) share the `INSERT OR REPLACE` gap in SQLite with recursive triggers off (the default). No route uses
-`REPLACE`, so only someone with direct database access could use it; closing it needs a migration per table. Not checked
-table by table.
+`REPLACE`, so only someone with direct database access could use it; closing it needs a migration per table.
+Checked 18 Dec: no server file or migration uses `INSERT OR REPLACE`, `REPLACE INTO`, `UPDATE OR REPLACE` or an
+`ON CONFLICT REPLACE` column clause (the server's only conflict clauses are `INSERT OR IGNORE`, which never overwrites, and
+upserts, which fire the update triggers). `tests/no-replace.test.mjs` fails the build if any of these appears, so the gap
+stays closed to the app. A schema-level guard on every kept table (a BEFORE INSERT trigger that refuses an existing id)
+is left for a later migration, since it changes the live database.
 
 ### 3.10 Record ownership across factories: IDOR audit (new)
 
