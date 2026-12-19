@@ -184,7 +184,7 @@ html[dir="rtl"] .ws .yf-filter-chip { padding: 0 16px 0 8px; }
 .ws .ws-card > .ws-card-head { display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 0; margin: 0; padding: 12px 16px 12px; }
 .ws-cone { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; background: var(--raised); }
 .ws-card-name { display: grid; gap: 2px; min-width: 0; }
-.ws .ws-card-name strong { font-size: 16.5px; font-weight: 600; letter-spacing: -.01em; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ws .ws-card-name strong { font-size: 16.5px; font-weight: 600; letter-spacing: -.01em; line-height: 1.25; }
 .ws-card-name small { color: var(--ink-3); font-size: 14px; }
 .ws .ws-card-head .ws-card-total { font-size: 24px; font-weight: 600; letter-spacing: -.025em; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .ws-card-total small { margin-inline-start: 2px; font-size: 14px; font-weight: 500; letter-spacing: 0; color: var(--ink-2); }
@@ -231,3 +231,7 @@ html[dir="rtl"] .ws .ws-row .ui-row-chevron svg { transform: scaleX(-1); }
 @media (prefers-reduced-motion: reduce) { .ws-scan, .ws-add, .ws .yf-filter-chip { transition: none; } }
 /* A Latin supplier name inside an Urdu row keeps its full stop at its own end. */
 html[dir="rtl"] .ws .ws-row .ui-row-copy > span { unicode-bidi: plaintext; text-align: right; }
+/* A long material, batch or supplier name wraps onto a second line, as on the list screens, instead of ending in "…"
+   ("Crescent Cotton …" once the status beside it grew to 14 px). The kg figure and the status keep their own column,
+   so the figures still line up at the end of every row. */
+.ws .ws-card-name strong, .ws .ws-row .ui-row-copy strong, .ws .ws-row .ui-row-copy > span { overflow: visible; white-space: normal; overflow-wrap: break-word; line-height: 1.3; }
