@@ -38,8 +38,34 @@ const named = (type: string): [string, string] => words[type] || [type, type];
 const outcomes: [string, string, string][] = [['return', 'Return', 'واپسی'], ['replacement', 'Replacement', 'تبدیلی'], ['claim', 'Claim', 'دعویٰ']];
 const amountOf = (row: any, value: number, currency: string) => (row.unit === 'minor' ? money(value, row.currency || currency) : kg(value));
 const dateOnly = (value: number) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Karachi', dateStyle: 'medium' }).format(value);
-const factRows = (value: unknown): [string, unknown][] =>
-  value && typeof value === 'object' && !Array.isArray(value) ? Object.entries(value) : [];
+// Evidence and proposed changes arrive as nested objects (an escalated rejection carries its inspection, issues and
+// photos; a claim its claim row). React cannot draw an object, and the whole app went blank on such an approval, so
+// known fields read as words and figures, lists as a count, and ids and unknown nested fields are left out.
+const FACT_NAMES: Record<string, [string, string]> = {
+  accepted_milli: ['Accepted', 'منظور'], rejected_milli: ['Rejected', 'مسترد'], quantity_milli: ['Quantity', 'مقدار'],
+  product: ['Material', 'مال'], product_name: ['Material', 'مال'], supplier: ['Supplier', 'سپلائر'], supplier_name: ['Supplier', 'سپلائر'],
+  note: ['Note', 'نوٹ'], rejection_reason: ['Reason', 'وجہ'], lot_reference: ['Batch', 'بیچ'], order_reference: ['Order', 'آرڈر'],
+  calculated_minor: ['Worked-out claim', 'حساب شدہ دعویٰ'], adjusted_minor: ['Adjusted claim', 'ترمیم شدہ دعویٰ'], claimMinor: ['Claim', 'دعویٰ'],
+  issues: ['Issues', 'مسائل'], photos: ['Photos', 'تصاویر'], outcome: ['Outcome', 'نتیجہ'], status: ['Status', 'حالت'],
+};
+type Fact = [string, string | number];
+function factRows(value: unknown, t: (en: string, ur?: string) => string, currency: string, depth = 0): Fact[] {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return [];
+  const rows: Fact[] = [];
+  for (const [key, item] of Object.entries(value)) {
+    const name = FACT_NAMES[key];
+    const label = name ? t(...name) : key;
+    if (item == null || item === '') continue;
+    if (Array.isArray(item)) { if (name) rows.push([label, item.length]); continue; }
+    if (typeof item === 'object') { if (depth < 2) rows.push(...factRows(item, t, currency, depth + 1)); continue; }
+    if (depth > 0 && !name) continue;
+    if (typeof item === 'number' && key.endsWith('_milli')) rows.push([label, kg(item)]);
+    else if (typeof item === 'number' && (key.endsWith('Minor') || key.endsWith('_minor'))) rows.push([label, money(Number(item), currency)]);
+    else if (typeof item === 'string' || typeof item === 'number') rows.push([label, item]);
+    else rows.push([label, String(item)]);
+  }
+  return rows;
+}
 
 // The audit log filtered to one record: the place every record without its own admin screen opens.
 const recordHistory = (recordId: string) => auditFilterToHash({ ...NO_AUDIT_FILTER, record: recordId });
@@ -147,8 +173,8 @@ function ApprovalDetail({ member, row, currency, reload, target = false }: { mem
     <Loaded res={detail}>{data => data.object ? <KeyFacts items={[
       { label: t('Item', 'آئٹم'), value: data.object.label },
       { label: t('Request limit', 'درخواست کی حد'), value: amountOf(row, row.threshold, currency) },
-      ...factRows(data.object.evidence).map(([label, value]) => ({ label: label || t('Evidence', 'ثبوت'), value })),
-      ...factRows(data.object.proposed).map(([label, value]) => ({ label: label || t('Proposed change', 'مجوزہ تبدیلی'), value })),
+      ...factRows(data.object.evidence, t, data.object.currency || currency).map(([label, value]) => ({ label: label || t('Evidence', 'ثبوت'), value })),
+      ...factRows(data.object.proposed, t, data.object.currency || currency).map(([label, value]) => ({ label: label || t('Proposed change', 'مجوزہ تبدیلی'), value })),
     ]} /> : <p className="live-empty">{t('Request details are unavailable.', 'درخواست کی تفصیل دستیاب نہیں۔')}</p>}</Loaded>
     <InterventionField member={member} owners={['purchase_manager', 'supervisor', 'dispatch']} value={intervention} onChange={setIntervention} />
     {showReject && <ReasonField label={t('Reason for rejection', 'مسترد کرنے کی وجہ')} value={reason} onChange={setReason} required />}
