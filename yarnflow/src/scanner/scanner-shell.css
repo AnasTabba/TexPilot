@@ -74,7 +74,10 @@ html[dir="rtl"] .sc-menu-row { padding: 0 12px 0 4px; }
 .texpilot-progress svg { flex: none; color: var(--peach-ink); }
 .texpilot-wake-bar { display: block; height: 3px; margin-top: 6px; border-radius: 2px; background: var(--seg); overflow: hidden; position: relative; }
 .texpilot-wake-bar::after { content: ""; position: absolute; inset-block: 0; inset-inline-start: 0; width: 35%; background: var(--peach); border-radius: 2px; animation: texpilot-wake 1.8s ease-in-out infinite alternate; }
-@keyframes texpilot-wake { to { inset-inline-start: 65%; } }
+/* Transform only (no layout per frame); 65% of the track is 186% of the 35% bar. */
+@keyframes texpilot-wake { to { transform: translateX(186%); } }
+html[dir="rtl"] .texpilot-wake-bar::after { animation-name: texpilot-wake-rtl; }
+@keyframes texpilot-wake-rtl { to { transform: translateX(-186%); } }
 
 /* Sign-in for /scan (the shared SignIn renders these classes). */
 .texpilot-signin { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }

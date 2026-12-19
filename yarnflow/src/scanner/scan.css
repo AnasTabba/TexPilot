@@ -160,7 +160,6 @@ html[dir="rtl"] .sc-switch:checked::before { transform: translateX(-20px); }
   font-size: 14px; font-weight: 500; white-space: nowrap; 
 }
 .sc-pin small { color: var(--ink-3); font-size: 14px; font-weight: 400; }
-@keyframes sc-pin-in { from { opacity: 0; transform: translateY(6px); } }
 
 /* Viewfinder marks, the ready chip and the remove button sit on a real photo. */
 .sc-corners i { position: absolute; z-index: 2; width: 30px; height: 30px; border: 0 solid rgba(255, 255, 255, 0.9); pointer-events: none; }
@@ -180,7 +179,6 @@ html[dir="rtl"] .sc-switch:checked::before { transform: translateX(-20px); }
 html[dir="rtl"] .sc-hero-chip { transform: translateX(50%); }
 .sc-hero-chip i { width: 8px; height: 8px; border-radius: 50%; background: var(--peach); }
 .has-camera .sc-hero-chip i { background: #D8483B; }
-@keyframes sc-blink { 50% { opacity: 0.3; } }
 .sc-hero-x {
   position: absolute; z-index: 3; top: 14px; inset-inline-end: 14px; display: grid; place-items: center;
   width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%;
@@ -194,14 +192,25 @@ html[dir="rtl"] .sc-hero-chip { transform: translateX(50%); }
   position: absolute; inset: 0; z-index: 2; display: grid; grid-template-columns: repeat(6, 1fr); grid-template-rows: repeat(4, 1fr);
   background: color-mix(in srgb, var(--ground) 30%, transparent); pointer-events: none;
 }
-.sc-sweep i { border: 0.5px solid rgba(255, 255, 255, 0.22); animation: sc-tile 2.4s linear infinite; animation-delay: calc(var(--row) * 0.6s - 0.3s); }
+/* Only transform and opacity move, so the sweep runs on the compositor: no layout or paint per frame.
+   Each tile's glow is a pseudo-element whose opacity pulses; the line is a full-height layer whose bottom edge
+   carries the line and its trail, slid down by translateY. */
+.sc-sweep i { position: relative; border: 0.5px solid rgba(255, 255, 255, 0.22); }
+.sc-sweep i::before {
+  content: ""; position: absolute; inset: 0; background: rgba(248, 205, 177, 0.38); opacity: 0;
+  animation: sc-tile 2.4s linear infinite; animation-delay: calc(var(--row) * 0.6s - 0.3s); will-change: opacity;
+}
 .sc-sweep b {
-  position: absolute; inset-inline: 0; top: 0; height: 3px; border-radius: 2px; background: var(--peach);
-  box-shadow: 0 0 18px 2px rgba(242, 162, 115, 0.8); animation: sc-sweep 2.4s linear infinite;
+  position: absolute; inset: 0; pointer-events: none; transform: translateY(-100%);
+  animation: sc-sweep 2.4s linear infinite; will-change: transform;
+}
+.sc-sweep b::before {
+  content: ""; position: absolute; inset-inline: 0; bottom: 0; height: 3px; border-radius: 2px; background: var(--peach);
+  box-shadow: 0 0 18px 2px rgba(242, 162, 115, 0.8);
 }
 .sc-sweep b::after { content: ""; position: absolute; inset-inline: 0; bottom: 3px; height: 60px; background: linear-gradient(0deg, rgba(248, 205, 177, 0.45), rgba(248, 205, 177, 0)); }
-@keyframes sc-sweep { from { top: 0; } to { top: 100%; } }
-@keyframes sc-tile { 0%, 30%, 100% { background: rgba(248, 205, 177, 0); } 10% { background: rgba(248, 205, 177, 0.38); } }
+@keyframes sc-sweep { from { transform: translateY(-100%); } to { transform: translateY(0); } }
+@keyframes sc-tile { 0%, 30%, 100% { opacity: 0; } 10% { opacity: 1; } }
 .sc-scanning {
   position: absolute; z-index: 4; left: 50%; bottom: 20px; transform: translateX(-50%);
   display: inline-flex; align-items: center; gap: 12px; padding: 10px 18px 10px 12px; border-radius: var(--r-pill);
@@ -211,9 +220,9 @@ html[dir="rtl"] .sc-hero-chip { transform: translateX(50%); }
 .sc-loom { position: relative; display: flex; justify-content: space-between; width: 40px; height: 26px; padding-inline: 2px; }
 .sc-loom i { position: relative; z-index: 1; width: 3.5px; border-radius: 2px; background: var(--peach); animation: sc-warp 1.6s var(--ease-out) infinite; }
 .sc-loom i:nth-child(even) { z-index: 3; background: var(--ink); animation-delay: 0.8s; }
-.sc-loom b { position: absolute; left: 0; top: 50%; z-index: 2; width: 100%; height: 4px; margin-top: -2px; border-radius: 2px; background: var(--peach-ink); animation: sc-weft 1.6s var(--ease-out) infinite alternate; }
+.sc-loom b { position: absolute; left: 0; top: 50%; z-index: 2; width: 100%; height: 4px; margin-top: -2px; border-radius: 2px; background: var(--peach-ink); transform-origin: left; animation: sc-weft 1.6s var(--ease-out) infinite alternate; }
 @keyframes sc-warp { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
-@keyframes sc-weft { from { transform: scaleX(0.25); transform-origin: left; } to { transform: scaleX(1); transform-origin: left; } }
+@keyframes sc-weft { from { transform: scaleX(0.25); } to { transform: scaleX(1); } }
 
 .sc-copy { margin-top: 22px; text-align: center; }
 .sc-copy h2 { font-size: 30px; font-weight: 600; line-height: 1.12; letter-spacing: -0.025em; }
@@ -325,13 +334,6 @@ button.sc-card.is-hint[aria-pressed="true"] { box-shadow: none; border-color: va
   background: rgba(255, 255, 255, 0.94); color: var(--ink); font-size: 12px; font-weight: 600; white-space: nowrap;
 }
 
-/* Enter: the sentence, then the photo, then the cards, one after another. */
-.sc-result > :nth-child(2) { animation-delay: 60ms; }
-.sc-result-body > :nth-child(2) { animation-delay: 120ms; }
-.sc-result-body > :nth-child(3) { animation-delay: 180ms; }
-.sc-result-body > :nth-child(n+4) { animation-delay: 240ms; }
-@keyframes sc-rise { from { opacity: 0; transform: translateY(8px); } }
-
 /* ---------- Desktop and tablet ---------- */
 @media (min-width: 980px) {
   .sc-scanner { width: 100%; }
@@ -379,9 +381,10 @@ button.sc-card.is-hint[aria-pressed="true"] { box-shadow: none; border-color: va
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sc-pin, .sc-result > *, .sc-result-body > * { animation: none; }
-  .sc-sweep i, .sc-sweep b, .sc-loom i, .sc-loom b, .has-camera .sc-hero-chip i { animation: none; }
-  .sc-sweep b { top: 50%; }
+  .sc-sweep i::before, .sc-sweep b, .sc-loom i, .sc-loom b, .has-camera .sc-hero-chip i { animation: none; }
+  /* Still: the line rests half way down, the tiles above it lit, so the photo still reads as being checked. */
+  .sc-sweep b { transform: translateY(-50%); }
+  .sc-sweep i:nth-child(-n+12)::before { opacity: 0.5; }
   .sc-pill, .sc-switch, .sc-switch::before, .sc-row-chevron { transition: none; }
 }
 .sc-options > .sc-note { margin-top: 0; }

@@ -41,7 +41,9 @@ test("model responses choose illustrations; abstentions ignore candidates and la
   await expect(page.locator('[data-artwork-kind="verdict"]')).toHaveAttribute("data-artwork-id", "pass");
   await fabricArt.scrollIntoViewIfNeeded();
   await expect.poll(() => fabricArt.locator("img").evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
-  await expect(fabricArt.locator("img")).toHaveCSS("animation-name", "scanner-art-float");
+  // The result is still: looping motion on the answer pictures was taken out on 16 Dec (DESIGN.md, Motion),
+  // with or without reduced motion.
+  await expect(fabricArt.locator("img")).toHaveCSS("animation-name", "none");
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect(fabricArt.locator("img")).toHaveCSS("animation-name", "none");
   await page.screenshot({ path: testInfo.outputPath("scanner-artwork.png"), fullPage: true });

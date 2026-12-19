@@ -117,7 +117,10 @@ English and Urdu are equal: every string through `t('English', 'اردو')`, lay
 
 ## Motion
 
-Small and useful, 200 ms or less, off under `prefers-reduced-motion`. The floating scan pictures may stay.
+Small and useful, 200 ms or less, off under `prefers-reduced-motion`. The result pictures are still (no looping
+motion since 16 Dec). A progress animation (the scan's analysing sweep, the wake bar) loops only while the work
+runs, moves only `transform` and `opacity` so it never lays out or repaints the page, and stands still under
+reduced motion.
 
 ## Short screens
 
