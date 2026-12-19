@@ -76,7 +76,9 @@ test("model responses choose illustrations; abstentions ignore candidates and la
   result = { ...result, scan_id: "artwork-fixture-4", stated_composition: { source: null, fibers: [], ocr_confidence: null, section: null },
     candidates: { ...result.candidates, mix: [["cotton:100", 0.96]] }, custom: { mix: null } };
   await analyzeAgain(page);
-  await expect(rows).toContainText("Can't tell from the photo. Scan the care label.");
+  // Wording since 08db460: the answer, then what to do, on its own line.
+  await expect(rows).toContainText("Can't tell from the photo");
+  await expect(rows).toContainText("Add the care label to read it.");
   await expect(rows).not.toContainText("100% Cotton");
 
   // A grouped composition head answers with a group name.

@@ -1,5 +1,5 @@
 import { copy } from "../shared/ui-copy";
-import { Fragment, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Fragment, startTransition, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import {
   Camera,
   Upload,
@@ -25,6 +25,7 @@ import {
   Images,
   ShieldCheck,
   Info,
+  Hand,
   type LucideIcon,
 } from "lucide-react";
 import {
@@ -50,7 +51,6 @@ import {
   fabricTypeName,
   faultHeadline,
   faultVerdict,
-  foundByText,
   structureText,
 } from "./scan-fault-text";
 import ScannerArtwork from "./ScannerArtwork";
@@ -197,6 +197,9 @@ export default function Scanner({
   const [scanning, setScanning] = useState(false);
   const slowConnection = useSlowScanner(connecting);
   const slowScan = useSlowScanner(scanning);
+  const verySlowScan = useSlowScanner(scanning, 20000);
+  // Why the last check of this photo did not give an answer; the photo stays, and the main button tries again.
+  const [failure, setFailure] = useState<ScanError["code"] | null>(null);
   const [result, setResult] = useState<ScanResult | null>(null);
   const [planning, setPlanning] = useState(false);
   const [flatFabric, setFlatFabric] = useState(false);
@@ -377,6 +380,7 @@ export default function Scanner({
     try {
       validateImage(file);
       setError("");
+      setFailure(null);
       setCameraError("");
       setResult(null);
       const next = { file, url: URL.createObjectURL(file) };
@@ -429,20 +433,24 @@ export default function Scanner({
     else setLabel(null);
     setResult(null);
     setError("");
+    setFailure(null);
   }
   async function analyze() {
     if (!surface || !endpoint || scanning) return;
     if (!online) {
-      setError(msg(new ScanError("offline")));
+      setFailure("offline");
       return;
     }
     stopCamera();
     setSlot("surface");
     setError("");
+    setFailure(null);
     setResult(null);
     setScanning(true);
     const controller = new AbortController();
     scanRequest.current = controller;
+    // True once the answer is handed to the transition, which ends the analysing screen itself.
+    let answered = false;
     try {
       const response = await analyzeMaterial(
         normalizeEndpoint(endpoint, location.protocol === "https:"),
@@ -454,19 +462,19 @@ export default function Scanner({
         chosenFabric,
       );
       if (mounted.current && !controller.signal.aborted) {
-        setResult(response);
-        setInfo({
-          ready: true,
-          model_version: response.model_version,
-          mode: "scanner",
-          verified: true,
+        // The answer replaces the analysing screen in one step, drawn as a transition: React renders it in short
+        // slices instead of one long task, and the sweep keeps running until the result is ready to show.
+        startTransition(() => {
+          setResult(response);
+          setScanning(false);
+          setInfo({
+            ready: true,
+            model_version: response.model_version,
+            mode: "scanner",
+            verified: true,
+          });
         });
-        // The result starts at the top of the page, its sentence first; focus goes to that sentence without a
-        // second scroll.
-        setTimeout(() => {
-          window.scrollTo({ top: 0, behavior: "instant" });
-          resultHeading.current?.focus({ preventScroll: true });
-        }, 0);
+        answered = true;
       }
     } catch (e) {
       if (!mounted.current) return;
@@ -475,9 +483,14 @@ export default function Scanner({
         pickFabric(null);
         void loadFabrics(normalizeEndpoint(endpoint, location.protocol === "https:"));
         setError(t("That fabric is no longer on the scanner, so the choice is back to Auto. Check the photo again.", "یہ کپڑا اب اسکینر میں نہیں ہے، اس لیے انتخاب واپس خودکار پر ہے۔ تصویر دوبارہ جانچیں۔"));
-      } else setError(msg(e));
+      } else {
+        const code = e instanceof ScanError ? e.code : "server";
+        // Cancel is the worker's own choice: a quiet note. Anything else is a failed check with its own screen.
+        if (code === "aborted") setError(msg(e));
+        else setFailure(!navigator.onLine && (code === "unreachable" || code === "timeout") ? "offline" : code);
+      }
     } finally {
-      if (mounted.current) setScanning(false);
+      if (mounted.current && !answered) setScanning(false);
     }
   }
   function download() {
@@ -562,6 +575,26 @@ export default function Scanner({
       : connecting || !info
         ? t("Analysis is available when the scanner connects.", "اسکینر منسلک ہونے پر تجزیہ دستیاب ہوگا۔")
         : null;
+  // A failed check, said plainly: what happened, that the photo is kept, and what to do.
+  // Offline wins: a check that failed earlier cannot be tried again until the phone is back online.
+  const failed = failure && slot === "surface" && surface && !camera && !scanning ? (online ? failure : "offline") : null;
+  const failureText: { title: string; line: string } | null = !failed ? null
+    : failed === "offline"
+      ? online
+        ? { title: t("Back online", "انٹرنیٹ واپس آ گیا"), line: t("Your photo is kept. Check it now.", "آپ کی تصویر محفوظ ہے۔ اب جانچیں۔") }
+        : { title: t("No internet, so the photo was not checked", "انٹرنیٹ نہیں، اس لیے تصویر نہیں جانچی گئی"),
+            line: t("Your photo is kept on this phone. Try again when you are back online.", "آپ کی تصویر اس فون پر محفوظ ہے۔ انٹرنیٹ واپس آئے تو دوبارہ کوشش کریں۔") }
+      : failed === "timeout"
+        ? { title: t("The scanner took too long", "اسکینر نے بہت دیر لگائی"),
+            line: t("Your photo is kept. Try again; the scanner may have been starting up.", "آپ کی تصویر محفوظ ہے۔ دوبارہ کوشش کریں؛ ہو سکتا ہے اسکینر شروع ہو رہا تھا۔") }
+        : failed === "unreachable"
+          ? { title: t("Could not reach the scanner", "اسکینر سے رابطہ نہیں ہوا"),
+              line: t("Check the internet, then try again. Your photo is kept.", "انٹرنیٹ چیک کریں، پھر دوبارہ کوشش کریں۔ آپ کی تصویر محفوظ ہے۔") }
+          : failed === "invalid-image" || failed === "too-large" || failed === "unsupported"
+            ? { title: t("This photo could not be checked", "یہ تصویر نہیں جانچی جا سکی"), line: msg(new ScanError(failed)) }
+            : { title: t("The scanner could not finish", "اسکینر جانچ مکمل نہیں کر سکا"),
+                line: t("Your photo is kept. Try again in a moment.", "آپ کی تصویر محفوظ ہے۔ تھوڑی دیر میں دوبارہ کوشش کریں۔") };
+  const photoProblem = failed === "invalid-image" || failed === "too-large" || failed === "unsupported";
   const noFabric = result && noFabricFound(result);
   const fullCheck = flatFabric && result?.flat_fabric && result.fault && !result.fault.skipped_reason && !noFabric
     ? result.fault : null;
@@ -590,7 +623,23 @@ export default function Scanner({
     };
     image.src = surface.url;
   }, [surface]);
-  useEffect(() => { setActiveMark(null); }, [result]);
+  useEffect(() => {
+    setActiveMark(null);
+    // A new answer starts at the top of the page, its sentence first; focus goes to that sentence without a
+    // second scroll.
+    if (!result) return;
+    window.scrollTo({ top: 0, behavior: "instant" });
+    resultHeading.current?.focus({ preventScroll: true });
+  }, [result]);
+  // The lower half of a result is drawn after the first paint of the headline and photo (see resultView).
+  const [settled, setSettled] = useState(false);
+  useEffect(() => {
+    setSettled(false);
+    if (!result) return;
+    let timer = 0;
+    const frame = requestAnimationFrame(() => { timer = window.setTimeout(() => setSettled(true), 0); });
+    return () => { cancelAnimationFrame(frame); clearTimeout(timer); };
+  }, [result]);
   useEffect(() => {
     if (serverRequest) setConfigOpen(true);
   }, [serverRequest]);
@@ -667,9 +716,12 @@ export default function Scanner({
           <span className="sc-corners" aria-hidden="true"><i /><i /><i /><i /></span>
         )}
         {(camera || activePhoto) && !scanning && (
-          <span className="sc-hero-chip">
+          <span className="sc-hero-chip" data-tone={failed || (!online && !camera && slot === "surface") ? "wait" : undefined}>
             <i aria-hidden="true" />
-            {camera ? t(copy.cameraLive, copy.urdu459) : t(copy.readyToAnalyze, copy.urdu460)}
+            {camera ? t(copy.cameraLive, copy.urdu459)
+              : failed ? t("Not checked yet", "ابھی نہیں جانچی گئی")
+              : !online && slot === "surface" ? t("Waiting for internet", "انٹرنیٹ کا انتظار")
+              : t(copy.readyToAnalyze, copy.urdu460)}
           </span>
         )}
         {activePhoto && !camera && !scanning && (
@@ -697,7 +749,9 @@ export default function Scanner({
       <div className="sc-copy">
         <span className="ui-sr-only">{stepLabel}</span>
         <h2>
-          {scanning
+          {failureText ? failureText.title
+            : !online && activePhoto && !camera && !scanning && slot === "surface" ? t("No internet", "انٹرنیٹ نہیں")
+            : scanning
             ? t("Taking a closer look…", "قریب سے دیکھا جا رہا ہے…")
             : camera
               ? t("Fill the frame with cloth", "فریم کو کپڑے سے بھر دیں")
@@ -707,11 +761,16 @@ export default function Scanner({
                   : t("Ready to check", "جانچ کے لیے تیار")
                 : slot === "label"
                   ? t("Add the care label", "کیئر لیبل شامل کریں")
-                  : t("TexPilot checks every roll", "ٹیکس پائلٹ ہر تھان جانچتا ہے")}
+                  : t("Take a photo of the cloth", "کپڑے کی تصویر لیں")}
         </h2>
-        <p>
+        {failureText ? <p role="alert">{failureText.line}</p>
+          : !online && activePhoto && !camera && !scanning && slot === "surface"
+            ? <p>{t("Your photo is kept on this phone. Check it when you are back online.", "آپ کی تصویر اس فون پر محفوظ ہے۔ انٹرنیٹ واپس آئے تو جانچیں۔")}</p>
+          : <p>
           {scanning
-            ? slowScan
+            ? verySlowScan
+              ? t("Still waiting for the scanner. Keep waiting, or cancel and try again; your photo stays.", "ابھی اسکینر کا انتظار ہے۔ انتظار کریں، یا روک کر دوبارہ کوشش کریں؛ آپ کی تصویر محفوظ رہے گی۔")
+              : slowScan
               ? t("Analysis is still running. Keep this page open.", "تجزیہ ابھی جاری ہے۔ یہ صفحہ کھلا رکھیں۔")
               : t(copy.detectingFabricStructureAndCheckingTheLabel, copy.urdu462)
             : camera
@@ -724,8 +783,8 @@ export default function Scanner({
                     : t("TexPilot marks holes, stains and loose yarn, and names the fabric.", "ٹیکس پائلٹ سوراخ، داغ اور ڈھیلے دھاگے نشان زد کرتا ہے اور کپڑا پہچانتا ہے۔")
                 : slot === "label"
                   ? t("A clear label photo lets TexPilot check the fabric against it.", "لیبل کی صاف تصویر سے ٹیکس پائلٹ کپڑے کو اس سے ملا کر جانچتا ہے۔")
-                  : t("Point the camera at the cloth. TexPilot marks every hole, stain and loose yarn.", "کیمرا کپڑے پر رکھیں۔ ٹیکس پائلٹ ہر سوراخ، داغ اور ڈھیلا دھاگا نشان زد کرتا ہے۔")}
-        </p>
+                  : t("Hold the phone flat over the cloth, in good light.", "فون کو کپڑے کے اوپر سیدھا رکھیں، اچھی روشنی میں۔")}
+        </p>}
       </div>
 
       <div className="sc-actions">
@@ -750,11 +809,15 @@ export default function Scanner({
           </>
         ) : activePhoto ? (
           <>
-            <button type="button" className="sc-pill is-ink" onClick={analyze} disabled={!canAnalyze}>
-              <ScanLine size={19} aria-hidden="true" />{t("Check fabric", "کپڑا جانچیں")}
-            </button>
+            {failed && !photoProblem && slot === "surface"
+              ? <button type="button" className="sc-pill is-ink" onClick={analyze} disabled={!canAnalyze}>
+                  <RefreshCw size={19} aria-hidden="true" />{t("Try again", "دوبارہ کوشش کریں")}
+                </button>
+              : <button type="button" className="sc-pill is-ink" onClick={analyze} disabled={!canAnalyze || photoProblem}>
+                  <ScanLine size={19} aria-hidden="true" />{t("Check fabric", "کپڑا جانچیں")}
+                </button>}
             <button type="button" className="sc-pill is-pale" onClick={openCamera} disabled={openingCamera}>
-              {openingCamera ? <LoaderCircle className="spin" size={18} aria-hidden="true" /> : <RefreshCw size={18} aria-hidden="true" />}
+              {openingCamera ? <LoaderCircle className="spin" size={18} aria-hidden="true" /> : <Camera size={18} aria-hidden="true" />}
               {openingCamera ? t(copy.openingCamera, copy.urdu465) : t("Retake", "دوبارہ تصویر لیں")}
             </button>
           </>
@@ -780,7 +843,7 @@ export default function Scanner({
           }}
         />
       </div>
-      {activePhoto && !camera && !scanning && analyzeHint && <p className="sc-hint">{analyzeHint}</p>}
+      {activePhoto && !camera && !scanning && analyzeHint && online && !failed && <p className="sc-hint">{analyzeHint}</p>}
       {cameraError && notice(cameraError)}
       {error && notice(error, surface && (
         <small>{t("Your photo is still here. Check it again when you are ready.", "آپ کی تصویر موجود ہے۔ تیار ہوں تو دوبارہ جانچیں۔")}</small>
@@ -955,6 +1018,11 @@ export default function Scanner({
 
     let headline: ReactNode;
     let sub: string | null = null;
+    // What to do next, when the answer is that something may be wrong.
+    let next: string | null = null;
+    const nextStep = n === 1
+      ? t("Find area 1 on the cloth and check it by hand before cutting.", "کپڑے پر حصہ 1 ڈھونڈیں اور کٹائی سے پہلے ہاتھ سے جانچیں۔")
+      : t("Find each numbered area on the cloth and check it by hand before cutting.", "کپڑے پر ہر نمبر والا حصہ ڈھونڈیں اور کٹائی سے پہلے ہاتھ سے جانچیں۔");
     if (answered) {
       headline = t(answered.headline.en, answered.headline.ur);
       if (answered.detail) sub = t(answered.detail.en, answered.detail.ur);
@@ -971,6 +1039,7 @@ export default function Scanner({
         if (fullCheck) sub = t("No areas marked. Check the whole piece for missed faults.", "کوئی نشان نہیں ملا۔ رہ جانے والی خرابیوں کے لیے پورا کپڑا جانچیں۔");
       }
       if (v.detail) sub = [t(v.detail.en, v.detail.ur), sub].filter(Boolean).join(" ");
+      if (v.code === "possible_fault" && n && !fullCheck) next = nextStep;
     } else if (fault && h) {
       if (h.tone === "check") {
         headline = n
@@ -984,6 +1053,7 @@ export default function Scanner({
                 ? rich(t(n === 1 ? "Cut around it, keep {n}." : "Cut around them, keep {n}.", "ان سے بچ کر کاٹیں، {n} بچائیں۔"), `${clear}%`)
                 : rich(t("{n} of the cloth is clear.", "کپڑے کا {n} حصہ صاف ہے۔"), `${clear}%`)}</>
           : rich(t("{n}. Look at the marked area.", "{n}۔ نشان زد حصہ دیکھیں۔"), t("Possible fault", "ممکنہ خرابی"));
+        if (n && !fullCheck) next = nextStep;
       } else {
         headline = rich(t("No faults found. {n} clear.", "کوئی خرابی نہیں ملی۔ {n} صاف۔"), "100%");
         if (fullCheck) sub = t("No areas marked. Check the whole piece for missed faults.", "کوئی نشان نہیں ملا۔ رہ جانے والی خرابیوں کے لیے پورا کپڑا جانچیں۔");
@@ -998,15 +1068,12 @@ export default function Scanner({
       ? t(`Unusual area ${i + 1}`, `غیر معمولی حصہ ${i + 1}`)
       : t(`Possible fault ${i + 1}`, `ممکنہ خرابی ${i + 1}`);
     // "Check by eye" only on older scanners that give no verdict; a verdict is the answer itself.
+    // What to do with each mark, in the worker's words. Which check found it is in Details, not on the card.
     const advice = fullCheck
-      ? t("Cut around", "بچ کر کاٹیں")
+      ? t("Cut around it", "اس سے بچ کر کاٹیں")
       : unusual
-        ? t("Check by eye", "آنکھ سے جانچیں")
-        : t("Look closely", "غور سے دیکھیں");
-    const finder = (m: { found_by?: unknown }) => {
-      const f = foundByText(m.found_by);
-      return f ? t(f.en, f.ur) : null;
-    };
+        ? t("Check it by eye", "آنکھ سے جانچیں")
+        : t("Check it by hand", "ہاتھ سے جانچیں");
     // The plain verdict's extras: how sure, what to fix in the photo, and what the check can miss.
     const confidence = v?.confidence && (v.code === "no_fault" || v.code === "possible_fault") ? v.confidence : null;
     const reasons = v?.reasons ?? [];
@@ -1043,6 +1110,7 @@ export default function Scanner({
             </p>
           )}
           {sub && <p>{sub}</p>}
+          {next && <p className="sc-next"><Hand size={18} aria-hidden="true" /><span>{next}</span></p>}
           {reasons.length > 0 && (
             <div className="sc-fixes">
               <p>{answered ? t("Fix this, then scan again:", "یہ ٹھیک کریں، پھر دوبارہ اسکین کریں:") : t("The photo could be better:", "تصویر بہتر ہو سکتی ہے:")}</p>
@@ -1092,11 +1160,12 @@ export default function Scanner({
                     <span className="sc-thumb" style={cropStyle(surface.url, m.box, photoRatio)} aria-hidden="true"><b>{i + 1}</b></span>
                     <span className="sc-card-text">
                       <strong>{markName(i)}</strong>
-                      <small>{[whereOnPhoto(m.box, t), finder(m)].filter(Boolean).join(t(", ", "، "))}</small>
+                      <small>{whereOnPhoto(m.box, t)}</small>
+                      <span className="sc-card-line is-peach">{advice}</span>
                     </span>
                     <span className="sc-card-side">
                       <strong dir="ltr">{areaShare(m.box)}</strong>
-                      <small className="is-peach">{advice}</small>
+                      <small>{t("of the photo", "تصویر کا")}</small>
                     </span>
                   </button>
                 </li>
@@ -1117,9 +1186,13 @@ export default function Scanner({
             </ul>
           )}
 
+          {/* The rest of the answer (what the fabric is, the buttons, details) is drawn a frame later, so the
+              news above shows without one long task on a slow phone. Nothing above it moves when it comes. */}
+          {settled && <>
           {!flatFabric && (
             <ul className="sc-cards" aria-label={t("What the fabric is", "کپڑا کیا ہے")}>
-              <li>
+              {/* A close-up of cloth has no garment: the row shows only when the scanner named one. */}
+              {garment && <li>
                 <div className="sc-card">
                   <span className="sc-thumb is-art" aria-hidden="true"><ScannerArtwork kind="garment" label={garment?.[0]} /></span>
                   <span className="sc-card-text">
@@ -1128,7 +1201,7 @@ export default function Scanner({
                   </span>
                   {sure(garment?.[1] ?? null)}
                 </div>
-              </li>
+              </li>}
               {rows.map((r) => {
                 // Knit and woven are said the way a worker knows them, with what each means for the check.
                 const st = r.key === "fabric" && r.guess ? structureText(r.guess[0]) : null;
@@ -1275,6 +1348,7 @@ export default function Scanner({
               </div>
             </details>
           </div>
+          </>}
         </div>
       </div>
     );
@@ -1291,7 +1365,7 @@ export default function Scanner({
     <div hidden={planning} className={`sc-scanner sc-stage-${stage}`}>
       {/* Calm status: only when the scanner is not ready. */}
       {connecting && <div className="sc-status"><ScanProgress slow={slowConnection} opening /></div>}
-      {!online && (
+      {!online && !(stage === "photo" && surface && slot === "surface") && (
         <p className="sc-status" role="status">
           <WifiOff size={17} aria-hidden="true" />{msg(new ScanError("offline"))}
         </p>

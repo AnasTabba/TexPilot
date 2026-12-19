@@ -49,7 +49,7 @@ html[dir="rtl"] .sc-modes[data-mode="yarn"] .sc-modes-thumb { transform: transla
 html[dir="rtl"] .sc-menu { transform-origin: top left; }
 .sc-menu[hidden] { display: none; }
 @keyframes sc-menu-in { from { opacity: 0; transform: scale(0.96) translateY(-4px); } }
-.sc-menu-name { padding: 8px 12px 6px; color: var(--ink-3); font-size: 13px; }
+.sc-menu-name { padding: 8px 12px 6px; color: var(--ink-3); font-size: 14px; }
 .sc-menu-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 52px; padding: 0 4px 0 12px; }
 html[dir="rtl"] .sc-menu-row { padding: 0 12px 0 4px; }
 .sc-menu-row > span, .sc-menu-item { display: inline-flex; align-items: center; gap: 12px; font-size: 15px; font-weight: 500; }
