@@ -168,8 +168,7 @@ html[dir="rtl"] .hf-week-totals strong { text-align: right; }
 @media (hover: hover) and (pointer: fine) { .ws-scan:hover { background: var(--raised); } }
 
 /* Filter pills in one scrollable row: white with a count; the selected one is ink. */
-.ws .yf-views { gap: 8px; margin-inline: -18px; padding: 2px 18px 6px; scrollbar-width: none; }
-.ws .yf-views::-webkit-scrollbar { display: none; }
+.ws .yf-views { padding-block: 2px 6px; }
 .ws .yf-filter-chip { min-height: 44px; padding: 0 8px 0 16px; border: 0; border-radius: var(--r-pill); background: var(--panel); box-shadow: 0 1px 2px rgba(17,17,20,.05); color: var(--ink); font: 500 14.5px/1.2 var(--font); transition: background-color 150ms ease, color 150ms ease; }
 html[dir="rtl"] .ws .yf-filter-chip { padding: 0 16px 0 8px; }
 .ws .yf-filter-chip b { min-width: 26px; padding: 3px 7px; border-radius: var(--r-pill); background: var(--ground); color: var(--ink-2); font-size: 12.5px; font-weight: 600; }
@@ -224,7 +223,6 @@ html[dir="rtl"] .ws .ws-row .ui-row-chevron svg { transform: scaleX(-1); }
 @media (min-width: 901px) {
   .live-content[data-page="inventory"] { max-width: 1240px; }
   .ws-find { max-width: 640px; }
-  .ws .yf-views { margin-inline: 0; padding-inline: 0; }
   .ws-groups { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
   .ws-add { width: auto; justify-self: start; padding: 0 24px; }
   .ws-content { display: grid; }
