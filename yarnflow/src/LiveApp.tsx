@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { AsyncForm, Field, errorMessage, type FormProblem } from './shared/forms';
 import { ArrowRight, ScanLine, Boxes, CheckCheck, ClipboardList, Factory, Plus, Printer, RefreshCw, ShieldCheck, WifiOff, X, CheckCircle2, TriangleAlert, Bell, Settings, Menu, Truck, Search, ChevronLeft, ChevronRight, ArrowRightLeft, ClipboardCheck, ScanBarcode, LogOut } from 'lucide-react';
 import { QualityBadge, movedName, when, yarnName } from './WorkspaceDashboard';
+import { listComma } from './shared/bidi';
 import { moveIcon } from './icons';
 import { Dashboard, Notifications, type Inbox, type Notice } from './Notifications';
 import { NoticeToast } from './NoticeToast';
@@ -11,7 +12,7 @@ import Profile from './Profile';
 import AppSettings from './AppSettings';
 import { portal } from './PortalCommon';
 import { EmptyIso } from './shared/iso/EmptyIso';
-import { APP_SETTINGS, CHAT, COMMON, NAV, PROFILE, type Section } from './roles';
+import { APP_SETTINGS, CHAT, COMMON, NAV, PROFILE, ROUTE_ALIASES, pagesFor, type Section, type StockView } from './roles';
 // The screens below load their code when first opened (see lazyScreen further down). Each `?styles` import
 // keeps that screen's CSS in the first download, at the place its import always stood, so the override
 // layers (warm-*.css, polish.css) still come last and win (vite-screen-styles.ts).
@@ -45,7 +46,8 @@ import { Cone, materialHue } from './Cone';
 import { EmptyState, RowCard, Sheet, StatusTag } from './shared/ui';
 import { PARTLY_DISPATCHED_LABEL, STOCK_STATUS_LABEL, inFilter, lotStockStatus, type NextStepKey } from './stock-status';
 import { adjustProblems, finishedProblems, inspectionProblems, productProblems } from './stock-validation';
-import { phoneBarIds } from './stock-nav';
+import { dockLabel, phoneBarIds } from './stock-nav';
+import { useScrolledFlag } from './shared/scrolled-flag';
 import './stock-shell.css';
 import { roleLabel, can, gramsFromKg, InventoryError, inventoryRequest as api, stageName, timestamp, weight, type Permission, type Role, type StockLot, type StockMovement, type StockStage, type WorkspaceState } from './inventory-client';
 import { lazyScreen } from './shared/lazy-screen';
@@ -66,9 +68,8 @@ const BarcodeScanner = lazyScreen(() => import('./BarcodeScanner'));
 
 type FormType = 'product' | 'finished' | 'adjust' | 'inspection';
 type Action = { type: FormType; lotId?: string; productId?: string };
-// Old pages that were filtered copies of the stock list (or of Home) now open Stock with that filter.
-type View = 'all' | 'quality' | 'production' | 'dispatch';
-const aliases: Record<string, [string, View]> = { tracking: ['procurement', 'all'], materials: ['inventory', 'all'], production: ['inventory', 'production'], quality: ['inventory', 'quality'], dispatch: ['inventory', 'dispatch'], overview: ['dashboard', 'all'] };
+type View = StockView;
+const aliases = ROUTE_ALIASES;
 const sections = [...new Set([...Object.values(NAV).flat(), CHAT, ...COMMON, PROFILE, APP_SETTINGS])];
 /**
  * Sidebar groups by the job a person comes to do. A section with no group lands under Work.
@@ -80,7 +81,7 @@ const JOB_GROUPS: { en: string; ur: string; ids: string[] }[] = [
   { en: 'Stock', ur: 'اسٹاک', ids: ['inventory', 'dispatches', 'new-dispatch', 'requests', 'report', 'history', 'activity'] },
   { en: 'Buying', ur: 'خریداری', ids: ['procurement', 'claims'] },
   { en: 'Sales', ur: 'سیلز', ids: ['buyers', 'buyer-rfqs', 'invoices', 'dispatch-requests'] },
-  { en: 'Records', ur: 'ریکارڈ', ids: ['admin-activity', 'reports', 'analytics'] },
+  { en: 'Records', ur: 'ریکارڈ', ids: ['admin-activity', 'security', 'reports', 'analytics'] },
   { en: 'People', ur: 'لوگ', ids: ['team', 'chat', 'help'] },
 ];
 function jobGroups(items: Section[]) {
@@ -295,7 +296,7 @@ function LotDetail({ lot, state, onAction, onProduce, onFinish, onDispatch, onCh
       <div className="bp-move">
         <strong>{t(movedName[m.action] || m.action)}{reversedBy && <StatusTag tone="neutral" label={t('Reversed', 'الٹ دیا گیا')} />}</strong>
         {(from || to) && <span className="bp-stages">{from && <span>{from}</span>}{from && to && <ArrowRight size={14} aria-hidden="true" className="bp-arrow" />}{to && <span>{to}</span>}</span>}
-        <span className="bp-who">{m.actor_name || t('System', 'سسٹم')}, <time dateTime={new Date(m.created_at).toISOString()}>{when.format(m.created_at, language)}</time>{m.cartons || m.cones ? `, ${m.cartons} ${t('cartons', 'کارٹن')}, ${m.cones} ${t('cones', 'کونز')}` : ''}</span>
+        <span className="bp-who"><bdi>{m.actor_name || t('System', 'سسٹم')}</bdi>{listComma(language)}<time dateTime={new Date(m.created_at).toISOString()}>{when.format(m.created_at, language)}</time>{m.cartons || m.cones ? `${listComma(language)}${m.cartons} ${t('cartons', 'کارٹن')}${listComma(language)}${m.cones} ${t('cones', 'کونز')}` : ''}</span>
         {m.note && <span className="bp-note">{isReversal ? t('Reason', 'وجہ') : t('Note', 'نوٹ')}: <bdi>{m.note}</bdi></span>}
         {reversible && <ReverseControl keepAs={`lot.reverse:${m.id}`} label={t("Reverse", 'واپس کریں')} confirm={isBatch ? t("Reverse batch entry", 'بیچ کا اندراج واپس کریں') : t("Reverse movement", 'یہ اندراج واپس کریں')} impact={impact} isAdmin={state.member.role === 'admin'} adminIntervention run={async ({ id, reason, interventionReason }) => { await api(isBatch ? '/erp/stock/batches/reverse' : '/erp/stock/transfers/reverse', { id, movementId: m.id, reason, ...(interventionReason ? { interventionReason } : {}) }); await onChanged(isBatch ? t("Batch entry reversed. Its finished stock is taken back out.", 'بیچ کا اندراج واپس ہو گیا۔ اس کا تیار اسٹاک واپس نکال لیا گیا۔') : t("Movement reversed. Stock is back where it was.", 'اندراج واپس ہو گیا۔ اسٹاک پہلی جگہ پر واپس ہے۔')); }} />}
       </div>
@@ -378,6 +379,7 @@ export default function LiveApp() {
   const [inbox, setInbox] = useState<Inbox>({ notifications: [], unread: 0 });
   const [chatUnread, setChatUnread] = useState(0);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const topbarRef = useScrolledFlag<HTMLElement>();
   const [toast, setToast] = useState<Notice | null>(null); const inboxSeen = useRef<number | null>(null);
   const workspaceSnapshot = useRef('');
   const dismissToast = useCallback(() => setToast(null), []);
@@ -615,11 +617,10 @@ export default function LiveApp() {
   // The draft store's generation is the session boundary the QC screen checks; refresh() begins
   // it for the signed-in actor/workspace before this render.
   const qcSessionGeneration = qcDrafts().generation;
-  const roleNav = NAV[me.role];
   const stockSection = sections.find(section => section.id === 'inventory')!;
-  const shown = [...roleNav, ...(roleNav.some(section => section.id === 'inventory') ? [] : [stockSection]), CHAT, ...COMMON];
-  // Profile is reachable by route and by clicking the name, but not listed in the sidebar.
-  const pages = [...shown, PROFILE, APP_SETTINGS];
+  // Profile and app settings are reachable by route and from the name and the gear, but not listed in the sidebar.
+  const pages = pagesFor(me.role);
+  const shown = pages.filter(section => section !== PROFILE && section !== APP_SETTINGS);
   const page = pages.some(section => section.id === route) ? route : 'dashboard';
   const { tab: routeTab, id: routeId } = parseHash(hash, tabsOf);
   // Role screens navigate with paths like "buyers/pending" or "approvals/<id>".
@@ -667,7 +668,7 @@ export default function LiveApp() {
     // Status as a small coloured dot and a word (the same words and tones as before, from stock-status.ts).
     const dot = (tone: string, label: string) => <span className="ws-status" data-tone={tone}><span className="ws-dot" aria-hidden="true" />{label}</span>;
     const lotTag = (lot: StockLot) => { const status = statusOf(lot); return dot(status.tone, t(...STOCK_STATUS_LABEL[status.kind])); };
-    const lotDetail = (lot: StockLot) => [lot.supplier || t('Supplier not recorded', 'سپلائر درج نہیں'), ...(statusOf(lot).partlyDispatched ? [t(...PARTLY_DISPATCHED_LABEL)] : [])].join(', ');
+    const lotDetail = (lot: StockLot) => [lot.supplier || t('Supplier not recorded', 'سپلائر درج نہیں'), ...(statusOf(lot).partlyDispatched ? [t(...PARTLY_DISPATCHED_LABEL)] : [])].join(listComma(language));
     // "Combed cotton Ne 30/1": the material on the title line and its count on the quiet line, so both read whole on a phone.
     const splitCount = (name: string): [string, string] => { const whole = yarnName(name); const found = whole.match(/^(.*?)[\s\u00a0]+((?:Ne|Nm|Tex)[\s\u00a0]*\d.*)$/); return found ? [found[1], found[2]] : [whole, '']; };
     const batchCount = (n: number) => n === 1 ? t('1 batch', '1 بیچ') : t(`${n} batches`, `${n} بیچ`);
@@ -675,7 +676,7 @@ export default function LiveApp() {
     const firstRows = <T,>(rows: T[]) => { const shown = rows.slice(0, Math.max(0, rowBudget)); rowBudget -= shown.length; return shown; };
     return <div className="yf-stock-content ws-content">
       <div className="yf-stock-groups ws-groups">{groups.length ? groups.map(({ p, lots, waiting }) => <section className="yf-stock-group ws-card" key={p.id} aria-label={p.name}>
-        <header className="ws-card-head"><span className="ws-cone" aria-hidden="true"><Cone hue={materialHue(workspace.products, p.id)} size={30} /></span><span className="ws-card-name"><strong>{splitCount(p.name)[0]}</strong><small>{splitCount(p.name)[1] && <><bdi dir="ltr">{splitCount(p.name)[1]}</bdi>, </>}{batchCount(lots.length + waiting.length)}</small></span><strong className="yf-material-total ws-card-total" dir="ltr">{weight(lots.reduce((sum, l) => sum + lotGrams(l.id), 0) + waiting.reduce((sum, a) => sum + arrivalGrams(a), 0))}<small>kg</small></strong></header>
+        <header className="ws-card-head"><span className="ws-cone" aria-hidden="true"><Cone hue={materialHue(workspace.products, p.id)} size={30} /></span><span className="ws-card-name"><strong>{splitCount(p.name)[0]}</strong><small>{splitCount(p.name)[1] && <><bdi dir="ltr">{splitCount(p.name)[1]}</bdi>{listComma(language)}</>}{batchCount(lots.length + waiting.length)}</small></span><strong className="yf-material-total ws-card-total" dir="ltr">{weight(lots.reduce((sum, l) => sum + lotGrams(l.id), 0) + waiting.reduce((sum, a) => sum + arrivalGrams(a), 0))}<small>kg</small></strong></header>
         {(lots.length > 0 || waiting.length > 0) && <div className="ws-rows">
           {firstRows(lots).map(lot => <RowCard key={lot.id} title={lot.batch} titleContext={t('Batch', 'بیچ')} detail={lotDetail(lot)} status={lotTag(lot)} value={<span dir="ltr">{weight(lotGrams(lot.id))}<small> kg</small></span>} onClick={() => navigate('inventory', lot.id)} className="yf-stock-row ws-row" />)}
           {firstRows(waiting).map(a => <RowCard key={a.id} title={a.reference} titleContext={t('Arrival', 'آمد')} detail={`${a.supplier_name}, ${t('Arrival', 'آمد')}`} status={dot('warn', t('Needs inspection', 'معائنہ درکار ہے'))} value={<span dir="ltr">{weight(arrivalGrams(a))}<small> kg</small></span>} onClick={canInspect ? () => setInspecting(a) : undefined} className="yf-stock-row ws-row is-arrival" />)}
@@ -698,8 +699,8 @@ export default function LiveApp() {
         <span className="hx-cone" aria-hidden="true"><Cone hue={hueOf(m.lot_id)} size={26} /><span className="hx-act"><Icon size={13} /></span></span>
         <div className="hx-body">
           <strong>{t(movedName[m.action] || m.action)}</strong>
-          <button className="live-text-button hx-batch" onClick={() => { navigate('inventory', m.lot_id); }}>{yarnName(productName(m.lot_id))}, <bdi>{batchName(m.lot_id)}</bdi></button>
-          <span className="hx-meta">{m.from_stage ? t(stageName[m.from_stage]) : t('External')} {language === 'ur' ? '←' : '→'} {m.to_stage ? t(stageName[m.to_stage]) : m.action === 'waste' ? t('Waste') : t('Dispatched')}, {m.actor_name}{m.note && <>, <q><bdi>{m.note}</bdi></q></>}</span>
+          <button className="live-text-button hx-batch" onClick={() => { navigate('inventory', m.lot_id); }}><bdi>{yarnName(productName(m.lot_id))}</bdi>{listComma(language)}<bdi>{batchName(m.lot_id)}</bdi></button>
+          <span className="hx-meta">{m.from_stage ? t(stageName[m.from_stage]) : t('External')} {language === 'ur' ? '←' : '→'} {m.to_stage ? t(stageName[m.to_stage]) : m.action === 'waste' ? t('Waste') : t('Dispatched')}{listComma(language)}<bdi>{m.actor_name}</bdi>{m.note && <>{listComma(language)}<q dir="auto">{m.note}</q></>}</span>
         </div>
         <div className="hx-side"><span className="hx-kg" dir="ltr">{weight(m.grams)} <small>kg</small></span><time dir="ltr" dateTime={new Date(m.created_at).toISOString()}>{clock.format(m.created_at)}</time></div>
       </li>; })}</ol>
@@ -739,7 +740,8 @@ export default function LiveApp() {
     ...pages.map(section => ({ id: `page:${section.id}`, label: t(section.en, section.ur), detail: section.id === PROFILE.id || section.id === APP_SETTINGS.id ? t('Account') : t(JOB_GROUPS.find(group => group.ids.includes(section.id))?.en ?? 'Work'), text: t(section.en, section.ur), icon: section.icon, run: () => navigate(section.id) })),
     ...(shown.some(section => section.id === 'inventory') ? [...workspace.lots].sort((a, b) => b.created_at - a.created_at).slice(0, 8).map(lot => ({ id: `lot:${lot.id}`, label: `${t("Batch")} ${lot.batch}`, detail: `${productName(lot.id)}, ${t("Stock")}`, text: `${t("Batch")} ${lot.batch} ${productName(lot.id)} ${lot.supplier}`, icon: Boxes, run: () => navigate('inventory', lot.id) })) : []),
   ];
-  const barTab = ({ id, en, ur, icon: Icon }: Section) => <button key={id} aria-current={page===id?'page':undefined} className={page===id?'active':''} onClick={()=>navigate(id)}><Icon size={24} aria-hidden="true" /><span className="yf-dock-label">{t(en, ur)}</span>{badge(id)}</button>;
+  // The bar shows a short name where the section's full name cannot fit at 14px on a 360px phone; the page title says it in full.
+  const barTab = ({ id, en, ur, icon: Icon }: Section) => { const [shortEn, shortUr] = dockLabel(id, en, ur); return <button key={id} aria-current={page===id?'page':undefined} className={page===id?'active':''} onClick={()=>navigate(id)}><Icon size={24} aria-hidden="true" /><span className="yf-dock-label">{t(shortEn, shortUr)}</span>{badge(id)}</button>; };
   // Audit U7: the bar follows the role's daily job (stock-nav.ts), using only sections this person already has.
   const phonePrimaryIds = phoneBarIds(me.role, shown.map(section => section.id));
   const barSection = (id: string | undefined) => shown.find(section => section.id === id) || stockSection;
@@ -777,7 +779,7 @@ export default function LiveApp() {
         </div></section>
       </nav>
     </Sheet>
-    <div className="live-main-shell"><header className="live-topbar">{brand}{backButton}<p className="live-topbar-title">{crumbName && crumbName !== pageTitle && <span className="yf-crumb-group">{crumbName}<ChevronRight size={14} aria-hidden="true" /></span>}{pageTitle}</p><div className="live-head-actions"><button className="yf-search" onClick={() => setPaletteOpen(true)} aria-label={`${t("Search")} ${shortcut}: ${t("Search pages and batches")}`} aria-keyshortcuts="Control+K Meta+K" title={`${t("Search")} (${shortcut})`}><Search size={20} aria-hidden="true" /><span>{t("Search")}</span>{" "}<kbd aria-hidden="true">{shortcut}</kbd></button>{actionIcons}</div></header>
+    <div className="live-main-shell"><header className="live-topbar" ref={topbarRef}>{brand}{backButton}<p className="live-topbar-title">{crumbName && crumbName !== pageTitle && <span className="yf-crumb-group">{crumbName}<ChevronRight size={14} aria-hidden="true" /></span>}{pageTitle}</p><div className="live-head-actions"><button className="yf-search" onClick={() => setPaletteOpen(true)} aria-label={`${t("Search")} ${shortcut}: ${t("Search pages and batches")}`} aria-keyshortcuts="Control+K Meta+K" title={`${t("Search")} (${shortcut})`}><Search size={20} aria-hidden="true" /><span>{t("Search")}</span>{" "}<kbd aria-hidden="true">{shortcut}</kbd></button>{actionIcons}</div></header>
     <main id="live-main" key={`${route}:${selected?.id || ''}:${action?.type || ''}`} className="live-content" data-page={action ? 'form' : selected ? 'batch' : page} tabIndex={-1}>
       <div className="live-page-heading"><div><h1>{pageTitle}</h1><p hidden={!!(action || selected) || !['dashboard', 'inventory', 'scanner', 'activity', 'notifications', 'help', 'lots', 'team', 'procurement', 'profile'].includes(page)}>{page === 'dashboard' && !action && !selected ? `${workspace.workspace.name}, ${today}` : page === 'inventory' ? t("Your materials and their batches, from delivery to dispatch.") : page === 'activity' ? t("Every stock movement, oldest records kept.") : page === 'notifications' ? t('What needs your attention, newest first.', 'جن چیزوں پر توجہ چاہیے، تازہ ترین پہلے۔') : page === 'help' ? t("Answers to common questions.") : page === 'lots' ? t("Batches waiting for you, and your inspection drafts.", "آپ کے منتظر بیچ اور معائنے کے مسودے۔") : page === 'team' ? t("Who can sign in, and what each person can record.") : page === 'procurement' ? t("Buying from suppliers: directory, bids, orders and incoming stock.", "سپلائرز سے خریداری: ڈائریکٹری، بولیاں، آرڈر اور آنے والا اسٹاک۔") : page === 'profile' ? t("Your access, and the records everyone shares.") : ''}</p></div></div>
       {error && <div className="live-error" role="alert"><TriangleAlert size={20} aria-hidden="true" />{t(error)}<button className="live-text-button" onClick={() => void refresh()}>{t("Retry connection")}</button></div>}
@@ -792,10 +794,10 @@ export default function LiveApp() {
       {page === 'chat' && <Chat member={me} state={workspace} navigate={navigate} onUnread={setChatUnread} />}
       {page === 'app-settings' && <AppSettings />}
       {page === 'profile' && <Profile state={workspace} backupBusy={exportBusy} onBackup={() => void backup()} onSessionEnded={() => { setSessionEnded(true); void signOut(); }} />}
-      {page==='team' && <Team me={me} onChanged={() => refresh(true)} />}
-      {page==='lots' && <Inspections />}
+      {page==='team' && <Team me={me} onChanged={() => refresh(true)} openId={routeId} openPin={hash.split('/')[3] === 'pin'} />}
+      {page==='lots' && <Inspections itemId={routeId} />}
       {page === 'incoming-qc' && <IncomingFabricQC member={me} workspaceId={workspace.workspace.id} sessionGeneration={qcSessionGeneration} sampleId={routeId} />}
-      {page==='reviews' && <Review />}
+      {page==='reviews' && <Review itemId={routeId} />}
       {page==='procurement' && <Procurement member={me} onInventoryChanged={() => refresh(true)} />}
       {isAdmin && page !== 'dashboard' && ADMIN_SECTIONS.includes(adminSection) && <AdminScreens member={me} section={adminSection} tab={routeTab} id={routeId} navigate={go} state={workspace} onInventoryChanged={() => refresh(true)} />}
       {(role === 'sales_manager' || (isAdmin && page !== 'analytics')) && page !== 'dashboard' && SALES_SECTIONS.includes(page) && <SalesScreens member={me} section={page} tab={routeTab} id={routeId} navigate={go} />}

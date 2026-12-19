@@ -10,6 +10,7 @@ import Scanner from './Scanner';
 import './SpecScan?styles';
 import './roll/RollApp?styles';
 import { lazyScreen } from '../shared/lazy-screen';
+import { useScrolledFlag } from '../shared/scrolled-flag';
 const SpecScan = lazyScreen(() => import('./SpecScan'));
 const RollApp = lazyScreen(() => import('./roll/RollApp'));
 
@@ -28,6 +29,7 @@ export default function ScannerApp() {
   const [serverRequest, setServerRequest] = useState(0);
   // Roll inspection lives under #rolls in the address, so the back button and a reload keep the place.
   const [hash, setHash] = useState(() => location.hash);
+  const topRef = useScrolledFlag<HTMLElement>();
   useEffect(() => {
     const read = () => setHash(location.hash);
     window.addEventListener('hashchange', read);
@@ -142,7 +144,7 @@ export default function ScannerApp() {
 
   const hasWorkspace = Object.hasOwn(roleLabel, screen.session.role);
   return <div className="sc-app" data-roll={mode === 'fabric' && rollRoute !== null ? '' : undefined}>
-    <header className="sc-top">
+    <header className="sc-top" ref={topRef}>
       {hasWorkspace
         ? <a className="sc-icon" href="/" aria-label={t('Back to factory workspace', 'فیکٹری ورک اسپیس پر واپس')} title={t('Factory workspace', 'فیکٹری ورک اسپیس')}>
             <ChevronLeft size={22} className="sc-flip" aria-hidden="true" />

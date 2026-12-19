@@ -8,7 +8,7 @@ type Region = { box: [number, number, number, number]; score: number };
  * full-photo coordinates (after EXIF rotation, which the browser also applies), so they sit on the photo.
  * Hints (spots only the pattern check found) are softer "Look here" markers: dashed, not numbered and not counted
  * as marked areas. With a list beside the photo, hint j is lit as index regions.length + j. */
-export default function FaultView({ photoUrl, heatmapB64, regions, hints, tone, t, active: shown, onActive }: {
+export default function FaultView({ photoUrl, heatmapB64, regions, hints, tone, t, active: shown, onActive, photoRatio }: {
   t: (english: string, urdu?: string) => string;
   photoUrl?: string;
   heatmapB64: string | null;
@@ -18,9 +18,12 @@ export default function FaultView({ photoUrl, heatmapB64, regions, hints, tone, 
   /** The lit area, when a list beside the photo controls it. */
   active?: number | null;
   onActive?: (index: number | null) => void;
+  /** The photo's width / height when the caller already knows it, so the stage has its shape on the first frame
+   * and nothing below it jumps when the image loads. */
+  photoRatio?: number | null;
 }) {
   const [layer, setLayer] = useState<"photo" | "map">(photoUrl ? "photo" : "map");
-  const [ratio, setRatio] = useState<number | null>(null);
+  const [ratio, setRatio] = useState<number | null>(photoRatio ?? null);
   const [own, setOwn] = useState<number | null>(null);
   const active = onActive ? shown ?? null : own;
   const setActive = onActive ?? setOwn;

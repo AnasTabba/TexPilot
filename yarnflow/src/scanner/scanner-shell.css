@@ -2,9 +2,14 @@
 .sc-app { min-height: 100dvh; background: var(--ground); color: var(--ink); font-family: var(--font); }
 .sc-top {
   position: sticky; top: 0; z-index: 20; display: grid; grid-template-columns: 46px minmax(0, 1fr) 46px; align-items: center; gap: 10px;
-  width: min(100%, 1160px); margin-inline: auto; padding: calc(12px + var(--safe-top)) 16px 12px;
-  background: var(--ground);
+  width: min(100%, 1160px); margin-inline: auto;
+  /* Physical sides: a landscape notch is on the left or right whatever the reading direction. */
+  padding: calc(12px + var(--safe-top)) calc(16px + var(--safe-right)) 12px calc(16px + var(--safe-left));
+  background: var(--ground); transition: box-shadow 180ms var(--ease-out);
 }
+/* Same as the factory top bar: solid cream, and a hairline with a faint shade only once the page scrolls under it. */
+.sc-top[data-scrolled] { box-shadow: 0 1px 0 var(--line), 0 6px 14px -12px rgba(17, 17, 20, .22); }
+@media (prefers-reduced-motion: reduce) { .sc-top { transition: none; } }
 .sc-icon-spacer { width: 46px; height: 46px; }
 .sc-main { width: min(100%, 1160px); margin-inline: auto; padding: 6px 16px calc(32px + var(--safe-bottom)); }
 @media (min-width: 980px) {
@@ -44,7 +49,7 @@ html[dir="rtl"] .sc-modes[data-mode="yarn"] .sc-modes-thumb { transform: transla
 html[dir="rtl"] .sc-menu { transform-origin: top left; }
 .sc-menu[hidden] { display: none; }
 @keyframes sc-menu-in { from { opacity: 0; transform: scale(0.96) translateY(-4px); } }
-.sc-menu-name { padding: 8px 12px 6px; color: var(--ink-3); font-size: 13px; }
+.sc-menu-name { padding: 8px 12px 6px; color: var(--ink-3); font-size: 14px; }
 .sc-menu-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 52px; padding: 0 4px 0 12px; }
 html[dir="rtl"] .sc-menu-row { padding: 0 12px 0 4px; }
 .sc-menu-row > span, .sc-menu-item { display: inline-flex; align-items: center; gap: 12px; font-size: 15px; font-weight: 500; }
@@ -69,7 +74,10 @@ html[dir="rtl"] .sc-menu-row { padding: 0 12px 0 4px; }
 .texpilot-progress svg { flex: none; color: var(--peach-ink); }
 .texpilot-wake-bar { display: block; height: 3px; margin-top: 6px; border-radius: 2px; background: var(--seg); overflow: hidden; position: relative; }
 .texpilot-wake-bar::after { content: ""; position: absolute; inset-block: 0; inset-inline-start: 0; width: 35%; background: var(--peach); border-radius: 2px; animation: texpilot-wake 1.8s ease-in-out infinite alternate; }
-@keyframes texpilot-wake { to { inset-inline-start: 65%; } }
+/* Transform only (no layout per frame); 65% of the track is 186% of the 35% bar. */
+@keyframes texpilot-wake { to { transform: translateX(186%); } }
+html[dir="rtl"] .texpilot-wake-bar::after { animation-name: texpilot-wake-rtl; }
+@keyframes texpilot-wake-rtl { to { transform: translateX(-186%); } }
 
 /* Sign-in for /scan (the shared SignIn renders these classes). */
 .texpilot-signin { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }

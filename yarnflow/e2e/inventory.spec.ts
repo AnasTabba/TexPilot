@@ -241,3 +241,40 @@ test('on a phone, Back on a batch returns to Home or to the filtered Stock list 
   await expect(page.getByRole('button', { name: /Needs QC/ })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('button', { name: /Batch LOT-1022/ })).toBeVisible();
 });
+
+// Stock rows on a 360 px phone: a supplier or material name wraps onto a second line instead of ending in "…" (the 14 px
+// status beside it had cut "Crescent Cotton …"), and every row's kg figure and status still end on the same line.
+for (const language of ['en', 'ur'] as const) {
+  test(`on a 360 px phone, Stock rows show supplier and material names in full with the figures lined up (${language})`, async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 780 });
+    if (language === 'ur') await page.addInitScript(() => { try { localStorage.setItem('yf-language', 'ur'); } catch { /* private mode */ } });
+    // One longer supplier and material name than the seed has, drawn from the same answer the app reads (no data changes).
+    await page.route(/\/api\/workspace(\?|$)/, async route => {
+      const response = await route.fetch();
+      const body = await response.json();
+      if (body.lots?.[0]) body.lots[0].supplier = 'Crescent Cotton Mills Faisalabad';
+      if (body.products?.[0]) body.products[0].name = 'Combed cotton compact Ne 30/1';
+      await route.fulfill({ response, json: body });
+    });
+    await page.goto('/');
+    await page.locator('ul.tp-people:not(.is-loading) button').filter({ hasText: 'Anas' }).first().click();
+    await page.locator('.tp-pin-input').first().fill('2468');
+    await page.goto('/#/inventory');
+    await expect(page.locator('.ws-row').first()).toBeVisible();
+    const rows = await page.evaluate(() => {
+      const lines = (element: HTMLElement) => Math.round(element.getBoundingClientRect().height / parseFloat(getComputedStyle(element).lineHeight));
+      const names = [...document.querySelectorAll<HTMLElement>('.ws-card-name strong, .ws-row .ui-row-copy strong, .ws-row .ui-row-copy > span')]
+        .map(name => ({ text: name.innerText, cut: name.scrollHeight - name.clientHeight > 1 || name.scrollWidth - name.clientWidth > 1, lines: lines(name) }));
+      const rtl = document.documentElement.dir === 'rtl';
+      const ends = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)].map(node => { const box = node.getBoundingClientRect(); return Math.round(rtl ? box.left : box.right); });
+      return { names, values: ends('.ws-row .ui-row-value'), statuses: ends('.ws-row .ui-row-status') };
+    });
+    for (const name of rows.names) {
+      expect(name.cut, `"${name.text}" reads in full`).toBe(false);
+      expect(name.lines, `"${name.text}" takes at most two lines`).toBeLessThanOrEqual(2);
+    }
+    for (const long of ['Crescent Cotton Mills Faisalabad', 'Combed cotton compact']) expect(rows.names.find(name => name.text === long)?.lines, `"${long}" wraps onto a second line`).toBe(2);
+    expect(new Set(rows.values).size, `kg figures end on one line: ${rows.values}`).toBe(1);
+    expect(new Set(rows.statuses).size, `statuses end on one line: ${rows.statuses}`).toBe(1);
+  });
+}

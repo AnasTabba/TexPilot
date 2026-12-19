@@ -4,7 +4,9 @@ import { portalFixture } from './portal-fixture.mjs';
 import { THRESHOLDS, DEFAULT_SETTINGS, thresholdOf, settingsOf } from '../server/governance.mjs';
 import { noteSale, recordAcceptance } from '../server/sales.mjs';
 const thresholds='/erp/admin/thresholds', settings='/erp/admin/settings';
-const rows=(f,table)=>f.sql.prepare(`SELECT * FROM ${table} ORDER BY rowid`).all();
+// Signing in writes its own security row (user.signed_in, server/security-events.mjs); these tests count the rows that
+// settings and limits write, so the audit table is read without it.
+const rows=(f,table)=>f.sql.prepare(`SELECT * FROM ${table}${table==='erp_audit_events'?" WHERE action<>'user.signed_in'":''} ORDER BY rowid`).all();
 test('only admin sets each of the four thresholds; history records who, old, new and when',async()=>{
  const f=await portalFixture();
  assert.deepEqual(THRESHOLDS,['purchase','inventory_adjustment','claim','dispatch_stock_issue']);

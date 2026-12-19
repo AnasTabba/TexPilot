@@ -38,7 +38,7 @@
 /* Corrections: a voided rating stays in the history struck through; payments list with reversal state. */
 .buyer-rating-history li.is-voided .buyer-rating-scores,
 .buyer-rating-history li.is-voided p:not(.buyer-rating-void) { text-decoration: line-through; opacity: .55; }
-.buyer-rating-void { font-size: 13px; color: var(--muted); }
+.buyer-rating-void { font-size: 14px; color: var(--muted); }
 .invoice-payments { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 10px; }
 .invoice-payments li { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; justify-content: space-between; }
 
@@ -48,7 +48,7 @@
 .yf-dispatch-thread li { position: relative; display: grid; justify-items: start; gap: 10px; padding: 0; color: var(--ink-3); min-width: 0; }
 .yf-dispatch-thread li > span[aria-hidden="true"] {
   position: absolute; top: 26px; inset-inline-start: 26px; z-index: 1; display: grid; place-items: center; width: 22px; height: 22px; border: 2px solid var(--line-strong);
-  border-radius: 50%; background: var(--panel); color: var(--ink-2); font-weight: 700; font-size: 12px;
+  border-radius: 50%; background: var(--panel); color: var(--ink-2); font-weight: 700; font-size: 14px;
 }
 .yf-dispatch-thread li:not(:last-child)::after {
   content: ""; position: absolute; inset-inline-start: 52px; inset-inline-end: 8px; top: 19px; height: 2px; border-radius: 2px; background: var(--line-strong);

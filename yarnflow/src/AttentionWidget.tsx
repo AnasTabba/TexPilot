@@ -7,6 +7,7 @@ import { portal } from './PortalCommon';
 import { InventoryError, weight, type Member } from './inventory-client';
 import ToProduction, { type ProductionJob } from './ToProduction';
 import { when } from './WorkspaceDashboard';
+import { joinParts } from './shared/bidi';
 import { INSTALLED_MODULES, objectRoute } from './roles';
 import './attention-widget.css';
 
@@ -139,7 +140,7 @@ export function AttentionWidget({ member, onChanged, queue }: { member: Member; 
           <span className="att-tile" aria-hidden="true"><ClipboardCheck size={20} /></span>
           <div className="att-row-main">
             <strong>{report.lotReference}</strong>
-            <span>{report.supplierName}, {when.format(report.submittedAt, language)}</span>
+            <span>{joinParts([report.supplierName, when.format(report.submittedAt, language)], language)}</span>
           </div>
           <div className="att-row-val"><b dir="ltr">{kgOf(report.acceptedMilli, report.unit)}<small>kg</small></b><em>{t('Waiting for you', 'آپ کا منتظر')}</em></div>
         </div>

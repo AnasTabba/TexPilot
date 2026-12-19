@@ -1,6 +1,8 @@
 /** Plain sentences for audit events, in English and Urdu. Pure: no React, so it is unit tested directly.
  * Display only: the stored audit row (action code, reason, detail) is never changed; this module only words it. */
 
+import { isolate } from './shared/bidi.ts';
+
 export type AuditLanguage = 'en' | 'ur';
 export interface AuditEvent {
   id: string; action: string; created_at: number;
@@ -15,7 +17,7 @@ const ROLE: Record<string, [string, string]> = {
   admin: ['Admin', 'ایڈمن'], purchase_manager: ['Purchase Manager', 'خریداری مینیجر'], quality_inspector: ['Quality Inspector', 'کوالٹی انسپکٹر'],
   supervisor: ['Supervisor', 'سپروائزر'], sales_manager: ['Sales Manager', 'سیلز مینیجر'], dispatch: ['Dispatch', 'ڈسپیچ'],
 };
-const REQUEST_KIND: Record<string, [string, string]> = {
+export const REQUEST_KIND: Record<string, [string, string]> = {
   purchase_award: ['purchase award', 'خریداری ایوارڈ'], po_change: ['purchase order change', 'خریداری آرڈر میں تبدیلی'],
   inventory_adjustment: ['stock adjustment', 'اسٹاک کی تبدیلی'], claim: ['claim', 'دعویٰ'],
   dispatch_stock_issue: ['dispatch stock issue', 'ڈسپیچ اسٹاک مسئلہ'], escalation: ['escalation', 'اضافہ شدہ معاملہ'],
@@ -128,6 +130,9 @@ const PHRASES: Record<string, [string, string]> = {
   'user.pin_reset': ['{actor} set a new PIN for {name}', '{actor} نے {name} کا نیا پن مقرر کیا'],
   'user.pin_changed': ['{actor} chose a new PIN', '{actor} نے اپنا نیا پن منتخب کیا'],
   'user.pin_failed': ['A wrong PIN was typed for {name}', '{name} کے لیے غلط پن درج کیا گیا'],
+  'user.signed_in': ['{name} signed in', '{name} نے سائن اِن کیا'],
+  'user.signed_out_elsewhere': ['{name} was signed out on other phones or computers', '{name} دوسرے فون یا کمپیوٹر سے سائن آؤٹ ہوئے'],
+  'approval.own_work_refused': ['{name} tried to decide their own work and was refused', '{name} نے اپنا ہی کام طے کرنے کی کوشش کی، منع کر دیا گیا'],
   'user.locked': ['{name}’s account was locked after too many wrong PINs', 'بہت زیادہ غلط پن کی وجہ سے {name} کا اکاؤنٹ بند ہو گیا'],
   'user.renamed': ['{actor} renamed {from} to {to}', '{actor} نے {from} کا نام بدل کر {to} رکھا'],
   'user.role_changed': ['{actor} changed {name}’s role from {from} to {to}', '{actor} نے {name} کا کردار {from} سے {to} کیا'],
@@ -169,7 +174,7 @@ export function auditSentence(event: AuditEvent, language: AuditLanguage, names:
   const actor = auditActor(event, language);
   const detail = auditDetail(event);
   const phrase = PHRASES[event.action];
-  if (!phrase) return pick(language, `${actor}: ${humanize(event.action)}`, `${actor}: ${humanize(event.action)}`);
+  if (!phrase) return pick(language, `${actor}: ${humanize(event.action)}`, `${isolate(actor)}: ${isolate(humanize(event.action))}`);
   const ref = referenceOf(detail);
   const kindCode = textOf(detail.type);
   const kind = REQUEST_KIND[kindCode] ? pick(language, ...REQUEST_KIND[kindCode]) : pick(language, '', 'منظوری');
@@ -180,7 +185,10 @@ export function auditSentence(event: AuditEvent, language: AuditLanguage, names:
   const role = (value: unknown) => (typeof value === 'string' && ROLE[value] ? pick(language, ...ROLE[value]) : textOf(value) || pick(language, 'none', 'کوئی نہیں'));
   const [from, to] = event.action === 'user.role_changed' ? [role(detail.from), role(detail.to)] : [textOf(detail.from) || someone, textOf(detail.to) || someone];
   // Function replacers: a `$&` or `$'` in a stored name or reference is text, not a replacement pattern.
-  const values: Record<string, string> = { actor, ref: ref ? ` ${ref}` : '', kind, name, from, to };
+  // In Urdu each inserted name or reference is isolated (shared/bidi.ts), so "RFQ-2026-DD09" or "Combed cotton Ne 30/1"
+  // keeps its own order inside the right-to-left sentence; the Urdu words around it are untouched.
+  const own = (value: string) => (language === 'ur' && value ? isolate(value) : value);
+  const values: Record<string, string> = { actor: own(actor), ref: ref ? ` ${own(ref)}` : '', kind, name: own(name), from: own(from), to: own(to) };
   return template.replace(/\{(actor|ref|kind|name|from|to)\}/g, (_, key: string) => values[key]);
 }
 

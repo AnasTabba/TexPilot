@@ -1,5 +1,6 @@
 /** Arrived lots, inspections with accepted/rejected quantities, mandatory photos and issues. The database triggers of 0013 hold the invariants; routes map their aborts to 409/422. */
 import { all, audit, date, fail, integer, json, keys, multiline, one, query, reason as reasonOf, recordId, role, text, viewer } from './erp-utils.mjs';
+import { ownWorkRefused } from './security-events.mjs';
 import { approvalQueries, needsApproval, settingsOf } from './governance.mjs';
 import { notifyRole, notifyUser } from './notify.mjs';
 import { readPhoto } from './photos.mjs';
@@ -120,7 +121,10 @@ export async function inspectionMakers(db, inspectionId) {
 }
 export const OWN_INSPECTION = 'You worked on this inspection, so another person must decide it.';
 async function notMaker(db, member, inspectionId) {
-  if ((await inspectionMakers(db, inspectionId)).has(member.user_id)) fail(403, OWN_INSPECTION);
+  if ((await inspectionMakers(db, inspectionId)).has(member.user_id)) {
+    await ownWorkRefused(db, member, { kind: 'inspection', record: inspectionId, why: 'worked' });
+    fail(403, OWN_INSPECTION);
+  }
 }
 
 /** A decision that lost its race (or a lot identity conflict inside the same batch) leaves nothing behind; say which. */
@@ -582,7 +586,10 @@ export async function qualityApi(request, env, member, path, data) {
     const claim = await claimView(db, id, w);
     if (!claim) fail(404, 'Claim not found.');
     // The person who confirmed the rejection (and so raised the claim) or worked on its inspection does not settle it.
-    if ((await one(db, 'SELECT created_by FROM claims WHERE id=?', id)).created_by === member.user_id) fail(403, 'You raised this claim, so another person must decide it.');
+    if ((await one(db, 'SELECT created_by FROM claims WHERE id=?', id)).created_by === member.user_id) {
+      await ownWorkRefused(db, member, { kind: 'claim', record: id, why: 'raised' });
+      fail(403, 'You raised this claim, so another person must decide it.');
+    }
     await notMaker(db, member, claim.inspection_id);
     const adjusted = data.adjustedMinor === undefined ? null : integer(data.adjustedMinor, 'Adjusted amount', 0, 1_000_000_000_000), changedAmount = adjusted !== null && adjusted !== claim.calculated_minor;
     if (changedAmount !== (data.reason !== undefined)) fail(422, changedAmount ? 'An adjusted amount needs a reason of at least 5 characters.' : 'A reason is recorded only with an adjusted amount.');

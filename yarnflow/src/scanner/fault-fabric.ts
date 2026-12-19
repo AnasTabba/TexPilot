@@ -28,6 +28,28 @@ export const fabricLabel = (name: string) => {
   return words.charAt(0).toUpperCase() + words.slice(1);
 };
 
+/** Urdu for the words fabric names are made of; a name with any other word stays in English. */
+const URDU_WORDS: Record<string, string> = {
+  denim: "ڈینم", poplin: "پاپلن", plain: "سادہ", twill: "ٹوئل", grey: "گرے", gray: "گرے", cloth: "کپڑا", fabric: "کپڑا",
+  khaddar: "کھدر", lawn: "لان", cotton: "کاٹن", satin: "ساٹن", jersey: "جرسی", knit: "نِٹ", cambric: "کیمبرک",
+  linen: "لینن", silk: "ریشم", velvet: "مخمل", canvas: "کینوس", drill: "ڈرل", check: "چیک", checked: "چیک", stripe: "دھاری دار",
+  striped: "دھاری دار", print: "پرنٹ", printed: "پرنٹڈ", dyed: "رنگا ہوا", white: "سفید", black: "کالا", blue: "نیلا",
+  fleece: "فلیس", wool: "اون", viscose: "ویسکوز", polyester: "پولیسٹر", karandi: "کرنڈی", chiffon: "شیفون", voile: "وائل",
+};
+
+/** The same name in Urdu, word by word ("plain_poplin" -> "سادہ پاپلن", "denim-3x1" -> "ڈینم 3/1"), or null when a word
+ * has no Urdu here, so a name is never half in one language. */
+export const fabricLabelUr = (name: string): string | null => {
+  const words = fabricLabel(name).toLowerCase().split(/[\s,]+/).filter(Boolean);
+  const out: string[] = [];
+  for (const w of words) {
+    if (/^[\d/.]+$/.test(w)) out.push(w);
+    else if (Object.hasOwn(URDU_WORDS, w)) out.push(URDU_WORDS[w]);
+    else return null;
+  }
+  return out.length ? out.join(" ") : null;
+};
+
 /** The fabrics to offer: only when the scanner has two or more, so a choice means something. */
 export function fabricChoices(list: FaultFabrics | null): string[] {
   return list && list.fabrics.length > 1 ? list.fabrics : [];

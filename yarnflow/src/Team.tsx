@@ -92,12 +92,15 @@ function LimitFields({ draft, onChange, factory, disabled }: { draft: Draft; onC
 }
 
 /** Admins only: who can sign in, and what each person can record. */
-export default function Team({ me, onChanged }: { me: Member; onChanged: () => Promise<void> }) {
+/** `openId` (from #/team/<id>) opens that person; `openPin` (#/team/<id>/pin, the Security view's unlock link) opens
+ * their PIN form too, the same form an admin reaches with More actions. */
+export default function Team({ me, onChanged, openId = '', openPin = false }: { me: Member; onChanged: () => Promise<void>; openId?: string; openPin?: boolean }) {
   const { t } = useLanguage();
   const [people, setPeople] = useState<Person[] | null>(null);
   // The open sheet or form (a person, or "new") and what was typed in it survive an idle lock for the same admin.
   const [error, setError] = useState(''); const [open, setOpen] = useKeptDraft('team.open', '');
   const [removedView, setRemovedView] = useState(false);
+  useEffect(() => { if (openId) setOpen(openId); }, [openId]);
   const [addNote, setAddNote] = useState('');
   const { factory, error: factoryError, retry: retryFactory } = useFactoryLimits();
   const load = useCallback(async () => {
@@ -122,7 +125,7 @@ export default function Team({ me, onChanged }: { me: Member; onChanged: () => P
       {removedView
         ? <ul className="yf-team">{listed.map(person => <RemovedPerson key={person.id} person={person} me={me} onDone={changed} />)}</ul>
         : listed.length === 0 ? <EmptyState emptyIso="people" message={t('No one is on the team yet. Add a person to give them a name, role and PIN.', 'ابھی ٹیم میں کوئی نہیں۔ نام، کردار اور پن دینے کے لیے فرد شامل کریں۔')} action={<button className="button primary" onClick={() => setOpen('new')}><UserPlus size={18} aria-hidden="true" />{t('Add a person', 'نیا فرد شامل کریں')}</button>} />
-        : <ul className="yf-team">{listed.map(person => <Member key={person.id} person={person} self={person.id === me.user_id} open={open === person.id} onToggle={() => setOpen(open === person.id ? '' : person.id)} onDone={changed} canLimits={me.admin} factory={factory} />)}</ul>}
+        : <ul className="yf-team">{listed.map(person => <Member key={person.id} person={person} self={person.id === me.user_id} open={open === person.id} onToggle={() => setOpen(open === person.id ? '' : person.id)} pinFirst={openPin && openId === person.id} onDone={changed} canLimits={me.admin} factory={factory} />)}</ul>}
     </section>}
   </>;
 }
@@ -154,12 +157,13 @@ function Request({ person, onDone }: { person: Person; onDone: () => Promise<voi
   </article>;
 }
 
-function Member({ person, self, open, onToggle, onDone, canLimits, factory }: { person: Person; self: boolean; open: boolean; onToggle: () => void; onDone: () => Promise<void>; canLimits: boolean; factory: Factory | null }) {
+function Member({ person, self, open, onToggle, onDone, canLimits, factory, pinFirst = false }: { person: Person; self: boolean; open: boolean; onToggle: () => void; onDone: () => Promise<void>; canLimits: boolean; factory: Factory | null; pinFirst?: boolean }) {
   const { language, t } = useLanguage();
   // Name, role and limits typed here are kept across an idle lock (kept-draft.ts). The PIN never is.
   const [role, setRole] = useKeptDraft<Role>(`team.person:${person.id}/role`, person.role ?? 'quality_inspector');
   const [pin, setPin] = useState(''); const [name, setName] = useKeptDraft(`team.person:${person.id}/name`, person.name), [busy, setBusy] = useState(false);
   const [moreOpen, setMoreOpen] = useKeptDraft(`team.person:${person.id}/more`, false);
+  useEffect(() => { if (pinFirst && open) setMoreOpen(true); }, [pinFirst, open]);
   // A saved change (or someone else's) replaces the fields; the first render keeps a restored draft.
   const seen = useRef({ name: person.name, role: person.role });
   useEffect(() => {
