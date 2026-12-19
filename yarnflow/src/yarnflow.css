@@ -650,12 +650,15 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
 .wd-home .home-figure strong { font-size: 1.3rem; font-weight: 600; letter-spacing: -.02em; }
 @media (min-width: 901px) { .wd-home .home-figure-row { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (max-width: 900px) {
-  /* Equal side columns keep the page title optically centred whatever the buttons on each side. */
-  .live-topbar { grid-template-columns: 1fr auto 46px 46px; }
-  .live-topbar .yf-profile-shortcut { justify-self: start; width: 46px; }
-  .live-topbar-title { grid-column: 1 / -1; grid-row: 1; justify-self: center; max-width: calc(100% - 220px); overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
-  .live-topbar .yf-search { grid-column: 3; }
-  .live-topbar .live-head-actions > .live-icon-button:not(.yf-profile-shortcut) { grid-column: 4; }
+  /* Three columns: the avatar (or Back), the page title, then search and the bell sharing the last column (search sits
+     one button and a gap in from the end). The two side columns split what the title leaves equally, so a short title is
+     centred on the screen; a long one ("Dispatch requests") takes the room it needs first and sits a little off centre
+     instead of being cut ("Batch deta…" used to show: the title was held to the screen minus 220px to stay centred). */
+  .live-topbar { grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr); }
+  .live-topbar .yf-profile-shortcut { grid-column: 1; justify-self: start; width: 46px; }
+  .live-topbar-title { grid-column: 2; grid-row: 1; justify-self: center; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+  .live-topbar .live-head-actions > .yf-search { grid-column: 3; justify-self: end; margin-inline-end: 54px; }
+  .live-topbar .live-head-actions > .live-icon-button:not(.yf-profile-shortcut) { grid-column: 3; justify-self: end; }
   .live-topbar .yf-profile-shortcut { background: var(--panel); }
 }
 @media (max-width: 900px) { .live-topbar .yf-profile-shortcut > * { background: var(--peach-soft); color: var(--ink); } }

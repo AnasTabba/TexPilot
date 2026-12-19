@@ -83,7 +83,7 @@ letter-spaced capitals.
 - **Sidebar (desktop)**: solid indigo, white text, sections grouped by job under plain group names; the
   active item is a white pill with indigo text and icon.
 - **Bottom bar (phone)**: Factory shows Home, two role-specific tabs, and More, with an icon above each label (14 px, whole, at 360 px wide). A section whose name cannot fit there uses a short bar name (Buying, Arrival QC, To inspect, Dispatch; `dockLabel` in `src/stock-nav.ts`); its page title keeps the full name. TexPilot uses two mode controls under its title.
-- **Top bar**: where you are, then search, notifications and settings. Solid ground colour, never see-through; its hairline shows only once the page scrolls under it (`useScrolledFlag`).
+- **Top bar**: where you are, then search, notifications and settings. Solid ground colour, never see-through; its hairline shows only once the page scrolls under it (`useScrolledFlag`). On phones the page title sits between the avatar (or Back) and search with the bell; it is centred when it fits and moves a little off centre rather than being cut, so every title reads in full at 360 px in English and Urdu.
 - **Steps**: numbered circles with the name beside each; done is indigo with a tick, current is an indigo
   ring, later is grey. Only the current step is open.
 - **List and record** (`SplitView`): filter buttons wrap (never a sideways strip), search, rows as white cards (title,

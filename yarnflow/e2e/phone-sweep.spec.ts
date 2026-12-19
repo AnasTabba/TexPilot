@@ -6,7 +6,7 @@ import { ROUTE_ALIASES, pagesFor } from '../src/roles';
 // app's own (pagesFor: the role's sections, Stock, chat, notifications, help, profile, settings), plus each section's
 // tabs, the old filtered Stock routes and one batch page. On every screen: the page never scrolls sideways, no visible
 // text runs off the screen (a filter strip that scrolls sideways hides its last chips) or out of its box, no visible text is
-// under 14 px (DESIGN.md: "Nothing under 14 px"; no exceptions needed), no uncaught or console error, and no request the
+// under 14 px (DESIGN.md: "Nothing under 14 px"; no exceptions needed), the top bar's page title is not cut short, no uncaught or console error, and no request the
 // server refuses as signed out or not allowed. The sign-in screen and the More sheet are measured too.
 const WIDTH = 360;
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce', viewport: { width: WIDTH, height: 780 }, isMobile: true, hasTouch: true });
@@ -117,6 +117,9 @@ for (const language of ['en', 'ur'] as const) {
         for (const item of found.offScreen) problems.push(`#/${hash}: off the screen: ${item}`);
         for (const item of found.spills) problems.push(`#/${hash}: spills out of its box: ${item}`);
         for (const item of found.small) problems.push(`#/${hash}: under 14 px: ${item}`);
+        // The page title in the top bar reads in full (it used to be cut: "Batch deta…", "Dispatch r…").
+        const title = await page.locator('.live-topbar-title').evaluate(node => ({ text: (node as HTMLElement).innerText, cut: node.scrollWidth - node.clientWidth }));
+        if (title.cut > 0) problems.push(`#/${hash}: top bar title "${title.text}" cut short by ${title.cut}px`);
       }
       // The phone's More sheet: every other section as a tile with its name.
       await page.locator('nav.live-bottom-nav > button').last().click();

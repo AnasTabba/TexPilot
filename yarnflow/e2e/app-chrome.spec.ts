@@ -1,10 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
+import type { Role } from '../src/inventory-client';
+import { pagesFor } from '../src/roles';
 
 // The top and bottom bars on a phone and a computer, English and Urdu.
 // Bottom bar: every tab name is 14px or larger and reads in full (also in bold, as the current tab shows it) at 360px and
 // 390px for every role, each tab keeps a 44px target, and the dock stays on the screen (a long name used to push More off it).
 // Top bar: solid, so the page never shows through it; a hairline appears only once the page scrolls under it, and the bar
-// keeps its height when it does.
+// keeps its height when it does. On a phone the page title in the top bar reads in full at 360px and 390px on every page.
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 test.beforeEach(async ({ page }) => { await page.request.post('/__test/reset'); });
 
@@ -122,3 +124,68 @@ for (const lang of ['en', 'ur'] as const) for (const size of [{ width: 390, heig
     await expectCleanTopBar(page, '.sc-top', `${size.kind} ${lang} scan`);
   });
 }
+
+/** The phone top bar's page title: cut short or not, and whether its text runs under the avatar, Back, search or bell. */
+const readTitle = (page: Page) => page.evaluate(() => {
+  const title = document.querySelector<HTMLElement>('.live-topbar-title')!;
+  const range = document.createRange(); range.selectNodeContents(title);
+  const text = range.getBoundingClientRect();
+  const touching = [...document.querySelectorAll<HTMLElement>('.live-topbar button, .live-topbar a')]
+    .filter(button => button.checkVisibility())
+    .map(button => ({ name: button.getAttribute('aria-label') || button.className, box: button.getBoundingClientRect() }))
+    .filter(({ box }) => box.width > 0 && text.left < box.right - 0.5 && text.right > box.left + 0.5 && text.top < box.bottom && text.bottom > box.top)
+    .map(({ name }) => name);
+  return {
+    name: title.innerText, cut: title.scrollWidth - title.clientWidth, size: parseFloat(getComputedStyle(title).fontSize),
+    onScreen: text.left >= 0 && text.right <= document.documentElement.clientWidth, touching,
+    heading: document.querySelector('#live-main .live-page-heading h1')?.textContent ?? '',
+  };
+});
+
+// Every page each seeded person can open (the app's own list, pagesFor), a batch page and the stock entry form: the page
+// title in the phone top bar reads in full at 360px and 390px, English and Urdu (it used to read "Batch deta…").
+test.describe('phone top bar title', () => { test.use({ isMobile: true, hasTouch: true });
+const PEOPLE: [string, Role][] = [['Anas', 'admin'], ['Pervaiz', 'purchase_manager'], ['Qasim', 'quality_inspector'], ['Saima', 'supervisor'], ['Sana', 'sales_manager'], ['Danish', 'dispatch']];
+for (const lang of ['en', 'ur'] as const) {
+  test(`page titles read in full in the top bar at 360px and 390px for every page (${lang})`, async ({ page }) => {
+    test.setTimeout(240_000);
+    if (lang === 'ur') await urdu(page);
+    const problems: string[] = [];
+    const check = async (where: string, full: string) => {
+      for (const width of [360, 390]) {
+        await page.setViewportSize({ width, height: 800 });
+        const title = await readTitle(page);
+        const at = `${where} ${width}px "${title.name}"`;
+        if (title.cut > 0) problems.push(`${at}: cut short by ${title.cut}px`);
+        if (!title.onScreen) problems.push(`${at}: runs off the screen`);
+        if (title.touching.length) problems.push(`${at}: runs under ${title.touching.join(', ')}`);
+        if (title.size < 14) problems.push(`${at}: ${title.size}px`);
+        if (title.heading.trim() !== full) problems.push(`${at}: page heading reads "${title.heading}", not "${full}"`);
+      }
+    };
+    for (const [name, role] of PEOPLE) {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await signInAs(page, name);
+      for (const section of pagesFor(role)) {
+        await page.evaluate(hash => { location.hash = hash; }, `#/${section.id}`);
+        await expect(page.locator(`#live-main[data-page="${section.id}"]`)).toBeVisible();
+        await check(`${name} #/${section.id}`, lang === 'ur' ? section.ur : section.en);
+      }
+      if (pagesFor(role).some(section => section.id === 'inventory')) {
+        const lots = (await (await page.request.get('/api/workspace')).json()).lots as { id: string }[];
+        await page.evaluate(id => { location.hash = '#/inventory/' + id; }, lots[0].id);
+        await expect(page.locator('#live-main[data-page="batch"]')).toBeVisible();
+        await check(`${name} batch page`, lang === 'ur' ? 'بیچ کی تفصیل' : 'Batch details');
+      }
+      if (role === 'admin') {
+        await page.evaluate(() => { location.hash = '#/inventory'; });
+        await page.locator('.ws-add').first().click();
+        await expect(page.locator('#live-main[data-page="form"]')).toBeVisible();
+        await check(`${name} stock entry`, lang === 'ur' ? 'اسٹاک کا اندراج' : 'Stock entry');
+      }
+      await page.context().clearCookies();
+    }
+    expect(problems, problems.join('\n')).toEqual([]);
+  });
+}
+});
