@@ -69,6 +69,7 @@ New since 15 Dec:
 | Pick the fault fabric per scan (`fault_fabric` on POST /api/v1/scan, GET /api/v1/fabrics) | `scanner/services/api/`, `yarnflow/src/scanner/` |
 | Rough photo width (cm) for thread-count scale on rolls | `yarnflow/src/scanner/roll/` |
 | PIN asked again before a decision (inspection, rejection, claim, approval, dispatch, stock issue); wrong PINs count toward lockout, admins are told when an account locks | `yarnflow/server/pin-check.mjs`, `e2e/dispatch-pin.spec.ts`, `SECURITY.md` |
+| Security view for admins (`#/security`, `GET /api/erp/admin/security`): wrong PINs, locks, PIN and team changes, refused and undone approvals, from the audit trail; admin only, own factory, paged | `yarnflow/server/security-log.mjs`, `src/SecurityView.tsx`, `src/security-text.ts`, `tests/security-log.test.mjs`, `e2e/security-view.spec.ts`, `SECURITY.md` 3.12 |
 | Access audit: a second factory's records are refused on every route; buyers never see draft quotes | `yarnflow/tests/idor.test.mjs`, `server/buyer-portal.mjs`, `SECURITY.md` 3.10 |
 | Roll saves always build on the latest roll, so a late grade can't drop a photo | `yarnflow/src/scanner/roll/roll-keeper.ts`, `tests/roll-keeper.test.ts` |
 | Fabric names for people ("Denim 3/1"), chosen per scan | `yarnflow/src/scanner/fault-fabric.ts`, `FabricChoice.tsx` |

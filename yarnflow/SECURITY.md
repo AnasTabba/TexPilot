@@ -154,7 +154,7 @@ There are no secrets in the repository or in the browser bundle. We checked the 
 
 ### 3.9 Audit trail
 
-Business actions, admin changes to people, PIN changes, and wrong PINs and locks (section 3.1) go to `erp_audit_events` with the actor, role and any intervention reason. Successful sign-ins are not logged there. Database triggers stop decided records from being rewritten or deleted (see `tests/approvals.test.mjs`).
+Business actions, admin changes to people, PIN changes, and wrong PINs and locks (section 3.1) go to `erp_audit_events` with the actor, role and any intervention reason. Successful sign-ins are not logged there. Database triggers stop decided records from being rewritten or deleted (see `tests/approvals.test.mjs`). Admins read the security part of it in plain words in the Security view (3.12).
 
 ### 3.9a Roll inspections saved from the phone (new, `server/rolls.mjs`)
 
@@ -287,6 +287,52 @@ sign-ups still accept a request with no id (an app version from before this chan
 behaves as before. State changes (approve, hold, dispatched, delivered, decisions) are guarded by the record's status and need
 no request id.
 
+### 3.12 The admin's Security view (new, 19 Dec 2026: `server/security-log.mjs`, `src/SecurityView.tsx`)
+
+Admins see, in one screen (`#/security`, under Records in the sidebar and in More on a phone), what the server already
+records about sign-ins, PINs and approvals. It is built only on `erp_audit_events` and `users.locked_until`: no new
+table, column, write or package.
+
+**Route.** `GET /api/erp/admin/security?kind=all|sign-in|locks|approvals|pins&limit=1..100&before=<at>:<id>`.
+- Admin only: `viewer()` with no other role, so every other role gets 403 and a half-signed-in admin (must choose a PIN) 401.
+- Always the caller's own factory: every query is `workspace_id=?` from the session, never from the request. Names and
+  lock state are joined on the same factory too, so an audit row that names another factory's person gets no name or lock.
+- Paged newest first, at most 100 a page (default 50); the cursor is the last row's time and id, checked by pattern,
+  and still filtered by factory, so a cursor built from another factory's row opens nothing. Bad limits, cursors and
+  filters get 422.
+- Never a PIN, hash, salt, session or raw `detail_json`: each event is a fixed list of named fields read out of the
+  row (who, when, whose account, where the wrong PIN was typed, the count, lock minutes, role and name changes, which
+  limit, the kind of request, the stored reasons). A test checks every field name and that no hash, salt, token or PIN
+  appears in the answer. `Cache-Control: no-store` like every API answer (3.6).
+- A summary for today (from midnight Pakistan time): wrong PINs at sign-in, on decisions and as the current PIN, locks,
+  admin-set PINs and PIN changes, and who is locked now with the time left.
+
+**What it lists.** Wrong PINs (sign-in, decision, change-PIN, QC check) and the locks they caused (3.1); PINs set by an
+admin and PINs people chose; people added, removed, restored, deactivated, reactivated, renamed or given another role;
+factory and personal approval limits; tracking settings (the address that receives the tracking key); a checker
+refusing a request (`approval.rejected`) and an approved request undone (`approval.undone`); and any work an admin did
+in another role's place, with the reason they gave (3.4). Approvals themselves are ordinary work and stay in the audit log.
+Filters: All, Sign-in, Locks, Approvals (decision PINs, refusals, undone approvals, limits, stepping in), PIN changes.
+
+**Screen.** The list-and-record pattern (`SplitView`): today's counts in one sentence, the people locked now with a
+"Set a new PIN" button, then each event in plain words with who, when (factory time) and "If this looks wrong": what to
+check and, where the app has a fix, a link to it. A lock links to that person's PIN form in Team (`#/team/<id>/pin`,
+the existing admin reset that unlocks and signs out every device); other people events open the person in Team; the
+rest open the audit log. English and Urdu, names and numbers isolated inside Urdu sentences (`shared/bidi.ts`).
+
+**Not recorded, so not shown** (the screen says so under "What this screen cannot show"):
+- successful sign-ins and ordinary sign-outs;
+- sign-in attempts with a name that is not on the team (the per-address limit in 3.1 still counts them);
+- someone trying to approve their own work: the server refuses it (3.4) but writes nothing;
+- which phone or network address a wrong PIN came from;
+- a timed lock running out by itself;
+- whether a PIN change was forced (a starting or admin-set PIN) or chosen: both are `user.pin_changed` with no detail.
+  The view says that an admin-set or starting PIN must be replaced at the next sign-in, but cannot mark the change itself.
+- other-device sign-outs as their own event: they happen with a PIN change, a PIN reset, a removal or a deactivation,
+  and are described in those events' sentences.
+Recording any of these would need a new audit action, which is a code change but no schema change; it was left out
+to keep this change read-only.
+
 ## 4. What changed for people, and how it is deployed
 
 **At the next sign-in on the live app:**
@@ -340,6 +386,8 @@ no request id.
 `tests/idor.test.mjs` covers record ownership with a second factory (section 3.10): factory A's ids are refused on every staff route that takes one, and nothing of factory A changes. Factory B's lists and exports show none of factory A's records. Buyers and suppliers cannot reach each other's records. Drafts stay out of the buyer portal, and each write route admits its owning role only.
 
 `tests/safe-retries.test.mjs` covers safe retries (section 3.11): a send repeated after a lost answer writes once, and other values, another person or another factory get 409 and never the record. `e2e/kept-drafts.spec.ts` sends a new dispatch, a stock issue and a stock question whose answer is lost, locks the phone, and checks that the second send carries the same id and saves once.
+
+`tests/security-log.test.mjs` covers the Security view's route (section 3.12): an admin sees wrong sign-in PINs, the lock and who is locked now, and the reset clears it; no PIN, hash, salt, session or raw detail leaves the route and only the named fields do; every other role gets 403 for every filter and a half-signed-in admin 401; a second factory's events, names and locks never appear, on any filter, page or crafted cursor; each filter picks its events; pages are newest first with no overlap or gap, and bad limits, cursors and filters get 422. `tests/security-text.test.ts` covers the plain English and Urdu words. `e2e/security-view.spec.ts` makes five wrong-PIN sign-ins, then the admin opens Security from More, reads the counts, filters to locks and follows the lock's link to the PIN form in Team; the same screen in Urdu; and a non-admin is sent Home, has no Security in More and gets 403 from the route.
 
 `tests/idle-lock.test.ts` covers the idle lock with fake timers: the countdown, activity, never during a scan or upload, a phone that wakes late, a stale or future stored time, and the write tracker.
 
