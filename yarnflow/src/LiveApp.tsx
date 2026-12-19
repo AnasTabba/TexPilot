@@ -82,7 +82,7 @@ const JOB_GROUPS: { en: string; ur: string; ids: string[] }[] = [
   { en: 'Stock', ur: 'اسٹاک', ids: ['inventory', 'dispatches', 'new-dispatch', 'requests', 'report', 'history', 'activity'] },
   { en: 'Buying', ur: 'خریداری', ids: ['procurement', 'claims'] },
   { en: 'Sales', ur: 'سیلز', ids: ['buyers', 'buyer-rfqs', 'invoices', 'dispatch-requests'] },
-  { en: 'Records', ur: 'ریکارڈ', ids: ['admin-activity', 'reports', 'analytics'] },
+  { en: 'Records', ur: 'ریکارڈ', ids: ['admin-activity', 'security', 'reports', 'analytics'] },
   { en: 'People', ur: 'لوگ', ids: ['team', 'chat', 'help'] },
 ];
 function jobGroups(items: Section[]) {
@@ -796,7 +796,7 @@ export default function LiveApp() {
       {page === 'chat' && <Chat member={me} state={workspace} navigate={navigate} onUnread={setChatUnread} />}
       {page === 'app-settings' && <AppSettings />}
       {page === 'profile' && <Profile state={workspace} backupBusy={exportBusy} onBackup={() => void backup()} onSessionEnded={() => { setSessionEnded(true); void signOut(); }} />}
-      {page==='team' && <Team me={me} onChanged={() => refresh(true)} />}
+      {page==='team' && <Team me={me} onChanged={() => refresh(true)} openId={routeId} openPin={hash.split('/')[3] === 'pin'} />}
       {page==='lots' && <Inspections itemId={routeId} />}
       {page === 'incoming-qc' && <IncomingFabricQC member={me} workspaceId={workspace.workspace.id} sessionGeneration={qcSessionGeneration} sampleId={routeId} />}
       {page==='reviews' && <Review itemId={routeId} />}

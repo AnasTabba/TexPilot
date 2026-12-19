@@ -220,13 +220,13 @@ export const offersUnlock = (event: SecurityEvent) => !!event.personId && event.
 export function summaryLine(summary: SecuritySummary, language: SecurityLanguage): string {
   const n = (value: number) => own(language, value);
   const parts: string[] = [];
-  const add = (value: number, one: string, many: string, ur: string) => { if (value > 0) parts.push(pick(language, value === 1 ? one : many.replace('#', String(value)), ur.replace('#', n(value)))); };
+  const add = (value: number, one: string, many: string, ur: string, urOne = ur) => { if (value > 0) parts.push(pick(language, value === 1 ? one : many.replace('#', String(value)), (value === 1 ? urOne : ur).replace('#', n(value)))); };
   add(summary.failedSignIns, '1 wrong PIN at sign-in', '# wrong PINs at sign-in', 'سائن اِن پر # غلط پن');
   add(summary.wrongDecisionPins, '1 wrong PIN on a decision', '# wrong PINs on decisions', 'فیصلوں پر # غلط پن');
   add(summary.wrongCurrentPins, '1 wrong current PIN', '# wrong current PINs', '# غلط موجودہ پن');
   add(summary.locks, '1 account locked', '# accounts locked', '# اکاؤنٹ مقفل');
-  add(summary.pinResets, '1 PIN set by an admin', '# PINs set by an admin', 'ایڈمن نے # پن مقرر کیے');
-  add(summary.pinChanges, '1 PIN changed', '# PINs changed', '# پن بدلے گئے');
+  add(summary.pinResets, '1 PIN set by an admin', '# PINs set by an admin', 'ایڈمن نے # پن مقرر کیے', 'ایڈمن نے # پن مقرر کیا');
+  add(summary.pinChanges, '1 PIN changed', '# PINs changed', '# پن بدلے گئے', '# پن بدلا گیا');
   if (!parts.length) return pick(language, 'Today: no wrong PINs and no locks.', 'آج: کوئی غلط پن نہیں اور کوئی اکاؤنٹ مقفل نہیں ہوا۔');
   return pick(language, `Today: ${parts.join(', ')}.`, `آج: ${parts.join('، ')}۔`);
 }

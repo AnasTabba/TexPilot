@@ -1,4 +1,4 @@
-import { Bell, Boxes, ChartNoAxesCombined, MessageCircle, CircleHelp, ClipboardCheck, ClipboardList, CircleUserRound, FileText, House, History, ListChecks, PackagePlus, Settings, ShieldCheck, Truck, UsersRound, type LucideIcon } from 'lucide-react';
+import { Bell, Boxes, ChartNoAxesCombined, MessageCircle, CircleHelp, ClipboardCheck, ClipboardList, CircleUserRound, FileText, House, History, ListChecks, PackagePlus, Settings, ShieldAlert, ShieldCheck, Truck, UsersRound, type LucideIcon } from 'lucide-react';
 import type { Role } from './inventory-client';
 import { objectRoute as route } from './routes.ts';
 export { eventTitle, parseHash } from './routes.ts';
@@ -18,6 +18,8 @@ const team: Section = { id: 'team', en: 'Team', ur: 'ٹیم', icon: UsersRound }
 const approvals: Section = { id: 'approvals', en: 'Approvals', ur: 'منظوریاں', icon: ListChecks };
 const claims: Section = { id: 'claims', en: 'Claims', ur: 'دعوے', icon: ShieldCheck };
 const adminActivity: Section = { id: 'admin-activity', en: 'Activity', ur: 'سرگرمیاں', icon: History, tabs: [{ id: 'monitor', en: 'Monitor', ur: 'نگرانی' }, { id: 'audit', en: 'Audit log', ur: 'آڈٹ لاگ' }] };
+// Admin only: wrong PINs, locks, PIN changes and refused approvals (SecurityView.tsx). The tabs are its filters.
+const security: Section = { id: 'security', en: 'Security', ur: 'سیکیورٹی', icon: ShieldAlert, tabs: [{ id: 'all', en: 'All', ur: 'سب' }, { id: 'sign-in', en: 'Sign-in', ur: 'سائن اِن' }, { id: 'locks', en: 'Locks', ur: 'لاک' }, { id: 'approvals', en: 'Approvals', ur: 'منظوریاں' }, { id: 'pins', en: 'PIN changes', ur: 'پن کی تبدیلی' }] };
 const reports: Section = { id: 'reports', en: 'Reports', ur: 'رپورٹس', icon: FileText };
 const analytics: Section = { id: 'analytics', en: 'Analytics', ur: 'تجزیات', icon: ChartNoAxesCombined };
 const buyers: Section = { id: 'buyers', en: 'Sales portal', ur: 'سیلز پورٹل', icon: UsersRound, tabs: [{ id: 'pending', en: 'To approve', ur: 'منظوری کے لیے' }, { id: 'active', en: 'Buyers', ur: 'خریدار' }, { id: 'all', en: 'All', ur: 'سب' }, { id: 'settings', en: 'Settings', ur: 'ترتیبات' }] };
@@ -30,7 +32,7 @@ const requests: Section = { id: 'requests', en: 'Requests', ur: 'درخواست�
 const report: Section = { id: 'report', en: 'Report', ur: 'رپورٹ', icon: FileText };
 
 export const NAV: Record<Role, Section[]> = {
-  admin: [dashboard, approvals, claims, stock, procurement, incomingQC, buyers, adminActivity, reports, analytics, team],
+  admin: [dashboard, approvals, claims, stock, procurement, incomingQC, buyers, adminActivity, security, reports, analytics, team],
   purchase_manager: [dashboard, procurement, incomingQC],
   sales_manager: [dashboard, incomingQC, buyers, buyerRfqs, invoices, dispatchRequests, analytics],
   dispatch: [dashboard, incomingQC, dispatches, newDispatch],

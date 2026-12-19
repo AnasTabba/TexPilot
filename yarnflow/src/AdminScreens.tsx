@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } 
 import { useForgetKept, useKeptDraft, usePeekKept } from './shared/kept-draft';
 import { ArrowLeft, BarChart3, Check, ChevronDown, ChevronRight, ClipboardCheck, Cog, FileText, Filter as FilterIcon, History, RotateCw, Save, UsersRound, X } from 'lucide-react';
 import { AdminAnalytics } from './AnalyticsKit';
+import SecurityView from './SecurityView';
 import { Field, errorMessage } from './shared/forms';
 import { useLanguage } from './shared/i18n';
 import { inventoryRequest as api, type Member, type WorkspaceState } from './inventory-client';
@@ -84,6 +85,7 @@ export default function AdminScreens({ member, section, tab, id, navigate }: Pro
       <SectionTabs tabs={[{ id: 'monitor', en: 'Monitor', ur: 'نگرانی' }, { id: 'audit', en: 'Audit log', ur: 'آڈٹ لاگ' }]} value={activeTab} onChange={v => navigate('admin-activity', v)} />
       {activeTab === 'monitor' ? <AuditMonitor navigate={navigate} /> : <AuditLog filterHash={tab === 'audit' ? id : ''} navigate={navigate} />}
     </>}
+    {section === 'security' && <SecurityView tab={tab} id={id} navigate={navigate} />}
     {section === 'reports' && <Reports id={id} navigate={navigate} />}
     {section === 'analytics' && <AdminAnalytics member={member} />}
     {section === 'settings' && <InvoiceSettings settings={settings.value?.settings ?? null} loadError={settings.error} reload={settings.reload} />}

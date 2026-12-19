@@ -68,6 +68,7 @@ test('the summary line counts only what happened today, in both languages', () =
   assert.equal(summaryLine({ ...none, failedSignIns: 3, locks: 1 }, 'en'), 'Today: 3 wrong PINs at sign-in, 1 account locked.');
   assert.equal(summaryLine({ ...none, failedSignIns: 1, pinChanges: 2 }, 'en'), 'Today: 1 wrong PIN at sign-in, 2 PINs changed.');
   assert.equal(summaryLine({ ...none, failedSignIns: 3, locks: 1 }, 'ur'), `آج: سائن اِن پر ${FSI}3${PDI} غلط پن، ${FSI}1${PDI} اکاؤنٹ مقفل۔`);
+  assert.equal(summaryLine({ ...none, pinResets: 1, pinChanges: 2 }, 'ur'), `آج: ایڈمن نے ${FSI}1${PDI} پن مقرر کیا، ${FSI}2${PDI} پن بدلے گئے۔`);
   assert.equal(lockLeft({ id: 'u2', name: 'Tariq', untilReset: false, minutesLeft: 4 }, 'en'), 'Locked for about 4 more minutes');
   assert.equal(lockLeft({ id: 'u2', name: 'Tariq', untilReset: true, minutesLeft: null }, 'en'), 'Locked until an admin sets a new PIN');
 });
