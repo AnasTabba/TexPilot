@@ -17,3 +17,4 @@
 .sec-not-recorded summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--ink); font-weight: 600; }
 .sec-not-recorded p { margin: 4px 0; }
 .sec-not-recorded ul { margin: 4px 0 0; padding-inline-start: 20px; display: grid; gap: 4px; }
+.sec-advice .button:not(.primary) { background: var(--panel); border: 1px solid var(--line); }
