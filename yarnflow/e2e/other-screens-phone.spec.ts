@@ -69,7 +69,7 @@ async function expectReachable(page: Page, target: Locator) {
 
 test('admin screens fit the phone; every approval tab shows; the chat send button shows its icon', async ({ page }) => {
   await signIn(page, 'Anas');
-  for (const hash of ['approvals', 'claims', 'team', 'admin-activity', 'admin-activity/audit', 'reports', 'analytics', 'notifications', 'chat', 'profile', 'app-settings', 'help', 'buyers/settings']) await noSideways(page, hash);
+  for (const hash of ['approvals', 'claims', 'team', 'admin-activity', 'admin-activity/audit', 'security', 'security/locks', 'reports', 'analytics', 'notifications', 'chat', 'profile', 'app-settings', 'help', 'buyers/settings']) await noSideways(page, hash);
   await page.goto('/#/approvals');
   await tabsOnScreen(page.getByRole('tablist').first(), 6);
   await page.goto('/#/chat');
