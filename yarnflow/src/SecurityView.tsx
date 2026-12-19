@@ -8,7 +8,7 @@ import { SplitView, type SplitItem } from './SplitView';
 import { factoryDateTime } from './shared/clock';
 import { isolateIn, joinParts } from './shared/bidi';
 import {
-  NOT_RECORDED, SECURITY_FILTERS, lockLeft, offersUnlock, securityActor, securityAdvice, securityKind, securitySentence, securityTitle, securityTone,
+  NOT_RECORDED, SECURITY_FILTERS, deviceWords, lockLeft, offersUnlock, securityActor, securityAdvice, securityKind, securitySentence, securityTitle, securityTone,
   summaryLine, type SecurityEvent, type SecurityPage, type SecuritySummary,
 } from './security-text';
 import './security.css';
@@ -77,6 +77,8 @@ export default function SecurityView({ tab, id, navigate }: { tab: string; id: s
       [t('When', 'کب'), <time dateTime={new Date(event.at).toISOString()}>{factoryDateTime(event.at, language, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</time>],
       [t('Done by', 'کس نے'), <bdi>{securityActor(event, language)}</bdi>],
       ...(name && name !== event.actorName ? [[t('Account', 'اکاؤنٹ'), <bdi>{name}</bdi>]] as [string, ReactNode][] : []),
+      ...(deviceWords(event, language) ? [[t('Device', 'آلہ'), <span>{deviceWords(event, language)}</span>]] as [string, ReactNode][] : []),
+      ...(event.lockEnded && event.lockEndedAt ? [[t('Lock ended', 'لاک ختم ہوا'), <time dateTime={new Date(event.lockEndedAt).toISOString()}>{joinParts([factoryDateTime(event.lockEndedAt, language), event.lockEnded === 'time' ? t('ran out by itself', 'خود ختم ہوا') : t('an admin set a new PIN', 'ایڈمن نے نیا پن مقرر کیا')], language)}</time>]] as [string, ReactNode][] : []),
       ...(event.reason ? [[t('Reason', 'وجہ'), <q dir="auto">{event.reason}</q>]] as [string, ReactNode][] : []),
       ...(event.interventionReason && event.interventionReason !== event.reason ? [[t('Why an admin stepped in', 'ایڈمن نے مداخلت کیوں کی'), <q dir="auto">{event.interventionReason}</q>]] as [string, ReactNode][] : []),
     ];

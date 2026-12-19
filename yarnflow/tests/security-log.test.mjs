@@ -77,7 +77,8 @@ test('no PIN, hash, salt, session or raw detail ever leaves the route', async ()
   for (const session of f.sql.prepare('SELECT token_hash FROM sessions').all()) assert.ok(!r.text.includes(session.token_hash));
   for (const pin of [WRONG, '5813', '7391', PIN]) assert.ok(!r.text.includes(pin), `PIN ${pin} appears in the answer`);
   assert.doesNotMatch(r.text, /pin_hash|pin_salt|detail_json|token|old_json|new_json/);
-  const allowed = new Set(['id', 'action', 'at', 'actorName', 'actorRole', 'system', 'personId', 'personName', 'lockedNow', 'lockedUntilReset', 'where', 'attempts', 'minutes', 'untilReset', 'fromRole', 'toRole', 'fromName', 'toName', 'limit', 'requestType', 'reason', 'interventionReason']);
+  const allowed = new Set(['id', 'action', 'at', 'actorName', 'actorRole', 'system', 'personId', 'personName', 'lockedNow', 'lockedUntilReset', 'where', 'attempts', 'minutes', 'untilReset', 'fromRole', 'toRole', 'fromName', 'toName', 'limit', 'requestType', 'reason', 'interventionReason',
+    'device', 'browser', 'mustChangePin', 'pinWhy', 'devices', 'cause', 'workKind', 'workWhy', 'lockEnded', 'lockEndedAt']);
   for (const event of r.data.events) for (const key of Object.keys(event)) assert.ok(allowed.has(key), `unexpected field ${key}`);
   assert.ok(r.data.events.some(e => e.action === 'user.pin_changed' && e.actorName === 'Saima'));
   assert.ok(r.data.events.some(e => e.action === 'user.pin_failed' && e.where === 'pin-change'));
@@ -154,7 +155,8 @@ test('filters pick their events: sign-in, locks, approvals (decision PINs, limit
   // A checker's refusal and an undone approval (written by governance.mjs) are approval matters; an approval is not.
   for (const action of ['approval.rejected', 'approval.undone', 'approval.approved']) auditRow(f, { action, recordId: uuid(), objectType: 'approval', detail: { type: 'claim' }, actorId: f.adminId, role: 'admin', reason: 'Wrong supplier on the claim' });
   const kinds = async kind => (await get(f, `?kind=${kind}`)).data.events.map(e => `${e.action}${e.where ? `:${e.where}` : ''}`).sort();
-  assert.deepEqual(await kinds('sign-in'), ['user.pin_failed:sign-in']);
+  // Anas and Saima signed in (the fixture's first call); Tariq's wrong PIN did not.
+  assert.deepEqual(await kinds('sign-in'), ['user.pin_failed:sign-in', 'user.signed_in', 'user.signed_in']);
   assert.deepEqual(await kinds('locks'), ['user.pin_reset']);
   assert.deepEqual(await kinds('approvals'), ['approval.rejected', 'approval.undone', 'threshold.changed', 'user.pin_failed:decision']);
   assert.deepEqual(await kinds('pins'), ['user.pin_changed', 'user.pin_reset']);
@@ -176,6 +178,9 @@ test('pages: newest first, no overlap, nothing skipped, and the limit and cursor
   const base = Date.now() - 3600_000;
   // 30 rows, three sharing each timestamp, so the id breaks ties across a page edge.
   const made = Array.from({ length: 30 }, (_, i) => auditRow(f, { recordId: tariqId, detail: { name: 'Tariq', where: 'sign-in', attempts: 1 }, at: base + Math.floor(i / 3) }));
+  // The admin's own sign-in (the first call signs in) is the newest row; the 30 above follow it.
+  assert.equal((await get(f, '?limit=1')).data.events[0].action, 'user.signed_in');
+  made.push(f.sql.prepare("SELECT id FROM erp_audit_events WHERE action='user.signed_in'").get().id);
   const pages = [];
   let cursor = null;
   do {
@@ -184,14 +189,14 @@ test('pages: newest first, no overlap, nothing skipped, and the limit and cursor
     assert.ok(r.data.events.length <= 7);
     pages.push(r.data.events); cursor = r.data.next;
   } while (cursor);
-  assert.deepEqual(pages.map(page => page.length), [7, 7, 7, 7, 2]);
+  assert.deepEqual(pages.map(page => page.length), [7, 7, 7, 7, 3]);
   const ids = pages.flat().map(e => e.id);
-  assert.equal(new Set(ids).size, 30);
+  assert.equal(new Set(ids).size, 31);
   assert.deepEqual(new Set(ids), new Set(made));
   const order = pages.flat().map(e => [e.at, e.id]);
   for (let i = 1; i < order.length; i++) assert.ok(order[i - 1][0] > order[i][0] || (order[i - 1][0] === order[i][0] && order[i - 1][1] > order[i][1]), 'newest first, id breaks ties');
   // Default page is 50; the largest is 100.
-  assert.equal((await get(f)).data.events.length, 30);
+  assert.equal((await get(f)).data.events.length, 31);
   assert.equal((await get(f)).data.next, null);
   assert.equal((await get(f, '?limit=100')).status, 200);
   assert.equal((await get(f, '?limit=1')).data.events.length, 1);

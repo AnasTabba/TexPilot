@@ -110,6 +110,7 @@ test('a database without the roll table (migration 0035 not applied) answers 503
   const { f, lotId, batch } = await fixture();
   f.sql.exec('DROP TABLE roll_inspections');
   const sent = rollRequest({ lot: { id: lotId, code: batch } });
+  assert.equal((await f.call('/workspace', undefined, 'Qasim')).status, 200); // signed in (and its sign-in row) before counting
   const audits = f.sql.prepare('SELECT COUNT(*) AS n FROM erp_audit_events').get().n;
   for (const [path, body] of [['/rolls', sent], ['/rolls', undefined], [`/rolls?lot=${lotId}`, undefined], [`/rolls/${sent.id}`, undefined], [`/rolls/${sent.id}/photos/stop-0`, undefined]]) {
     const r = await f.call(path, body, 'Qasim');

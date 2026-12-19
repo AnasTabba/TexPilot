@@ -11,12 +11,13 @@ import { notifyRole } from './notify.mjs';
 const CHECKER = 'system:pin-check';
 
 /** checkPin with the record of a wrong PIN and of a lock. user needs id, workspace_id, name, pin_salt and pin_hash. */
-export async function checkStaffPin(db, user, pin, now, where) {
+export async function checkStaffPin(db, user, pin, now, where, hint = {}) {
   const check = await checkPin(db, user, pin, now);
   // A refusal while already locked checks no PIN, so it is not a wrong PIN and is not written (attempts is null).
   if (!check.ok && check.attempts) {
     const system = { workspace_id: user.workspace_id, user_id: CHECKER, role: 'system' };
-    const detail = { name: user.name, where, attempts: check.attempts };
+    // hint: the coarse device (phone or computer, browser family; security-events.mjs) where the route has the request.
+    const detail = { name: user.name, where, attempts: check.attempts, ...(hint.device ? { device: hint.device, browser: hint.browser } : {}) };
     try {
       await db.batch([
         audit(db, system, 'user.pin_failed', user.id, detail, 'staff', { objectType: 'user' }),

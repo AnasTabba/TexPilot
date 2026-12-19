@@ -76,7 +76,13 @@ test('PIN resets revoke sessions; pending activation and every account change ar
   assert.equal((await f.call(update,{id,role:'quality_inspector'})).status,200);
   assert.equal((await f.call(update,{id,active:false})).status,200);
   assert.equal((await f.call(update,{id,active:true})).status,200);
-  const logs = f.sql.prepare('SELECT action,actor_id,detail_json FROM erp_audit_events WHERE record_id=? ORDER BY rowid').all(id);
+  // The security rows (security-events.mjs) are the system's, not the admin's: checked on their own below.
+  const security = f.sql.prepare("SELECT action,actor_id,detail_json FROM erp_audit_events WHERE record_id=? AND action IN ('user.signed_in','user.signed_out_elsewhere') ORDER BY rowid").all(id);
+  assert.deepEqual(security.map(r => [r.action, JSON.parse(r.detail_json).cause ?? null]),
+    [['user.signed_in',null],['user.signed_out_elsewhere','pin-reset'],['user.signed_in',null],['user.signed_out_elsewhere','deactivated']]);
+  assert.ok(security.every(r => r.actor_id.startsWith('system:')));
+  assert.ok(security.filter(r => r.action === 'user.signed_out_elsewhere').every(r => JSON.parse(r.detail_json).devices === 1));
+  const logs = f.sql.prepare("SELECT action,actor_id,detail_json FROM erp_audit_events WHERE record_id=? AND action NOT IN ('user.signed_in','user.signed_out_elsewhere') ORDER BY rowid").all(id);
   assert.deepEqual(logs.map(r => r.action),['user.created','user.pin_reset','user.role_changed','user.deactivated','user.reactivated']);
   assert.ok(logs.every(r => r.actor_id===f.adminId)); assert.ok(!JSON.stringify(logs).includes('1357'));
   const pending = await userRow({workspaceId:f.workspaceId,name:'Waiting',pin:'2468',status:'pending'}); f.sql.prepare(pending.sql).run(...pending.args);

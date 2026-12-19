@@ -17,7 +17,7 @@ const ROLE: Record<string, [string, string]> = {
   admin: ['Admin', 'ایڈمن'], purchase_manager: ['Purchase Manager', 'خریداری مینیجر'], quality_inspector: ['Quality Inspector', 'کوالٹی انسپکٹر'],
   supervisor: ['Supervisor', 'سپروائزر'], sales_manager: ['Sales Manager', 'سیلز مینیجر'], dispatch: ['Dispatch', 'ڈسپیچ'],
 };
-const REQUEST_KIND: Record<string, [string, string]> = {
+export const REQUEST_KIND: Record<string, [string, string]> = {
   purchase_award: ['purchase award', 'خریداری ایوارڈ'], po_change: ['purchase order change', 'خریداری آرڈر میں تبدیلی'],
   inventory_adjustment: ['stock adjustment', 'اسٹاک کی تبدیلی'], claim: ['claim', 'دعویٰ'],
   dispatch_stock_issue: ['dispatch stock issue', 'ڈسپیچ اسٹاک مسئلہ'], escalation: ['escalation', 'اضافہ شدہ معاملہ'],
@@ -130,6 +130,9 @@ const PHRASES: Record<string, [string, string]> = {
   'user.pin_reset': ['{actor} set a new PIN for {name}', '{actor} نے {name} کا نیا پن مقرر کیا'],
   'user.pin_changed': ['{actor} chose a new PIN', '{actor} نے اپنا نیا پن منتخب کیا'],
   'user.pin_failed': ['A wrong PIN was typed for {name}', '{name} کے لیے غلط پن درج کیا گیا'],
+  'user.signed_in': ['{name} signed in', '{name} نے سائن اِن کیا'],
+  'user.signed_out_elsewhere': ['{name} was signed out on other phones or computers', '{name} دوسرے فون یا کمپیوٹر سے سائن آؤٹ ہوئے'],
+  'approval.own_work_refused': ['{name} tried to decide their own work and was refused', '{name} نے اپنا ہی کام طے کرنے کی کوشش کی، منع کر دیا گیا'],
   'user.locked': ['{name}’s account was locked after too many wrong PINs', 'بہت زیادہ غلط پن کی وجہ سے {name} کا اکاؤنٹ بند ہو گیا'],
   'user.renamed': ['{actor} renamed {from} to {to}', '{actor} نے {from} کا نام بدل کر {to} رکھا'],
   'user.role_changed': ['{actor} changed {name}’s role from {from} to {to}', '{actor} نے {name} کا کردار {from} سے {to} کیا'],

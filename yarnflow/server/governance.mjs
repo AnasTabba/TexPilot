@@ -1,4 +1,5 @@
 import { all, one, fail, integer, text, multiline, query, audit, role, viewer, reason, keys, recordId, json } from './erp-utils.mjs';
+import { ownWorkRefused } from './security-events.mjs';
 import { notifyRole } from './notify.mjs';
 import { decisionPin } from './pin-check.mjs';
 export const THRESHOLDS = ['purchase','inventory_adjustment','claim','dispatch_stock_issue'];
@@ -125,8 +126,15 @@ export async function approvalsApi(request, env, member, path, data, handlers) {
       // Maker-checker: the admin who raised a request (or worked on the record it decides) cannot approve it.
       // Rejecting your own request is allowed: it only withdraws it. There is no single-admin exception.
       if (decision === 'approve') {
-        if (row.requested_by === member.user_id) fail(403, 'You raised this request, so another admin must approve it.');
-        if (typeof handler.makers === 'function' && (await handler.makers(db, approvalRow(row))).has(member.user_id)) fail(403, 'You worked on this record, so another admin must approve it.');
+        // Each refusal is recorded for the Security view (security-events.mjs), then refused as before.
+        if (row.requested_by === member.user_id) {
+          await ownWorkRefused(db, member, { kind: 'approval', record: row.id, why: 'raised', type: row.type });
+          fail(403, 'You raised this request, so another admin must approve it.');
+        }
+        if (typeof handler.makers === 'function' && (await handler.makers(db, approvalRow(row))).has(member.user_id)) {
+          await ownWorkRefused(db, member, { kind: 'approval', record: row.id, why: 'worked', type: row.type });
+          fail(403, 'You worked on this record, so another admin must approve it.');
+        }
       }
       // PIN re-entry for every decision here, approve or reject (a wrong PIN counts toward the sign-in lock).
       await decisionPin(db, member, data);
