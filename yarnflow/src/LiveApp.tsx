@@ -12,7 +12,7 @@ import Profile from './Profile';
 import AppSettings from './AppSettings';
 import { portal } from './PortalCommon';
 import { EmptyIso } from './shared/iso/EmptyIso';
-import { APP_SETTINGS, CHAT, COMMON, NAV, PROFILE, type Section } from './roles';
+import { APP_SETTINGS, CHAT, COMMON, NAV, PROFILE, ROUTE_ALIASES, pagesFor, type Section, type StockView } from './roles';
 // The screens below load their code when first opened (see lazyScreen further down). Each `?styles` import
 // keeps that screen's CSS in the first download, at the place its import always stood, so the override
 // layers (warm-*.css, polish.css) still come last and win (vite-screen-styles.ts).
@@ -68,9 +68,8 @@ const BarcodeScanner = lazyScreen(() => import('./BarcodeScanner'));
 
 type FormType = 'product' | 'finished' | 'adjust' | 'inspection';
 type Action = { type: FormType; lotId?: string; productId?: string };
-// Old pages that were filtered copies of the stock list (or of Home) now open Stock with that filter.
-type View = 'all' | 'quality' | 'production' | 'dispatch';
-const aliases: Record<string, [string, View]> = { tracking: ['procurement', 'all'], materials: ['inventory', 'all'], production: ['inventory', 'production'], quality: ['inventory', 'quality'], dispatch: ['inventory', 'dispatch'], overview: ['dashboard', 'all'] };
+type View = StockView;
+const aliases = ROUTE_ALIASES;
 const sections = [...new Set([...Object.values(NAV).flat(), CHAT, ...COMMON, PROFILE, APP_SETTINGS])];
 /**
  * Sidebar groups by the job a person comes to do. A section with no group lands under Work.
@@ -618,11 +617,10 @@ export default function LiveApp() {
   // The draft store's generation is the session boundary the QC screen checks; refresh() begins
   // it for the signed-in actor/workspace before this render.
   const qcSessionGeneration = qcDrafts().generation;
-  const roleNav = NAV[me.role];
   const stockSection = sections.find(section => section.id === 'inventory')!;
-  const shown = [...roleNav, ...(roleNav.some(section => section.id === 'inventory') ? [] : [stockSection]), CHAT, ...COMMON];
-  // Profile is reachable by route and by clicking the name, but not listed in the sidebar.
-  const pages = [...shown, PROFILE, APP_SETTINGS];
+  // Profile and app settings are reachable by route and from the name and the gear, but not listed in the sidebar.
+  const pages = pagesFor(me.role);
+  const shown = pages.filter(section => section !== PROFILE && section !== APP_SETTINGS);
   const page = pages.some(section => section.id === route) ? route : 'dashboard';
   const { tab: routeTab, id: routeId } = parseHash(hash, tabsOf);
   // Role screens navigate with paths like "buyers/pending" or "approvals/<id>".
