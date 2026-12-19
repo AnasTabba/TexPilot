@@ -29,11 +29,11 @@
 .hs-stats a:active { transform: scale(0.97); }
 .hs-stats a:focus-visible { outline: 3px solid var(--focus); outline-offset: -2px; }
 @media (hover: hover) and (pointer: fine) { .hs-stats a:hover { background: var(--ground); } }
-.hs-label { color: var(--ink-3); font-size: 12.5px; font-weight: 500; white-space: nowrap; }
+.hs-label { color: var(--ink-3); font-size: 14px; font-weight: 500; white-space: nowrap; }
 .hs-value { font-size: 24px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; font-variant-numeric: tabular-nums; }
 .hs-value[data-tone="peach"] { color: var(--peach-ink); }
 .hs-value[data-tone="bad"] { color: var(--bad); }
-.hs-waiting { display: inline-flex; align-items: center; justify-content: center; justify-self: center; gap: 8px; min-height: 36px; margin: 0; padding: 0 12px; border: 0; border-radius: var(--r-pill); background: none; color: var(--ink-2); font: 500 13.5px/1.3 var(--font); }
+.hs-waiting { display: inline-flex; align-items: center; justify-content: center; justify-self: center; gap: 8px; min-height: 36px; margin: 0; padding: 0 12px; border: 0; border-radius: var(--r-pill); background: none; color: var(--ink-2); font: 500 14px/1.3 var(--font); }
 .hs-waiting svg { color: var(--ok); flex: none; }
 .hs-waiting.is-busy { min-height: 44px; padding: 0 14px 0 12px; background: var(--panel); box-shadow: var(--shadow-card); color: var(--ink); cursor: pointer; }
 .hs-waiting.is-busy svg { color: var(--ink-3); }

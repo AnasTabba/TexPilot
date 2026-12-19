@@ -22,14 +22,14 @@
 .wh .home-figures { display: grid; gap: 14px; align-content: start; padding: 20px; border-radius: 26px; background: var(--panel); box-shadow: var(--shadow-card); }
 .wh .home-figures-head { display: flex; flex-wrap: nowrap; align-items: baseline; justify-content: space-between; gap: 12px; }
 .wh .home-figures-head h2 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -.01em; line-height: 1.3; }
-.hf-period { flex: none; padding: 3px 10px; border-radius: var(--r-pill); background: var(--ground); color: var(--ink-2); font-size: 12.5px; font-weight: 500; white-space: nowrap; }
+.hf-period { flex: none; padding: 3px 10px; border-radius: var(--r-pill); background: var(--ground); color: var(--ink-2); font-size: 14px; font-weight: 500; white-space: nowrap; }
 .wh .home-figure-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 18px; }
 .wh .home-figure { display: grid; gap: 4px; padding: 0; border: 0; background: none; box-shadow: none; min-width: 0; }
-.wh .home-figure-label { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-3); font-size: 12.5px; font-weight: 500; }
+.wh .home-figure-label { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-3); font-size: 14px; font-weight: 500; }
 .wh .home-figure strong { display: block; font-size: 24px; font-weight: 600; letter-spacing: -.025em; line-height: 1.15; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .wh .home-figure strong[data-tone="bad"] { color: var(--bad); }
 html[dir="rtl"] .wh .home-figure strong { text-align: right; }
-.hf-unit { font-size: 12.5px; font-weight: 500; letter-spacing: 0; color: var(--ink-3); vertical-align: 0.35em; }
+.hf-unit { font-size: 14px; font-weight: 500; letter-spacing: 0; color: var(--ink-3); vertical-align: 0.35em; }
 .wh .home-figure-skeleton { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .wh .home-figure-skeleton span { min-height: 56px; border-radius: 16px; }
 
@@ -44,13 +44,14 @@ html[dir="rtl"] .hf-bar span { transform-origin: right center; }
 .wh [data-stage="production"] { background: var(--peach); }
 .wh [data-stage="finished"] { background: var(--ink); }
 .hf-legend { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
-.hf-legend li { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 6px; row-gap: 2px; min-width: 0; }
+.hf-legend li { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; column-gap: 6px; row-gap: 2px; min-width: 0; }
 .hf-key { display: inline-block; width: 8px; height: 8px; border-radius: 50%; flex: none; }
-.hf-legend-label { color: var(--ink-3); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* At 14 px "In production" is wider than a third of a phone: the name wraps rather than being cut short. */
+.hf-legend-label { color: var(--ink-3); font-size: 14px; line-height: 1.3; overflow-wrap: break-word; }
 .hf-legend b { grid-column: 1 / -1; font-size: 18px; font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 html[dir="rtl"] .hf-legend b, html[dir="rtl"] .hf-pct { text-align: right; }
-.hf-legend b small, .hf-week-totals strong small { margin-inline-start: 2px; font-size: 12px; font-weight: 500; letter-spacing: 0; color: var(--ink-3); }
-.hf-pct { grid-column: 1 / -1; color: var(--ink-3); font-size: 12px; font-variant-numeric: tabular-nums; }
+.hf-legend b small, .hf-week-totals strong small { margin-inline-start: 2px; font-size: 14px; font-weight: 500; letter-spacing: 0; color: var(--ink-3); }
+.hf-pct { grid-column: 1 / -1; color: var(--ink-3); font-size: 14px; font-variant-numeric: tabular-nums; }
 
 /* Last 7 days: two totals, then a column per day (received behind in grey, passed QC in front in peach). */
 .hf-week-totals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
@@ -66,13 +67,13 @@ html[dir="rtl"] .hf-week-totals strong { text-align: right; }
 .hf-col-bars > span[data-series="passed"] { inset-inline: 7px; border-radius: 9px; }
 .hf-col-bars > span[style*="height: 0%"] { display: none; }
 @keyframes hf-rise { from { transform: scaleY(0); } }
-.hf-col-day { color: var(--ink-3); font-size: 12px; font-weight: 500; }
+.hf-col-day { color: var(--ink-3); font-size: 14px; font-weight: 500; }
 .hf-cols li[data-today] .hf-col-day { color: var(--ink); font-weight: 700; }
 
 /* Action needed: white rounded cards with an icon tile and a clear status, like the batch cards. */
 .wh .home-action { display: grid; gap: 12px; min-width: 0; }
 .wh .home-head h2 { margin: 0; font-size: 19px; font-weight: 600; letter-spacing: -.01em; }
-.wh .home-count { min-width: 26px; padding: 1px 8px; border-radius: var(--r-pill); background: var(--peach); color: var(--ink); font-size: 13px; font-weight: 600; }
+.wh .home-count { min-width: 26px; padding: 1px 8px; border-radius: var(--r-pill); background: var(--peach); color: var(--ink); font-size: 14px; font-weight: 600; }
 .wh-act-list, .wh .home-action .wd-do-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .wh-act { display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; grid-template-areas: "tile copy go" "tile status go"; column-gap: 12px; row-gap: 4px; align-items: center; min-height: 76px; padding: 14px 14px; border-radius: 24px; background: var(--panel); box-shadow: var(--shadow-card); color: var(--ink); text-decoration: none; transition: transform .18s var(--ease-out), box-shadow .18s ease; }
 .wh-act:active { transform: scale(.985); }
@@ -81,8 +82,8 @@ html[dir="rtl"] .hf-week-totals strong { text-align: right; }
 .wh-act-tile { grid-area: tile; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 16px; background: #FBE6D8; color: var(--peach-ink); }
 .wh-act-copy { grid-area: copy; display: grid; gap: 2px; min-width: 0; }
 .wh-act-copy strong { font-size: 15.5px; font-weight: 600; line-height: 1.3; }
-.wh-act-copy small { color: var(--ink-2); font-size: 13px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.wh-act-status { grid-area: status; display: inline-flex; align-items: center; gap: 6px; color: var(--peach-ink); font-size: 12.5px; font-weight: 600; }
+.wh-act-copy small { color: var(--ink-2); font-size: 14px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.wh-act-status { grid-area: status; display: inline-flex; align-items: center; gap: 6px; color: var(--peach-ink); font-size: 14px; font-weight: 600; }
 .wh-act-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--peach); }
 .wh-act-go { grid-area: go; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--ground); }
 /* Notification rows on Home (the shared NoticeRow) take the same card look. */
@@ -90,7 +91,7 @@ html[dir="rtl"] .hf-week-totals strong { text-align: right; }
 .wh .home-action .wd-notice-item .ui-row-leading { width: 46px; height: 46px; border-radius: 16px; background: #FBE6D8; color: var(--peach-ink); }
 .wh .home-action .wd-notice-item .ui-row-chevron { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--ground); }
 .wh .home-action .wd-notice-item .ui-row-chevron svg { width: 16px; height: 16px; }
-.wh .home-action .wd-notice-item .ui-status { padding: 0; border: 0; background: none; color: var(--peach-ink); font-size: 12.5px; }
+.wh .home-action .wd-notice-item .ui-status { padding: 0; border: 0; background: none; color: var(--peach-ink); font-size: 14px; }
 .wh .home-action .wd-notice-item .ui-status svg { display: none; }
 /* Everything listed here is unread work, so the unread dot and the outline add nothing (screen readers still hear "Unread"). */
 .wh .home-action .wd-notice-item .nt-dot { display: none; }
@@ -171,7 +172,7 @@ html[dir="rtl"] .hf-week-totals strong { text-align: right; }
 .ws .yf-views { padding-block: 2px 6px; }
 .ws .yf-filter-chip { min-height: 44px; padding: 0 8px 0 16px; border: 0; border-radius: var(--r-pill); background: var(--panel); box-shadow: 0 1px 2px rgba(17,17,20,.05); color: var(--ink); font: 500 14.5px/1.2 var(--font); transition: background-color 150ms ease, color 150ms ease; }
 html[dir="rtl"] .ws .yf-filter-chip { padding: 0 16px 0 8px; }
-.ws .yf-filter-chip b { min-width: 26px; padding: 3px 7px; border-radius: var(--r-pill); background: var(--ground); color: var(--ink-2); font-size: 12.5px; font-weight: 600; }
+.ws .yf-filter-chip b { min-width: 26px; padding: 3px 7px; border-radius: var(--r-pill); background: var(--ground); color: var(--ink-2); font-size: 14px; font-weight: 600; }
 .ws .yf-filter-chip[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); }
 .ws .yf-filter-chip[aria-pressed="true"] b { background: var(--peach); color: var(--ink); }
 .ws .yf-filter-chip:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
@@ -184,9 +185,9 @@ html[dir="rtl"] .ws .yf-filter-chip { padding: 0 16px 0 8px; }
 .ws-cone { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; background: var(--raised); }
 .ws-card-name { display: grid; gap: 2px; min-width: 0; }
 .ws .ws-card-name strong { font-size: 16.5px; font-weight: 600; letter-spacing: -.01em; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ws-card-name small { color: var(--ink-3); font-size: 13px; }
+.ws-card-name small { color: var(--ink-3); font-size: 14px; }
 .ws .ws-card-head .ws-card-total { font-size: 24px; font-weight: 600; letter-spacing: -.025em; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.ws-card-total small { margin-inline-start: 2px; font-size: 13.5px; font-weight: 500; letter-spacing: 0; color: var(--ink-2); }
+.ws-card-total small { margin-inline-start: 2px; font-size: 14px; font-weight: 500; letter-spacing: 0; color: var(--ink-2); }
 .ws-rows { display: grid; margin: 0 16px; border-top: 1px solid var(--line); }
 .ws .ws-row.ui-row-wrap { margin: 0; border: 0; border-radius: 0; background: none; }
 .ws .ws-row + .ws-row { border-top: 1px solid var(--line); }
@@ -194,9 +195,9 @@ html[dir="rtl"] .ws .yf-filter-chip { padding: 0 16px 0 8px; }
 .ws .ws-row .ui-row-leading { display: none; }
 .ws .ws-row .ui-row-copy { grid-area: copy; align-self: center; }
 .ws .ws-row .ui-row-copy strong { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.ws .ws-row .ui-row-copy > span { font-size: 13px; color: var(--ink-2); }
+.ws .ws-row .ui-row-copy > span { font-size: 14px; color: var(--ink-2); }
 .ws .ws-row .ui-row-value { grid-area: value; justify-self: end; align-self: end; font-size: 16px; font-weight: 600; letter-spacing: -.01em; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.ws .ws-row .ui-row-value small { font-size: 12px; font-weight: 500; color: var(--ink-3); }
+.ws .ws-row .ui-row-value small { font-size: 14px; font-weight: 500; color: var(--ink-3); }
 .ws .ws-row .ui-row-status { grid-area: status; justify-self: end; align-self: start; max-width: none; }
 .ws .ws-row .ui-row-chevron { grid-area: go; align-self: center; width: 18px; color: var(--ink-3); }
 .ws .ws-row .ui-row-chevron svg { width: 16px; height: 16px; }
@@ -205,7 +206,7 @@ html[dir="rtl"] .ws .ws-row .ui-row-chevron svg { transform: scaleX(-1); }
 .ws .ws-row button.ui-row:active { background: none; opacity: .7; }
 .ws .ws-row button.ui-row:focus-visible { outline-offset: -2px; border-radius: 12px; }
 @media (hover: hover) and (pointer: fine) { .ws .ws-row:has(button.ui-row):hover { background: none; } .ws .ws-row button.ui-row:hover .ui-row-copy strong { text-decoration: underline; text-underline-offset: 3px; } }
-.ws-status { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2); font-size: 12.5px; font-weight: 500; white-space: nowrap; }
+.ws-status { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2); font-size: 14px; font-weight: 500; white-space: nowrap; }
 .ws-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ink-3); flex: none; }
 .ws-status[data-tone="ok"] .ws-dot { background: #4C9A5A; }
 .ws-status[data-tone="warn"] { color: var(--peach-ink); }

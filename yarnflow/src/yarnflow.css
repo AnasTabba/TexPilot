@@ -646,7 +646,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
 .wd-home .home-figures-head h2 { font-size: 1.25rem; font-weight: 600; }
 .wd-home .home-figure-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 18px; }
 .wd-home .home-figure { padding: 0; border: 0; background: none; box-shadow: none; }
-.wd-home .home-figure-label { color: var(--ink-3); font-size: .8rem; }
+.wd-home .home-figure-label { color: var(--ink-3); font-size: 14px; }
 .wd-home .home-figure strong { font-size: 1.3rem; font-weight: 600; letter-spacing: -.02em; }
 @media (min-width: 901px) { .wd-home .home-figure-row { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (max-width: 900px) {

@@ -51,3 +51,5 @@
 @media (max-width:640px) { .sales-analytics-stats > .ui-stat:first-child { grid-column:1 / -1; } }
 .ak-page .ak-section { margin-block-end:16px; }
 .ak-page .ak-note { margin-block:4px 12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+/* On a phone the period and what a chart counts would be cut to a few words: the note wraps instead. */
+@media (max-width: 640px) { .ak-page .ak-note { white-space:normal; } }
