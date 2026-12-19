@@ -132,7 +132,12 @@ test('supervisor: Review is a list and a record page with real inspections; the 
   const pin = page.getByRole('dialog', { name: 'Confirm with your PIN' });
   await pin.getByLabel('Your 4-digit PIN', { exact: true }).fill('2468');
   await expect(page.getByRole('status').filter({ hasText: 'Report accepted' })).toBeVisible();
-  // Back on the list: the same lot now waits only for its rejection.
+  // The record stays open with its new status, like every list-and-record screen (19 Dec): the lot now waits only for
+  // its rejection. Back shows the same in the list.
+  await expect(page).toHaveURL(new RegExp(`#/reviews/${seed.inspections['RCV-2041']}$`));
+  await expect(record.locator('.ui-status').first()).toHaveText('Rejection to decide');
+  await expect(record.getByRole('button', { name: 'Accept report', exact: true })).toHaveCount(0);
+  await back.click();
   await expect(rows.first()).toContainText('Rejection to decide');
   await expect(rows.first()).toContainText('50 kg');
 
