@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { withoutIsolates } from './shared/bidi';
 import { ArrowLeft, ImageOff, Inbox, RefreshCw, Search } from 'lucide-react';
 import { useLanguage } from './shared/i18n';
@@ -90,19 +90,34 @@ export function SplitView({ label, tabsLabel, head, foot, onRefresh, refreshing,
     return () => { cancelAnimationFrame(frame); window.clearTimeout(retry); };
   }, [selectedId]);
 
-  return <div className={`yf-split${selectedId ? ' has-detail' : ''}`}>
-    <div className="split-list-pane" ref={listRef}>
+  // Up and down arrows move between rows (Enter opens one), as in a desktop mail list; Tab still walks every row.
+  function moveInList(event: KeyboardEvent<HTMLOListElement>) {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    const rows = [...event.currentTarget.querySelectorAll<HTMLElement>('[data-split-id]')];
+    const at = rows.indexOf(document.activeElement as HTMLElement);
+    if (at < 0) return;
+    const next = rows[at + (event.key === 'ArrowDown' ? 1 : -1)];
+    if (next) { event.preventDefault(); next.focus(); }
+  }
+
+  // The total or main button (`head`) and the filters sit above the list and the record together: on a desktop they run
+  // across the page in one line instead of wrapping to three or four rows in the list column; on a phone they stay
+  // above the list as before.
+  return <div className={`yf-split${selectedId ? ' has-detail' : ''}${shown.length ? '' : ' is-empty'}`}>
+    {(head || (tabs && tabs.length > 0)) && <div className="split-top">
       {head}
       {tabs && tabs.length > 0 && <div className="split-tabs" role="group" aria-label={tabsLabel ?? label}>
         {tabs.map(item => <button key={item.id} type="button" aria-pressed={item.id === tab} onClick={() => onTab?.(item.id)}>
           {item.label}{item.count !== undefined && <span className="split-count">{item.count}</span>}
         </button>)}
       </div>}
+    </div>}
+    <div className="split-list-pane" ref={listRef}>
       <div className="split-search">
         <Search size={18} aria-hidden="true" />
         <input type="search" value={query} onChange={event => setQuery(event.target.value)} aria-label={t('Search this list', 'اس فہرست میں تلاش کریں')} placeholder={t('Search', 'تلاش')} />
       </div>
-      {shown.length ? <ol className="split-list" aria-label={label}>{shown.map(item => <li key={item.id}>
+      {shown.length ? <ol className="split-list" aria-label={label} onKeyDown={moveInList}>{shown.map(item => <li key={item.id}>
         <button type="button" className={item.figure != null ? 'split-row has-figure' : 'split-row'} data-split-id={item.id} aria-current={item.id === marked ? 'true' : undefined} onClick={() => onSelect(item.id)}>
           <span className="split-row-text"><strong>{keepCodes(item.title)}</strong><small>{keepCodes(item.meta)}</small></span>
           {item.figure != null && <span className="split-row-figure">{item.figure}</span>}

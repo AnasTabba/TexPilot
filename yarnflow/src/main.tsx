@@ -12,6 +12,7 @@ import "./yarnflow.css";
 import "./warm-home.css";
 import "./warm-pages.css";
 import "./polish.css";
+import "./desktop.css";
 import { applyStoredTheme } from "./AppSettings";
 // The supplier and buyer portals (#/supplier, #/buyer) are separate apps for outside users: load their code only there.
 const SupplierPortal = lazyScreen(() => import("./SupplierPortal"));
