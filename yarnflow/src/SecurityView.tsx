@@ -45,7 +45,8 @@ export default function SecurityView({ tab, id, navigate }: { tab: string; id: s
   const items: SplitItem[] = (events || []).map(event => ({
     id: event.id,
     title: securityTitle(event, language),
-    meta: joinParts([event.personName || securityActor(event, language), at(event.at)], language),
+    // The kind of phone or computer, where the server kept it, so a sign-in from an unusual device stands out in the list.
+    meta: joinParts([event.personName || securityActor(event, language), deviceWords(event, language), at(event.at)].filter((part): part is string => !!part), language),
     text: securitySentence(event, language),
     status: tag(event),
   }));
