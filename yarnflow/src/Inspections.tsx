@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type ChangeEvent, type ReactNode } from 'react';
 import { useKeptDraft, useKeptRequestId } from './shared/kept-draft';
 import { LoadingCards, StatusTag, type StatusTone } from './shared/ui';
-import { Camera, CheckCheck, MessageSquare, Pencil, Plus, RefreshCw, RotateCcw, Send, Trash2, TriangleAlert } from 'lucide-react';
+import { Camera, CheckCheck, MessageSquare, Pencil, Plus, RotateCcw, Send, Trash2, TriangleAlert } from 'lucide-react';
 import { AsyncForm, Field, errorMessage } from './shared/forms';
 import { inventoryRequest as api } from './inventory-client';
 import { useLanguage } from './shared/i18n';
@@ -86,13 +86,13 @@ export default function Inspections({ itemId = '' }: { itemId?: string }) {
     const draft = drafts.find(i => i.lot_id === l.id);
     return <article className="split-record ri-record">
       <header className="live-panel">
-        <div className="split-title"><h2><bdi>{l.reference}</bdi></h2>{lotStatus(l)}</div>
+        <div className="split-title"><h2><bdi className="split-code">{l.reference}</bdi></h2>{lotStatus(l)}</div>
         <p className="split-ref"><bdi>{l.product_name}</bdi>{listComma(language)}<bdi>{l.supplier_name}</bdi></p>
         <dl className="split-facts">
           <div className="is-key"><dt>{t('Still to inspect', 'معائنہ باقی')}</dt><dd>{kg(l.open_milli, l.unit)}</dd></div>
           <div><dt>{t('Arrived', 'آمد')}</dt><dd>{kg(l.quantity_milli, l.unit)}</dd></div>
           <div><dt>{t('Arrived on', 'آمد کی تاریخ')}</dt><dd>{factoryDateTime(l.arrived_at, language)}</dd></div>
-          <div><dt>{t('Order', 'آرڈر')}</dt><dd><bdi>{l.order_reference}</bdi></dd></div>
+          <div><dt>{t('Order', 'آرڈر')}</dt><dd><bdi className="split-code">{l.order_reference}</bdi></dd></div>
         </dl>
       </header>
       {draft && <p className="split-note"><Pencil size={20} aria-hidden="true" /><span>{t('You have a draft for this lot.', 'اس لاٹ کا آپ کا ایک مسودہ موجود ہے۔')} <button type="button" className="live-text-button" onClick={() => show('drafts', draft.id)}>{t('Open the draft', 'مسودہ کھولیں')}</button></span></p>}
@@ -103,7 +103,7 @@ export default function Inspections({ itemId = '' }: { itemId?: string }) {
 
   const sentRecord = (i: Inspection) => <article className="split-record ri-record">
     <header className="live-panel">
-      <div className="split-title"><h2><bdi>{i.lot_reference}</bdi></h2>{sentTag(i)}</div>
+      <div className="split-title"><h2><bdi className="split-code">{i.lot_reference}</bdi></h2>{sentTag(i)}</div>
       <p className="split-ref"><bdi>{i.product_name}</bdi></p>
       <dl className="split-facts">
         <div className="is-key"><dt>{t('Accepted', 'قبول')}</dt><dd>{kg(i.accepted_milli, i.unit)}{decision(i.report_status) && <small className="ri-decision">{t(...decision(i.report_status)!)}</small>}</dd></div>
@@ -137,9 +137,9 @@ export default function Inspections({ itemId = '' }: { itemId?: string }) {
     {!lots && !error ? <LoadingCards label={t('Loading lots…', 'لاٹس لوڈ ہو رہی ہیں…')} /> : <SplitView label={t('Inspection lists', 'معائنے کی فہرستیں')} tabsLabel={t('Inspection lists', 'معائنے کی فہرستیں')}
       tabs={tabs} tab={view} onTab={id => { setView(id as View); if (itemId) select(''); }}
       items={items} selectedId={itemId} onSelect={select} renderDetail={renderDetail}
-      empty={view === 'lots' ? t('Lots appear here when the purchase manager registers an arrival.', 'خریداری مینیجر کی آمد درج کرنے پر لاٹس یہاں نظر آئیں گی۔') : view === 'drafts' ? t('No drafts. Record an inspection from a lot to start one.', 'کوئی مسودہ نہیں۔ مسودہ شروع کرنے کے لیے کسی لاٹ کا معائنہ درج کریں۔') : t('Nothing submitted yet.', 'ابھی کچھ جمع نہیں ہوا۔')}
+      empty={view === 'lots' ? t('Nothing to inspect. Lots appear here when the purchase manager registers an arrival.', 'معائنے کے لیے کچھ نہیں۔ خریداری مینیجر کی آمد درج کرنے پر لاٹس یہاں نظر آئیں گی۔') : view === 'drafts' ? t('No drafts. Record an inspection from a lot to start one.', 'کوئی مسودہ نہیں۔ مسودہ شروع کرنے کے لیے کسی لاٹ کا معائنہ درج کریں۔') : t('Nothing submitted yet. A draft moves here when you submit it.', 'ابھی کچھ جمع نہیں ہوا۔ مسودہ جمع کرنے پر یہاں آ جاتا ہے۔')}
       emptyDetail={t('Choose a lot to inspect it.', 'معائنے کے لیے لاٹ منتخب کریں۔')}
-      foot={<div className="ri-foot"><button className="button" type="button" onClick={() => void load()}><RefreshCw size={18} aria-hidden="true" />{t('Refresh', 'تازہ کریں')}</button></div>} />}
+      onRefresh={() => void load()} />}
   </section>;
 }
 function NewInspection({ lot, onSaved, onCancel }: { lot: Lot; onSaved: (id: string) => Promise<void>; onCancel: () => void }) {
@@ -166,7 +166,7 @@ function Draft({ inspection: i, open, setOpen, onChanged, onSubmitted, onDeleted
   const needs = draftNeeds(i);
   return <article className="split-record ri-record">
     <header className="live-panel">
-      <div className="split-title"><h2><bdi>{i.lot_reference}</bdi></h2><StatusTag tone={needs ? 'warn' : 'ok'} label={needs === 'photo' ? t('Needs a photo', 'تصویر درکار') : needs === 'issue' ? t('Needs an issue', 'مسئلہ درکار') : t('Ready to submit', 'جمع کے لیے تیار')} /></div>
+      <div className="split-title"><h2><bdi className="split-code">{i.lot_reference}</bdi></h2><StatusTag tone={needs ? 'warn' : 'ok'} label={needs === 'photo' ? t('Needs a photo', 'تصویر درکار') : needs === 'issue' ? t('Needs an issue', 'مسئلہ درکار') : t('Ready to submit', 'جمع کے لیے تیار')} /></div>
       <p className="split-ref"><bdi>{i.product_name}</bdi></p>
       <dl className="split-facts">
         <div className="is-key"><dt>{t('Accepted', 'قبول')}</dt><dd>{kg(i.accepted_milli, i.unit)}</dd></div>

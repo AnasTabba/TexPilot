@@ -50,10 +50,12 @@
 /* Split views: a filterable list on the left, the selected record on the right. On phones they are two pages (below). */
 .yf-split { display: grid; grid-template-columns: minmax(280px, 0.85fr) minmax(0, 1.5fr); gap: 24px; align-items: start; }
 .split-list-pane { position: sticky; top: 16px; display: grid; gap: 12px; min-width: 0; }
-.split-tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: var(--r-pill); background: var(--sunken); }
-.split-tabs button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border: 0; border-radius: var(--r-pill); background: transparent; color: var(--ink-2); font: inherit; font-weight: 600; cursor: pointer; transition: background-color 180ms var(--ease-out), color 180ms var(--ease-out); }
+/* The filter buttons wrap onto a second line when their words do not fit, on every screen: a strip that scrolls sideways
+   hides lists off the edge (on a 360 px phone "With the admin", "Decided" and "Orders" were out of sight), and a count
+   nobody sees is work nobody does. Each button grows to share its line, so a wrapped strip still reads as one block. */
+.split-tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 26px; background: var(--sunken); }
+.split-tabs button { display: inline-flex; flex: 1 1 auto; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 14px; white-space: nowrap; border: 0; border-radius: var(--r-pill); background: transparent; color: var(--ink-2); font: inherit; font-weight: 600; cursor: pointer; transition: background-color 180ms var(--ease-out), color 180ms var(--ease-out); }
 .split-tabs button:hover { color: var(--ink); }
-.split-tabs button[aria-pressed="true"] { background: var(--brand); color: var(--brand-ink); }
 .split-tabs button:focus-visible, .split-row:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .split-count { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: var(--panel); color: var(--ink-2); font-size: 12px; font-variant-numeric: tabular-nums; }
 .split-tabs button[aria-pressed="true"] { background: var(--ink); color: var(--panel); }
@@ -63,19 +65,35 @@
 .split-search input:focus-visible { outline: none; }
 .split-search:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
 .split-list { display: grid; gap: 6px; max-height: calc(100vh - 280px); margin: 0; padding: 0; list-style: none; overflow: auto; }
-.split-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 76px; padding: 14px; border: 1px solid transparent; border-radius: var(--r-row); background: transparent; color: var(--ink); font: inherit; text-align: start; cursor: pointer; transition: background-color 180ms var(--ease-out), border-color 180ms var(--ease-out), transform 160ms var(--ease-out); }
+/* One row layout for every list: the title and one line of detail, the key figure at the end (so the figures of the list
+   line up), and the status in words under them. Each row is a white card; the open record's row (desktop) is outlined. */
+.split-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "text figure" "status status"; align-items: start; gap: 8px 16px; width: 100%; min-height: 76px; padding: 14px 16px; border: 1.5px solid transparent; border-radius: var(--r-row); background: var(--panel); color: var(--ink); font: inherit; text-align: start; cursor: pointer; transition: background-color 180ms var(--ease-out), border-color 180ms var(--ease-out), transform 160ms var(--ease-out); }
 .split-row:hover { background: var(--panel); }
-.split-row[aria-current="true"] { background: var(--ground); border-color: var(--line); }
+.split-row[aria-current="true"] { border-color: var(--ink-2); }
+.split-row-text { grid-area: text; }
+.split-row-status { grid-area: status; display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+/* A reference code ("RFQ-2026-0012", "INV-2026-0001") never breaks at its hyphens. */
+.split-code { white-space: nowrap; }
 .split-row:active { transform: scale(.97); }
 .split-row-text { display: grid; gap: 2px; min-width: 0; }
-.split-row-text strong { overflow-wrap: anywhere; }
-.split-row-text small { color: var(--ink-2); font-size: 14px; line-height: 1.4; white-space: normal; overflow-wrap: anywhere; }
+.split-row-text strong { font-size: 17px; line-height: 1.3; overflow-wrap: break-word; }
+.split-row-text small { color: var(--ink-2); font-size: 14px; line-height: 1.4; white-space: normal; overflow-wrap: break-word; }
 .split-tabs button { min-height: 48px; }
 .split-count { min-width: 24px; height: 24px; font-size: 14px; }
 .split-detail { display: grid; align-content: start; gap: 16px; min-width: 0; }
 .split-detail:focus { outline: none; }
 .split-back { display: none; justify-self: start; }
 .split-none { padding: 40px 24px; color: var(--ink-2); text-align: center; text-wrap: balance; }
+/* An empty list: one white card that says what it waits for or what to do, with the button for it. */
+.split-empty { display: grid; justify-items: center; gap: 12px; padding: 32px 20px; border-radius: var(--r-row); background: var(--panel); color: var(--ink-2); }
+.split-empty > p { max-width: 34ch; margin: 0; color: var(--ink); line-height: 1.5; }
+.split-empty > svg { color: var(--ink-2); }
+.split-empty > .button { min-height: 48px; }
+/* Under the list: Refresh, centred, quiet, the same on every screen. */
+.split-foot { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding-block: 4px 8px; }
+.split-foot .split-refresh { min-height: 48px; }
+/* A photo that did not load: a marked square that says so, not a blank grey one. */
+.split-photo-failed { display: grid; place-content: center; justify-items: center; gap: 4px; padding: 6px; border: 1.5px dashed var(--line-strong); border-radius: var(--r-control); background: var(--ground); color: var(--ink-2); font-size: 14px; line-height: 1.25; text-align: center; overflow-wrap: anywhere; }
 
 /* Step flow: the stage icon, the step name and its state in words. */
 .yf-dispatch-thread li small { color: var(--ink-2); font-size: 13px; }
@@ -83,16 +101,10 @@
 
 /* Rows with a key figure (a weight, an amount): the title and details, the figure in its own column so the figures
    of the list line up at the end, and the status under them. `#live-main` keeps these ahead of the page-wide layers. */
-#live-main .split-row.has-figure { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "text figure" "status status"; align-items: start; gap: 8px 16px; min-height: 88px; }
-#live-main .split-row.has-figure .split-row-text { grid-area: text; }
-#live-main .split-row.has-figure .split-row-text strong { font-size: 17px; line-height: 1.3; overflow-wrap: break-word; }
-#live-main .split-row.has-figure .split-row-text small { overflow-wrap: break-word; }
+#live-main .split-row.has-figure { min-height: 88px; }
 #live-main .split-row-figure { grid-area: figure; display: grid; justify-items: end; gap: 2px; font: 700 18px/1.3 var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; text-align: end; }
 #live-main .split-row-figure small { color: var(--ink-2); font-size: 14px; font-weight: 500; }
-#live-main .split-row.has-figure > .ui-status { grid-area: status; justify-self: start; }
 #live-main .split-back { display: none; }
-#live-main .split-none { display: grid; justify-items: center; gap: 16px; }
-#live-main .split-none .button { min-height: 48px; }
 
 /* A record page: a header card with the name, the status and the key figure first, then the action for its status. */
 .split-record { display: grid; gap: 16px; min-width: 0; }
@@ -125,8 +137,6 @@
   #live-main .yf-split:not(.has-detail) .split-detail { display: none; }
   #live-main .yf-split.has-detail .split-list-pane { display: none; }
   #live-main .split-back { display: inline-flex; min-height: 48px; }
-  /* Refresh and its note go under the list, so the first screen is the work. */
-  #live-main :is(.yf-sales-screens, .yf-dispatch-screens) > .erp-toolbar { order: 1; }
   #live-main .split-facts > .is-key dd { font-size: 26px; }
 }
 @media (max-width: 640px) {

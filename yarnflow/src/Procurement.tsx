@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useKeptDraft, useKeptRequestId } from './shared/kept-draft';
-import { Ban, Building2, CheckCheck, CheckCircle2, ClipboardList, Clock3, ExternalLink, Gavel, Hourglass, Lock, Mail, PackageCheck, Pencil, Phone, Plus, RefreshCw, Scale, Send, ShieldCheck, SlidersHorizontal, Star, TriangleAlert, Truck, type LucideIcon } from 'lucide-react';
+import { Ban, Building2, CheckCheck, CheckCircle2, ClipboardList, Clock3, ExternalLink, Gavel, Hourglass, Lock, Mail, PackageCheck, Pencil, Phone, Plus, Scale, Send, ShieldCheck, SlidersHorizontal, Star, TriangleAlert, Truck, type LucideIcon } from 'lucide-react';
 import { inventoryRequest as api, can, type Member } from './inventory-client';
 import { AsyncForm, Field, errorMessage } from './shared/forms';
 import { InterventionField } from './PortalCommon';
@@ -281,7 +281,7 @@ export default function Procurement({ member, onInventoryChanged }: { member: Me
     {fact(t('Deliver to', 'ترسیل کی جگہ'), r.delivery_location)}
    </dl></section>;
    return <article className="split-record pb-record">
-    {head(r.title, word, <>{t('Price request', 'قیمت کی درخواست')} <bdi>{r.reference}</bdi></>, <>
+    {head(r.title, word, <>{t('Price request', 'قیمت کی درخواست')} <bdi className="split-code">{r.reference}</bdi></>, <>
      {fact(t('Quantity', 'مقدار'), <bdi>{quantity(r.quantity_milli)} {r.unit}</bdi>, true)}
      {fact(t('Bids by', 'بولی کی آخری تاریخ'), <bdi>{factoryTime(r.deadline_at)}</bdi>, false, word === W.rfqLate ? 'is-warn' : '')}
      {fact(t('Delivery wanted', 'مطلوبہ ترسیل'), <bdi>{factoryTime(r.requested_delivery_at)}</bdi>)}
@@ -307,7 +307,7 @@ export default function Procurement({ member, onInventoryChanged }: { member: Me
    const b = rec.bid, r = rec.rfq;
    const waiting = pending.awards.some(a => a.bidId === b.id), ended = b.valid_until < now;
    return <article className="split-record pb-record">
-    {head(b.supplier_name ?? unknown, word, <>{t('Bid on', 'بولی برائے')} {r.title}{'\u00a0· '}<bdi>{r.reference}</bdi>{'\u00a0· '}{t('Revision', 'ترمیم')} <bdi>{b.version}</bdi></>, <>
+    {head(b.supplier_name ?? unknown, word, <>{t('Bid on', 'بولی برائے')} {r.title}{'\u00a0· '}<bdi className="split-code">{r.reference}</bdi>{'\u00a0· '}{t('Revision', 'ترمیم')} <bdi>{b.version}</bdi></>, <>
      {fact(t('Price', 'قیمت'), <bdi>{rate(b.price_minor, b.currency)} / {r.unit}</bdi>, true)}
      {fact(t('Quantity', 'مقدار'), <bdi>{quantity(b.quantity_milli)} {r.unit}</bdi>)}
      {fact(t('Delivery', 'ترسیل'), <bdi>{factoryTime(b.delivery_at)}</bdi>)}
@@ -331,11 +331,11 @@ export default function Procurement({ member, onInventoryChanged }: { member: Me
   if (rec.kind === 'order') {
    const o = rec.order;
    return <article className="split-record pb-record">
-    {head(o.supplier_name ?? unknown, word, <>{t('Purchase order', 'خریداری آرڈر')} <bdi>{o.reference}</bdi>{'\u00a0· '}{o.terms.title}</>, <>
+    {head(o.supplier_name ?? unknown, word, <>{t('Purchase order', 'خریداری آرڈر')} <bdi className="split-code">{o.reference}</bdi>{'\u00a0· '}{o.terms.title}</>, <>
      {fact(t('Quantity', 'مقدار'), <bdi>{quantity(o.quantity_milli)} {o.terms.unit}</bdi>, true)}
      {fact(t('Value', 'قیمت'), <bdi>{rate(o.total_minor, o.terms.currency)}</bdi>)}
      {fact(t('Delivery due', 'متوقع ترسیل'), <bdi>{factoryTime(o.terms.delivery_at)}</bdi>, false, word === W.poLate ? 'is-bad' : word === W.arriveDue ? 'is-warn' : '')}
-     {fact(t('Bill of lading', 'بل آف لیڈنگ'), o.bill_of_lading ? <bdi>{o.bill_of_lading}</bdi> : t('Not attached yet', 'ابھی منسلک نہیں'))}
+     {fact(t('Bill of lading', 'بل آف لیڈنگ'), o.bill_of_lading ? <bdi className="split-code">{o.bill_of_lading}</bdi> : t('Not attached yet', 'ابھی منسلک نہیں'))}
     </>)}
     {/* On its way: registering the arrival is the job, so it comes first. */}
     {o.status === 'dispatched' && <IncomingStock member={member} onInventoryChanged={onInventoryChanged} orderId={o.id} />}
@@ -352,7 +352,7 @@ export default function Procurement({ member, onInventoryChanged }: { member: Me
   }
   const l = rec.lot;
   return <article className="split-record pb-record">
-   {head(l.product_name, word, <>{t('Arrival', 'آمد')} <bdi>{l.reference}</bdi></>, <>
+   {head(l.product_name, word, <>{t('Arrival', 'آمد')} <bdi className="split-code">{l.reference}</bdi></>, <>
     {fact(t('Quantity', 'مقدار'), <bdi>{quantity(l.quantity_milli)} {l.unit}</bdi>, true)}
     {fact(t('Supplier', 'سپلائر'), current.supplier)}
     {fact(t('Supplier lot', 'سپلائر لاٹ'), l.supplier_lot ? <bdi>{l.supplier_lot}</bdi> : '—')}
@@ -381,7 +381,7 @@ export default function Procurement({ member, onInventoryChanged }: { member: Me
      <button type="button" className="button" aria-pressed={filtered} onClick={() => setFiltersOpen(true)}><SlidersHorizontal size={18} aria-hidden="true" />{filtered ? t('Filter on', 'فلٹر لگا ہے') : t('Filter', 'فلٹر')}</button>
     </div>
    </section>}
-   foot={<button type="button" className="pb-refresh" onClick={() => void load()}><RefreshCw size={18} aria-hidden="true" />{t('Refresh', 'تازہ کریں')}</button>}
+   onRefresh={() => void load()}
    items={rows.map(i => ({ id: i.key, title: i.title, meta: i.meta, text: i.text, figure: i.figure, status: tag(i.word) }))}
    selectedId={sel} onSelect={next => next ? select(next) : close()} renderDetail={record}
    empty={error ? '' : inStage ? t('Nothing matches these filters.', 'ان فلٹرز سے کوئی مطابقت نہیں۔') : t(EMPTY[stage].en, EMPTY[stage].ur)}

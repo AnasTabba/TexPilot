@@ -86,6 +86,11 @@ letter-spaced capitals.
 - **Top bar**: where you are, then search, notifications and settings. Solid ground colour, never see-through; its hairline shows only once the page scrolls under it (`useScrolledFlag`).
 - **Steps**: numbered circles with the name beside each; done is indigo with a tick, current is an indigo
   ring, later is grey. Only the current step is open.
+- **List and record** (`SplitView`): filter buttons wrap (never a sideways strip), search, rows as white cards (title,
+  one line of detail, figure at the end, status in words under), Refresh centred under the list, an empty list is one
+  card with its button. On phones the record is its own page with Back under the top bar; opening it moves focus to its
+  heading, Back returns focus to the row. After a decision the record stays open with its new status. Reference codes
+  never break at a hyphen (`keepCodes`, `.split-code`); a photo that fails shows "Photo did not load" (`RecordPhoto`).
 - **Empty, loading, failed**: every list has all three; empty says what to do next and carries the button.
 - **Details**: anything technical sits behind a native `<details>` labelled "Details".
 

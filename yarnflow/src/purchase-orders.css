@@ -91,10 +91,6 @@
 /* Procurement: the Buying stages are a SplitView (procurement-layout.css); these style the rest of the screen. */
 .pb { max-width: 1040px; }
 .pb .pb-next { margin: 4px 0 0; color: var(--ink-2); font-size: 14px; line-height: 1.4; }
-.pb .pb-refresh { display: inline-flex; align-items: center; gap: 6px; min-height: 48px; padding: 8px 12px; border: 0; border-radius: var(--r-control); background: transparent; color: var(--brand); font: 600 16px/1.4 var(--font); cursor: pointer; transition: background-color 150ms ease, transform 150ms ease; }
-.pb .pb-refresh:hover { background: var(--raised); }
-.pb .pb-refresh:active { background: var(--tint); transform: scale(.98); }
-.pb .pb-refresh:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .pb .pb-filter-options { display: grid; gap: 12px; }
 .pb .pb-filter-options > .button { justify-content: flex-start; }
 .pb .pb-filter-options > .button[aria-pressed="true"] { border-color: var(--brand); background: var(--raised); }
@@ -104,7 +100,3 @@
 .pb .pb-chip-icon svg { width: 24px; height: 24px; }
 .pb .pb-directory .erp-records { gap: 12px; }
 .pb .pb-directory .erp-record { border-radius: var(--r-row); }
-@media (prefers-reduced-motion: reduce) {
- .pb .pb-refresh { transition: none; }
- .pb .pb-refresh:active { transform: none; }
-}
