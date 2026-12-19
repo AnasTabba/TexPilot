@@ -248,7 +248,7 @@ export function SupervisorScreens({ section, member, tab = '', itemId = '' }: { 
         tabs={requestTabs} tab={issueTab ? 'stock-issues' : 'queries'} onTab={value => { location.hash = `#/requests/${value}`; }}
         items={requestItems} selectedId={itemId} onSelect={openRequest}
         renderDetail={id => { const row = issueTab ? issues.find(item => item.id === id) : queries.find(item => item.id === id); return row ? (issueTab ? issueCard(row as StockIssue) : queryCard(row as StockQuery)) : <p className="split-none">{t('This request is not in the list.', 'یہ درخواست فہرست میں نہیں۔')}</p>; }}
-        empty={issueTab ? t('No stock issues to review.', 'جائزے کے لیے کوئی اسٹاک مسئلہ نہیں۔') : t('No stock queries to answer.', 'جواب دینے کے لیے کوئی اسٹاک درخواست نہیں۔')}
+        empty={issueTab ? t('Nothing to review. The dispatch desk raises a stock issue here when a load is short or does not match.', 'جائزے کے لیے کچھ نہیں۔ لوڈ کم ہو یا میل نہ کھائے تو ڈسپیچ ڈیسک یہاں اسٹاک کا مسئلہ درج کرتا ہے۔') : t('Nothing to answer. Stock questions from the sales manager appear here.', 'جواب دینے کو کچھ نہیں۔ سیلز مینیجر کے اسٹاک کے سوال یہاں آتے ہیں۔')}
         emptyDetail={issueTab ? t('Choose a stock issue to decide it.', 'فیصلے کے لیے اسٹاک کا مسئلہ منتخب کریں۔') : t('Choose a stock query to answer it.', 'جواب کے لیے اسٹاک کی درخواست منتخب کریں۔')}
         onRefresh={() => void refresh()} refreshing={busy} />}
   </section>;

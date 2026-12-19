@@ -178,7 +178,7 @@ export default function Review({ itemId = '' }: { itemId?: string }) {
     {!loaded && !error ? <LoadingCards label={t('Loading…', 'لوڈ ہو رہا ہے…')} /> : <SplitView label={t('Inspections to review', 'جائزے کے لیے معائنے')} tabsLabel={t('Review lists', 'جائزے کی فہرستیں')}
       tabs={tabs} tab={view} onTab={id => { setView(id as View); if (itemId) select(''); }}
       items={items} selectedId={itemId} onSelect={select} renderDetail={renderDetail}
-      empty={view === 'pending' ? t('Nothing is waiting for you. Inspections appear here when the inspector submits them.', 'آپ کا کوئی کام منتظر نہیں۔ انسپکٹر کے جمع کرنے پر معائنے یہاں آئیں گے۔') : view === 'escalated' ? t('No rejections are waiting for the admin.', 'ایڈمن کے فیصلے کے منتظر کوئی مسترد مقدار نہیں۔') : t('No decisions to undo.', 'واپس لینے کے لیے کوئی فیصلہ نہیں۔')}
+      empty={view === 'pending' ? t('Nothing is waiting for you. Inspections appear here when the inspector submits them.', 'آپ کا کوئی کام منتظر نہیں۔ انسپکٹر کے جمع کرنے پر معائنے یہاں آئیں گے۔') : view === 'escalated' ? t('Nothing is with the admin. Rejections you escalate wait here for the admin’s decision.', 'ایڈمن کے پاس کچھ نہیں۔ آپ کی بھیجی ہوئی مسترد مقدار یہاں ایڈمن کے فیصلے کا انتظار کرتی ہے۔') : t('Nothing decided yet. Reports you accept or return appear here, where a decision can be undone.', 'ابھی کوئی فیصلہ نہیں ہوا۔ آپ کی قبول یا واپس کی گئی رپورٹس یہاں آتی ہیں، جہاں فیصلہ واپس لیا جا سکتا ہے۔')}
       emptyDetail={t('Choose an inspection to decide it.', 'فیصلے کے لیے معائنہ منتخب کریں۔')}
       onRefresh={() => void load()} />}
   </section>;

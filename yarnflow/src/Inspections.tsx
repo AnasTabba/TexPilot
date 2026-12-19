@@ -137,7 +137,7 @@ export default function Inspections({ itemId = '' }: { itemId?: string }) {
     {!lots && !error ? <LoadingCards label={t('Loading lots…', 'لاٹس لوڈ ہو رہی ہیں…')} /> : <SplitView label={t('Inspection lists', 'معائنے کی فہرستیں')} tabsLabel={t('Inspection lists', 'معائنے کی فہرستیں')}
       tabs={tabs} tab={view} onTab={id => { setView(id as View); if (itemId) select(''); }}
       items={items} selectedId={itemId} onSelect={select} renderDetail={renderDetail}
-      empty={view === 'lots' ? t('Lots appear here when the purchase manager registers an arrival.', 'خریداری مینیجر کی آمد درج کرنے پر لاٹس یہاں نظر آئیں گی۔') : view === 'drafts' ? t('No drafts. Record an inspection from a lot to start one.', 'کوئی مسودہ نہیں۔ مسودہ شروع کرنے کے لیے کسی لاٹ کا معائنہ درج کریں۔') : t('Nothing submitted yet.', 'ابھی کچھ جمع نہیں ہوا۔')}
+      empty={view === 'lots' ? t('Nothing to inspect. Lots appear here when the purchase manager registers an arrival.', 'معائنے کے لیے کچھ نہیں۔ خریداری مینیجر کی آمد درج کرنے پر لاٹس یہاں نظر آئیں گی۔') : view === 'drafts' ? t('No drafts. Record an inspection from a lot to start one.', 'کوئی مسودہ نہیں۔ مسودہ شروع کرنے کے لیے کسی لاٹ کا معائنہ درج کریں۔') : t('Nothing submitted yet. A draft moves here when you submit it.', 'ابھی کچھ جمع نہیں ہوا۔ مسودہ جمع کرنے پر یہاں آ جاتا ہے۔')}
       emptyDetail={t('Choose a lot to inspect it.', 'معائنے کے لیے لاٹ منتخب کریں۔')}
       onRefresh={() => void load()} />}
   </section>;
