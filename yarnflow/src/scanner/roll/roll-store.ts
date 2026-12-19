@@ -103,21 +103,32 @@ const MACHINES_KEY = 'tp-roll-machines';
 export const newId = () =>
   (globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`);
 
-let opening: Promise<IDBDatabase | null> | null = null;
-function db(): Promise<IDBDatabase | null> {
-  if (!opening) {
-    opening = new Promise(resolve => {
-      try {
-        if (!('indexedDB' in globalThis)) return resolve(null);
-        const req = indexedDB.open(DB, 1);
-        req.onupgradeneeded = () => { req.result.createObjectStore(STORE, { keyPath: 'id' }); };
-        req.onsuccess = () => resolve(req.result);
-        req.onerror = () => resolve(null);
-        req.onblocked = () => resolve(null);
-      } catch { resolve(null); }
-    });
-  }
-  return opening;
+// Reading never creates the database: Home's roll card and a batch page read rolls on every phone, including phones
+// that never inspect a roll, and those must not get an empty texpilot-rolls store (e2e/incoming-qc.spec.ts checks a
+// QC phone keeps nothing on disk). Only saving a roll creates it; a read on a phone without it finds no rolls.
+let opened: Promise<IDBDatabase | null> | null = null;
+function open(create: boolean): Promise<IDBDatabase | null> {
+  return new Promise(resolve => {
+    try {
+      if (!('indexedDB' in globalThis)) return resolve(null);
+      const req = indexedDB.open(DB, 1);
+      req.onupgradeneeded = event => {
+        // A brand-new database on a read: abort the upgrade, which deletes the database again (IndexedDB spec).
+        if (!create && event.oldVersion === 0) { req.transaction?.abort(); return; }
+        req.result.createObjectStore(STORE, { keyPath: 'id' });
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+      req.onblocked = () => resolve(null);
+    } catch { resolve(null); }
+  });
+}
+function db(create = false): Promise<IDBDatabase | null> {
+  if (opened) return opened;
+  const attempt = open(create);
+  if (create) { opened = attempt; return attempt; }
+  // A read that found no database is not remembered, so the first save still creates it.
+  return attempt.then(base => { if (base && !opened) opened = Promise.resolve(base); return opened ?? base; });
 }
 
 function tx<T>(base: IDBDatabase, mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
@@ -186,7 +197,7 @@ export async function getRoll(id: string): Promise<Roll | null> {
 }
 
 export async function saveRoll(roll: Roll): Promise<void> {
-  const base = await db();
+  const base = await db(true);
   if (base) { try { await tx(base, 'readwrite', s => s.put(roll)); return; } catch { /* fall through */ } }
   localPut([roll, ...localAll().filter(r => r.id !== roll.id)]);
 }
