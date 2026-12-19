@@ -11,6 +11,7 @@ import { inventoryRequest, type Member, type StockMovement, type WorkspaceState 
 import { AttentionWidget, useAttentionQueue } from './AttentionWidget';
 import { MoneyFigures, StockMix, WeekChart } from './home-figures';
 import { HomeGauge, HomeStats } from './home-gauge';
+import { HomeRecent } from './home-recent';
 import { HomeBatches } from './home-batches';
 import { HomeRolls } from './home-rolls';
 import './people-ui.css';
@@ -221,6 +222,7 @@ export function Dashboard({ member, inbox, reload, state, onChanged }: { member:
     <HomeRolls />
     <StockMix state={state} />
     <WeekChart state={state} />
+    <HomeRecent state={state} />
     {moneyRole && <MoneyFigures member={member} />}
     <Section title={t('Start', 'شروع کریں')} className="wd-start">
       <nav aria-label={t('Main jobs', 'اہم کام')} className="wd-jobs"><ul>{JOBS[member.role].map(([enLabel, urLabel, to, Icon]) => <li key={to}><JobTile className="wd-job" icon={<Icon />} label={t(enLabel, urLabel)} hint={JOB_HINTS[to] ? t(...JOB_HINTS[to]) : undefined} onClick={() => { location.hash = `#/${to}`; }} /></li>)}</ul></nav>

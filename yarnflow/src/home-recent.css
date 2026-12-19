@@ -1,0 +1,21 @@
+/* Desktop Home: the newest stock movements, one line each, beside the week. Hidden on phones (their Home is unchanged). */
+.home-recent { display: grid; align-content: start; gap: 10px; min-width: 0; padding: 18px 20px 12px; border-radius: 26px; background: var(--panel); box-shadow: var(--shadow-card), var(--card-highlight, 0 0 0 transparent); }
+.home-recent-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.home-recent-head h2 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -.01em; }
+.home-recent-all { display: inline-flex; align-items: center; gap: 2px; min-height: 44px; padding-inline: 10px 4px; border-radius: var(--r-pill); color: var(--ink-2); font-size: 14px; font-weight: 600; text-decoration: none; }
+.home-recent-all:hover { background: var(--ground); color: var(--ink); }
+.home-recent-all:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.home-recent-list { display: grid; margin: 0; padding: 0; list-style: none; }
+.home-recent-list li + li { border-top: 1px solid var(--line); }
+.home-recent-list a { display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: center; gap: 12px; min-height: 56px; padding: 8px 6px; border-radius: 14px; color: var(--ink); text-decoration: none; }
+.home-recent-list a:hover { background: var(--ground); }
+.home-recent-list a:focus-visible { outline: 3px solid var(--focus); outline-offset: -2px; }
+.home-recent-cone { position: relative; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 14px; background: var(--ground); }
+.home-recent-cone > span { position: absolute; inset-block-end: -3px; inset-inline-end: -3px; display: grid; place-items: center; width: 20px; height: 20px; border: 2px solid var(--panel); border-radius: 50%; background: var(--ink); color: var(--on-ink); }
+.home-recent-text { display: grid; gap: 1px; min-width: 0; }
+.home-recent-text strong { display: flex; justify-content: space-between; gap: 12px; font-size: 15px; font-weight: 600; }
+.home-recent-kg { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.home-recent-text small { color: var(--ink-2); font-size: 14px; line-height: 1.35; overflow-wrap: break-word; }
+.home-recent-none { display: flex; align-items: center; gap: 10px; margin: 0; padding: 8px 0 12px; color: var(--ink-2); font-size: 14px; }
+@media (max-width: 900px) { .wh > .home-recent { display: none; } }
+@media (prefers-reduced-motion: no-preference) { .home-recent-list a, .home-recent-all { transition: background-color 150ms ease; } }
