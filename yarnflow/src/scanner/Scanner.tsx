@@ -1,5 +1,5 @@
 import { copy } from "../shared/ui-copy";
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import {
   Camera,
   Upload,
@@ -75,14 +75,26 @@ function rich(text: string, value: string): ReactNode {
   return <>{before}<em><bdi>{value}</bdi></em>{after}</>;
 }
 
-/** Share of the photo outside every marked box, sampled on a 100 × 100 grid so overlaps count once. */
+/** Share of the photo outside every marked box, on a 100 × 100 grid so overlaps count once. Each box marks only
+ * the cells whose centres it holds: a nested loop with a closure per cell took ~60 ms on a slow phone. */
 function clearShare(boxes: Box[]): number {
   if (!boxes.length) return 1;
+  const grid = new Uint8Array(10000);
+  // Cell i has its centre at (i + 0.5) / 100; a box [a, b) holds the centres from from(a) up to from(b) - 1.
+  // The first cell whose centre is at or past v, by the same test as a cell-by-cell check (no rounding drift).
+  const from = (v: number) => {
+    let c = Math.min(100, Math.max(0, Math.ceil(v * 100 - 0.5)));
+    while (c > 0 && (c - 0.5) / 100 >= v) c--;
+    while (c < 100 && (c + 0.5) / 100 < v) c++;
+    return c;
+  };
   let marked = 0;
-  for (let i = 0; i < 100; i++) {
-    for (let j = 0; j < 100; j++) {
-      const x = (i + 0.5) / 100, y = (j + 0.5) / 100;
-      if (boxes.some(b => x >= b[0] && x < b[2] && y >= b[1] && y < b[3])) marked++;
+  for (const b of boxes) {
+    const i1 = from(b[2]), j1 = from(b[3]);
+    for (let i = from(b[0]); i < i1; i++) {
+      for (let j = from(b[1]); j < j1; j++) {
+        if (!grid[i * 100 + j]) { grid[i * 100 + j] = 1; marked++; }
+      }
     }
   }
   return 1 - marked / 10000;
@@ -449,10 +461,11 @@ export default function Scanner({
           mode: "scanner",
           verified: true,
         });
-        // The heading's own panel header is hidden, so scroll to the results block itself.
+        // The result starts at the top of the page, its sentence first; focus goes to that sentence without a
+        // second scroll.
         setTimeout(() => {
-          resultHeading.current?.focus();
-          resultHeading.current?.closest(".scan-results")?.scrollIntoView({ block: "start" });
+          window.scrollTo({ top: 0, behavior: "instant" });
+          resultHeading.current?.focus({ preventScroll: true });
         }, 0);
       }
     } catch (e) {
@@ -564,10 +577,17 @@ export default function Scanner({
   // The fault row that is lit on the photo, and the photo's shape for the round crops.
   const [activeMark, setActiveMark] = useState<number | null>(null);
   const [photoRatio, setPhotoRatio] = useState(1);
+  // The ratio belongs to this photo once read; until then the result's photo takes its shape from its own load.
+  const [ratioOf, setRatioOf] = useState<string | null>(null);
+  const photoKnown = !!surface && ratioOf === surface.url;
   useEffect(() => {
     if (!surface) return;
     const image = new Image();
-    image.onload = () => { if (mounted.current) setPhotoRatio(image.naturalWidth / Math.max(1, image.naturalHeight)); };
+    image.onload = () => {
+      if (!mounted.current) return;
+      setPhotoRatio(image.naturalWidth / Math.max(1, image.naturalHeight));
+      setRatioOf(surface.url);
+    };
     image.src = surface.url;
   }, [surface]);
   useEffect(() => { setActiveMark(null); }, [result]);
@@ -1047,6 +1067,7 @@ export default function Scanner({
               tone={tone}
               active={activeMark}
               onActive={setActiveMark}
+              photoRatio={photoKnown ? photoRatio : null}
             />
           ) : seen}
         </div>
@@ -1326,7 +1347,9 @@ export default function Scanner({
           {connectionError && notice(connectionError)}
         </section>
       )}
-      {stage === "result" ? resultView : captureView}
+      {/* Keyed apart so the result gets its own elements: reusing the photo's elements for the result made the
+          browser count the whole page as moving (a 0.17 layout shift) when the answer came in. */}
+      {stage === "result" ? <Fragment key="result">{resultView}</Fragment> : <Fragment key="capture">{captureView}</Fragment>}
     </div>
     </>
   );

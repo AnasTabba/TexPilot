@@ -227,6 +227,8 @@ html[dir="rtl"] .sc-hero-chip { transform: translateX(50%); }
 .sc-copy { margin-top: 22px; text-align: center; }
 .sc-copy h2 { font-size: 30px; font-weight: 600; line-height: 1.12; letter-spacing: -0.025em; }
 .sc-copy p { max-width: 34ch; margin: 10px auto 0; color: var(--ink-2); font-size: 16px; line-height: 1.5; }
+/* The line under the heading changes after 5 s ("still running"); two lines are kept so Cancel never moves. */
+.sc-stage-scanning .sc-copy p { min-height: 3em; }
 .sc-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
 .sc-actions > .sc-pill { flex: 1 1 0; min-width: 0; }
 .sc-actions > .sc-pill.is-ink { flex-grow: 1.2; }
