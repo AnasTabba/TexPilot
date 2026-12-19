@@ -22,10 +22,10 @@ async function factoryB(f) {
   return workspaceB;
 }
 // A raw audit row, for paging tests and for rows a route cannot make (a record id that points into another factory).
-function auditRow(f, { workspaceId = f.workspaceId, action = 'user.pin_failed', recordId, detail = {}, at = Date.now() }) {
+function auditRow(f, { workspaceId = f.workspaceId, action = 'user.pin_failed', recordId, detail = {}, at = Date.now(), objectType = 'user', actorId = 'system:pin-check', role = 'system', reason = null }) {
   const id = uuid();
-  f.sql.prepare(`INSERT INTO erp_audit_events(id,workspace_id,actor_id,actor_type,action,record_id,detail_json,created_at,actor_role,object_type,created_by,status,updated_at)
-    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(id, workspaceId, 'system:pin-check', 'staff', action, recordId, JSON.stringify(detail), at, 'system', 'user', 'system:pin-check', 'recorded', at);
+  f.sql.prepare(`INSERT INTO erp_audit_events(id,workspace_id,actor_id,actor_type,action,record_id,detail_json,created_at,actor_role,object_type,created_by,status,updated_at,reason)
+    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(id, workspaceId, actorId, 'staff', action, recordId, JSON.stringify(detail), at, role, objectType, actorId, 'recorded', at, reason);
   return id;
 }
 
@@ -77,7 +77,7 @@ test('no PIN, hash, salt, session or raw detail ever leaves the route', async ()
   for (const session of f.sql.prepare('SELECT token_hash FROM sessions').all()) assert.ok(!r.text.includes(session.token_hash));
   for (const pin of [WRONG, '5813', '7391', PIN]) assert.ok(!r.text.includes(pin), `PIN ${pin} appears in the answer`);
   assert.doesNotMatch(r.text, /pin_hash|pin_salt|detail_json|token|old_json|new_json/);
-  const allowed = new Set(['id', 'action', 'at', 'actorName', 'actorRole', 'system', 'personId', 'personName', 'lockedNow', 'lockedUntilReset', 'where', 'attempts', 'minutes', 'untilReset', 'fromRole', 'toRole', 'fromName', 'toName', 'limit', 'reason', 'interventionReason']);
+  const allowed = new Set(['id', 'action', 'at', 'actorName', 'actorRole', 'system', 'personId', 'personName', 'lockedNow', 'lockedUntilReset', 'where', 'attempts', 'minutes', 'untilReset', 'fromRole', 'toRole', 'fromName', 'toName', 'limit', 'requestType', 'reason', 'interventionReason']);
   for (const event of r.data.events) for (const key of Object.keys(event)) assert.ok(allowed.has(key), `unexpected field ${key}`);
   assert.ok(r.data.events.some(e => e.action === 'user.pin_changed' && e.actorName === 'Saima'));
   assert.ok(r.data.events.some(e => e.action === 'user.pin_failed' && e.where === 'pin-change'));
@@ -151,18 +151,23 @@ test('filters pick their events: sign-in, locks, approvals (decision PINs, limit
   assert.equal((await f.call('/erp/admin/users/update', { id: tariqId, pin: '5813' })).status, 200);
   assert.equal((await f.call('/erp/admin/users/update', { id: tariqId, role: 'dispatch' })).status, 200);
   assert.equal((await f.call('/erp/admin/thresholds', { type: 'claim', value: 500000 })).status, 200);
+  // A checker's refusal and an undone approval (written by governance.mjs) are approval matters; an approval is not.
+  for (const action of ['approval.rejected', 'approval.undone', 'approval.approved']) auditRow(f, { action, recordId: uuid(), objectType: 'approval', detail: { type: 'claim' }, actorId: f.adminId, role: 'admin', reason: 'Wrong supplier on the claim' });
   const kinds = async kind => (await get(f, `?kind=${kind}`)).data.events.map(e => `${e.action}${e.where ? `:${e.where}` : ''}`).sort();
   assert.deepEqual(await kinds('sign-in'), ['user.pin_failed:sign-in']);
   assert.deepEqual(await kinds('locks'), ['user.pin_reset']);
-  assert.deepEqual(await kinds('approvals'), ['threshold.changed', 'user.pin_failed:decision']);
+  assert.deepEqual(await kinds('approvals'), ['approval.rejected', 'approval.undone', 'threshold.changed', 'user.pin_failed:decision']);
   assert.deepEqual(await kinds('pins'), ['user.pin_changed', 'user.pin_reset']);
   const every = (await get(f)).data.events;
   const role = every.find(e => e.action === 'user.role_changed');
   assert.deepEqual([role.fromRole, role.toRole, role.personName], ['supervisor', 'dispatch', 'Tariq']);
   assert.equal(every.find(e => e.action === 'threshold.changed').limit, 'claim');
+  const refused = every.find(e => e.action === 'approval.rejected');
+  assert.deepEqual([refused.requestType, refused.actorName, refused.personId, refused.reason], ['claim', 'Anas', null, 'Wrong supplier on the claim']);
+  assert.ok(!every.some(e => e.action === 'approval.approved'), 'an approval is ordinary work, not a security event');
   assert.equal((await get(f)).data.summary.wrongDecisionPins, 1);
   // Ordinary business events are not security events.
-  assert.ok(every.every(e => e.action.startsWith('user') || e.action.endsWith('threshold.changed') || e.action === 'tracking.settings_changed' || e.interventionReason));
+  assert.ok(every.every(e => e.action.startsWith('user') || e.action.endsWith('threshold.changed') || ['tracking.settings_changed', 'approval.rejected', 'approval.undone'].includes(e.action) || e.interventionReason));
 });
 
 test('pages: newest first, no overlap, nothing skipped, and the limit and cursor are checked', async () => {

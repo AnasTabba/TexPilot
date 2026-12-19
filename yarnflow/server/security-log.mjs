@@ -5,10 +5,12 @@
 import { HARD_LOCKED, ROLES } from './auth.mjs';
 import { all, fail, json, text } from './erp-utils.mjs';
 
-// Every action the view lists. Wrong PINs and locks are written by pin-check.mjs; the rest by admin.mjs and auth.mjs.
+// Every action the view lists. Wrong PINs and locks are written by pin-check.mjs; PIN changes by inventory.mjs; team
+// and limit changes by admin.mjs; tracking settings by tracking.mjs; a checker's refusal and an undone approval by
+// governance.mjs. A refused self-approval (maker-checker) is not written anywhere, so it cannot be listed.
 const ACTIONS = ['user.pin_failed', 'user.locked', 'user.pin_reset', 'user.pin_changed', 'user.created', 'user.removed',
   'user.restored', 'user.deactivated', 'user.reactivated', 'user.role_changed', 'user.renamed', 'user_threshold.changed',
-  'threshold.changed', 'tracking.settings_changed'];
+  'threshold.changed', 'tracking.settings_changed', 'approval.rejected', 'approval.undone'];
 const IN_ACTIONS = `e.action IN (${ACTIONS.map(() => '?').join(',')})`;
 const WHERE_TYPED = "json_extract(e.detail_json,'$.where')";
 // The filters the screen offers. An admin who stepped into another role's work (an intervention) counts as an approval
@@ -17,7 +19,7 @@ const KINDS = {
   all: [`(${IN_ACTIONS} OR e.intervention_reason IS NOT NULL)`, ACTIONS],
   'sign-in': [`(e.action='user.pin_failed' AND ${WHERE_TYPED}='sign-in')`, []],
   locks: ["e.action IN ('user.locked','user.pin_reset')", []],
-  approvals: [`((e.action='user.pin_failed' AND ${WHERE_TYPED} IN ('decision','qc-check')) OR e.action IN ('threshold.changed','user_threshold.changed') OR e.intervention_reason IS NOT NULL)`, []],
+  approvals: [`((e.action='user.pin_failed' AND ${WHERE_TYPED} IN ('decision','qc-check')) OR e.action IN ('threshold.changed','user_threshold.changed','approval.rejected','approval.undone') OR e.intervention_reason IS NOT NULL)`, []],
   pins: [`(e.action IN ('user.pin_changed','user.pin_reset') OR (e.action='user.pin_failed' AND ${WHERE_TYPED}='pin-change'))`, []],
 };
 const PAGE = 50, MAX_PAGE = 100;
@@ -48,6 +50,7 @@ function eventOf(row, now) {
     ...(row.action === 'user.role_changed' ? { fromRole: role(detail.from), toRole: role(detail.to) } : {}),
     ...(row.action === 'user.renamed' ? { fromName: words(detail.from), toName: words(detail.to) } : {}),
     ...(row.action.endsWith('threshold.changed') ? { limit: row.action === 'threshold.changed' ? words(row.record_id) : words(detail.type) } : {}),
+    ...(row.action.startsWith('approval.') ? { requestType: words(detail.type) } : {}),
     reason: words(row.reason), interventionReason: words(row.intervention_reason),
   };
 }
