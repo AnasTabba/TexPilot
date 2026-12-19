@@ -11,7 +11,7 @@ import { stageName, weight, type Member, type WorkspaceState } from './inventory
 import { quantity } from './erp-client';
 import { useLanguage } from './shared/i18n';
 import { ReverseControl } from './ToProduction';
-import { SplitView } from './SplitView';
+import { RecordPhoto, SplitView } from './SplitView';
 import { ChoiceTiles, EmptyState, ErrorState, LoadingLines, Step, Steps, LoadingCards } from './shared/ui';
 
 import type { SupervisorSection } from './screen-sections';
@@ -91,10 +91,7 @@ export function SupervisorScreens({ section, member, tab = '', itemId = '' }: { 
   }, [loadCurrent]);
   // Back after an idle lock with a previewed report: fetch the items again and keep the flags already set.
   useEffect(() => { if (section === 'report' && reportStep === 1) void previewReport(true); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  // A request opens as its own page on a phone: start it at the top, with Back under the top bar.
-  useEffect(() => {
-    if (itemId && window.matchMedia('(max-width: 860px)').matches) window.scrollTo({ top: 0 });
-  }, [itemId]);
+  // On a phone an opened record starts at the top of the page (SplitView).
 
   const refresh = async () => {
     setBusy(true); setError('');
@@ -210,7 +207,7 @@ export function SupervisorScreens({ section, member, tab = '', itemId = '' }: { 
     return <article className="split-record yf-request-record" id={issue.id}>
       <header className="live-panel">
         <div className="split-title"><h2><bdi>{issue.product_name}</bdi></h2><StatusTag status={issue.status} /></div>
-        <p className="split-ref">{t('Batch', 'بیچ')} <bdi>{issue.lot_batch}</bdi>, {t(issue.stage === 'raw' ? 'Raw' : 'Finished', issue.stage === 'raw' ? 'خام مال' : 'تیار مال')}</p>
+        <p className="split-ref">{t('Batch', 'بیچ')} <bdi className="split-code">{issue.lot_batch}</bdi>, {t(issue.stage === 'raw' ? 'Raw' : 'Finished', issue.stage === 'raw' ? 'خام مال' : 'تیار مال')}</p>
         <dl className="split-facts">
           <div className="is-key"><dt>{t('Difference', 'فرق')}</dt><dd><bdi>{weight(issue.difference_grams)} kg</bdi></dd></div>
           <div><dt>{t('Kind', 'قسم')}</dt><dd>{t(...pair(kindWords, issue.kind))}</dd></div>
@@ -253,7 +250,7 @@ export function SupervisorScreens({ section, member, tab = '', itemId = '' }: { 
         renderDetail={id => { const row = issueTab ? issues.find(item => item.id === id) : queries.find(item => item.id === id); return row ? (issueTab ? issueCard(row as StockIssue) : queryCard(row as StockQuery)) : <p className="split-none">{t('This request is not in the list.', 'یہ درخواست فہرست میں نہیں۔')}</p>; }}
         empty={issueTab ? t('No stock issues to review.', 'جائزے کے لیے کوئی اسٹاک مسئلہ نہیں۔') : t('No stock queries to answer.', 'جواب دینے کے لیے کوئی اسٹاک درخواست نہیں۔')}
         emptyDetail={issueTab ? t('Choose a stock issue to decide it.', 'فیصلے کے لیے اسٹاک کا مسئلہ منتخب کریں۔') : t('Choose a stock query to answer it.', 'جواب کے لیے اسٹاک کی درخواست منتخب کریں۔')}
-        foot={<div className="yf-requests-foot">{refreshButton}</div>} />}
+        onRefresh={() => void refresh()} refreshing={busy} />}
   </section>;
 
   const actions = refreshButton;
@@ -298,7 +295,7 @@ function ReportItem({ type, item, flag, setFlag, control }: { type: 'inspection'
     return <article className="erp-record"><h4>{qc.product_name}, {qc.lot_reference}, {t('Rejected', 'مسترد')}: {quantity(qc.rejected_milli)} {qc.unit}</h4>
       {qc.rejection_reason && <p>{t('Decision reason', 'فیصلے کی وجہ')}: {qc.rejection_reason}</p>}
       {qc.issues.map((issue, i) => <p key={`${issue.type}-${i}`}><strong>{issue.type}, {t(issue.severity, severityUr[issue.severity] || issue.severity)}</strong> {issue.description}</p>)}
-      {qc.photos.map(photo => { const id = typeof photo === 'string' ? photo : photo.id; return <a key={id} href={`/api/erp/qc/photos/${id}`} target="_blank" rel="noreferrer"><img src={`/api/erp/qc/photos/${id}`} alt={t('Inspection photo evidence', 'معائنے کی تصویری شہادت')} width={120} height={120} loading="lazy" /></a>; })}
+      {qc.photos.map(photo => { const id = typeof photo === 'string' ? photo : photo.id; return <RecordPhoto key={id} src={`/api/erp/qc/photos/${id}`} alt={t('Inspection photo evidence', 'معائنے کی تصویری شہادت')} size={120} />; })}
       {flagControls}
     </article>;
   }

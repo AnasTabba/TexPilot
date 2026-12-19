@@ -15,7 +15,6 @@
 .erp-workspace.pb .pb-head .pb-next { display: block; margin: 0; color: var(--ink-2); font-size: 14px; line-height: 1.4; }
 .erp-workspace.pb .pb-head-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .erp-workspace.pb .pb-head-actions .button { min-height: 48px; }
-.erp-workspace.pb .split-list-pane > .pb-refresh { justify-self: center; }
 
 /* A price request's bids: the same rows as the list, cheapest first, the price lined up at the end. */
 .erp-workspace.pb :is(.pb-bids, .pb-details) { display: grid; gap: 8px; }

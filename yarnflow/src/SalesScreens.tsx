@@ -115,10 +115,7 @@ export function SalesScreens({ member, section, tab, id, navigate }: Props) {
     return () => { window.removeEventListener('online', changed); window.removeEventListener('offline', changed); };
   }, []);
 
-  // On a phone an opened record is its own page: start it at the top. The chosen filter scrolls into view, so an empty
-  // list still shows which filter is on.
-  useEffect(() => { if (id && matchMedia('(max-width: 860px)').matches) window.scrollTo({ top: 0 }); }, [id]);
-  useEffect(() => { document.querySelector('.yf-sales-screens .split-tabs [aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }, [tab, loading]);
+  // On a phone an opened record starts at the top of the page (SplitView).
 
   const saved = async (message: string, urdu: string, path?: string) => { setOpen(''); setRegenerateFrom(''); setNotice(t(message, urdu)); if (path) navigate(path); await load(); };
   const act = async (message: string, urdu: string, run: () => Promise<unknown>, path?: string) => { setError(''); await run(); await saved(message, urdu, path); };
@@ -219,7 +216,7 @@ export function SalesScreens({ member, section, tab, id, navigate }: Props) {
     const shownBuyers = summaries.filter(buyer => currentTab === 'all' || buyer.status === currentTab)
       .sort((a, b) => rankOf(buyerOrder, a.status) - rankOf(buyerOrder, b.status) || owes(b) - owes(a));
     return <div className="erp-workspace">
-      <SplitView label={t('Buyers', 'خریدار')} tabs={buyerTabs.map(item => ({ id: item.id, label: t(item.en, item.ur), count: item.id === 'settings' ? undefined : summaries.filter(buyer => item.id === 'all' || buyer.status === item.id).length }))}
+      <SplitView onRefresh={() => void load()} refreshing={loading} label={t('Buyers', 'خریدار')} tabs={buyerTabs.map(item => ({ id: item.id, label: t(item.en, item.ur), count: item.id === 'settings' ? undefined : summaries.filter(buyer => item.id === 'all' || buyer.status === item.id).length }))}
         tab={currentTab} onTab={value => navigate('buyers/' + value)}
         items={shownBuyers.map(buyer => {
           const owed = buyer.outstanding.filter(row => row.outstanding_minor > 0), late = buyer.overdue.filter(row => row.overdue_minor > 0);
@@ -250,7 +247,7 @@ export function SalesScreens({ member, section, tab, id, navigate }: Props) {
       return <article className="split-record sales-record">
         <header className="live-panel">
           <div className="split-title"><h2>{selected.buyer_name}</h2><SalesStatus word={requestWords[key]} fallback={key} /></div>
-          {selected.reference && <p className="split-ref">{t('Buyer order', 'خریدار کا آرڈر')} <bdi>{selected.reference}</bdi></p>}
+          {selected.reference && <p className="split-ref">{t('Buyer order', 'خریدار کا آرڈر')} <bdi className="split-code">{selected.reference}</bdi></p>}
           <dl className="split-facts">
             <div className="is-key"><dt>{t('Quantity', 'مقدار')}</dt><dd><bdi>{quantity(selected.quantity_milli, selected.unit)}</bdi></dd></div>
             <div><dt>{t('Specification', 'تفصیل')}</dt><dd>{selected.specifications}</dd></div>
@@ -299,7 +296,7 @@ export function SalesScreens({ member, section, tab, id, navigate }: Props) {
     const shown = s.rfqs.filter(rfq => currentTab === 'all' || rfq.state === currentTab)
       .sort((a, b) => rankOf(requestOrder, requestKey(a)) - rankOf(requestOrder, requestKey(b)) || a.requested_delivery_at - b.requested_delivery_at);
     return <div className="erp-workspace">
-      <SplitView label={t('Buyer requests', 'خریدار کی درخواستیں')} tabs={splitTabs('buyer-rfqs', counts)} tab={currentTab} onTab={value => navigate('buyer-rfqs/' + value)}
+      <SplitView onRefresh={() => void load()} refreshing={loading} label={t('Buyer requests', 'خریدار کی درخواستیں')} tabs={splitTabs('buyer-rfqs', counts)} tab={currentTab} onTab={value => navigate('buyer-rfqs/' + value)}
         items={shown.map(rfq => ({ id: rfq.id, title: rfq.buyer_name, meta: [...[rfq.reference, rfq.specifications].filter(Boolean).map(isolate), `${t('Wanted by', 'مطلوب تاریخ')} ${day(rfq.requested_delivery_at)}`].join('\u00a0· '), text: rfq.reference,
           figure: <bdi>{quantity(rfq.quantity_milli, rfq.unit)}</bdi>, status: <SalesStatus word={requestWords[requestKey(rfq)]} fallback={rfq.state} /> }))}
         selectedId={id} onSelect={next => navigate(next ? `buyer-rfqs/${currentTab}/${next}` : 'buyer-rfqs/' + currentTab)}
@@ -317,7 +314,7 @@ export function SalesScreens({ member, section, tab, id, navigate }: Props) {
       return <article className="split-record sales-record">
         <header className="live-panel">
           <div className="split-title"><h2>{buyerName(invoice.buyer_id, invoice.buyer_name)}</h2><SalesStatus word={invoiceWords[invoice.status]} fallback={invoice.status} /></div>
-          <p className="split-ref">{t('Invoice', 'انوائس')} <bdi>{invoice.number}</bdi>{invoice.order_reference && <>{'\u00a0· '}{t('Sale', 'فروخت')} <bdi>{invoice.order_reference}</bdi></>}{'\u00a0· '}<bdi>{factoryTime(invoice.issued_at)}</bdi></p>
+          <p className="split-ref">{t('Invoice', 'انوائس')} <bdi className="split-code">{invoice.number}</bdi>{invoice.order_reference && <>{'\u00a0· '}{t('Sale', 'فروخت')} <bdi className="split-code">{invoice.order_reference}</bdi></>}{'\u00a0· '}<bdi>{factoryTime(invoice.issued_at)}</bdi></p>
           <dl className="split-facts">
             <div className="is-key"><dt>{owed ? t('To collect', 'وصول کرنا ہے') : t('Total', 'کل')}</dt><dd><bdi>{money(owed ? invoice.outstanding_minor : invoice.total_minor, invoice.currency)}</bdi></dd></div>
             {owed && <div><dt>{t('Due', 'آخری تاریخ')}</dt><dd className={due.tone}><bdi>{dueDate(invoice.due_at)}</bdi>{due.text && <>{t(', ', '، ')}{due.text}</>}</dd></div>}
@@ -346,7 +343,7 @@ export function SalesScreens({ member, section, tab, id, navigate }: Props) {
     const collectable = collectByCurrency.size ? [...collectByCurrency].map(([code, amount]) => moneyFigure(amount, code)).join(', ') : moneyFigure(0, s.settings.currency);
     const counts = (value: string) => s.invoices.filter(invoice => value === 'all' || (value === 'paid' ? invoice.status === 'paid' : invoice.outstanding_minor > 0)).length;
     return <div className="erp-workspace">
-      <SplitView label={t('Invoices', 'انوائسز')} tabs={splitTabs('invoices', counts)} tab={currentTab} onTab={value => navigate('invoices/' + value)}
+      <SplitView onRefresh={() => void load()} refreshing={loading} label={t('Invoices', 'انوائسز')} tabs={splitTabs('invoices', counts)} tab={currentTab} onTab={value => navigate('invoices/' + value)}
         head={<section className="live-panel sales-head">
           <div className="sales-head-figure"><span>{t('To collect', 'وصولی کے لیے')}</span><strong><bdi>{collectable}</bdi></strong></div>
           <button type="button" className="button primary" onClick={() => { setRegenerateFrom(''); setOpen('new-invoice'); }}><Plus size={18} aria-hidden="true" />{t('New invoice', 'نئی انوائس')}</button>
@@ -362,7 +359,7 @@ export function SalesScreens({ member, section, tab, id, navigate }: Props) {
         selectedId={id} onSelect={next => navigate(next ? `invoices/${currentTab}/${next}` : 'invoices/' + currentTab)}
         renderDetail={rowId => { const invoice = s.invoices.find(item => item.id === rowId); return invoice ? invoiceDetail(invoice) : missing; }}
         empty={t(...(invoiceEmpty[currentTab] ?? invoiceEmpty.all))} emptyDetail={t('Choose an invoice to see it and record a payment.', 'انوائس دیکھنے اور ادائیگی درج کرنے کے لیے اسے منتخب کریں۔')} />
-      {!id && <section className="live-panel"><h2>{t('Credit alerts', 'ادائیگی کی یاددہانیاں')}</h2>{alerts.length ? <ul className="erp-records">{alerts.map(({ invoice, alert }) => <li className="erp-record" key={alert.id}><strong><bdi>{invoice.number}</bdi>, {buyerName(invoice.buyer_id, invoice.buyer_name)}</strong><p><StatusTag status={alert.kind} />, <bdi>{money(invoice.outstanding_minor, invoice.currency)}</bdi>, <bdi>{dueDate(invoice.due_at)}</bdi></p></li>)}</ul> : <p>{t('No credit alerts.', 'ادائیگی کی کوئی یاددہانی نہیں۔')}</p>}</section>}
+      {!id && <section className="live-panel"><h2>{t('Credit alerts', 'ادائیگی کی یاددہانیاں')}</h2>{alerts.length ? <ul className="erp-records">{alerts.map(({ invoice, alert }) => <li className="erp-record" key={alert.id}><strong><bdi className="split-code">{invoice.number}</bdi>, {buyerName(invoice.buyer_id, invoice.buyer_name)}</strong><p><StatusTag status={alert.kind} />, <bdi>{money(invoice.outstanding_minor, invoice.currency)}</bdi>, <bdi>{dueDate(invoice.due_at)}</bdi></p></li>)}</ul> : <p>{t('No credit alerts.', 'ادائیگی کی کوئی یاددہانی نہیں۔')}</p>}</section>}
     </div>;
   };
 
@@ -373,11 +370,11 @@ export function SalesScreens({ member, section, tab, id, navigate }: Props) {
       return <article className="split-record sales-record">
         <header className="live-panel">
           <div className="split-title"><h2>{selected.buyer_name}</h2><SalesStatus word={dispatchWords[selected.status]} fallback={selected.status} /></div>
-          <p className="split-ref">{t('Sale', 'فروخت')} <bdi>{selected.order_reference}</bdi></p>
+          <p className="split-ref">{t('Sale', 'فروخت')} <bdi className="split-code">{selected.order_reference}</bdi></p>
           <dl className="split-facts">
             <div className="is-key"><dt>{t('Weight', 'وزن')}</dt><dd><bdi>{kg(selected.grams)}</bdi></dd></div>
             <div><dt>{t('Material', 'مٹیریل')}</dt><dd><bdi>{selected.product_name}</bdi></dd></div>
-            <div><dt>{t('Batch', 'بیچ')}</dt><dd><bdi>{selected.lot_batch}</bdi></dd></div>
+            <div><dt>{t('Batch', 'بیچ')}</dt><dd><bdi className="split-code">{selected.lot_batch}</bdi></dd></div>
           </dl>
         </header>
         {selected.status === 'on_hold' ? <SalesNote tone="bad"><strong>{t('On hold', 'روکی گئی')}:</strong> {selected.hold_reason}</SalesNote>
@@ -398,7 +395,7 @@ export function SalesScreens({ member, section, tab, id, navigate }: Props) {
     const counts = (value: string) => dispatches.filter(item => value === 'all' || item.status === value).length;
     const shown = dispatches.filter(item => currentTab === 'all' || item.status === currentTab).sort((a, b) => rankOf(dispatchOrder, a.status) - rankOf(dispatchOrder, b.status) || a.created_at - b.created_at);
     return <div className="erp-workspace">
-      <SplitView label={t('Dispatch requests', 'ڈسپیچ درخواستیں')} tabs={splitTabs('dispatch-requests', counts)} tab={currentTab} onTab={value => navigate('dispatch-requests/' + value)}
+      <SplitView onRefresh={() => void load()} refreshing={loading} label={t('Dispatch requests', 'ڈسپیچ درخواستیں')} tabs={splitTabs('dispatch-requests', counts)} tab={currentTab} onTab={value => navigate('dispatch-requests/' + value)}
         items={shown.map(item => ({ id: item.id, title: item.buyer_name, meta: [item.order_reference, item.product_name, item.lot_batch].map(isolate).join('\u00a0· '), text: item.order_reference,
           figure: <bdi>{kg(item.grams)}</bdi>, status: <SalesStatus word={dispatchWords[item.status]} fallback={item.status} /> }))}
         selectedId={id} onSelect={next => navigate(next ? `dispatch-requests/${currentTab}/${next}` : 'dispatch-requests/' + currentTab)}
@@ -460,12 +457,14 @@ export function SalesScreens({ member, section, tab, id, navigate }: Props) {
     </div>;
   };
 
+  // The lists carry their own Refresh under the list (SplitView); the other sections keep it at the top.
+  const splitSection = ['buyers', 'buyer-rfqs', 'dispatch-requests'].includes(section) || section === 'invoices' && open !== 'new-invoice';
   return <div className="erp-workspace yf-sales-screens">
     {!online && <p role="status" className="live-warning">{t('Offline. Sales records cannot be changed until the connection returns.', 'آف لائن ہیں۔ رابطہ بحال ہونے تک فروخت کا ریکارڈ تبدیل نہیں ہو سکتا۔')}</p>}
     {error && <p className="live-error" role="alert">{t(error, 'درخواست مکمل نہیں ہو سکی۔ رابطہ جانچ کر دوبارہ کوشش کریں۔')} <button className="live-text-button" onClick={() => void load()}>{t('Retry', 'دوبارہ کوشش کریں')}</button></p>}
     {notice && <p role="status" className="live-success">{notice}</p>}
-    <div className="erp-toolbar"><span>{t('Sales records update from the shared factory records.', 'فروخت کا ریکارڈ فیکٹری کے مشترکہ ریکارڈ سے تازہ ہوتا ہے۔')}</span>
-      <button className="button" onClick={() => void load()} disabled={loading}><RefreshCw size={18} aria-hidden="true" />{loading ? t('Loading…', 'لوڈ ہو رہا ہے…') : t('Refresh', 'تازہ کریں')}</button></div>
+    {!splitSection && <div className="erp-toolbar"><span>{t('Sales records update from the shared factory records.', 'فروخت کا ریکارڈ فیکٹری کے مشترکہ ریکارڈ سے تازہ ہوتا ہے۔')}</span>
+      <button className="button" onClick={() => void load()} disabled={loading}><RefreshCw size={18} aria-hidden="true" />{loading ? t('Loading…', 'لوڈ ہو رہا ہے…') : t('Refresh', 'تازہ کریں')}</button></div>}
     {loading && <p role="status">{t('Refreshing sales records…', 'فروخت کا ریکارڈ تازہ ہو رہا ہے…')}</p>}
     {section === 'dashboard' && dashboardView()}
     {section === 'buyers' && buyersView()}

@@ -14,10 +14,9 @@
 .ri-actions .live-text-button { min-height: 44px; }
 .ri-note { display: flex; align-items: flex-start; gap: 8px; margin: 12px 0 0; padding-block-start: 12px; border-top: 1px solid var(--line); color: var(--ink); line-height: 1.45; }
 .ri-note > svg { flex: none; margin-block-start: 2px; color: var(--ink-2); }
-.ri-foot { display: flex; justify-content: center; padding-block: 8px; }
 .split-facts dd .ri-decision { display: block; margin-block-start: 2px; color: var(--ink-2); font-size: 14px; font-weight: 500; line-height: 1.4; }
 
-/* Photos: square thumbnails; a picture that cannot load keeps its square instead of spilling its description. */
+/* Photos: square thumbnails; one that cannot load shows a marked placeholder in words (RecordPhoto, sales-ui.css). */
 .ri-photos { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .ri-photos li { display: grid; justify-items: center; gap: 2px; }
 .ri-photos a { display: block; border-radius: var(--r-control); text-decoration: none; }
@@ -42,10 +41,6 @@
 .ri-draft { display: grid; gap: 16px; min-width: 0; margin: 0; padding: 0; border: 0; }
 
 @media (max-width: 640px) {
-  /* The three lists all show: the strip wraps when its words do not fit one line, instead of scrolling one list
-     off the right edge ("With the admin" and "Decided" were out of sight in English). */
-  #live-main :is(.yf-review-screen, .yf-inspect-screen) .split-tabs { flex-wrap: wrap; overflow: visible; border-radius: 26px; }
-  #live-main :is(.yf-review-screen, .yf-inspect-screen) .split-tabs button { flex: 1 1 auto; justify-content: center; }
   .ri-record > .live-panel { padding: 16px; }
   /* Full-width buttons on a phone: each a large target, the main one first. */
   .ri-actions > .button { flex: 1 1 100%; }

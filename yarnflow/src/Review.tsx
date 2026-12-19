@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useKeptDraft } from './shared/kept-draft';
 import { LoadingCards, StatusTag, type StatusTone } from './shared/ui';
-import { ArrowUpRight, Ban, Check, CheckCheck, CircleX, MessageSquare, RefreshCw, RotateCcw, TriangleAlert } from 'lucide-react';
+import { ArrowUpRight, Ban, Check, CheckCheck, CircleX, MessageSquare, RotateCcw, TriangleAlert } from 'lucide-react';
 import { AsyncForm, Field, errorMessage } from './shared/forms';
 import { inventoryRequest as api } from './inventory-client';
 import { useLanguage } from './shared/i18n';
@@ -57,21 +57,25 @@ export default function Review({ itemId = '' }: { itemId?: string }) {
     return [...byId.values()].sort((a, b) => a.item.submitted_at - b.item.submitted_at);
   }, [reports, rejections]);
 
+  const select = (id: string) => { location.hash = `#/reviews${id ? `/${id}` : ''}`; };
+  const decidedNow = useRef('');
   // A notice opens #/reviews/<inspection id>: show the list that holds it.
   useEffect(() => {
     if (!itemId || !reports) return;
     const where: View | null = pending.some(row => row.item.id === itemId) ? 'pending' : escalated?.some(row => row.id === itemId) ? 'escalated'
       : decided?.some(row => decidedId(row) === itemId || row.item.id === itemId) ? 'decided' : null;
     if (where && where !== view) setView(where);
+    // A decision that took the inspection out of every list (a confirmed rejection, say): back to the list.
+    if (!where && decidedNow.current === itemId) { decidedNow.current = ''; select(''); }
   }, [itemId, reports, pending, escalated, decided, view, setView]);
 
-  const select = (id: string) => { location.hash = `#/reviews${id ? `/${id}` : ''}`; };
   const decide = async (path: string, body: Record<string, string>, message: string) => {
     setBusy(true); setError('');
     try {
+      decidedNow.current = body.inspectionId; select(body.inspectionId);
       await api(path, body); setNotice(message); setForm(null); setReason(''); setOutcome('re_inspect'); await load();
-      // The decided part leaves the record: back to the list, which says what is still waiting (on a desktop the next record shows).
-      select('');
+      // Like every list-and-record screen, the record stays open with its new status (in the list that now holds it,
+      // with the notice above); Back returns to the list. Only when no list holds it any more does the list come back.
     } catch (e) { await load(); setError(errorMessage(e, language)); } finally { setBusy(false); }
   };
 
@@ -92,7 +96,7 @@ export default function Review({ itemId = '' }: { itemId?: string }) {
 
   // The header card: the lot, what the inspector found, and when.
   const header = (i: Submission, status: ReactNode, facts: ReactNode) => <header className="live-panel">
-    <div className="split-title"><h2><bdi>{i.lot_reference}</bdi></h2>{status}</div>
+    <div className="split-title"><h2><bdi className="split-code">{i.lot_reference}</bdi></h2>{status}</div>
     <p className="split-ref"><bdi>{i.product_name}</bdi>{listComma(language)}<bdi>{i.supplier_name}</bdi></p>
     <p className="split-ref">{t('Submitted', 'جمع ہوا')} <bdi>{factoryDateTime(i.submitted_at, language)}</bdi></p>
     <dl className="split-facts">{facts}</dl>
@@ -150,7 +154,7 @@ export default function Review({ itemId = '' }: { itemId?: string }) {
       {header(item, <StatusTag tone={decidedWords[kind][1]} label={decidedWords[kind][0]} />, <div className="is-key"><dt>{kind === 'dismissed' ? t('Rejected', 'مسترد') : t('Accepted', 'قبول')}</dt><dd>{kg(kind === 'dismissed' ? item.rejected_milli : item.accepted_milli, item.unit)}</dd></div>)}
       {undo?.item.id === item.id && undo.kind === kind ? <AsyncForm title={t('Undo this decision', 'یہ فیصلہ واپس لیں')} detail={item.lot_reference} submit={t('Undo decision', 'فیصلہ واپس لیں')} onCancel={() => { setUndo(null); setUndoReason(''); }}
         note={kind === 'accepted' ? t('The stock received for this report is reversed. Refused once any of that stock has moved or been used.', 'اس رپورٹ کا وصول شدہ اسٹاک واپس ہوگا۔ اگر اس اسٹاک میں سے کچھ حرکت یا استعمال ہو چکا ہو تو منظور نہیں ہوگا۔') : kind === 'returned' ? t('The report goes back to waiting for a decision.', 'رپورٹ دوبارہ فیصلے کے انتظار میں چلی جائے گی۔') : t('The rejected quantity goes back to waiting for a decision. Refused if the lot was inspected again.', 'مسترد مقدار دوبارہ فیصلے کے انتظار میں چلی جائے گی۔ اگر لاٹ دوبارہ معائنہ ہو چکی ہو تو منظور نہیں ہوگا۔')}
-        onSubmit={async () => { await api(undoPath[kind], { id: undo.id, inspectionId: item.id, reason: undoReason }); setUndo(null); setUndoReason(''); setNotice(t('Decision undone. It is waiting for a decision again.', 'فیصلہ واپس ہو گیا۔ دوبارہ فیصلے کے انتظار میں ہے۔')); await load(); select(''); }}>
+        onSubmit={async () => { await api(undoPath[kind], { id: undo.id, inspectionId: item.id, reason: undoReason }); setUndo(null); setUndoReason(''); setNotice(t('Decision undone. It is waiting for a decision again.', 'فیصلہ واپس ہو گیا۔ دوبارہ فیصلے کے انتظار میں ہے۔')); decidedNow.current = item.id; select(item.id); await load(); }}>
         <Field>{t('Reason (3 to 500 characters)', 'وجہ (3 سے 500 حروف)')}<textarea value={undoReason} onChange={e => setUndoReason(e.target.value)} minLength={3} maxLength={500} required rows={3} /></Field>
       </AsyncForm> : <div className="ri-actions"><button className="button" disabled={busy} onClick={() => { setUndoReason(''); setUndo({ kind, item, id: crypto.randomUUID() }); }}><RotateCcw size={18} aria-hidden="true" />{t('Undo decision', 'فیصلہ واپس لیں')}</button></div>}
     </article>;
@@ -176,6 +180,6 @@ export default function Review({ itemId = '' }: { itemId?: string }) {
       items={items} selectedId={itemId} onSelect={select} renderDetail={renderDetail}
       empty={view === 'pending' ? t('Nothing is waiting for you. Inspections appear here when the inspector submits them.', 'آپ کا کوئی کام منتظر نہیں۔ انسپکٹر کے جمع کرنے پر معائنے یہاں آئیں گے۔') : view === 'escalated' ? t('No rejections are waiting for the admin.', 'ایڈمن کے فیصلے کے منتظر کوئی مسترد مقدار نہیں۔') : t('No decisions to undo.', 'واپس لینے کے لیے کوئی فیصلہ نہیں۔')}
       emptyDetail={t('Choose an inspection to decide it.', 'فیصلے کے لیے معائنہ منتخب کریں۔')}
-      foot={<div className="ri-foot"><button className="button" type="button" onClick={() => void load()}><RefreshCw size={18} aria-hidden="true" />{t('Refresh', 'تازہ کریں')}</button></div>} />}
+      onRefresh={() => void load()} />}
   </section>;
 }
