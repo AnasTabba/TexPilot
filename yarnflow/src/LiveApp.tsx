@@ -553,6 +553,16 @@ export default function LiveApp() {
   // The hash is kept too, so a filtered Stock list (Needs QC) comes back filtered.
   const openedFrom = useRef({ route: 'inventory', hash: '#/inventory' });
   useEffect(() => { if (!selectedId) openedFrom.current = { route, hash: location.hash || '#/dashboard' }; }, [route, selectedId, hash]);
+  // On a short laptop screen the sidebar scrolls; the current page's item is scrolled into its view (Security, Team and
+  // Analytics sat below the fold at 1366 x 768, so nothing in the sidebar showed where you were). Only the sidebar moves.
+  useEffect(() => {
+    const nav = document.querySelector<HTMLElement>('.live-sidebar nav');
+    const item = nav?.querySelector<HTMLElement>('button.active');
+    if (!nav || !item) return;
+    const top = item.offsetTop, bottom = top + item.offsetHeight;
+    if (top < nav.scrollTop) nav.scrollTop = Math.max(0, top - 48);
+    else if (bottom > nav.scrollTop + nav.clientHeight) nav.scrollTop = bottom - nav.clientHeight + 48;
+  }, [route, state === null]);
   // The white pill in both navs glides to the current tab (yarnflow.css reads --glide-*); segmented controls glide the same way.
   useLayoutEffect(() => {
     const selector = '.live-sidebar nav, .live-bottom-nav, .live-segments';
