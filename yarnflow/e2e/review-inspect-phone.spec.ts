@@ -70,7 +70,7 @@ test('Urdu: batch numbers, names, kg and times keep their order in notifications
   const text = (await detail.textContent())!;
   expect(text.startsWith('\u200f\u2068RCV-2044\u2069، ')).toBeTruthy();
   await readsBefore(detail, 'RCV-2044', 'دسمبر');
-  await readsBefore(detail, 'دسمبر', 'AM');
+  await readsBefore(detail, 'دسمبر', /\bAM\b/.test(text) ? 'AM' : 'PM'); // the seeded time follows the clock, so it can be either
   await noSideways(page);
 
   // History: the material name sits to the right of its batch number, the comma is the Urdu one, the note keeps its quotes.
