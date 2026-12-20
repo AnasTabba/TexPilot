@@ -65,7 +65,9 @@ export default function Inspections({ itemId = '' }: { itemId?: string }) {
   // A notice opens #/lots/<lot id> or #/lots/<inspection id>: show the list that holds it.
   useEffect(() => {
     if (!itemId || !lots) return;
-    const where: View | null = toInspect.some(l => l.id === itemId) ? 'lots' : drafts.some(i => i.id === itemId) ? 'drafts' : sent.some(i => i.id === itemId) ? 'sent' : null;
+    const where: View | null = toInspect.some(l => l.id === itemId) ? 'lots' : drafts.some(i => i.id === itemId) ? 'drafts' : sent.some(i => i.id === itemId) ? 'sent'
+      // An older "lot ready" notice for a lot that has since been sent opens what was sent, not "not in this list".
+      : (lots.some(l => l.id === itemId && l.open_milli === 0) && !drafts.some(i => i.lot_id === itemId) && sent.some(i => i.lot_id === itemId)) ? 'sent' : null;
     if (where && where !== view) setView(where);
   });
 
@@ -134,7 +136,7 @@ export default function Inspections({ itemId = '' }: { itemId?: string }) {
     const draft = view === 'drafts' && drafts.find(i => i.id === id);
     if (draft) return <Draft key={draft.id} inspection={draft} open={open} setOpen={setOpen} onChanged={load}
       onSubmitted={saved(t('Inspection submitted. Supervisors have been told.', 'معائنہ جمع ہو گیا۔ سپروائزرز کو بتا دیا گیا ہے۔'), 'sent', draft.id)} onDeleted={saved(t('Draft deleted.', 'مسودہ حذف ہو گیا۔'), 'drafts')} />;
-    const done = view === 'sent' && sent.find(i => i.id === id); if (done) return sentRecord(done);
+    const done = view === 'sent' && (sent.find(i => i.id === id) ?? sent.find(i => i.lot_id === id)); if (done) return sentRecord(done);
     return <p className="split-none">{t('This is not in this list any more.', 'یہ اب اس فہرست میں نہیں۔')}</p>;
   };
   const tabs = [

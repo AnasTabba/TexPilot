@@ -267,3 +267,13 @@ test('Stock: an arrival opened from Needs QC uses the same one-screen form', asy
   await expect(sheet).toBeHidden();
   await expect(page.getByText('Sent to the supervisor. RCV-2045: all 250 kg accepted.').first()).toBeVisible();
 });
+
+test('an older "lot ready" notice for a lot already sent opens what was sent', async ({ page }) => {
+  const seed = await seedInspections(page.request, origin);
+  await signInAs(page, 'Qasim');
+  await page.goto(`/#/lots/${seed.lots['RCV-2041']}`);
+  await expect(page.locator('.split-tabs button[aria-pressed="true"]')).toContainText('Submitted');
+  await expect(page.locator('.split-record .split-title')).toContainText('RCV-2041');
+  await expect(page.locator('.split-record .split-title')).toContainText('With the supervisor');
+  await expect(page.getByText('This is not in this list any more.')).toHaveCount(0);
+});
