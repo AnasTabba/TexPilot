@@ -11,7 +11,9 @@
 // (no cache, no service worker), so every number is a first visit; the median of the runs is printed.
 //
 // SHOW_REQUESTS=1 also prints every request (ms since the run's first, who asked, bytes sent, path).
-// "Usable" means the screen's own content is drawn and no loading placeholder is left on the page.
+// "Usable" means the screen's own content is drawn and no loading placeholder is left on the page. "First paint" is the
+// browser's first contentful paint (the first text or picture on screen; before it the page is blank).
+// An Urdu phone (localStorage 'yf-language' = 'ur') is measured too: its sign-in screen must come up in Urdu.
 import { spawn } from 'node:child_process';
 import { createServer, request as httpRequest } from 'node:http';
 import { gzipSync } from 'node:zlib';
@@ -114,16 +116,21 @@ async function seedDispatches() {
   await request.dispose();
 }
 
+/** Milliseconds from `start` to the page's first contentful paint. */
+const firstPaint = (page, start) => page.evaluate(() => { const paint = performance.getEntriesByName('first-contentful-paint')[0]; return paint ? performance.timeOrigin + paint.startTime : NaN; }).then(at => at - start);
+const peopleShown = (person) => [...document.querySelectorAll('ul.tp-people button')].some(b => b.textContent.includes(person));
+
 async function signIn(page, name, path = '/', signedIn = heading, signedInArg = 'Home') {
   const start = Date.now(); const mark = log.length;
   await page.goto(path, { waitUntil: 'commit' });
-  const signInMs = await until(page, start, (person) => [...document.querySelectorAll('ul.tp-people button')].some(b => b.textContent.includes(person)), name);
+  const signInMs = await until(page, start, peopleShown, name);
+  const paintMs = await firstPaint(page, start);
   const signInTraffic = traffic(mark);
   await page.locator('ul.tp-people button').filter({ hasText: name }).first().click();
   const pinStart = Date.now(); const pinMark = log.length;
   await page.getByLabel('4-digit PIN', { exact: true }).fill('2468');
   const homeMs = await until(page, pinStart, signedIn, signedInArg);
-  return { signInMs, signInTraffic, homeMs, homeTraffic: traffic(pinMark) };
+  return { paintMs, signInMs, signInTraffic, homeMs, homeTraffic: traffic(pinMark) };
 }
 
 async function run() {
@@ -158,6 +165,16 @@ async function run() {
     out.scanMs = scan.signInMs; out.scanTraffic = scan.signInTraffic; out.scanHomeMs = scan.homeMs; out.scanHomeTraffic = scan.homeTraffic;
     await context.close();
   }
+  { // A phone left in Urdu, first visit: first paint, and the sign-in screen drawn in Urdu (right to left).
+    const { context, page } = await phone();
+    await context.addInitScript(() => localStorage.setItem('yf-language', 'ur'));
+    const start = Date.now(), mark = log.length;
+    await page.goto('/', { waitUntil: 'commit' });
+    out.urduSignInMs = await until(page, start, (person) => document.documentElement.dir === 'rtl' && /[\u0600-\u06FF]/.test(document.body.innerText) && [...document.querySelectorAll('ul.tp-people button')].some(b => b.textContent.includes(person)), 'Anas');
+    out.urduPaintMs = await firstPaint(page, start);
+    out.urduTraffic = traffic(mark);
+    await context.close();
+  }
   return out;
 }
 
@@ -167,7 +184,10 @@ finally { await browser.close(); server.close(); api.kill(); }
 const median = (pick) => { const values = results.map(pick).sort((a, b) => a - b); return values[Math.floor(values.length / 2)]; };
 const row = (label, ms, t) => console.log(`${label.padEnd(28)} ${String(Math.round(median(ms))).padStart(6)} ms  ${t ? `${String(Math.round(median(r => t(r).requests))).padStart(3)} req  ${median(r => t(r).kb).toFixed(0).padStart(5)} KB (JS ${median(r => t(r).js).toFixed(0)}, CSS ${median(r => t(r).css).toFixed(0)})  service worker meanwhile: ${median(r => t(r).worker)} req ${median(r => t(r).workerKb).toFixed(0)} KB` : ''}`);
 console.log(`Median of ${RUNS} first visits; ${DOWN_BYTES_PER_SECOND * 8 / 1e6} Mbps shared, +${LATENCY_MS} ms per answer, CPU x${CPU_SLOWDOWN}, 390 x 844. KB are bytes sent (gzip).`);
+row('First paint (English)', r => r.paintMs);
 row('Sign-in screen usable', r => r.signInMs, r => r.signInTraffic);
+row('Urdu: first paint', r => r.urduPaintMs);
+row('Urdu: sign-in usable', r => r.urduSignInMs, r => r.urduTraffic);
 row('PIN entered -> Home usable', r => r.homeMs, r => r.homeTraffic);
 row('Home -> Stock', r => r.stockMs, r => r.stockTraffic);
 row('Stock -> batch page', r => r.batchMs, r => r.batchTraffic);
