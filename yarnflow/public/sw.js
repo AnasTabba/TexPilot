@@ -23,6 +23,8 @@ self.addEventListener('fetch',event=>{
  const request=event.request,url=new URL(request.url);
  if(request.method!=='GET'||url.pathname.startsWith('/api/')||request.cache==='no-store'||!publicURL(url))return;
  event.respondWith((async()=>{
+  // A file under /assets/ never changes under its name, so a saved copy is that file: no need to wait for a weak network.
+  if(url.pathname.startsWith('/assets/')){const saved=await(await caches.open(CACHE)).match(request,{ignoreVary:true});if(saved)return saved;}
   try{const response=await fetch(request);if(cacheable(response,url.pathname)){const cache=await caches.open(CACHE);await cache.put(request,response.clone());}return response;}
   catch{const cache=await caches.open(CACHE);return(await cache.match(request))||(request.mode==='navigate'?await cache.match('/offline.html'):null)||Response.error();}
  })());
