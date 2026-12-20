@@ -214,7 +214,8 @@ def load_encoder(models: Path | None):
     return model, meta, FALLBACK_ENCODER, None
 
 
-def features(model, meta: dict, paths: list[Path], batch: int) -> np.ndarray:
+def features(model, meta: dict, paths: list[Path], batch: int, flip: bool = False) -> np.ndarray:
+    """Pooled encoder features of each crop (mirrored left to right with ``flip``)."""
     import torch
     from PIL import Image
     from torch.utils.data import DataLoader, Dataset
@@ -239,6 +240,8 @@ def features(model, meta: dict, paths: list[Path], batch: int) -> np.ndarray:
 
         def __getitem__(self, i):
             arr = np.asarray(Image.open(paths[i]).convert("RGB"))
+            if flip:
+                arr = np.ascontiguousarray(arr[:, ::-1])
             x = preprocess(arr, meta["mean"], meta["std"], meta["img_size"], meta["crop_pct"])
             return torch.from_numpy(x)
 
@@ -417,11 +420,34 @@ def run(settings: dict, out: Path = Path("/kaggle/working")) -> dict:
     label_of = {k: int(c) for k, c in zip(key, y, strict=True)}
 
     W, b, C, val_f1 = fit_head(X[tr], y[tr], X[va], y[va], sel(va, key), n)
+    Xtr, ytr, use_flip = X[tr], y[tr], False
+    if settings.get("flip_aug", True):  # mirrored training crops: a weave reads the same mirrored
+        fit_idx = np.flatnonzero(tr | va)
+        Xflip = features(
+            model,
+            meta,
+            [crop_dir / crops[i]["crop"] for i in fit_idx],
+            int(settings.get("feat_batch", 128)),
+            flip=True,
+        )
+        flipped = dict(zip(fit_idx.tolist(), Xflip, strict=True))
+        Xtr = np.concatenate([Xtr, np.stack([flipped[i] for i in np.flatnonzero(tr)])])
+        ytr = np.concatenate([ytr, y[tr]])
+        Wf, bf, Cf, f1f = fit_head(Xtr, ytr, X[va], y[va], sel(va, key), n)
+        print(f"mirrored crops: val product macro F1 {f1f:.4f} vs {val_f1:.4f} without", flush=True)
+        if f1f > val_f1:  # kept only if it helps on validation
+            W, b, C, val_f1, use_flip = Wf, bf, Cf, f1f, True
+        else:
+            Xtr, ytr = X[tr], y[tr]
     pv, ov = by_product(softmax(X[va] @ W.T + b), sel(va, key))
     yv = np.array([label_of[k] for k in ov])
     thr = threshold_for(pv, yv)  # set before the refit, on products the head hasn't seen
     if settings.get("refit_trainval", True):  # same C, 15% more photos to learn from
-        W, b, _, _ = fit_head(X[tr], y[tr], X[va], y[va], None, n, C=C)
+        Xva, yva = X[va], y[va]
+        if use_flip:
+            Xva = np.concatenate([Xva, np.stack([flipped[i] for i in np.flatnonzero(va)])])
+            yva = np.concatenate([yva, y[va]])
+        W, b, _, _ = fit_head(Xtr, ytr, Xva, yva, None, n, C=C)
     p_crop = softmax(X[te] @ W.T + b)
     p_prod, ot = by_product(p_crop, sel(te, key))
     yt = np.array([label_of[k] for k in ot])
@@ -474,6 +500,7 @@ def run(settings: dict, out: Path = Path("/kaggle/working")) -> dict:
         "encoder": encoder_id,
         "C": C,
         "val_product_macro_f1": val_f1,
+        "mirrored_crops": use_flip,
         "threshold": thr,
         "test_products": int(len(yt)),
     }
