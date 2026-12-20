@@ -8,6 +8,7 @@ import CutLayout from "./CutLayout";
 import { faultVerdict } from "./scan-fault-text";
 import { useScrolledFlag } from "../shared/scrolled-flag";
 import "./cut-planner.css";
+import { printDateTime } from "../shared/print-sheet";
 
 type Setup = Omit<CutInput, "defects"> & { roll: string };
 type Mark = { area: Rect; decision: "pending" | "exclude" | "dismiss" };
@@ -171,6 +172,11 @@ export default function CutPlanner({ open, onClose, fault, scanId, photo }: Prop
           <Step key={i} state={step === i ? "current" : step > i ? "done" : "later"} title={s} />)}
       </Steps>
     </div>
+    {/* Only on paper: what this sheet is, for which roll, and who checked it on the cloth. */}
+    {step === 2 && setup && <header className="cut-print-head">
+      <div><p>{t("TexPilot cut plan", "ٹیکس پائلٹ کٹائی کا نقشہ")}</p><h1>{t("Roll", "رول")} <bdi>{setup.roll}</bdi></h1></div>
+      <p><bdi>{setup.width} × {setup.height} mm</bdi><br /><bdi>{printDateTime(Date.now())}</bdi></p>
+    </header>}
     <div className="cut-work">
       <div className="cut-visual">
         {step === 2 && setup && plan
@@ -259,7 +265,7 @@ export default function CutPlanner({ open, onClose, fault, scanId, photo }: Prop
           </>}
         </>}
         {step === 2 && plan && setup && <>
-          <p className="cut-job"><bdi>{setup.roll}</bdi>, <bdi>{setup.width} × {setup.height} mm</bdi></p>
+          <p className="cut-job"><bdi>{setup.roll}</bdi>{t(", ", "، ")}<bdi>{setup.width} × {setup.height} mm</bdi></p>
           <div className="cut-switch" role="group" aria-label={t("Layout", "نقشہ")}>
             {(["fixed", "optimized"] as const).map(key => <button key={key} aria-pressed={choice === key} onClick={() => setChoice(key)}>
               {key === "fixed" ? t("Fixed grid", "مقررہ جال") : t("Shifted strips", "سرکی ہوئی پٹیاں")}<strong>{plan[key].length}</strong>
@@ -275,6 +281,7 @@ export default function CutPlanner({ open, onClose, fault, scanId, photo }: Prop
             <button className="button" onClick={download}><Download size={18} />{t("Save review", "ریکارڈ محفوظ کریں")}</button>
           </div>
           <p className="cut-hint">{t("Save measurements, decisions and the selected plan as JSON. The photo stays separate. No stock changes.", "پیمائش، فیصلے اور منتخب نقشہ JSON میں محفوظ کریں۔ تصویر الگ رہے گی۔ اسٹاک تبدیل نہیں ہوگا۔")}</p>
+          <div className="cut-print-sign"><span aria-hidden="true" />{t("Marks checked on the cloth by: name, signature and date", "کپڑے پر نشانات جانچنے والا: نام، دستخط اور تاریخ")}</div>
         </>}
         {error && <p role="alert">{error}</p>}
       </div>
