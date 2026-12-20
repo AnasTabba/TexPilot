@@ -592,3 +592,14 @@ def test_daily_gate_writes_a_full_run_sized_to_the_week(monkeypatch, tmp_path):
     gh.write_text("")
     ci.main(["daily", "--base", str(base), "--out", str(tmp_path / "x.json")])
     assert "go=false" in gh.read_text() and not (tmp_path / "x.json").exists()
+
+
+def test_source_caps_setting_reaches_the_builder():
+    run = load("retrain_v2_caps", HERE / "run.py")
+    assert run.load_config(env={}, baked={"mode": "full"}).source_caps is True
+    cfg = run.load_config(env={}, baked={"mode": "full", "source_caps": False})
+    assert cfg.source_caps is False
+    ci = load("retrain_v2_ci_caps", HERE / "ci.py")
+    assert "source_caps" in ci.SETTINGS
+    daily = json.loads((SCANNER.parent / ".github" / "kaggle-daily.json").read_text())
+    assert daily["source_caps"] is False  # the daily run keeps every photo (Anas, 20 Dec)

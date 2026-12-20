@@ -168,6 +168,7 @@ class Config:
     image_format: str
     limit_per_source: int
     hard_negative_cap: int
+    source_caps: bool
     download_max_mb: int
     holdout_sources: list[str]
     memory_shots: list[int]
@@ -218,6 +219,8 @@ def load_config(env=None, baked=None) -> Config:
         image_format=str(get("image_format", d["image_format"])).lower(),
         limit_per_source=int(get("limit_per_source", d["limit_per_source"])),
         hard_negative_cap=int(get("hard_negative_cap", d["hard_negative_cap"])),
+        # per-source good/defect caps (Source.good_cap/defect_cap); off keeps every photo
+        source_caps=str(get("source_caps", "1")).lower() not in ("0", "false", "no"),
         download_max_mb=int(get("download_max_mb", d["download_max_mb"])),
         holdout_sources=words(get("holdout_sources", "factory,fabrid")),
         memory_shots=ints(get("memory_shots", d["memory_shots"])),
@@ -867,6 +870,8 @@ class Pipeline:
             if cfg.limit_per_source:
                 args += ["--limit-per-source", cfg.limit_per_source]
             args += ["--hard-negative-cap", cfg.hard_negative_cap]
+            if not cfg.source_caps:
+                args.append("--no-source-caps")
             free = {str(p): round(shutil.disk_usage(p).free / GIB, 1) for p in (BUILD, WORK)}
             self.metrics["disk_free_gb_before_build"] = free
             print("disk free (GB) before build:", free, flush=True)
