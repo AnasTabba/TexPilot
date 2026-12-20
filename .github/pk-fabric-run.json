@@ -1,1 +1,1 @@
-{"stage": "train", "mode": "full", "note": "retrain on the full collection (32,109 photos); the push now waits up to 150 min for a free GPU"}
+{"stage": "scrape", "mode": "smoke", "hours": 4.5, "max_images": 3000, "note": "daily collection test: builds on the 16 Dec collection, 16 shops, rarest fabrics first"}

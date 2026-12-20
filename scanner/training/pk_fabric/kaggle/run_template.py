@@ -47,10 +47,16 @@ def main():
     os.chdir(f"{SRC}/scanner")
     sys.path.insert(0, f"{SRC}/scanner")
     if s["stage"] == "scrape":
+        import glob
+
         from training.pk_fabric import scrape
 
         smoke = s.get("mode") == "smoke"
         args = ["--out", f"{OUT}/pk_shops"]
+        prev = sorted(glob.glob("/kaggle/input/**/pk_shops/manifest.csv", recursive=True))
+        if prev:  # the last good collection, attached as this kernel's source
+            args += ["--prev", os.path.dirname(prev[0])]
+            print("building on", prev[0], flush=True)
         args += ["--max-pages", "1", "--max-images", "40", "--hours", "0.4"] if smoke else []
         for key in ("max_images", "per_product", "hours", "gap", "max_pages"):
             if key in s and not smoke:
@@ -60,11 +66,14 @@ def main():
         scrape.main(args)
         with open(f"{OUT}/pk_shops/stats.json") as f:
             stats = json.load(f)
-        total = sum(x.get("photos", 0) for x in stats)
+        with open(f"{OUT}/pk_shops/totals.json") as f:
+            totals = json.load(f)
         with open(f"{OUT}/stats.json", "w") as f:
             json.dump(stats, f, indent=1)
+        metrics = {"run_id": s["run_id"], "config": s, "kernel": s.get("kernel", "")}
+        metrics |= {"photos": totals["photos_new"]} | totals
         with open(f"{OUT}/metrics.json", "w") as f:
-            json.dump({"run_id": s["run_id"], "config": s, "photos": total}, f, indent=1)
+            json.dump(metrics, f, indent=1)
     else:
         from training.pk_fabric import train
 

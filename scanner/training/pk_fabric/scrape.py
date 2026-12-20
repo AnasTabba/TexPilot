@@ -6,15 +6,20 @@ one per ``gap`` seconds per shop, long waits on 429/503). Public product data on
 Photos are kept for this academic project only and never redistributed; manifest.csv keeps each
 photo's product page and image address.
 
-    python -m training.pk_fabric.scrape --out /kaggle/working/pk_shops
+Daily runs build on the last dataset (``--prev``): its photos are carried over, only products not
+seen before are fetched, and each shop's photo budget goes to the rarest fabrics first.
+
+    python -m training.pk_fabric.scrape --out /kaggle/working/pk_shops [--prev DIR]
 """
 
 from __future__ import annotations
 
 import argparse
 import csv
+import heapq
 import io
 import json
+import shutil
 import sys
 import tarfile
 import threading
@@ -46,6 +51,44 @@ FIELDS = (
 )
 
 
+def read_catalogue(store: str, http: Polite, max_pages: int, deadline: float) -> list[dict]:
+    """Every product in the shop's public feed (paged, 250 per page)."""
+    products: list[dict] = []
+    for page in range(1, max_pages + 1):
+        if time.time() > deadline:
+            break
+        raw = http.get(f"https://{store}/products.json?limit=250&page={page}", key="catalogue")
+        try:
+            batch = json.loads(raw).get("products", []) if raw else []
+        except ValueError:
+            batch = []
+        if not batch:
+            break
+        products += batch
+    return products
+
+
+def by_rarity(candidates: list[tuple[dict, dict]], have: Counter):
+    """Yield (product, label), always from the fabric with the fewest photos so far.
+
+    ``have`` is updated by the caller as photos land, so the order adapts during the run."""
+    queues: dict[str, list[tuple[dict, dict]]] = {}
+    for p, lab in candidates:
+        queues.setdefault(lab["fabric"], []).append((p, lab))
+    for q in queues.values():
+        q.reverse()  # pop() from the end keeps the shop's own order (newest first)
+    heap = [(have[f], f) for f in queues]
+    heapq.heapify(heap)
+    while heap:
+        n, f = heapq.heappop(heap)
+        if n != have[f]:  # stale: photos were added since it was pushed
+            heapq.heappush(heap, (have[f], f))
+            continue
+        yield queues[f].pop()
+        if queues[f]:
+            heapq.heappush(heap, (have[f], f))
+
+
 def scrape_store(
     store: str,
     out: Path,
@@ -55,74 +98,94 @@ def scrape_store(
     max_images: int,
     max_side: int,
     deadline: float,
+    seen: set[str] | None = None,
+    have: Counter | None = None,
+    lock: threading.Lock | None = None,
 ) -> tuple[list[dict], dict]:
+    """Photos of ``store``'s labelled products not in ``seen``, rarest fabrics first.
+
+    ``have`` counts photos per fabric across all shops (previous runs included) and is shared
+    between the shop threads under ``lock``."""
     from PIL import Image
 
+    seen = seen if seen is not None else set()
+    have = have if have is not None else Counter()
+    lock = lock or threading.Lock()
     d = out / store / "img"
     d.mkdir(parents=True, exist_ok=True)
     rows: list[dict] = []
-    n_products, labelled = 0, Counter()
-    for page in range(1, max_pages + 1):
-        if time.time() > deadline:
+    products = read_catalogue(store, http, max_pages, deadline)
+    labelled: Counter = Counter()
+    candidates: list[tuple[dict, dict]] = []
+    already = 0
+    for p in products:
+        lab = label(p)
+        if lab is None:
+            continue
+        labelled[lab["fabric"]] += 1
+        if lab["piece"] == "wrap":  # a dupatta or shawl alone: not a shirt crop
+            continue
+        if f"{store}/{p['id']}" in seen:
+            already += 1
+            continue
+        candidates.append((p, lab))
+    for p, lab in by_rarity(candidates, have):
+        if len(rows) >= max_images or time.time() > deadline:
             break
-        raw = http.get(f"https://{store}/products.json?limit=250&page={page}", key="catalogue")
-        try:
-            products = json.loads(raw).get("products", []) if raw else []
-        except ValueError:
-            products = []
-        if not products:
-            break
-        for p in products:
-            n_products += 1
-            lab = label(p)
-            if lab is None:
+        for k, im in enumerate(p.get("images", [])[:per_product]):
+            path = d / f"{p['id']}_{k}.jpg"
+            src = im.get("src", "")
+            if not src:
                 continue
-            labelled[lab["fabric"]] += 1
-            if lab["piece"] == "wrap":  # a dupatta or shawl alone: not a shirt crop
-                continue
-            if len(rows) >= max_images or time.time() > deadline:
-                continue  # the catalogue is still read in full for the counts
-            for k, im in enumerate(p.get("images", [])[:per_product]):
-                path = d / f"{p['id']}_{k}.jpg"
-                src = im.get("src", "")
-                if not src:
+            if not path.exists():
+                url = src + ("&" if "?" in src else "?") + f"width={max_side}"
+                data = http.get(url, key=store, accept="image/jpeg,image/*;q=0.8")
+                if not data:
                     continue
-                if not path.exists():
-                    url = src + ("&" if "?" in src else "?") + f"width={max_side}"
-                    data = http.get(url, key=store, accept="image/jpeg,image/*;q=0.8")
-                    if not data:
-                        continue
-                    try:
-                        img = Image.open(io.BytesIO(data)).convert("RGB")
-                        img.thumbnail((max_side, max_side))
-                        img.save(path, quality=90)
-                    except Exception:  # noqa: BLE001 -- an undecodable image is skipped
-                        continue
-                rows.append(
-                    {
-                        "path": path.relative_to(out).as_posix(),
-                        "store": store,
-                        "product_id": p["id"],
-                        "title": p.get("title", ""),
-                        "product_type": p.get("product_type", ""),
-                        "url": f"https://{store}/products/{p.get('handle', '')}",
-                        "image_url": src.split("?")[0],
-                        "image_index": k,
-                        "fabric": lab["fabric"],
-                        "uniform": int(lab["uniform"]),
-                        "label_source": lab["source"],
-                        "piece": lab["piece"],
-                    }
-                )
+                try:
+                    img = Image.open(io.BytesIO(data)).convert("RGB")
+                    img.thumbnail((max_side, max_side))
+                    img.save(path, quality=90)
+                except Exception:  # noqa: BLE001 -- an undecodable image is skipped
+                    continue
+            with lock:
+                have[lab["fabric"]] += 1
+            rows.append(
+                {
+                    "path": path.relative_to(out).as_posix(),
+                    "store": store,
+                    "product_id": p["id"],
+                    "title": p.get("title", ""),
+                    "product_type": p.get("product_type", ""),
+                    "url": f"https://{store}/products/{p.get('handle', '')}",
+                    "image_url": src.split("?")[0],
+                    "image_index": k,
+                    "fabric": lab["fabric"],
+                    "uniform": int(lab["uniform"]),
+                    "label_source": lab["source"],
+                    "piece": lab["piece"],
+                }
+            )
+    new_per_fabric = Counter(r["fabric"] for r in rows)
     stats = {
         "store": store,
-        "products_read": n_products,
+        "products_read": len(products),
         "products_labelled": sum(labelled.values()),
+        "products_already_collected": already,
+        "new_products_waiting": len(candidates),
         "photos": len(rows),
         "labelled_products_per_fabric": dict(labelled.most_common()),
+        "new_photos_per_fabric": dict(new_per_fabric.most_common()),
     }
     print(json.dumps(stats), flush=True)
     return rows, stats
+
+
+def load_prev(prev: Path | None) -> list[dict]:
+    if not prev or not (prev / "manifest.csv").is_file():
+        return []
+    with open(prev / "manifest.csv", newline="") as f:
+        return list(csv.DictReader(f))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -130,8 +193,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--stores", nargs="*", default=list(USABLE))
     ap.add_argument("--out", type=Path, default=Path("data/pk_shops"))
     ap.add_argument("--per-product", type=int, default=5)
-    ap.add_argument("--max-pages", type=int, default=120)
-    ap.add_argument("--max-images", type=int, default=7000, help="per shop")
+    ap.add_argument("--max-pages", type=int, default=400)
+    ap.add_argument("--max-images", type=int, default=7000, help="new photos per shop per run")
+    ap.add_argument("--prev", type=Path, default=None, help="last run's pk_shops folder")
     ap.add_argument("--max-side", type=int, default=1024)
     ap.add_argument("--gap", type=float, default=2.0, help="seconds between a shop's requests")
     ap.add_argument("--hours", type=float, default=10.5, help="stop starting new work after")
@@ -143,6 +207,16 @@ def main(argv: list[str] | None = None) -> int:
     http = Polite(gap=args.gap)
     deadline = time.time() + args.hours * 3600
     results: dict[str, tuple[list[dict], dict]] = {}
+    args.out.mkdir(parents=True, exist_ok=True)
+    prev_rows = load_prev(args.prev)
+    seen = {f"{r['store']}/{r['product_id']}" for r in prev_rows}
+    have = Counter(r["fabric"] for r in prev_rows)
+    lock = threading.Lock()
+    run_tag = time.strftime("%Y%m%d-%H%M", time.gmtime())
+    if prev_rows:  # carry the earlier photos over: this run's output is the whole dataset
+        for t in sorted(args.prev.glob("*.tar")):
+            shutil.copy(t, args.out / t.name)
+        print(f"carried over {len(prev_rows)} photos from {args.prev}", flush=True)
 
     def run(store: str) -> None:
         try:
@@ -155,6 +229,9 @@ def main(argv: list[str] | None = None) -> int:
                 args.max_images,
                 args.max_side,
                 deadline,
+                seen,
+                have,
+                lock,
             )
         except Exception as exc:  # noqa: BLE001 -- one shop failing must not lose the others
             print(f"{store} failed: {exc!r}", flush=True)
@@ -165,24 +242,37 @@ def main(argv: list[str] | None = None) -> int:
         t.start()
     for t in threads:
         t.join()
-    rows = [r for s in args.stores for r in results.get(s, ([], {}))[0]]
+    new_rows = [r for s in args.stores for r in results.get(s, ([], {}))[0]]
+    rows = [{k: r.get(k, "") for k in FIELDS} for r in prev_rows] + new_rows
     with open(args.out / "manifest.csv", "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=FIELDS)
         w.writeheader()
         w.writerows(rows)
     stats = [results[s][1] for s in args.stores if s in results]
     (args.out / "stats.json").write_text(json.dumps(stats, indent=1))
-    # One tar per shop: Kaggle keeps a kernel's output, and thousands of loose files are slow.
+    totals = {
+        "run_tag": run_tag,
+        "photos_total": len(rows),
+        "photos_new": len(new_rows),
+        "photos_carried_over": len(prev_rows),
+        "products_total": len({(r["store"], str(r["product_id"])) for r in rows}),
+        "photos_per_fabric": dict(Counter(r["fabric"] for r in rows).most_common()),
+        "new_photos_per_fabric": dict(Counter(r["fabric"] for r in new_rows).most_common()),
+        "photos_per_store": dict(Counter(r["store"] for r in rows).most_common()),
+    }
+    (args.out / "totals.json").write_text(json.dumps(totals, indent=1))
+    # One tar per shop and run: Kaggle keeps a kernel's output, and loose files are slow.
     for s in args.stores:
         img = args.out / s / "img"
-        if img.is_dir():
-            with tarfile.open(args.out / f"{s}.tar", "w") as tar:
+        if img.is_dir() and any(img.iterdir()):
+            with tarfile.open(args.out / f"{s}__{run_tag}.tar", "w") as tar:
                 tar.add(img, arcname=f"{s}/img")
+        if img.is_dir():
             for p in img.iterdir():
                 p.unlink()
             img.rmdir()
             (args.out / s).rmdir()
-    print(f"{len(rows)} photos from {len(stats)} shops", flush=True)
+    print(f"{len(new_rows)} new photos from {len(stats)} shops; {len(rows)} in all", flush=True)
     return 0
 
 

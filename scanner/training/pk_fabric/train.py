@@ -263,10 +263,27 @@ def features(model, meta: dict, paths: list[Path], batch: int) -> np.ndarray:
 # ---- heads --------------------------------------------------------------------------------------
 
 
-def fit_head(X: np.ndarray, y: np.ndarray, Xv: np.ndarray, yv: np.ndarray, keys_v, n: int):  # noqa: N803
-    """Balanced logistic regression on standardised features; C by validation product macro F1."""
+def fit_head(  # noqa: N803
+    X: np.ndarray,
+    y: np.ndarray,
+    Xv: np.ndarray,
+    yv: np.ndarray,
+    keys_v,
+    n: int,
+    C: float | None = None,
+):
+    """Balanced logistic regression on standardised features; C by validation product macro F1.
+
+    With ``C`` given, fits once with it (the refit on train + validation)."""
     from sklearn.linear_model import LogisticRegression
 
+    if C is not None:
+        Xa = X if Xv is None else np.concatenate([X, Xv])
+        ya = y if yv is None else np.concatenate([y, yv])
+        mu, sd = Xa.mean(0), Xa.std(0) + 1e-6
+        clf = LogisticRegression(C=C, max_iter=3000, class_weight="balanced")
+        clf.fit((Xa - mu) / sd, ya)
+        return (*fold(clf, mu, sd, n, Xa.shape[1]), C, float("nan"))
     mu, sd = X.mean(0), X.std(0) + 1e-6
     Z, Zv = (X - mu) / sd, (Xv - mu) / sd
     best = None
@@ -281,15 +298,43 @@ def fit_head(X: np.ndarray, y: np.ndarray, Xv: np.ndarray, yv: np.ndarray, keys_
         if best is None or f1 > best[0]:
             best = (f1, C, clf)
     f1, C, clf = best
+    return (*fold(clf, mu, sd, n, X.shape[1]), C, f1)
+
+
+def fold(clf, mu: np.ndarray, sd: np.ndarray, n: int, d: int) -> tuple[np.ndarray, np.ndarray]:
+    """(W, b) on raw features: the standardisation folded in, absent classes never chosen."""
     coef, icpt = clf.coef_, clf.intercept_
     if coef.shape[0] == 1:  # two classes: sklearn keeps one row; softmax([0, z]) is the same
         coef, icpt = np.vstack([np.zeros_like(coef), coef]), np.array([0.0, icpt[0]])
-    W = np.zeros((n, X.shape[1]), np.float32)
+    W = np.zeros((n, d), np.float32)
     b = np.zeros(n, np.float32)
-    W[clf.classes_] = coef / sd  # fold the standardisation into the weights
+    W[clf.classes_] = coef / sd
     b[clf.classes_] = icpt - (coef * (mu / sd)).sum(1)
     b[[c for c in range(n) if c not in clf.classes_]] = -1e4
-    return W, b, C, f1
+    return W, b
+
+
+def confusion(probs: np.ndarray, y: np.ndarray, n: int) -> np.ndarray:
+    m = np.zeros((n, n), int)
+    np.add.at(m, (y, probs.argmax(1)), 1)
+    return m
+
+
+def top_mixups(m: np.ndarray, classes: list[str], k: int = 10) -> list[dict]:
+    """The most frequent wrong answers: true class, answer, count, share of the true class."""
+    pairs = []
+    for i in range(len(classes)):
+        for j in range(len(classes)):
+            if i != j and m[i, j]:
+                pairs.append(
+                    {
+                        "true": classes[i],
+                        "predicted": classes[j],
+                        "count": int(m[i, j]),
+                        "share_of_true": round(float(m[i, j] / max(m[i].sum(), 1)), 3),
+                    }
+                )
+    return sorted(pairs, key=lambda p: -p["count"])[:k]
 
 
 def softmax(z: np.ndarray) -> np.ndarray:
@@ -374,11 +419,20 @@ def run(settings: dict, out: Path = Path("/kaggle/working")) -> dict:
     W, b, C, val_f1 = fit_head(X[tr], y[tr], X[va], y[va], sel(va, key), n)
     pv, ov = by_product(softmax(X[va] @ W.T + b), sel(va, key))
     yv = np.array([label_of[k] for k in ov])
-    thr = threshold_for(pv, yv)
+    thr = threshold_for(pv, yv)  # set before the refit, on products the head hasn't seen
+    if settings.get("refit_trainval", True):  # same C, 15% more photos to learn from
+        W, b, _, _ = fit_head(X[tr], y[tr], X[va], y[va], None, n, C=C)
     p_crop = softmax(X[te] @ W.T + b)
     p_prod, ot = by_product(p_crop, sel(te, key))
     yt = np.array([label_of[k] for k in ot])
     new = {"crop": scores(p_crop, y[te], n), "product": scores(p_prod, yt, n, thr)}
+    cm = confusion(p_prod, yt, n)
+    new["mixups"] = top_mixups(cm, classes)
+    with open(out / "confusion.csv", "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["true \\ predicted", *classes])
+        for i, c in enumerate(classes):
+            w.writerow([c, *cm[i].tolist()])
 
     base = None
     if installed is not None:
@@ -498,7 +552,7 @@ def card(rows, crops, classes, dropped, counts) -> str:
         "",
     ]
     lines += [f"- Used: {s} ({why})" for s, why in stores.USABLE.items()]
-    lines += [f"- Not yet read: {s} ({why})" for s, why in stores.DEFERRED.items()]
+    lines += [f"- Not used yet: {s} ({why})" for s, why in stores.DEFERRED.items()]
     lines += [f"- Skipped: {s} ({why})" for s, why in stores.SKIPPED.items()]
     return "\n".join(lines) + "\n"
 
@@ -564,6 +618,18 @@ def write_report(m: dict) -> str:
         if base:
             row += f" {base['product']['per_class_f1'][i]:.3f} |"
         lines.append(row)
+    if new.get("mixups"):
+        lines += [
+            "",
+            "Most common mix-ups (new head, test products):",
+            "",
+            "| True fabric | Answered as | Products | Share of the true fabric |",
+            "|---|---|---:|---:|",
+        ]
+        lines += [
+            f"| {x['true']} | {x['predicted']} | {x['count']} | {pct(x['share_of_true'])} |"
+            for x in new["mixups"]
+        ]
     lines += [
         "",
         f"Dropped (too few products): {m['dropped_classes']}.",
