@@ -101,6 +101,9 @@ letter-spaced capitals.
   (`src/home-setup.tsx`) until the factory has a team, materials and its first delivery; each step links to its screen and
   ticks itself off from existing records; hiding it is remembered per factory and person.
 - **Details**: anything technical sits behind a native `<details>` labelled "Details".
+- **Paper** (`src/shared/print-sheet.tsx`, `print.css`): a printed document is its own sheet, never the page: factory, title,
+  number, date and status in words at the top, black on white, table headers repeated, page x of y; signature lines where
+  people sign. Labels are 70 x 40 mm. A new printable record uses `usePrintSheet` and `PrintDoc`.
 
 ## Scan answer
 
