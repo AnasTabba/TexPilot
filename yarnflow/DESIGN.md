@@ -97,6 +97,9 @@ letter-spaced capitals.
   On a laptop or monitor (`src/desktop.css`) the total or main button and the filters run across the top of the page
   over the list and the record; an empty list has no record pane; up and down arrows move between rows.
 - **Empty, loading, failed**: every list has all three; empty says what to do next and carries the button.
+- **A new factory**: Home figures with nothing to show say so in one line (no empty bars or 0%). Admins see "Set up your factory"
+  (`src/home-setup.tsx`) until the factory has a team, materials and its first delivery; each step links to its screen and
+  ticks itself off from existing records; hiding it is remembered per factory and person.
 - **Details**: anything technical sits behind a native `<details>` labelled "Details".
 
 ## Scan answer
