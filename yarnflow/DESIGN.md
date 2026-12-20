@@ -83,6 +83,9 @@ letter-spaced capitals.
 - **Sidebar (desktop)**: solid indigo, white text, sections grouped by job under plain group names; the
   active item is a white pill with indigo text and icon.
 - **Bottom bar (phone)**: Factory shows Home, two role-specific tabs, and More, with an icon above each label (14 px, whole, at 360 px wide). A section whose name cannot fit there uses a short bar name (Buying, Arrival QC, To inspect, Dispatch; `dockLabel` in `src/stock-nav.ts`); its page title keeps the full name. TexPilot uses two mode controls under its title.
+- **Desktop measure** (`src/desktop.css`): pages are 1040 px wide, Home, Stock and list screens 1240 px, and the top
+  bar's breadcrumb starts where the page does. Sentences stay within about 70 characters. Desktop Home: key figures on
+  the left, the work waiting in its own right-hand column, the week and recent activity under the figures.
 - **Top bar**: where you are, then search, notifications and settings. Solid ground colour, never see-through; its hairline shows only once the page scrolls under it (`useScrolledFlag`). On phones the page title sits between the avatar (or Back) and search with the bell; it is centred when it fits and moves a little off centre rather than being cut, so every title reads in full at 360 px in English and Urdu.
 - **Steps**: numbered circles with the name beside each; done is indigo with a tick, current is an indigo
   ring, later is grey. Only the current step is open.
@@ -91,6 +94,8 @@ letter-spaced capitals.
   card with its button. On phones the record is its own page with Back under the top bar; opening it moves focus to its
   heading, Back returns focus to the row. After a decision the record stays open with its new status. Reference codes
   never break at a hyphen (`keepCodes`, `.split-code`); a photo that fails shows "Photo did not load" (`RecordPhoto`).
+  On a laptop or monitor (`src/desktop.css`) the total or main button and the filters run across the top of the page
+  over the list and the record; an empty list has no record pane; up and down arrows move between rows.
 - **Empty, loading, failed**: every list has all three; empty says what to do next and carries the button.
 - **Details**: anything technical sits behind a native `<details>` labelled "Details".
 
