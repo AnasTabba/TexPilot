@@ -567,7 +567,10 @@ def test_daily_cron_is_the_only_schedule_that_trains(monkeypatch, tmp_path):
         out.write_text("")
         ci.main(["mode", "--config", str(cfg)])
         assert out.read_text().strip() == f"mode={mode}"
-    assert f'cron: "{ci.DAILY_CRON}"' in WORKFLOW.read_text()
+    flow = WORKFLOW.read_text()
+    assert f'cron: "{ci.DAILY_CRON}"' in flow
+    # its own concurrency group, so a queued collect never cancels the day's retrain
+    assert f"github.event.schedule == '{ci.DAILY_CRON}' && 'daily'" in flow
 
 
 def test_daily_gate_writes_a_full_run_sized_to_the_week(monkeypatch, tmp_path):

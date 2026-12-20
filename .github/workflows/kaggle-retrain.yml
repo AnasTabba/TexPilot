@@ -37,7 +37,9 @@ permissions:
   contents: write
 
 concurrency:
-  group: kaggle-retrain
+  # The daily run has its own group: GitHub cancels a *pending* run when another joins the same
+  # group, so a 2-hourly collect queued behind a long wait used to cancel the day's retrain.
+  group: kaggle-retrain-${{ github.event.schedule == '40 20 * * *' && 'daily' || 'main' }}
   cancel-in-progress: false
 
 env:
@@ -122,7 +124,9 @@ jobs:
 
       - name: Wait for the kernel (polls every 60 s)
         id: wait
-        if: steps.push.outputs.pushed == 'true'
+        # The daily run only starts the kernel; the 2-hourly collect fetches its results, so two
+        # jobs never collect the same run.
+        if: steps.push.outputs.pushed == 'true' && steps.mode.outputs.mode != 'daily'
         run: python "$HELPER" wait --minutes 320 --interval 60
 
       - name: Kernel status (collect)
