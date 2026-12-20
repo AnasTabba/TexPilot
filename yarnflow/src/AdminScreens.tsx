@@ -444,12 +444,13 @@ function ReportsEmpty() {
 function Claims({ member, id, currency, navigate }: { member: Member; id: string; currency: string; navigate: Navigate }) {
   const { t } = useLanguage();
   const list = useLoad<{ claims: any[] }>('/erp/qc/claims');
-  return <section className="yf-section"><h2>{t('Claims', 'دعوے')}</h2>
+  // The page title already says Claims; the section keeps its name for screen readers only.
+  return <section className="yf-section" aria-labelledby="claims-title"><h2 id="claims-title" className="ui-sr-only">{t('Claims', 'دعوے')}</h2>
     <Loaded res={list}>{data => {
       const rows = data.claims || [];
       const claim = id ? rows.find(c => c.id === id) : undefined;
       const missing = id && !claim ? <GoneNotice text={t('This claim is not in the list any more.', 'یہ دعویٰ اب فہرست میں نہیں۔')} recordId={id} /> : null;
-      if (!rows.length) return <>{missing}<EmptyState emptyIso="inbox" message={t('Nothing to approve', 'منظوری کے لیے کچھ نہیں')} /></>;
+      if (!rows.length) return <>{missing}<EmptyState emptyIso="inbox" message={t('No claims yet. When an inspection rejects part of a delivery, the claim against the supplier waits here for your decision.', 'ابھی کوئی دعویٰ نہیں۔ جب معائنے میں کسی آمد کا کچھ حصہ مسترد ہو تو سپلائر کے خلاف دعویٰ یہاں آپ کے فیصلے کا منتظر ہوتا ہے۔')} /></>;
       const visible = claim ? [claim] : rows;
       return <>{missing}<div className="yf-claim-queue">{visible.map((c: any) => <ItemBoundary key={c.id} name="claim card"><ClaimDetail member={member} claim={c} currency={currency} navigate={id ? navigate : undefined} reload={list.reload} /></ItemBoundary>)}</div></>;
     }}</Loaded>

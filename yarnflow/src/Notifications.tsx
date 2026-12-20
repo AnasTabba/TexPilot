@@ -15,6 +15,7 @@ import { HomeGauge, HomeStats } from './home-gauge';
 import { HomeRecent } from './home-recent';
 import { HomeBatches } from './home-batches';
 import { HomeRolls } from './home-rolls';
+import { HomeSetup } from './home-setup';
 import './people-ui.css';
 import './WorkspaceDashboard.css';
 import './home-dashboard.css';
@@ -207,6 +208,7 @@ export function Dashboard({ member, inbox, reload, state, onChanged }: { member:
     <span className="wh-hero-bg" aria-hidden="true" />
     <HomeGauge state={state} greeting={greeting} />
     <HomeStats state={state} waiting={waitingText} waitingCount={nothing ? 0 : waitingCount} />
+    <HomeSetup member={member} state={state} />
     <HomeBatches state={state} />
     {/* Kept out of view while the first check runs, so the cards below do not jump up when it finds nothing; the line under the counts says it is checking. */}
     <section className="home-action" data-empty={nothing || (checking && waitingCount === 0) || undefined} aria-labelledby="home-action-title">

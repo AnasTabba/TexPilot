@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useKeptDraft, useKeptRequestId } from './shared/kept-draft';
-import { Ban, Building2, CheckCheck, CheckCircle2, ClipboardList, Clock3, ExternalLink, Gavel, Hourglass, Lock, Mail, PackageCheck, Pencil, Phone, Plus, Scale, Send, ShieldCheck, SlidersHorizontal, Star, TriangleAlert, Truck, type LucideIcon } from 'lucide-react';
+import { Ban, Building2, CheckCheck, CheckCircle2, ClipboardList, Clock3, ExternalLink, Gavel, Hourglass, Lock, Mail, PackageCheck, Pencil, Phone, Plus, Scale, Send, ShieldCheck, SlidersHorizontal, Star, TriangleAlert, Truck, UsersRound, type LucideIcon } from 'lucide-react';
 import { inventoryRequest as api, can, type Member } from './inventory-client';
 import { AsyncForm, Field, errorMessage } from './shared/forms';
 import { InterventionField } from './PortalCommon';
@@ -367,25 +367,29 @@ export default function Procurement({ member, onInventoryChanged }: { member: Me
  const col = COLUMNS.find(c => c.stage === stage)!, inStage = count(stage);
  const rows = items.filter(i => i.stage === stage && pass(i)).sort((a, b) => a.rank - b.rank || a.when - b.when);
  const filtered = chip !== 'all' || !!supplierFilter;
+ // A new factory has no approved supplier yet: a price request would reach no one, so the empty list points to Suppliers first.
+ const noSuppliers = directoryAllowed && loadedOk && !suppliers.some(s => s.status === 'approved');
+ const boardEmpty = !items.length && !filtered;
  return <div className="erp-workspace pb">
   <div className="pb-bar"><div className="live-segments" aria-label={t('Procurement views', 'خریداری کے حصے')}>{buyingAllowed && <button aria-pressed={view === 'board'} onClick={() => goView('board')}>{t('Buying', 'خریداری')}</button>}{directoryAllowed && <button aria-pressed={view === 'suppliers'} onClick={() => goView('suppliers')}>{t('Suppliers', 'سپلائرز')}</button>}{buyingAllowed && <button aria-pressed={view === 'tracking'} onClick={() => goView('tracking')}>{t('Tracking', 'ٹریکنگ')}</button>}{!buyingAllowed && can(member, 'receive') && <button aria-pressed={view === 'incoming'} onClick={() => goView('incoming')}><Truck size={18} />{t('Incoming stock', 'آنے والا اسٹاک')}</button>}</div></div>
   {error && <p className="live-error" role="alert">{t(error, urdu[error] || 'کچھ غلط ہو گیا۔ دوبارہ کوشش کریں۔')}<button className="live-text-button" onClick={() => void load()}>{t('Retry', 'دوبارہ کوشش کریں')}</button></p>}{notice && <p className="live-success" role="status">{notice}</p>}{missing && <p className="live-warning" role="status">{t('This record is no longer here. It may have finished or been removed.', 'یہ ریکارڈ اب یہاں نہیں۔ ہو سکتا ہے مکمل ہو گیا ہو یا ہٹا دیا گیا ہو۔')}<button type="button" className="live-text-button" onClick={() => setMissing(false)}>{t('Dismiss', 'ہٹائیں')}</button></p>}{loading && <p role="status">{t('Loading procurement…', 'خریداری کی تفصیلات لوڈ ہو رہی ہیں…')}</p>}
   {view === 'board' && buyingAllowed && !loading && <SplitView label={col.name} tabsLabel={t('Buying stages', 'خریداری کے مراحل')}
    tabs={COLUMNS.map(c => ({ id: c.stage, label: c.tab, count: count(c.stage) }))} tab={stage} onTab={v => goStage(v as Stage)}
    head={<section className="live-panel pb-head">
-    <div className="pb-head-text"><p className="pb-next">{col.next}</p>
+    <div className="pb-head-text"><p className="pb-next">{stage === 'rfq' && !inStage && noSuppliers ? t('First approve a supplier, then ask for prices.', 'پہلے کسی سپلائر کی منظوری دیں، پھر قیمت پوچھیں۔') : col.next}</p>
      {stage === 'po' && <p className="pb-next">{t('Current', 'موجودہ')}: {t(`${inStage} awaiting dispatch`, `${inStage} روانگی کے منتظر`)}{orderTotal !== null && <>{comma}{t('All time', 'تمام وقت')}: {t(`${orderTotal} purchase order${orderTotal === 1 ? '' : 's'}`, `${orderTotal} خریداری آرڈر`)}</>}</p>}</div>
     <div className="pb-head-actions">
      {/* With no price request yet, the empty list carries this button instead. */}
      {stage === 'rfq' && canAct && inStage > 0 && <button type="button" className="button primary" onClick={() => select('new')}><Plus size={18} aria-hidden="true" />{t('Ask for prices', 'قیمت پوچھیں')}</button>}
-     <button type="button" className="button" aria-pressed={filtered} onClick={() => setFiltersOpen(true)}><SlidersHorizontal size={18} aria-hidden="true" />{filtered ? t('Filter on', 'فلٹر لگا ہے') : t('Filter', 'فلٹر')}</button>
+     {/* Nothing on the board yet: no filter to offer. */}
+     {!boardEmpty && <button type="button" className="button" aria-pressed={filtered} onClick={() => setFiltersOpen(true)}><SlidersHorizontal size={18} aria-hidden="true" />{filtered ? t('Filter on', 'فلٹر لگا ہے') : t('Filter', 'فلٹر')}</button>}
     </div>
    </section>}
    onRefresh={() => void load()}
    items={rows.map(i => ({ id: i.key, title: i.title, meta: i.meta, text: i.text, figure: i.figure, status: tag(i.word) }))}
    selectedId={sel} onSelect={next => next ? select(next) : close()} renderDetail={record}
-   empty={error ? '' : inStage ? t('Nothing matches these filters.', 'ان فلٹرز سے کوئی مطابقت نہیں۔') : t(EMPTY[stage].en, EMPTY[stage].ur)}
-   emptyAction={stage === 'rfq' && canAct && !inStage ? <button type="button" className="button primary" onClick={() => select('new')}><Plus size={18} aria-hidden="true" />{t('Ask for prices', 'قیمت پوچھیں')}</button> : filtered && inStage ? <button type="button" className="button" onClick={() => { setChip('all'); setSupplierFilter(''); }}>{t('Show all', 'سب دکھائیں')}</button> : undefined}
+   empty={error ? '' : inStage ? t('Nothing matches these filters.', 'ان فلٹرز سے کوئی مطابقت نہیں۔') : stage === 'rfq' && noSuppliers ? t('No approved suppliers yet. Suppliers sign up on the supplier portal; approve them under Suppliers, then ask them for prices here.', 'ابھی کوئی منظور شدہ سپلائر نہیں۔ سپلائر، سپلائر پورٹل پر رجسٹر ہوتے ہیں؛ سپلائرز میں ان کی منظوری دیں، پھر یہاں ان سے قیمت پوچھیں۔') : t(EMPTY[stage].en, EMPTY[stage].ur)}
+   emptyAction={stage === 'rfq' && !inStage && noSuppliers ? <button type="button" className="button primary" onClick={() => goView('suppliers')}><UsersRound size={18} aria-hidden="true" />{t('Open Suppliers', 'سپلائرز کھولیں')}</button> : stage === 'rfq' && canAct && !inStage ? <button type="button" className="button primary" onClick={() => select('new')}><Plus size={18} aria-hidden="true" />{t('Ask for prices', 'قیمت پوچھیں')}</button> : filtered && inStage ? <button type="button" className="button" onClick={() => { setChip('all'); setSupplierFilter(''); }}>{t('Show all', 'سب دکھائیں')}</button> : undefined}
    emptyDetail={t('Choose a record from the list.', 'فہرست سے کوئی ریکارڈ چنیں۔')} />}
   {view === 'board' && buyingAllowed && <Sheet open={filtersOpen} title={t('Filter', 'فلٹر')} onClose={() => setFiltersOpen(false)}><div className="pb-filter-options"><button className="button" aria-pressed={chip === 'all'} onClick={() => setChip('all')}>{t('All', 'سب')}</button><button className="button" aria-pressed={chip === 'mine'} onClick={() => setChip('mine')}>{t('Needs my action', 'میرے عمل کا منتظر')}</button><button className="button" aria-pressed={chip === 'overdue'} onClick={() => setChip('overdue')}>{t('Overdue', 'تاخیر شدہ')}</button><Field>{t('Supplier', 'سپلائر')}<select value={supplierFilter} onChange={e => setSupplierFilter(e.target.value)}><option value="">{t('All suppliers', 'تمام سپلائرز')}</option>{supplierNames.map(name => <option key={name}>{name}</option>)}</select></Field></div></Sheet>}
   {view === 'suppliers' && directoryAllowed && <>

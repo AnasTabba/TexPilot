@@ -225,6 +225,7 @@ html[dir="rtl"] .ws .ws-row .ui-row-chevron svg { transform: scaleX(-1); }
   .live-content[data-page="inventory"] { max-width: 1240px; }
   .ws-find { max-width: 640px; }
   .ws-groups { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+  .ws-groups > .ui-empty { grid-column: 1 / -1; }
   .ws-add { width: auto; justify-self: start; padding: 0 24px; }
   .ws-content { display: grid; }
 }
