@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useForgetKept, useKeptDraft, usePeekKept } from './shared/kept-draft';
 import { ArrowLeft, BarChart3, Check, ChevronDown, ChevronRight, ClipboardCheck, Cog, FileText, Filter as FilterIcon, History, RotateCw, Save, UsersRound, X } from 'lucide-react';
-import { AdminAnalytics } from './AnalyticsKit';
+import { AdminAnalytics } from './AdminAnalytics';
 import SecurityView from './SecurityView';
 import { Field, errorMessage } from './shared/forms';
 import { useLanguage } from './shared/i18n';

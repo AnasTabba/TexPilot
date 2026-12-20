@@ -1,6 +1,6 @@
 # Measure the no-reference fault check (pattern_break, from claude/scanner-depth) on real fabric
 # photos, in the CPU Kaggle kernel anastabba/texpilot-pattern-break-real (no GPU quota used).
-# Start it by changing .github/kaggle-pattern-break.json on claude/dataset-retrain, e.g.
+# Start it by changing .github/kaggle-pattern-break.json on main, e.g.
 #   {"pb_commit": "<sha on claude/scanner-depth>", "limit_per_source": 1500}
 # The kernel builds the real photo set with the retrain-v2 builder, scores every photo and
 # writes pattern_break_real.{md,json} and _rows.csv; this job commits them to
@@ -9,7 +9,7 @@ name: Kaggle pattern-break check on real photos
 
 on:
   push:
-    branches: [claude/dataset-retrain]
+    branches: [main]
     paths: [.github/kaggle-pattern-break.json]
   workflow_dispatch:
 
@@ -21,7 +21,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  BRANCH: claude/dataset-retrain
+  BRANCH: main
   KERNEL: anastabba/texpilot-pattern-break-real
   KDIR: scanner/training/fault/kaggle/pattern_break_real
   HELPER: scanner/training/fault/kaggle/retrain_v2/ci.py
@@ -34,7 +34,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: claude/dataset-retrain
+          ref: ${{ github.event_name == 'push' && github.sha || 'main' }}
           fetch-depth: 1
 
       - uses: actions/setup-python@v5

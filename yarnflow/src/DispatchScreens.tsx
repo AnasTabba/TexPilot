@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { isolate } from './shared/bidi';
 import { useKeptDraft, useKeptRequestId } from './shared/kept-draft';
 import { LoadingCards, StatusTag as KitStatusTag, type StatusTone } from './shared/ui';
@@ -18,7 +18,9 @@ import { PrintButton, usePrintSheet } from './shared/print-sheet';
 
 type Order = { id: string; reference: string; status: string; buyer_name: string; product_id: string | null; product_name: string | null; quantity_milli: number; remaining_milli: number };
 type Dispatch = { id: string; sales_order_id: string; lot_id: string; status: string; order_reference: string; buyer_name: string; product_name: string; lot_batch: string; quantity_milli: number; grams: number; vehicle: string; transporter: string; delivery_proof: string; hold_reason: string | null; approval_request_id: string | null; hold_notice_id: string | null; remaining_milli: number; created_at: number; dispatched_at: number | null; delivered_at: number | null };
-type Props = { member: Member; section: string; tab: string; id: string; navigate: (to: string) => void };
+// The app's own workspace snapshot (LiveApp keeps it fresh) and its refresh: given, the screen reads only its dispatch
+// list instead of downloading the whole workspace again on every visit.
+type Props = { member: Member; section: string; tab: string; id: string; navigate: (to: string) => void; workspace?: WorkspaceState; refreshWorkspace?: () => Promise<void> };
 
 /** One dispatch: its steps and the actions for its status. Mounted with `key={row.id}`, so its drafts start empty for each dispatch. */
 function DispatchDetail({ row, member, factory, call }: { row: Dispatch; member: Member; factory: string; call: (path: string, data: unknown, done: string, next?: string) => Promise<void> }) {
@@ -149,9 +151,12 @@ const steps = ['pending_approval', 'approved', 'dispatched', 'delivered'] as con
 const stepIcons: StageIconName[] = ['request', 'approve', 'dispatch', 'deliver'];
 const stepWords: [string, string][] = [['Requested', 'درخواست'], ['Approved', 'منظور'], ['On the way', 'راستے میں'], ['Delivered', 'پہنچ گئی']];
 
-export function DispatchScreens({ member, section, tab, id, navigate }: Props) {
+export function DispatchScreens({ member, section, tab, id, navigate, workspace, refreshWorkspace }: Props) {
   const { t } = useLanguage();
-  const [rows, setRows] = useState<Dispatch[]>([]), [orders, setOrders] = useState<Order[]>([]), [stock, setStock] = useState<WorkspaceState | null>(null);
+  const [rows, setRows] = useState<Dispatch[]>([]), [orders, setOrders] = useState<Order[]>([]), [ownStock, setStock] = useState<WorkspaceState | null>(null);
+  const stock = workspace ?? ownStock;
+  const sharedStock = useRef(!!workspace); sharedStock.current = !!workspace;
+  const [loaded, setLoaded] = useState(false); // the dispatch list has been read once (until then, loading cards, not an empty list)
   const [busy, setBusy] = useState(true), [error, setError] = useState(''), [notice, setNotice] = useState('');
   const [orderId, setOrderId] = useKeptDraft(`dispatch.new/orderId`, ''), [lotId, setLotId] = useKeptDraft(`dispatch.new/lotId`, ''), [quantity, setQuantity] = useKeptDraft(`dispatch.new/quantity`, ''), [vehicle, setVehicle] = useKeptDraft(`dispatch.new/vehicle`, ''), [transporter, setTransporter] = useKeptDraft(`dispatch.new/transporter`, '');
   const [intervention, setIntervention] = useKeptDraft('dispatch.new/intervention', '');
@@ -164,12 +169,14 @@ export function DispatchScreens({ member, section, tab, id, navigate }: Props) {
     if (!allowed) return;
     setBusy(true);
     try {
-      const [data, workspace] = await Promise.all([inventoryRequest<{ dispatches: Dispatch[]; orders: Order[] }>('/erp/dispatch'), inventoryRequest<WorkspaceState>('/workspace')]);
-      setRows(data.dispatches); setOrders(data.orders); setStock(workspace); setError('');
+      const [data, fresh] = await Promise.all([inventoryRequest<{ dispatches: Dispatch[]; orders: Order[] }>('/erp/dispatch'), sharedStock.current ? null : inventoryRequest<WorkspaceState>('/workspace')]);
+      setRows(data.dispatches); setOrders(data.orders); if (fresh) setStock(fresh); setLoaded(true); setError('');
     } catch (caught) { setError(caught instanceof Error ? caught.message : 'Could not load dispatch records.'); }
     finally { setBusy(false); }
   }, [allowed]);
-  useEffect(() => { void load(); }, [load, section, tab]);
+  const reload = () => Promise.all([load(), refreshWorkspace?.()]);
+  // The tabs only filter the rows already here, so changing tab asks for nothing.
+  useEffect(() => { void load(); }, [load, section]);
   // On a phone an opened record starts at the top of the page (SplitView).
 
   // Throws on failure so AsyncForm shows the reason next to the form.
@@ -178,13 +185,13 @@ export function DispatchScreens({ member, section, tab, id, navigate }: Props) {
     await inventoryRequest('/erp/dispatch' + path, data);
     setNotice(t(done, 'محفوظ ہو گیا۔'));
     if (next) navigate(next);
-    await load();
+    await reload();
   };
   const adminIntervention = (value: string) => member.role === 'admin' && value ? { interventionReason: value } : {};
 
   if (!allowed) return <section className="live-panel" role="alert"><h2>{t('Dispatch access required', 'ڈسپیچ کی رسائی درکار ہے')}</h2><p>{t('Ask an admin to open this screen for your role.', 'ایڈمن سے اپنے کردار کے لیے یہ صفحہ کھولنے کو کہیں۔')}</p></section>;
-  if (busy && !stock) return <LoadingCards label={t('Loading dispatch records…', 'ڈسپیچ ریکارڈ لوڈ ہو رہا ہے…')} />;
-  if (!stock) return <section className="live-panel"><p className="live-error" role="alert">{t(error || 'Could not load dispatch records.', 'ڈسپیچ ریکارڈ لوڈ نہیں ہو سکا۔')}</p><button className="button" onClick={() => void load()}><RefreshCw size={18} aria-hidden="true" />{t('Retry', 'دوبارہ کوشش کریں')}</button></section>;
+  if (busy && (!stock || !loaded)) return <LoadingCards label={t('Loading dispatch records…', 'ڈسپیچ ریکارڈ لوڈ ہو رہا ہے…')} />;
+  if (!stock || !loaded) return <section className="live-panel"><p className="live-error" role="alert">{t(error || 'Could not load dispatch records.', 'ڈسپیچ ریکارڈ لوڈ نہیں ہو سکا۔')}</p><button className="button" onClick={() => void load()}><RefreshCw size={18} aria-hidden="true" />{t('Retry', 'دوبارہ کوشش کریں')}</button></section>;
 
   const currentTab = tab || 'all';
   const filtered = rows.filter(row => section === 'history' ? row.status === 'delivered' : currentTab === 'all' || row.status === currentTab)
@@ -248,7 +255,7 @@ export function DispatchScreens({ member, section, tab, id, navigate }: Props) {
   const splitView = () => {
     const history = section === 'history';
     const basePath = history ? 'history' : 'dispatches/' + currentTab;
-    return <SplitView onRefresh={() => void load()} refreshing={busy} label={history ? t('Delivered', 'پہنچائی گئی') : t('Dispatches', 'ڈسپیچز')}
+    return <SplitView onRefresh={() => void reload()} refreshing={busy} label={history ? t('Delivered', 'پہنچائی گئی') : t('Dispatches', 'ڈسپیچز')}
       tabs={history ? undefined : statusTabs.map(item => ({ id: item.id, label: t(item.en, item.ur), count: item.id === 'all' ? rows.length : rows.filter(row => row.status === item.id).length }))}
       tab={currentTab} onTab={next => navigate('dispatches/' + next)}
       items={filtered.map(row => ({ id: row.id, title: row.buyer_name, meta: [isolate(row.lot_batch), isolate(row.product_name), shortWhen(row.created_at)].join('\u00a0· '), text: row.order_reference, figure: <bdi>{kg(row.grams)}</bdi>, status: <DispatchStatus status={row.status} /> }))}
@@ -262,7 +269,7 @@ export function DispatchScreens({ member, section, tab, id, navigate }: Props) {
     {error && <p className="live-error" role="alert">{t(error, 'درخواست مکمل نہیں ہوئی۔ دوبارہ کوشش کریں۔')} <button className="live-text-button" onClick={() => void load()}>{t('Retry', 'دوبارہ کوشش')}</button></p>}
     {notice && <p role="status" className="live-success">{notice}</p>}
     {section !== 'dispatches' && section !== 'history' && <div className="erp-toolbar"><span>{t('Dispatch changes are saved to the shared factory records.', 'ڈسپیچ کی تبدیلیاں مشترکہ فیکٹری ریکارڈ میں محفوظ ہوتی ہیں۔')}</span>
-      <button className="button" onClick={() => void load()} disabled={busy}><RefreshCw size={18} aria-hidden="true" />{t('Refresh', 'تازہ کریں')}</button></div>}
+      <button className="button" onClick={() => void reload()} disabled={busy}><RefreshCw size={18} aria-hidden="true" />{t('Refresh', 'تازہ کریں')}</button></div>}
     {busy && <p role="status">{t('Refreshing dispatch records…', 'ڈسپیچ ریکارڈ تازہ ہو رہا ہے…')}</p>}
     {section === 'dashboard' && dashboardView()}
     {section === 'new-dispatch' && newDispatchView()}

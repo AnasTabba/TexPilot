@@ -99,6 +99,27 @@ def test_config_env_beats_baked_beats_defaults(monkeypatch):
         run.load_config(env={"MODE": "huge"}, baked={})
 
 
+def test_memory_mode_only_scores_the_few_shot_memory(monkeypatch):
+    """MODE=memory: real photos of three sources, 1,500 per source, k = 1, 4, 16, one GPU, and
+    run_all goes from the build straight to evaluate_memory with no training or export."""
+    run = load("retrain_v2_memory", HERE / "run.py")
+    cfg = run.load_config(env={}, baked={"mode": "memory"})
+    assert cfg.sources == "fabrid,aitex,fabricspot"
+    assert (cfg.synth_per_category, cfg.phone_copies, cfg.limit_per_source) == (0, 0, 1500)
+    assert (cfg.memory_shots, cfg.gpus, cfg.baseline) == ([1, 4, 16], 1, "off")
+    assert "fabrid" in cfg.holdout_sources
+    assert run.load_config(env={"SOURCES": "wfdd"}, baked={"mode": "memory"}).sources == "wfdd"
+
+    calls = []
+    pipe = run.Pipeline(cfg)
+    for name in ("setup", "build", "train", "evaluate", "export", "export_memory",
+                 "evaluate_memory", "evaluate_baseline", "report", "cleanup"):  # fmt: skip
+        monkeypatch.setattr(pipe, name, lambda n=name: calls.append(n))
+    monkeypatch.setattr(run, "torch_available", lambda: True)
+    pipe.run_all()
+    assert calls == ["setup", "build", "evaluate_memory", "report", "cleanup"]
+
+
 def test_source_defaults_downloads_and_kaggle_inputs(tmp_path, monkeypatch):
     """Full and smoke both download; smoke passes the size limit and the per-source image limit;
     Mendeley-only sources are fetched too; every Kaggle slug of a default source is attached and
@@ -484,3 +505,90 @@ def test_ci_kernel_suffix_picks_a_sibling_notebook(tmp_path, monkeypatch):
         run_cfg.write_text(json.dumps({"kernel": bad}))
         with pytest.raises(SystemExit):
             ci.select_kernel(run_cfg)
+
+
+def test_photo_calibrated_rows_take_the_photo_operating_point():
+    run = load("retrain_run_photo", HERE / "run.py")
+    row = {
+        "category": "aitex__a", "f1": 0.2, "recall": 0.9, "false_alarms_per_1000": 80.0,
+        "threshold": 0.3, "n_good": 50, "n_defect": 10,
+        "operating_points": {"photo": {"threshold": 0.4, "f1": 0.5, "recall": 0.7,
+                                       "false_alarms_per_1000": 20.0}},
+    }  # fmt: skip
+    (out,) = run.photo_calibrated([row])
+    assert (out["threshold"], out["recall"], out["false_alarms_per_1000"]) == (0.4, 0.7, 20.0)
+    assert out["n_good"] == 50
+    assert run.photo_calibrated([{**row, "operating_points": {}}]) == []
+    assert run.photo_calibrated([{k: v for k, v in row.items() if k != "operating_points"}]) == []
+
+
+def test_photo_calibrated_can_read_the_top1pct_point():
+    run = load("retrain_run_top", HERE / "run.py")
+    top = {"threshold": 1.0, "auroc": 0.9, "f1": 0.8}
+    row = {"category": "c", "f1": 0.1, "auroc": 0.6, "operating_points": {"photo_top": top}}
+    (out,) = run.photo_calibrated([row], "photo_top")
+    assert (out["auroc"], out["f1"]) == (0.9, 0.8)
+    assert run.photo_calibrated([row]) == []  # no "photo" point recorded
+
+
+def test_daily_gate_reads_the_quota_and_shares_it_out():
+    from datetime import datetime, timezone
+
+    ci = load("retrain_v2_ci_daily", HERE / "ci.py")
+    text = (
+        "Resource  Used    Limit     Remaining  Resets\n"
+        "GPU       0.00h  30.00h     30.00h  2026-12-26T00:00:00+00:00\n"
+    )
+    used, limit, left, reset = ci.parse_quota(text)
+    assert (used, limit, left) == (0.0, 30.0, 30.0)
+    assert reset == datetime(2026, 12, 26, tzinfo=timezone.utc)
+    assert ci.parse_quota("no quota here") is None
+    # 20 Dec 18:00 UTC: 6 daily runs before the reset share 29 h (1 h kept back)
+    now = datetime(2026, 12, 20, 18, tzinfo=timezone.utc)
+    assert ci.daily_budget(30.0, reset, now) == pytest.approx(29 / 6, abs=0.01)
+    # the last day may take what is left, but never more than one Kaggle session
+    last = datetime(2026, 12, 25, 20, tzinfo=timezone.utc)
+    assert ci.daily_budget(30.0, reset, last) == ci.MAX_SESSION_HOURS
+    assert ci.daily_budget(1.2, reset, now) < ci.MIN_DAILY_HOURS
+
+
+def test_daily_cron_is_the_only_schedule_that_trains(monkeypatch, tmp_path):
+    ci = load("retrain_v2_ci_mode", HERE / "ci.py")
+    cfg = tmp_path / "run.json"
+    cfg.write_text('{"mode": "collect"}')
+    out = tmp_path / "out.txt"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(out))
+    monkeypatch.setenv("EVENT_NAME", "schedule")
+    for cron, mode in ((ci.DAILY_CRON, "daily"), ("17 */2 * * *", "collect")):
+        monkeypatch.setenv("SCHEDULE", cron)
+        out.write_text("")
+        ci.main(["mode", "--config", str(cfg)])
+        assert out.read_text().strip() == f"mode={mode}"
+    assert f'cron: "{ci.DAILY_CRON}"' in WORKFLOW.read_text()
+
+
+def test_daily_gate_writes_a_full_run_sized_to_the_week(monkeypatch, tmp_path):
+    ci = load("retrain_v2_ci_gate", HERE / "ci.py")
+    base = tmp_path / "daily.json"
+    base.write_text('{"note": "daily", "gpus": 2}')
+    out, gh = tmp_path / "cfg.json", tmp_path / "gh.txt"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(gh))
+    monkeypatch.setattr(ci, "status", lambda strict=True: ("complete", ""))
+    from datetime import datetime, timedelta, timezone
+
+    reset = (datetime.now(timezone.utc) + timedelta(days=2)).strftime("%Y-%m-%dT%H:%M:%S+00:00")
+    quota = f"GPU       6.00h  30.00h     24.00h  {reset}\n"
+    monkeypatch.setattr(
+        ci.subprocess, "run",
+        lambda *a, **k: ci.subprocess.CompletedProcess(a, 0, stdout=quota, stderr=""),
+    )  # fmt: skip
+    ci.main(["daily", "--base", str(base), "--out", str(out)])
+    cfg = json.loads(out.read_text())
+    assert cfg["mode"] == "full" and cfg["gpus"] == 2
+    assert 0 < cfg["budget_hours"] <= ci.MAX_SESSION_HOURS
+    assert "go=true" in gh.read_text()
+
+    monkeypatch.setattr(ci, "status", lambda strict=True: ("running", ""))
+    gh.write_text("")
+    ci.main(["daily", "--base", str(base), "--out", str(tmp_path / "x.json")])
+    assert "go=false" in gh.read_text() and not (tmp_path / "x.json").exists()

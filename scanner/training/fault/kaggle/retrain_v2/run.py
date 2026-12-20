@@ -129,6 +129,26 @@ MODE_DEFAULTS = {
         "gpus": 2,
         "clean_eval_max": 0,
     },
+    # FabricMemory at k = 1, 4, 16 alone, no training: real photos of v2's weakest sources, 1,500
+    # per source like the capped full run, so FabriD (held out) is the set that run scored v2 on.
+    # About 1.5 GPU hours; the budget stops it at 2.5.
+    "memory": {
+        "iters": 0,
+        "synth_per_category": 0,
+        "phone_copies": 0,
+        "max_side": 1024,
+        "image_format": "jpg",
+        "limit_per_source": 1500,
+        "hard_negative_cap": 750,
+        "download_max_mb": 0,
+        "memory_shots": "1,4,16",
+        "baseline": "off",
+        "max_train_tiles": 0,
+        "budget_hours": 2.5,
+        "gpus": 1,
+        "clean_eval_max": 0,
+        "sources": "fabrid,aitex,fabricspot",
+    },
 }
 
 
@@ -174,7 +194,7 @@ def load_config(env=None, baked=None) -> Config:
 
     mode = str(get("mode", "smoke")).lower()
     if mode not in MODE_DEFAULTS:
-        raise ValueError(f"MODE must be smoke or full, got {mode!r}")
+        raise ValueError(f"MODE must be smoke, full or memory, got {mode!r}")
     d = MODE_DEFAULTS[mode]
 
     def ints(text):
@@ -188,9 +208,9 @@ def load_config(env=None, baked=None) -> Config:
         raise ValueError(f"BASELINE must be auto, on or off, got {baseline!r}")
     return Config(
         mode=mode,
-        branch=str(get("branch", "claude/dataset-retrain")),
+        branch=str(get("branch", "main")),
         commit=str(get("commit", "")),
-        sources=str(get("sources", "default")),
+        sources=str(get("sources", d.get("sources", "default"))),
         iters=int(get("iters", d["iters"])),
         synth_per_category=int(get("synth_per_category", d["synth_per_category"])),
         phone_copies=int(get("phone_copies", d["phone_copies"])),
@@ -351,6 +371,17 @@ def few_shot(samples, k: int):
         rng = random.Random(f"{SEED}-{cat}-{k}")
         keep |= {s.path for s in rng.sample(items, min(k, len(items)))}
     return [s for s in samples if s.split != "train" or s.path in keep]
+
+
+def photo_calibrated(rows: list[dict], point: str = "photo") -> list[dict]:
+    """Bench rows re-read at one of their recorded operating points (empty if not recorded)."""
+    out = []
+    for r in rows:
+        op = (r.get("operating_points") or {}).get(point)
+        if op is None:
+            return []
+        out.append({**r, **op})
+    return out
 
 
 def two_class(row: dict) -> dict:
@@ -1021,6 +1052,20 @@ class Pipeline:
         self.rows[tag] = rows
         for g, summary in block["groups"].items():
             self.result({"eval": tag, "group": g, **summary})
+        # The same scores judged at a threshold set on calib good *photos* rather than tiles:
+        # the unit a photo is decided by, so its false alarms should sit near FAR.
+        # ...and by the mean of the photo's hottest 1% (AnomalyDINO's image score), calibrated
+        # the same way; that block carries its own AUROC.
+        for point, suffix in (("photo", "photo_calibrated"), ("photo_top", "top1pct")):
+            alt = photo_calibrated(rows, point)
+            if alt:
+                self.metrics["results"][f"{tag}__{suffix}"] = {
+                    "minutes": 0.0,
+                    "groups": {
+                        g: summarize(r)
+                        for g, r in group_rows(alt, self.cfg.holdout_sources).items()
+                    },
+                }
         self.save_progress()
         return rows
 
@@ -1160,9 +1205,11 @@ class Pipeline:
                     self.skip(f"memory_k{k}", f"needs ~{est / 60:.0f} min, too little time left")
                     continue
                 for view, keep in (("real", is_real), ("synthetic", is_synthetic)):
+                    samples = few_shot(eval_view(self.samples, keep, trim_train=False), k)
+                    if not any(s.split == "test" and s.label == 1 for s in samples):
+                        continue  # e.g. no synthetic defects in memory mode
                     method = FabricMemory(rotations=True)
                     method.name = f"memory_k{k}"
-                    samples = few_shot(eval_view(self.samples, keep, trim_train=False), k)
                     self.bench(method, samples, f"memory_k{k}__{view}", "per_category")
                     del method
                     free_gpu()
@@ -1416,6 +1463,9 @@ class Pipeline:
             self.build()
             if not torch_available():
                 self.skip("train, evaluate, export", "torch is not installed here")
+                return
+            if self.cfg.mode == "memory":  # few-shot memory alone: nothing to train or export
+                self.evaluate_memory()
                 return
             self.train()
             steps = (

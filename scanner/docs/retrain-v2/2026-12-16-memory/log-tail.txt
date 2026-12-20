@@ -1,0 +1,136 @@
+
+=== setup (22:24:41 UTC) ===
+$ git clone -q --depth 1 -b claude/fault-overnight https://github.com/AnasTabba/TexPilot.git /kaggle/working/code
+$ git -C /kaggle/working/code fetch -q --depth 1 origin 6ecd28d843b24d562c7873023bcf3e649af6de57
+$ git -C /kaggle/working/code checkout -q 6ecd28d843b24d562c7873023bcf3e649af6de57
+$ /usr/bin/python3 -m pip install -q timm==1.0.30
+RUN_ID 20261216-222441-memory
+config: {"mode": "memory", "branch": "claude/fault-overnight", "commit": "6ecd28d843b24d562c7873023bcf3e649af6de57", "sources": "fabrid,aitex,fabricspot", "iters": 0, "synth_per_category": 0, "phone_copies": 0, "max_side": 1024, "image_format": "jpg", "limit_per_source": 1500, "hard_negative_cap": 750, "download_max_mb": 0, "holdout_sources": ["factory", "fabrid"], "memory_shots": [1, 4, 16], "baseline": "off", "max_train_tiles": 0, "budget_hours": 2.5, "clean_eval_max": 0, "gpus": 1, "download": true, "note": "overnight (try 2): FabricMemory k=1,4,16 on FabriD (held out), AITEX and FabricSpot, no training"}
+code: {"repo": "https://github.com/AnasTabba/TexPilot.git", "branch": "claude/fault-overnight", "commit": "6ecd28d843b24d562c7873023bcf3e649af6de57", "local": false}
+torch 2.11.0+cu130 gpu Tesla T4
+
+=== build (22:25:07 UTC) ===
+inputs linked into /tmp/texpilot-raw {
+ "wfdd": "/kaggle/input/datasets/hodinhtrieu/the-woven-fabric-defect-detection-wfdd",
+ "mvtec": "/kaggle/input/datasets/ipythonx/mvtec-ad",
+ "biodegradable_fabrics": "/kaggle/input/datasets/jhamilgutierrez/biodegradable-fabrics-dataset",
+ "aitex": "/kaggle/input/datasets/nexuswho/aitex-fabric-image-database",
+ "mendeley_663j": "/kaggle/input/datasets/nexuswho/fabric-defects-dataset",
+ "annotated_textile_fabric": "/kaggle/input/datasets/olyarnncnn/annotated-textile-fabric-image-dataset",
+ "fabric_stain": "/kaggle/input/datasets/priemshpathirana/fabric-stain-dataset"
+}
+source aitex: /tmp/texpilot-raw/aitex
+[download] mendeley vncdwps24r v5: 7069 files
+  500/7069
+  1000/7069
+  1500/7069
+  2000/7069
+  2500/7069
+  3000/7069
+  3500/7069
+  4000/7069
+  4500/7069
+  5000/7069
+  5500/7069
+  6000/7069
+  6500/7069
+  7000/7069
+source fabrid: /tmp/texpilot-raw/fabrid
+[download] mendeley 6574nhzm8x v1: 1017 files
+  500/1017
+  1000/1017
+source fabricspot: /tmp/texpilot-raw/fabricspot
+disk free (GB) before build: {'/tmp': 2511.7, '/kaggle/working': 19.4}
+$ /usr/bin/python3 -m training.fault.dataset.build --raw /tmp/texpilot-raw --out /tmp/texpilot-fabric-v1 --sources aitex,fabrid,fabricspot --synthetic-per-category 0 --phone-copies 0 --seed 2026 --max-side 1024 --image-format jpg --overwrite --limit-per-source 1500 --hard-negative-cap 750
+[index] aitex: 1500 items (1333 good, 167 defect)
+[index] fabrid: 1500 items (750 good, 750 defect)
+[index] fabricspot: 1014 items (36 good, 978 defect)
+[load] 4014 images with 4 workers (max side 1024)
+  load: 500/4014
+  load: 1000/4014
+  load: 1500/4014
+  load: 2000/4014
+  load: 2500/4014
+  load: 3000/4014
+  load: 3500/4014
+  load: 4000/4014
+[dedupe] 3909 images (hash <= 4, corr >= 0.9)
+[dedupe] kept 3834, removed 75
+[caps] aitex: good 1202 -> 400
+[caps] fabricspot: defect 948 -> 500
+[split] 9 categories, eval_only: none
+[write] 2584 real images
+[done] 2584 manifest rows in 196.4s -> /tmp/texpilot-fabric-v1
+RESULT {"stage": "dataset", "categories": 9, "sources": ["aitex", "fabricspot", "fabrid"], "train": 620, "calib": 203, "test_good": 351, "test_real_defects": 1410, "test_synthetic_defects": 0, "phone_copies_moved_to_original_split": 0}
+
+=== evaluate_memory (22:50:55 UTC) ===
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+WARNING: fabrid/fabrid__all: 743 defect image(s) had no mask; excluded from pixel metrics
+RESULT {"eval": "memory_k1__real", "group": "all", "categories": 9, "n_good": 351, "n_defect": 1410, "defect_f1": 0.4129, "auroc": 0.8203, "pixel_auroc": 0.8818, "false_alarms_per_1000": 76.009, "macro_f1_two_class_pooled": 0.3445}
+RESULT {"eval": "memory_k1__real", "group": "source:aitex", "categories": 7, "n_good": 119, "n_defect": 167, "defect_f1": 0.4415, "auroc": 0.8909, "pixel_auroc": 0.924, "false_alarms_per_1000": 67.2269, "macro_f1_two_class_pooled": 0.5244}
+RESULT {"eval": "memory_k1__real", "group": "not_phone", "categories": 9, "n_good": 351, "n_defect": 1410, "defect_f1": 0.4129, "auroc": 0.8203, "pixel_auroc": 0.8818, "false_alarms_per_1000": 76.009, "macro_f1_two_class_pooled": 0.3445}
+RESULT {"eval": "memory_k1__real", "group": "source:fabricspot", "categories": 1, "n_good": 11, "n_defect": 500, "defect_f1": 0.6228, "auroc": 0.7109, "pixel_auroc": 0.5859, "false_alarms_per_1000": 181.8182, "macro_f1_two_class_pooled": 0.3421}
+RESULT {"eval": "memory_k1__real", "group": "source:fabrid", "categories": 1, "n_good": 221, "n_defect": 743, "defect_f1": 0.0027, "auroc": 0.4362, "pixel_auroc": null, "false_alarms_per_1000": 31.6742, "macro_f1_two_class_pooled": 0.1831}
+RESULT {"eval": "memory_k1__real", "group": "held_out", "categories": 1, "n_good": 221, "n_defect": 743, "defect_f1": 0.0027, "auroc": 0.4362, "pixel_auroc": null, "false_alarms_per_1000": 31.6742, "macro_f1_two_class_pooled": 0.1831}
+WARNING: fabrid/fabrid__all: 743 defect image(s) had no mask; excluded from pixel metrics
+RESULT {"eval": "memory_k4__real", "group": "all", "categories": 9, "n_good": 351, "n_defect": 1410, "defect_f1": 0.5601, "auroc": 0.8644, "pixel_auroc": 0.9053, "false_alarms_per_1000": 79.4826, "macro_f1_two_class_pooled": 0.3476}
+RESULT {"eval": "memory_k4__real", "group": "source:aitex", "categories": 7, "n_good": 119, "n_defect": 167, "defect_f1": 0.6518, "auroc": 0.9234, "pixel_auroc": 0.9464, "false_alarms_per_1000": 84.0336, "macro_f1_two_class_pooled": 0.8142}
+RESULT {"eval": "memory_k4__real", "group": "not_phone", "categories": 9, "n_good": 351, "n_defect": 1410, "defect_f1": 0.5601, "auroc": 0.8644, "pixel_auroc": 0.9053, "false_alarms_per_1000": 79.4826, "macro_f1_two_class_pooled": 0.3476}
+RESULT {"eval": "memory_k4__real", "group": "source:fabricspot", "categories": 1, "n_good": 11, "n_defect": 500, "defect_f1": 0.4679, "auroc": 0.7089, "pixel_auroc": 0.6176, "false_alarms_per_1000": 90.9091, "macro_f1_two_class_pooled": 0.2611}
+RESULT {"eval": "memory_k4__real", "group": "source:fabrid", "categories": 1, "n_good": 221, "n_defect": 743, "defect_f1": 0.0106, "auroc": 0.6067, "pixel_auroc": null, "false_alarms_per_1000": 36.1991, "macro_f1_two_class_pooled": 0.1869}
+RESULT {"eval": "memory_k4__real", "group": "held_out", "categories": 1, "n_good": 221, "n_defect": 743, "defect_f1": 0.0106, "auroc": 0.6067, "pixel_auroc": null, "false_alarms_per_1000": 36.1991, "macro_f1_two_class_pooled": 0.1869}
+WARNING: fabrid/fabrid__all: 743 defect image(s) had no mask; excluded from pixel metrics
+RESULT {"eval": "memory_k16__real", "group": "all", "categories": 9, "n_good": 351, "n_defect": 1410, "defect_f1": 0.5184, "auroc": 0.8827, "pixel_auroc": 0.9056, "false_alarms_per_1000": 68.9245, "macro_f1_two_class_pooled": 0.3078}
+RESULT {"eval": "memory_k16__real", "group": "source:aitex", "categories": 7, "n_good": 119, "n_defect": 167, "defect_f1": 0.6044, "auroc": 0.9388, "pixel_auroc": 0.9481, "false_alarms_per_1000": 75.6303, "macro_f1_two_class_pooled": 0.618}
+RESULT {"eval": "memory_k16__real", "group": "not_phone", "categories": 9, "n_good": 351, "n_defect": 1410, "defect_f1": 0.5184, "auroc": 0.8827, "pixel_auroc": 0.9056, "false_alarms_per_1000": 68.9245, "macro_f1_two_class_pooled": 0.3078}
+RESULT {"eval": "memory_k16__real", "group": "source:fabricspot", "categories": 1, "n_good": 11, "n_defect": 500, "defect_f1": 0.4344, "auroc": 0.7936, "pixel_auroc": 0.6078, "false_alarms_per_1000": 90.9091, "macro_f1_two_class_pooled": 0.2434}
+RESULT {"eval": "memory_k16__real", "group": "source:fabrid", "categories": 1, "n_good": 221, "n_defect": 743, "defect_f1": 0.0, "auroc": 0.5785, "pixel_auroc": null, "false_alarms_per_1000": 0.0, "macro_f1_two_class_pooled": 0.1865}
+RESULT {"eval": "memory_k16__real", "group": "held_out", "categories": 1, "n_good": 221, "n_defect": 743, "defect_f1": 0.0, "auroc": 0.5785, "pixel_auroc": null, "false_alarms_per_1000": 0.0, "macro_f1_two_class_pooled": 0.1865}
+
+=== report (23:28:15 UTC) ===
+# Fault model v2 retrain: 20261216-222441-memory
+
+Kernel `anastabba/texpilot-retrain-v2-memory`, mode **memory**, branch `claude/fault-overnight`, commit `6ecd28d843b24d562c7873023bcf3e649af6de57`. Started 2026-12-16T22:24:41+00:00, 63.6 min. GPU: Tesla T4.
+
+Note: overnight (try 2): FabricMemory k=1,4,16 on FabriD (held out), AITEX and FabricSpot, no training
+
+## Dataset
+
+9 fabrics from 3 sources (aitex, fabricspot, fabrid). Train 620, calib 203, test good 351, real defects 1410, synthetic defects 0. Built in 3.3 min. Full counts: stats.json and DATASET_CARD.md.
+Images not kept as output: packed into texpilot-fabric-v1.tar (0.6 GB).
+
+## Results
+
+Threshold per fabric at 0.5 % false alarms on held-out good photos (bench.py). Defect F1, AUROC and false alarms are means over fabrics; two-class macro F1 is pooled over photos (the measure of the served model's 0.871). __real has no synthetic defects, __synthetic only synthetic ones, __real_plus_synthetic both (no AUROC: it cannot be pooled from rows). __eval_only: fabrics with no train or calib photos, which bench skips, scored with the scanner's tiling at the exported default threshold (a defect is found when the photo's largest tile score is over it). Groups: all, source:<id>, phone / not_phone, held_out.
+
+| Evaluation | Group | Fabrics | Good | Defect | Defect F1 | AUROC | False alarms /1000 | Macro F1 (2-class) |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| memory_k1__real | all | 9 | 351 | 1410 | 0.413 | 0.820 | 76.009 | 0.344 |
+| memory_k1__real | source:aitex | 7 | 119 | 167 | 0.442 | 0.891 | 67.227 | 0.524 |
+| memory_k1__real | not_phone | 9 | 351 | 1410 | 0.413 | 0.820 | 76.009 | 0.344 |
+| memory_k1__real | source:fabricspot | 1 | 11 | 500 | 0.623 | 0.711 | 181.818 | 0.342 |
+| memory_k1__real | source:fabrid | 1 | 221 | 743 | 0.003 | 0.436 | 31.674 | 0.183 |
+| memory_k1__real | held_out | 1 | 221 | 743 | 0.003 | 0.436 | 31.674 | 0.183 |
+| memory_k4__real | all | 9 | 351 | 1410 | 0.560 | 0.864 | 79.483 | 0.348 |
+| memory_k4__real | source:aitex | 7 | 119 | 167 | 0.652 | 0.923 | 84.034 | 0.814 |
+| memory_k4__real | not_phone | 9 | 351 | 1410 | 0.560 | 0.864 | 79.483 | 0.348 |
+| memory_k4__real | source:fabricspot | 1 | 11 | 500 | 0.468 | 0.709 | 90.909 | 0.261 |
+| memory_k4__real | source:fabrid | 1 | 221 | 743 | 0.011 | 0.607 | 36.199 | 0.187 |
+| memory_k4__real | held_out | 1 | 221 | 743 | 0.011 | 0.607 | 36.199 | 0.187 |
+| memory_k16__real | all | 9 | 351 | 1410 | 0.518 | 0.883 | 68.924 | 0.308 |
+| memory_k16__real | source:aitex | 7 | 119 | 167 | 0.604 | 0.939 | 75.630 | 0.618 |
+| memory_k16__real | not_phone | 9 | 351 | 1410 | 0.518 | 0.883 | 68.924 | 0.308 |
+| memory_k16__real | source:fabricspot | 1 | 11 | 500 | 0.434 | 0.794 | 90.909 | 0.243 |
+| memory_k16__real | source:fabrid | 1 | 221 | 743 | 0.000 | 0.579 | 0.000 | 0.186 |
+| memory_k16__real | held_out | 1 | 221 | 743 | 0.000 | 0.579 | 0.000 | 0.186 |
+
+Reference: fault-wfdd-v1 (served) on the WFDD original test split, 444 photos: macro F1 0.871 (pooled over photos, fixed threshold; v2 numbers use the rebuilt split and per-fabric calibration, so compare with the WFDD-only baseline below when it ran).
+
+## Stages
+
+| Stage | Status | Minutes |
+|---|---|---:|
+| setup | ok | 0.43 |
+| build | ok | 25.81 |
+| evaluate_memory | ok | 37.33 |
+

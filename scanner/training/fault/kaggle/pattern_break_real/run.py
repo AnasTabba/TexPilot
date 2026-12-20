@@ -42,9 +42,9 @@ def setting(key: str, default: str) -> str:
     return str(default if value in (None, "") else value)
 
 
-BUILD_BRANCH = setting("branch", "claude/dataset-retrain")
+BUILD_BRANCH = setting("branch", "main")
 BUILD_COMMIT = setting("commit", "")
-PB_BRANCH = setting("pb_branch", "claude/scanner-depth")
+PB_BRANCH = setting("pb_branch", "main")
 PB_COMMIT = setting("pb_commit", "")
 LIMIT_PER_SOURCE = int(setting("limit_per_source", "1500"))
 WORKERS = int(setting("workers", str(os.cpu_count() or 4)))

@@ -4,7 +4,9 @@ Used by .github/workflows/kaggle-retrain.yml; every step is one subcommand so th
 and this file can be tested without Kaggle. Standard library only (plus the `kaggle` CLI on PATH).
 
     ci.py credentials       write ~/.kaggle/kaggle.json from KAGGLE_USERNAME / KAGGLE_KEY
-    ci.py mode              smoke | full | collect, from the event and kaggle-run.json
+    ci.py mode              smoke | full | daily | collect, from the event and kaggle-run.json
+    ci.py daily --out FILE  daily gate: skip if the kernel runs, else a full run sized to the
+                            weekly GPU hours left (kaggle quota)
     ci.py bake --dst DIR    copy run.py + kernel-metadata.json with the settings baked in
     ci.py push --dir DIR    kaggle kernels push, with plain-English errors
     ci.py wait --minutes N  poll kaggle kernels status every 60 s
@@ -38,6 +40,19 @@ MODEL_DIR = "model/fault-texpilot-v2"
 RELEASE_LIMIT = 2 * 1024**3
 RUNNING = ("queued", "running", "new_script", "cancel_requested")
 FINISHED = ("complete", "error", "cancel_acknowledged")
+#: The workflow's daily schedule (Anas, 20 Dec: train every day and use the weekly GPU hours).
+#: Keep it equal to the second cron line of .github/workflows/kaggle-retrain.yml.
+DAILY_CRON = "40 20 * * *"
+#: Kaggle stops a session at 12 h; run.py also needs time to write its outputs.
+MAX_SESSION_HOURS = 11.0
+#: A daily run shorter than this trains too little to be worth the GPU time.
+MIN_DAILY_HOURS = 1.5
+#: Hours kept back each week for a manual run or another notebook on the same account.
+RESERVE_HOURS = 1.0
+QUOTA_GPU = re.compile(
+    r"^\s*GPU\s+([\d.]+)h\s+([\d.]+)h\s+([\d.]+)h\s+(\d{4}-\d\d-\d\dT[\d:]+(?:[+-]\d\d:\d\d|Z)?)",
+    re.M,
+)
 #: kaggle-run.json keys that may be passed to the kernel (anything else is ignored).
 SETTINGS = (
     "sources",
@@ -214,15 +229,70 @@ def cmd_mode(a) -> None:
     event = os.environ.get("EVENT_NAME", "")
     cfg = read_run_config(Path(a.config))
     if event == "schedule":
-        mode = "collect"
+        mode = "daily" if os.environ.get("SCHEDULE", "").strip() == DAILY_CRON else "collect"
     elif event == "workflow_dispatch":
         mode = os.environ.get("INPUT_MODE") or "collect"
     else:
         mode = str(cfg.get("mode", "smoke"))
     mode = mode.strip().lower()
-    if mode not in ("smoke", "full", "collect", "check"):
-        fail(f"mode must be smoke, full, collect or check, got {mode!r} (from {a.config})")
+    if mode not in ("smoke", "full", "memory", "daily", "collect", "check"):
+        fail(
+            f"mode must be smoke, full, memory, daily, collect or check, got {mode!r} "
+            f"(from {a.config})"
+        )
     output(mode=mode)
+
+
+def parse_quota(text: str):
+    """(used h, limit h, left h, reset) of the GPU line of `kaggle quota`, or None. The line reads
+    like ``GPU  0.00h  30.00h  30.00h  2026-12-26T00:00:00+00:00``."""
+    from datetime import datetime, timezone
+
+    m = QUOTA_GPU.search(text or "")
+    if not m:
+        return None
+    reset = datetime.fromisoformat(m.group(4).replace("Z", "+00:00"))
+    if reset.tzinfo is None:
+        reset = reset.replace(tzinfo=timezone.utc)
+    return float(m.group(1)), float(m.group(2)), float(m.group(3)), reset
+
+
+def daily_budget(left: float, reset, now) -> float:
+    """GPU hours for today's run: what is left this week, less a reserve, shared evenly over the
+    daily runs before the quota resets (today's included), capped at one Kaggle session."""
+    seconds = max(0.0, (reset - now).total_seconds())
+    runs_left = max(1, int(-(-seconds // 86400)))  # ceil: days until the reset, today included
+    return round(min(MAX_SESSION_HOURS, max(0.0, left - RESERVE_HOURS) / runs_left), 2)
+
+
+def cmd_daily(a) -> None:
+    """Daily gate. Prints why it skips; never fails the job, so a busy day stays green."""
+    from datetime import datetime, timezone
+
+    state, _ = status(strict=False)
+    if state in RUNNING:
+        summary(f"Daily retrain skipped: `{KERNEL}` is still {state}; it is collected later.")
+        output(go="false", reason=f"kernel {state}")
+        return
+    proc = subprocess.run(["kaggle", "quota"], capture_output=True, text=True)
+    quota = parse_quota((proc.stdout or "") + (proc.stderr or ""))
+    if quota is None:
+        hours = float(a.fallback_hours)
+        note = f"quota unreadable; {hours} h"
+    else:
+        used, limit, left, reset = quota
+        hours = daily_budget(left, reset, datetime.now(timezone.utc))
+        note = f"{left:.1f} of {limit:.0f} GPU h left until {reset:%a %d %b %H:%M} UTC"
+    if hours < MIN_DAILY_HOURS:
+        summary(f"Daily retrain skipped: {note}, {hours} h per day is under {MIN_DAILY_HOURS} h.")
+        output(go="false", reason=note)
+        return
+    cfg = read_run_config(Path(a.base))
+    cfg.update(mode="full", budget_hours=hours)
+    cfg["note"] = f"{cfg.get('note') or 'daily retrain'} ({note}; budget {hours} h)"
+    Path(a.out).write_text(json.dumps(cfg, indent=2) + "\n")
+    summary(f"Daily retrain: {note}; this run gets {hours} h.")
+    output(go="true", config=a.out, budget=hours)
 
 
 def bake(src: Path, dst: Path, settings: dict, datasets: list[str]) -> Path:
@@ -503,12 +573,16 @@ def main(argv=None) -> None:
     p = sub.add_parser("bake")
     p.add_argument("--dst", required=True)
     p.add_argument("--config", default=".github/kaggle-run.json")
-    p.add_argument("--mode", required=True, choices=("smoke", "full"))
+    p.add_argument("--mode", required=True, choices=("smoke", "full", "memory"))
     p.add_argument("--branch", required=True)
     p.add_argument("--commit", default="")
     p = sub.add_parser("push")
     p.add_argument("--dir", required=True)
     sub.add_parser("status")
+    p = sub.add_parser("daily")
+    p.add_argument("--base", default=".github/kaggle-daily.json")
+    p.add_argument("--out", required=True)
+    p.add_argument("--fallback-hours", type=float, default=3.0)
     p = sub.add_parser("wait")
     p.add_argument("--minutes", type=float, default=320)
     p.add_argument("--interval", type=int, default=60)
@@ -526,6 +600,7 @@ def main(argv=None) -> None:
         "bake": cmd_bake,
         "push": cmd_push,
         "status": cmd_status,
+        "daily": cmd_daily,
         "wait": cmd_wait,
         "collect": cmd_collect,
     }[a.cmd](a)

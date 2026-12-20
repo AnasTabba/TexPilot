@@ -1,1 +1,1 @@
-{"mode":"collect","kernel":"texpilot-retrain-v2-full","note":"12:30 AM check: collect the every-photo run if done, else show its status","datasets":[]}
+{"mode": "daily", "kernel": "texpilot-retrain-v2", "note": "first daily retrain, started by hand (Anas, 20 Dec)", "datasets": []}

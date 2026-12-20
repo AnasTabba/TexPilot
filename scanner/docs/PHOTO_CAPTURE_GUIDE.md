@@ -9,8 +9,10 @@ model learns only from good cloth, and the fault photos are used to measure it.
 
 - **At least 10 different fabrics**: mix wovens (plain, twill, denim), knits (jersey, rib, fleece)
   and prints. Different colours of the same cloth count as different fabrics.
-- **Per fabric, at least 30 good photos**: flat cloth with no fault anywhere in the frame. Move a
-  little between shots so no two photos show the same patch.
+- **Per fabric, at least 30 good photos, and 60 if you can**: flat cloth with no fault anywhere in
+  the frame. Move a little between shots so no two photos show the same patch. The good photos set
+  how often the scanner may flag clean cloth: about 30 of them can back a false-alarm rate of 10%,
+  about 60 a rate of 5% (both at 95% confidence), and fewer photos only a higher one.
 - **Every fault you can find**, ideally **10 or more per fault type** for each fabric. One fault
   per photo is best; it does not have to be in the centre.
 - A few shots of each fabric in **ordinary factory light**, on purpose. The scanner is used there,
@@ -106,7 +108,8 @@ model folder.
 ## Checklist
 
 - [ ] At least 10 fabrics, different weaves, knits and prints
-- [ ] At least 30 good photos per fabric, cloth filling the frame, 20 to 30 cm, looking straight down
+- [ ] At least 30 good photos per fabric (60 if you can), cloth filling the frame, 20 to 30 cm,
+      looking straight down
 - [ ] Every fault found, ideally 10 or more per fault type, in the right folder name
 - [ ] A few shots in normal factory light, plus some close-ups
 - [ ] No glare, no shadow, no blur (blurred photos deleted)

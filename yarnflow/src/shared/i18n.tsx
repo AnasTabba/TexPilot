@@ -1,35 +1,47 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
 import { Globe2 } from 'lucide-react';
-import { copy } from './ui-copy';
-import { urdu } from './translations';
 
 export type Language = 'en' | 'ur';
 const storageKey = 'yf-language';
-// Reuse the scanner's existing, explicitly paired English/Urdu copy.
-const scannerUrdu: Record<string, string> = {};
-let previous = '';
-for (const [key, value] of Object.entries(copy)) {
-  if (typeof value !== 'string') { previous = ''; continue; }
-  if (key.startsWith('urdu') || key.endsWith('Ur')) {
-    if (previous) scannerUrdu[previous] = value;
-  } else previous = value;
+const storedLanguage = (): Language => { try { return localStorage.getItem(storageKey) === 'ur' ? 'ur' : 'en'; } catch { return 'en'; } };
+
+// The Urdu dictionary (translations.ts and the scanner's paired copy, about 80 KB) loads only for Urdu, so an English
+// phone's first download is smaller. It starts loading at once when the phone was left in Urdu.
+type Dictionary = typeof import('./urdu-dictionary');
+let dictionary: Dictionary | null = null;
+let loading: Promise<boolean> | null = null;
+/** Resolves true once the Urdu dictionary is here, false if it could not be fetched (offline before it was saved). */
+export function loadUrdu(): Promise<boolean> {
+  if (dictionary) return Promise.resolve(true);
+  return loading ??= import('./urdu-dictionary').then(module => { dictionary = module; return true; }, () => { loading = null; return false; });
 }
+if (storedLanguage() === 'ur') void loadUrdu();
 
 export function translate(language: Language, english: string, translation?: string): string {
-  return language === 'ur' ? translation || urdu[english] || scannerUrdu[english] || english : english;
+  return language === 'ur' ? translation || dictionary?.urdu[english] || dictionary?.scannerUrdu[english] || english : english;
 }
 
 type LanguageState = { language: Language; setLanguage: (language: Language) => void; t: (english: string, urdu?: string) => string };
 const LanguageContext = createContext<LanguageState>({ language: 'en', setLanguage: () => {}, t: english => english });
 
 export function LanguageProvider({ children }: { children: ReactNode }) {
-  const [language, update] = useState<Language>(() => {
-    try { return localStorage.getItem(storageKey) === 'ur' ? 'ur' : 'en'; } catch { return 'en'; }
-  });
+  const [language, setShown] = useState<Language>(storedLanguage);
+  // Opened in Urdu: the page's loading state (the brand name, as index.html draws it before the code is here) shows
+  // until the dictionary is here, so no screen flashes half in English. On a first visit the dictionary downloads
+  // beside the app's own files (vite-urdu-start.ts); on a phone that has them saved it comes with them. If it cannot
+  // come (offline before it was saved), Urdu still shows, with the Urdu each screen carries itself.
+  const [ready, setReady] = useState(() => language === 'en' || !!dictionary);
+  const [, setLoaded] = useState(!!dictionary);
+  useEffect(() => { if (!ready) void loadUrdu().then(() => setReady(true)); }, [ready]);
+  // Switched by hand: the switch shows at once and the dictionary's words follow when it arrives.
+  const update = useCallback((next: Language) => {
+    setShown(next);
+    if (next === 'ur' && !dictionary) void loadUrdu().then(loaded => setLoaded(loaded));
+  }, []);
   const setLanguage = useCallback((next: Language) => {
     update(next);
     try { localStorage.setItem(storageKey, next); } catch { /* The language still works for this visit. */ }
-  }, []);
+  }, [update]);
   useLayoutEffect(() => {
     document.documentElement.lang = language;
     document.documentElement.dir = language === 'ur' ? 'rtl' : 'ltr';
@@ -38,10 +50,16 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     const sync = (event: StorageEvent) => { if (event.key === storageKey) update(event.newValue === 'ur' ? 'ur' : 'en'); };
     window.addEventListener('storage', sync);
     return () => window.removeEventListener('storage', sync);
-  }, []);
-  const t = useCallback((english: string, urdu?: string) => translate(language, english, urdu), [language]);
+  }, [update]);
+  const words = language === 'ur' && !!dictionary; // a new t once the dictionary arrives, so screens draw again with it
+  const t = useCallback((english: string, urdu?: string) => translate(language, english, urdu), [language, words]);
   const value = useMemo(() => ({ language, setLanguage, t }), [language, setLanguage, t]);
-  return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
+  return <LanguageContext.Provider value={value}>{ready ? children : <StartingUp />}</LanguageContext.Provider>;
+}
+
+/** The same loading state index.html and scan.html draw before the app's code is here (styled there). */
+function StartingUp() {
+  return <div className="tp-boot" aria-busy="true"><span>TexPilot</span><span className="tp-boot-bar" /></div>;
 }
 
 export const useLanguage = () => useContext(LanguageContext);

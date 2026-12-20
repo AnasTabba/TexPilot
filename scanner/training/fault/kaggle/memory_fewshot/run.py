@@ -26,7 +26,7 @@ from pathlib import Path
 INPUT = Path(os.environ.get("KAGGLE_INPUT", "/kaggle/input"))
 WORK = Path(os.environ.get("KAGGLE_WORKING", "/kaggle/working"))
 REPO = "https://github.com/AnasTabba/TexPilot.git"
-BRANCH = os.environ.get("TEXPILOT_BRANCH", "claude/fyp-upgrades")
+BRANCH = os.environ.get("TEXPILOT_BRANCH", "main")
 SHOTS = [1, 4, 16]
 SEED = 2026
 SMOKE = os.environ.get("SMOKE") == "1"

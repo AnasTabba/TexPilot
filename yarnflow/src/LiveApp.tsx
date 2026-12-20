@@ -8,7 +8,7 @@ import { listComma } from './shared/bidi';
 import { moveIcon } from './icons';
 import { Dashboard, Notifications, type Inbox, type Notice } from './Notifications';
 import { NoticeToast } from './NoticeToast';
-import Profile from './Profile';
+import './Profile?styles';
 import AppSettings from './AppSettings';
 import { portal } from './PortalCommon';
 import { EmptyIso } from './shared/iso/EmptyIso';
@@ -39,7 +39,8 @@ import './Procurement?styles';
 import { permissionInfo } from './permission-info';
 import CommandPalette, { type PaletteItem } from './CommandPalette';
 import './BarcodeScanner?styles';
-import { AttachScan, type ScanResult } from './scanner/inspection';
+import './scanner/inspection?styles';
+import type { ScanResult } from './scanner/inspection';
 import { LotRolls } from './lot-rolls';
 import { BatchLabel } from './batch-label';
 import { usePrintSheet } from './shared/print-sheet';
@@ -53,6 +54,8 @@ import { useScrolledFlag } from './shared/scrolled-flag';
 import './stock-shell.css';
 import { roleLabel, can, gramsFromKg, InventoryError, inventoryRequest as api, stageName, timestamp, weight, type Permission, type Role, type StockLot, type StockMovement, type StockStage, type WorkspaceState } from './inventory-client';
 import { lazyScreen } from './shared/lazy-screen';
+import { startEarlyReads } from './shared/session';
+import { homeReads, landsOnHome } from './home-reads';
 import { ScreenBoundary } from './shared/render-boundary';
 // Screens other than Home, Stock and a batch load their code the first time they open: a phone on weak
 // data then downloads only what the first page needs. The service worker still saves every file for offline.
@@ -62,12 +65,16 @@ const IncomingFabricQC = lazyScreen(() => import('./IncomingFabricQC'));
 const InspectArrival = lazyScreen(() => import('./InspectArrival'));
 const AdminScreens = lazyScreen(() => import('./AdminScreens'));
 const SalesScreens = lazyScreen(() => import('./SalesScreens'));
-const DispatchScreens = lazyScreen(() => import('./DispatchScreens'));
+// The dispatch list's own read starts with its code (once, the first time it opens), not after the code has arrived.
+const DispatchScreens = lazyScreen(() => { startEarlyReads(['/erp/dispatch']); return import('./DispatchScreens'); });
 const SupervisorScreens = lazyScreen(() => import('./SupervisorScreens').then(module => ({ default: module.SupervisorScreens })));
 const Review = lazyScreen(() => import('./Review'));
 const Team = lazyScreen(() => import('./Team'));
 const Procurement = lazyScreen(() => import('./Procurement'));
 const BarcodeScanner = lazyScreen(() => import('./BarcodeScanner'));
+// Opened from a person's name, and the photo check inside the inspection form: neither is on the first screen.
+const Profile = lazyScreen(() => import('./Profile'));
+const AttachScan = lazyScreen(() => import('./scanner/inspection').then(module => ({ default: module.AttachScan })));
 
 type FormType = 'product' | 'finished' | 'adjust' | 'inspection';
 type Action = { type: FormType; lotId?: string; productId?: string };
@@ -229,7 +236,10 @@ function LotDetail({ lot, state, onAction, onProduce, onFinish, onDispatch, onCh
       setEvidenceError('');
     } catch (error) { setEvidenceError(errorMessage(error)); } finally { setEvidenceBusy(false); }
   }
-  useEffect(() => { let alive = true; import('qrcode').then(({ default: QRCode }) => QRCode.toDataURL(`YF:${lot.id}`, { width: 240, margin: 2, errorCorrectionLevel: 'M' })).then(value => { if (alive) setQr(value); }).catch(() => setQrError(t("Could not generate the QR image. Refresh to try again."))); return () => { alive = false; }; }, [lot.id]);
+  // The QR (and the QR library) only for the More actions sheet, where the label and its Print button are: opening a
+  // batch on a slow phone no longer waits for them.
+  useEffect(() => { setQr(''); setQrError(''); }, [lot.id]);
+  useEffect(() => { if (!moreOpen) return; let alive = true; import('qrcode').then(({ default: QRCode }) => QRCode.toDataURL(`YF:${lot.id}`, { width: 240, margin: 2, errorCorrectionLevel: 'M' })).then(value => { if (alive) setQr(value); }).catch(() => { if (alive) setQrError(t("Could not generate the QR image. Refresh to try again.")); }); return () => { alive = false; }; }, [lot.id, moreOpen]);
   const lotMoves = state.movements.filter(m => m.lot_id === lot.id);
   const lotBalances = state.balances.filter(b => b.lot_id === lot.id);
   const at = (...stages: StockStage[]) => lotBalances.filter(b => stages.includes(b.stage)).reduce((sum, b) => sum + b.grams, 0);
@@ -476,6 +486,9 @@ export default function LiveApp() {
     } finally { if (sequence === requestSequence.current) { setLoading(false); setRefreshing(false); } }
   }, [purgeQCDrafts]);
   useEffect(() => { void refresh(); const interval = setInterval(() => { if (!document.hidden) void refresh(true); }, 30000); const focus = () => { if (!document.hidden) void refresh(true); }; window.addEventListener('focus', focus); document.addEventListener('visibilitychange', focus); return () => { clearInterval(interval); requestSequence.current++; window.removeEventListener('focus', focus); document.removeEventListener('visibilitychange', focus); }; }, [refresh]);
+  // Opening the app: if nobody is signed in, the sign-in screen needs the list of names next. Asking for it now, beside
+  // the workspace read, saves a round trip; when someone is signed in it is a few hundred unused bytes.
+  useEffect(() => { if (!pendingSignOut()) startEarlyReads(['/auth/people']); }, []);
   // Other people's changes raise notices: poll the inbox lightly, toast when unread rises, and refresh the workspace so the new data shows. Skipped while hidden or signed out.
   useEffect(() => {
     const check = () => {
@@ -617,8 +630,10 @@ export default function LiveApp() {
   function navigate(to: string, lotId = '') { setMoreOpen(false); setAllStockRows(false); const alias = aliases[to]; if (alias) { to = alias[0]; setView(alias[1]); } else if (to === 'inventory' && !lotId) setView('all'); location.hash = '/' + to + (lotId ? '/' + lotId : ''); setRoute(to); setSelectedId(lotId); setLabelScanOpen(false); setAction(null); setMatches([]); setQuery(''); setNotice(''); window.scrollTo({ top: 0, behavior: 'instant' }); }
   async function saved(message: string, lotId?: string) { setAction(null); if (lotId) navigate('inventory', lotId); setNotice(message); await refresh(); }
   if (loading || endingSession) return <main className="live-loading" aria-busy="true"><Cone hue="var(--brand)" size={48} /><h1>{endingSession ? t('Signing out…', 'سائن آؤٹ ہو رہا ہے…') : t("Opening stock…")}</h1><p>{endingSession ? t('Your PIN is needed to open the workspace again.', 'ورک اسپیس دوبارہ کھولنے کے لیے پن درج کرنا ہوگا۔') : t("Loading stock records.")}</p></main>;
-  if (!state && authNeeded) return <SignIn sessionEnded={sessionEnded} lockedName={lockedName} onSignedIn={async () => {
+  if (!state && authNeeded) return <SignIn sessionEnded={sessionEnded} lockedName={lockedName} onSignedIn={async who => {
     await logoutRequest.current;
+    // Home's own reads start now, beside the workspace read below, instead of after it (one round trip less).
+    if (who?.role && landsOnHome(location.hash) && !document.hidden) startEarlyReads(homeReads(who.role));
     setLockedName('');
     if (document.hidden) { await signOut(true); return; }
     // The login just issued a fresh server session, so the pending sign-out no longer applies.
@@ -819,7 +834,7 @@ export default function LiveApp() {
       {page==='procurement' && <Procurement member={me} onInventoryChanged={() => refresh(true)} factoryName={workspace.workspace.name} />}
       {isAdmin && page !== 'dashboard' && ADMIN_SECTIONS.includes(adminSection) && <AdminScreens member={me} section={adminSection} tab={routeTab} id={routeId} navigate={go} state={workspace} onInventoryChanged={() => refresh(true)} />}
       {(role === 'sales_manager' || (isAdmin && page !== 'analytics')) && page !== 'dashboard' && SALES_SECTIONS.includes(page) && <SalesScreens member={me} section={page} tab={routeTab} id={routeId} navigate={go} />}
-      {role === 'dispatch' && page !== 'dashboard' && DISPATCH_SECTIONS.includes(page) && <DispatchScreens member={me} section={page} tab={routeTab} id={routeId} navigate={go} />}
+      {role === 'dispatch' && page !== 'dashboard' && DISPATCH_SECTIONS.includes(page) && <DispatchScreens member={me} section={page} tab={routeTab} id={routeId} navigate={go} workspace={workspace} refreshWorkspace={() => refresh(true)} />}
       {(role === 'supervisor' || isAdmin) && (SUPERVISOR_SECTIONS as readonly string[]).includes(page) && <SupervisorScreens section={page as 'requests' | 'report'} member={me} tab={routeTab} itemId={routeId} />}
 
       </>}
