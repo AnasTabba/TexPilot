@@ -543,9 +543,12 @@ def test_daily_gate_reads_the_quota_and_shares_it_out():
     assert (used, limit, left) == (0.0, 30.0, 30.0)
     assert reset == datetime(2026, 12, 26, tzinfo=timezone.utc)
     assert ci.parse_quota("no quota here") is None
-    # 20 Dec 18:00 UTC: 6 daily runs before the reset share 29 h (1 h kept back)
+    # 20 Dec 18:00 UTC: 6 days before the reset share 29 h (1 h kept back), less the fabric
+    # retrain's share each day
     now = datetime(2026, 12, 20, 18, tzinfo=timezone.utc)
-    assert ci.daily_budget(30.0, reset, now) == pytest.approx(29 / 6, abs=0.01)
+    assert ci.daily_budget(30.0, reset, now) == pytest.approx(
+        29 / 6 - ci.OTHER_DAILY_HOURS, abs=0.01
+    )
     # the last day may take what is left, but never more than one Kaggle session
     last = datetime(2026, 12, 25, 20, tzinfo=timezone.utc)
     assert ci.daily_budget(30.0, reset, last) == ci.MAX_SESSION_HOURS
@@ -592,3 +595,14 @@ def test_daily_gate_writes_a_full_run_sized_to_the_week(monkeypatch, tmp_path):
     gh.write_text("")
     ci.main(["daily", "--base", str(base), "--out", str(tmp_path / "x.json")])
     assert "go=false" in gh.read_text() and not (tmp_path / "x.json").exists()
+
+
+def test_source_caps_setting_reaches_the_builder():
+    run = load("retrain_v2_caps", HERE / "run.py")
+    assert run.load_config(env={}, baked={"mode": "full"}).source_caps is True
+    cfg = run.load_config(env={}, baked={"mode": "full", "source_caps": False})
+    assert cfg.source_caps is False
+    ci = load("retrain_v2_ci_caps", HERE / "ci.py")
+    assert "source_caps" in ci.SETTINGS
+    daily = json.loads((SCANNER.parent / ".github" / "kaggle-daily.json").read_text())
+    assert daily["source_caps"] is False  # the daily run keeps every photo (Anas, 20 Dec)

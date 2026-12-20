@@ -1,5 +1,7 @@
 {
-  "note": "daily retrain (Anas, 20 Dec: train every day, use the weekly GPU hours)",
+  "note": "daily retrain (Anas, 20 Dec: train every day, use the weekly GPU hours; 15-20k fault photos)",
   "gpus": 2,
+  "source_caps": false,
+  "hard_negative_cap": 2500,
   "datasets": []
 }

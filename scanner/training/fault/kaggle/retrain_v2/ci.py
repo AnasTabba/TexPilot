@@ -49,6 +49,9 @@ MAX_SESSION_HOURS = 11.0
 MIN_DAILY_HOURS = 1.5
 #: Hours kept back each week for a manual run or another notebook on the same account.
 RESERVE_HOURS = 1.0
+#: GPU hours a day left to the fabric-type retrain (kaggle-pk-fabric.yml, 21:30 UTC, about 1 to
+#: 2 h), which draws on the same weekly quota.
+OTHER_DAILY_HOURS = 1.5
 QUOTA_GPU = re.compile(
     r"^\s*GPU\s+([\d.]+)h\s+([\d.]+)h\s+([\d.]+)h\s+(\d{4}-\d\d-\d\dT[\d:]+(?:[+-]\d\d:\d\d|Z)?)",
     re.M,
@@ -62,6 +65,7 @@ SETTINGS = (
     "max_side",
     "limit_per_source",
     "hard_negative_cap",
+    "source_caps",
     "download_max_mb",
     "holdout_sources",
     "memory_shots",
@@ -259,10 +263,12 @@ def parse_quota(text: str):
 
 def daily_budget(left: float, reset, now) -> float:
     """GPU hours for today's run: what is left this week, less a reserve, shared evenly over the
-    daily runs before the quota resets (today's included), capped at one Kaggle session."""
+    days before the quota resets (today's included), less the fabric retrain's daily share,
+    capped at one Kaggle session."""
     seconds = max(0.0, (reset - now).total_seconds())
     runs_left = max(1, int(-(-seconds // 86400)))  # ceil: days until the reset, today included
-    return round(min(MAX_SESSION_HOURS, max(0.0, left - RESERVE_HOURS) / runs_left), 2)
+    share = max(0.0, left - RESERVE_HOURS) / runs_left - OTHER_DAILY_HOURS
+    return round(min(MAX_SESSION_HOURS, max(0.0, share)), 2)
 
 
 def cmd_daily(a) -> None:
