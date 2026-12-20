@@ -18,7 +18,9 @@ const dbPath = process.env.YARNFLOW_SQLITE_PATH || resolve(root, '.local/invento
 if (dbPath !== ':memory:') mkdirSync(resolve(dbPath, '..'), { recursive: true });
 // A new database gets the shared workspace and the three admins (PIN: YARNFLOW_SEED_PIN), and no stock.
 // Test mode (in-memory only) adds the test fixture stock, and POST /__test/reset starts it over.
-async function open() {
+// POST /__test/reset?fresh=1 starts over as a brand-new factory: only what the seed script gives a real one
+// (the workspace and its three admins), with no other people and no stock, to test day one.
+async function open({ fresh = false } = {}) {
   const database = new DatabaseSync(dbPath);
   database.exec('PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000;');
   database.exec('CREATE TABLE IF NOT EXISTS local_migrations(name TEXT PRIMARY KEY)');
@@ -41,7 +43,7 @@ async function open() {
       if (process.env.YARNFLOW_KEEP_SEED_PIN === '1') return;
       for (const name of SEED_ADMINS) { const { salt, hash } = await hashPin(pin, { temporary: true }); database.prepare('UPDATE users SET pin_salt=?,pin_hash=? WHERE name=?').run(salt, hash, name); }
     };
-    if (process.env.YARNFLOW_TEST_MODE !== '1' || dbPath !== ':memory:') { await temporary(); return { database, DB }; }
+    if (fresh || process.env.YARNFLOW_TEST_MODE !== '1' || dbPath !== ':memory:') { await temporary(); return { database, DB }; }
     // Test mode also has one person for each other role.
     const workspaceId = database.prepare('SELECT id FROM workspaces').get().id;
     for (const [name, role] of [['Pervaiz', 'purchase_manager'], ['Qasim', 'quality_inspector'], ['Saima', 'supervisor'], ['Sana', 'sales_manager'], ['Danish', 'dispatch']]) {
@@ -70,7 +72,7 @@ const server = createServer(async (incoming, outgoing) => {
     const url = new URL(incoming.url || '/', `http://${incoming.headers.host || `127.0.0.1:${port}`}`);
     if (url.pathname === '/__test/reset' && incoming.method === 'POST' && process.env.YARNFLOW_TEST_MODE === '1' && dbPath === ':memory:') {
       // Open the new database before closing the old one, so a request during the swap never meets a closed handle.
-      const previous = database; ({ database, DB } = await open()); env.DB = DB; previous.close();
+      const previous = database; ({ database, DB } = await open({ fresh: url.searchParams.get('fresh') === '1' })); env.DB = DB; previous.close();
       outgoing.writeHead(204); outgoing.end(); return;
     }
     // Tests raise a notification the way a later intake route will: for every active person of a role.
