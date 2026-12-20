@@ -100,3 +100,5 @@
 .pb .pb-chip-icon svg { width: 24px; height: 24px; }
 .pb .pb-directory .erp-records { gap: 12px; }
 .pb .pb-directory .erp-record { border-radius: var(--r-row); }
+/* Print purchase order: under the order header. */
+.pb-print { display: flex; }

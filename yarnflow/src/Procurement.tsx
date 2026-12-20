@@ -8,6 +8,7 @@ import { useLanguage } from './shared/i18n';
 import { urdu } from './shared/translations';
 import { CategoryPicker } from './ErpCommon';
 import { OrderShipments, type OrderRecord } from './PurchaseOrders';
+import { PurchaseOrderPrintAction } from './purchase-order-print';
 import { type SupplierCategory, type Supplier, type SupplierRating, type ProcurementState, type ProcurementRfq, type SupplierBid, type PendingPurchasing, type PurchaseOrder, rate, factoryTime, quantity, fixedInput } from './erp-client';
 import './erp.css';
 import './people-ui.css';
@@ -100,7 +101,7 @@ function Note({ tone, children }: { tone: 'ok' | 'warn' | 'bad'; children: React
  return <p className={`split-note${tone === 'ok' ? '' : ' live-warning'}${tone === 'bad' ? ' is-bad' : ''}`}><Icon size={20} aria-hidden="true" /><span>{children}</span></p>;
 }
 
-export default function Procurement({ member, onInventoryChanged }: { member: Member; onInventoryChanged: () => Promise<void> }) {
+export default function Procurement({ member, onInventoryChanged, factoryName = '' }: { member: Member; onInventoryChanged: () => Promise<void>; factoryName?: string }) {
  const { language, t } = useLanguage(); const directoryAllowed = can(member, 'suppliers'), buyingAllowed = can(member, 'procure');
  const canManage = member.role === 'purchase_manager' || member.admin, canAct = buyingAllowed && canManage;
  // The view and the Buying stage live in the hash (#/procurement/<view>/<stage>), so refresh, Back and Forward keep them.
@@ -337,6 +338,7 @@ export default function Procurement({ member, onInventoryChanged }: { member: Me
      {fact(t('Delivery due', 'متوقع ترسیل'), <bdi>{factoryTime(o.terms.delivery_at)}</bdi>, false, word === W.poLate ? 'is-bad' : word === W.arriveDue ? 'is-warn' : '')}
      {fact(t('Bill of lading', 'بل آف لیڈنگ'), o.bill_of_lading ? <bdi className="split-code">{o.bill_of_lading}</bdi> : t('Not attached yet', 'ابھی منسلک نہیں'))}
     </>)}
+    <PurchaseOrderPrintAction order={o} rfq={state.rfqs.find(r => r.id === o.rfq_id)} supplier={suppliers.find(x => x.id === o.supplier_id)} factory={factoryName} />
     {/* On its way: registering the arrival is the job, so it comes first. */}
     {o.status === 'dispatched' && <IncomingStock member={member} onInventoryChanged={onInventoryChanged} orderId={o.id} />}
     {o.approval_status === 'pending_admin' ? <Note tone="warn">{t('Quantity change waiting for admin approval', 'مقدار کی تبدیلی ایڈمن کی منظوری کی منتظر ہے')}</Note>
