@@ -11,4 +11,13 @@
   <link rel="icon" href="/favicon-32.png" type="image/png"/>
   <link rel="manifest" href="/manifest.webmanifest"/>
   <title>TexPilot — Factory workspace</title>
-</head><body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body></html>
+  <!-- Drawn until the app's first screen replaces it (and by src/shared/i18n.tsx while an Urdu phone waits for its
+       dictionary), so a slow first visit is never a blank page. Only the brand name: no English or Urdu words. -->
+  <style>
+    .tp-boot{min-height:100vh;min-height:100dvh;display:grid;place-content:center;justify-items:center;gap:18px;background:var(--ground);color:var(--ink);font:600 24px/1.2 "DM Sans Variable",system-ui,sans-serif;letter-spacing:-.01em}
+    .tp-boot-bar{position:relative;width:120px;height:4px;overflow:hidden;border-radius:var(--r-pill);background:var(--line)}
+    .tp-boot-bar::after{content:"";position:absolute;inset:0;width:40%;border-radius:inherit;background:var(--kraft);animation:tp-boot 1.2s ease-in-out infinite}
+    @keyframes tp-boot{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+    @media (prefers-reduced-motion:reduce){.tp-boot-bar::after{animation:none;width:100%;opacity:.45}}
+  </style>
+</head><body><div id="root"><div class="tp-boot" aria-busy="true"><span>TexPilot</span><span class="tp-boot-bar"></span></div></div><script type="module" src="/src/main.tsx"></script></body></html>

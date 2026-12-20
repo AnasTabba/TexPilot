@@ -26,9 +26,10 @@ const LanguageContext = createContext<LanguageState>({ language: 'en', setLangua
 
 export function LanguageProvider({ children }: { children: ReactNode }) {
   const [language, setShown] = useState<Language>(storedLanguage);
-  // Opened in Urdu: nothing shows until the dictionary is here (it comes with the app's own files on a phone that
-  // has them saved), so no screen flashes half in English. If it cannot come (offline before it was saved), Urdu
-  // still shows, with the Urdu each screen carries itself.
+  // Opened in Urdu: the page's loading state (the brand name, as index.html draws it before the code is here) shows
+  // until the dictionary is here, so no screen flashes half in English. On a first visit the dictionary downloads
+  // beside the app's own files (vite-urdu-start.ts); on a phone that has them saved it comes with them. If it cannot
+  // come (offline before it was saved), Urdu still shows, with the Urdu each screen carries itself.
   const [ready, setReady] = useState(() => language === 'en' || !!dictionary);
   const [, setLoaded] = useState(!!dictionary);
   useEffect(() => { if (!ready) void loadUrdu().then(() => setReady(true)); }, [ready]);
@@ -53,7 +54,12 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   const words = language === 'ur' && !!dictionary; // a new t once the dictionary arrives, so screens draw again with it
   const t = useCallback((english: string, urdu?: string) => translate(language, english, urdu), [language, words]);
   const value = useMemo(() => ({ language, setLanguage, t }), [language, setLanguage, t]);
-  return <LanguageContext.Provider value={value}>{ready ? children : null}</LanguageContext.Provider>;
+  return <LanguageContext.Provider value={value}>{ready ? children : <StartingUp />}</LanguageContext.Provider>;
+}
+
+/** The same loading state index.html and scan.html draw before the app's code is here (styled there). */
+function StartingUp() {
+  return <div className="tp-boot" aria-busy="true"><span>TexPilot</span><span className="tp-boot-bar" /></div>;
 }
 
 export const useLanguage = () => useContext(LanguageContext);

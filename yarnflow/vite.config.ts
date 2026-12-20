@@ -1,6 +1,7 @@
 import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
 import screenStyles from "./vite-screen-styles";
+import urduStart from "./vite-urdu-start";
 // The chunk of code both apps share holds Vite's preload helper; Rollup would name it after whichever module it
 // picks (it was "preload-helper"), so call it and its CSS "shared".
 const isShared = (chunk: { moduleIds: readonly string[] }) => chunk.moduleIds.some(id => id.includes('vite/preload-helper'));
@@ -8,7 +9,7 @@ let sharedChunkName = '';
 export default defineConfig(({ mode }) => {
   // Vite does not copy .env into process.env, so read it the way Vite itself does.
   const env = loadEnv(mode, process.cwd(), "");
-  return { plugins: [screenStyles(), react(), {
+  return { plugins: [screenStyles(), react(), urduStart(), {
     name: 'shared-chunk-name', enforce: 'pre',
     renderChunk(_code, chunk) { if (isShared(chunk)) sharedChunkName = chunk.name; return null; },
   }, {
