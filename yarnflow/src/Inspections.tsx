@@ -106,7 +106,7 @@ export default function Inspections({ itemId = '' }: { itemId?: string }) {
       {/* 21 Dec: the inspection itself is on the lot's own page (what you found, photo, issue, summary, Send). Counting now
           and finishing later stays one tap away as a draft. */}
       {open === 'new:' + l.id ? <NewInspection lot={l} onSaved={id => saved(t('Draft saved. Add photos and issues, then submit it.', 'مسودہ محفوظ ہو گیا۔ تصاویر اور مسائل شامل کریں، پھر جمع کریں۔'), 'drafts', id)()} onCancel={() => setOpen('')} />
-        : <InspectDelivery key={l.id} delivery={delivery} isAdmin={false} history={history} onDone={(message, id) => saved(message, id ? 'sent' : 'lots', id)()}>
+        : <InspectDelivery key={resume ? `resume:${l.id}` : l.id} delivery={delivery} isAdmin={false} history={history} onDone={(message, id) => saved(message, id ? 'sent' : 'lots', id)()}>
           {!resume && <button type="button" className="live-text-button ri-later" onClick={() => setOpen('new:' + l.id)}><Pencil size={16} aria-hidden="true" /> {t('Count now, finish later (save a draft)', 'ابھی گنیں، بعد میں مکمل کریں (مسودہ محفوظ کریں)')}</button>}
         </InspectDelivery>}
     </article>;
