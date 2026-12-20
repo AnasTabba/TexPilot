@@ -51,6 +51,7 @@ import { useScrolledFlag } from './shared/scrolled-flag';
 import './stock-shell.css';
 import { roleLabel, can, gramsFromKg, InventoryError, inventoryRequest as api, stageName, timestamp, weight, type Permission, type Role, type StockLot, type StockMovement, type StockStage, type WorkspaceState } from './inventory-client';
 import { lazyScreen } from './shared/lazy-screen';
+import { ScreenBoundary } from './shared/render-boundary';
 // Screens other than Home, Stock and a batch load their code the first time they open: a phone on weak
 // data then downloads only what the first page needs. The service worker still saves every file for offline.
 const Chat = lazyScreen(() => import('./Chat'));
@@ -795,6 +796,8 @@ export default function LiveApp() {
       {error && <div className="live-error" role="alert"><TriangleAlert size={20} aria-hidden="true" />{t(error)}<button className="live-text-button" onClick={() => void refresh()}>{t("Retry connection")}</button></div>}
       {!online && <div className="live-warning" role="status"><WifiOff size={18} />{t("You are offline. Entries are not saved until the connection is back.")}</div>}
       {notice && <div className="live-success" role="status"><CheckCheck size={19} /><span>{t(notice)}</span><button aria-label={t("Dismiss message")} className="live-icon-button" onClick={() => setNotice('')}><X size={17} /></button></div>}
+      {/* A page that throws while drawing says so here; the bars above and below keep working (render-boundary.tsx). */}
+      <ScreenBoundary resetKey={`${route}:${selected?.id || ''}:${action?.type || ''}`} home={page === 'dashboard' && !selected && !action ? undefined : '#/dashboard'} name={`page ${page}`}>
       {action ? <InventoryForm key={`${action.type}:${action.lotId || ''}`} action={action} state={workspace} onSaved={saved} onCancel={() => setAction(null)} /> : selected ? <LotDetail key={selected.id} lot={selected} state={workspace} onAction={setAction} onChanged={message => saved(message)} onProduce={canProduce(selected) ? () => openProduction(selected) : undefined} onFinish={canFinish(selected) ? () => openFinish(selected) : undefined} onDispatch={me.role === 'dispatch' ? () => go('new-dispatch') : undefined} /> : <>
       {page === 'dashboard' && <Dashboard member={me} inbox={inbox} reload={reloadInbox} state={state} onChanged={() => refresh(true)} />}
       {page === 'notifications' && <Notifications member={me} inbox={inbox} reload={reloadInbox} />}
@@ -815,6 +818,7 @@ export default function LiveApp() {
       {(role === 'supervisor' || isAdmin) && (SUPERVISOR_SECTIONS as readonly string[]).includes(page) && <SupervisorScreens section={page as 'requests' | 'report'} member={me} tab={routeTab} itemId={routeId} />}
 
       </>}
+      </ScreenBoundary>
     </main><footer className="live-sync" role="status"><CheckCheck size={17} aria-hidden="true"/><span>{t("All changes saved")}{savedAt ? ', '+t('checked', 'چیک کیا')+' '+new Intl.DateTimeFormat(language === 'ur' ? 'ur-PK' : 'en-GB',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Karachi'}).format(savedAt) : ''}</span></footer></div>
     <nav className="live-bottom-nav" aria-label={t("Phone navigation")}>
       {barTab(barSection(phonePrimaryIds[0]))}

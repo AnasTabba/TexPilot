@@ -6,6 +6,7 @@ import LiveApp from "./LiveApp";
 import "./SupplierPortal?styles";
 import "./BuyerPortal?styles";
 import { lazyScreen } from './shared/lazy-screen';
+import { ScreenBoundary } from './shared/render-boundary';
 import { useEffect, useState } from 'react';
 import { LanguageProvider } from "./shared/i18n";
 import "./yarnflow.css";
@@ -30,7 +31,11 @@ const portalRoute = () => location.hash.startsWith('#/supplier') ? 'supplier' : 
 function Application() {
   const [route, setRoute] = useState(portalRoute);
   useEffect(() => { const update = () => { setRoute(portalRoute()); }; addEventListener('hashchange', update); return () => removeEventListener('hashchange', update); }, []);
-  return route === 'supplier' ? <SupplierPortal /> : route === 'buyer' ? <BuyerPortal /> : <LiveApp />;
+  // Last resort: if a whole app (its bars included) throws while drawing, it says so instead of a blank page. Pages
+  // inside the staff app have their own boundary under the top bar (LiveApp), so this one is rarely reached.
+  return <ScreenBoundary resetKey={route} home={route === 'staff' ? '#/dashboard' : `#/${route}`} name={`${route} app`}>
+    {route === 'supplier' ? <SupplierPortal /> : route === 'buyer' ? <BuyerPortal /> : <LiveApp />}
+  </ScreenBoundary>;
 }
 createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
