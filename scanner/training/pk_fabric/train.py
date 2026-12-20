@@ -68,11 +68,17 @@ def by_product(probs: np.ndarray, keys: list[str]) -> tuple[np.ndarray, list[str
 # ---- data -----------------------------------------------------------------------------------
 
 
-def load_photos(src: Path, work: Path, limit: int) -> list[dict]:
+def load_photos(srcs: list[Path], work: Path, limit: int) -> list[dict]:
+    """Photos of every attached collection; labels from the newest manifest, which lists all."""
+    from training.pk_fabric.scrape import newest
+
     work.mkdir(parents=True, exist_ok=True)
-    for t in sorted(src.glob("*.tar")):
-        with tarfile.open(t) as tar:
-            tar.extractall(work, filter="data")
+    for d in srcs:
+        for t in sorted(d.glob("*.tar")):
+            with tarfile.open(t) as tar:
+                tar.extractall(work, filter="data")
+    src = newest(srcs)
+    print("labels from", src, flush=True)
     with open(src / "manifest.csv") as f:
         rows = [r for r in csv.DictReader(f) if (work / r["path"]).is_file()]
     for r in rows:
@@ -376,12 +382,13 @@ def run(settings: dict, out: Path = Path("/kaggle/working")) -> dict:
     run_id = settings.get("run_id") or time.strftime("%Y%m%d-%H%M%S") + "-train"
     print("RUN_ID", run_id, flush=True)
     t0 = time.time()
-    src = Path(
-        sorted(glob.glob("/kaggle/input/**/pk_shops/manifest.csv", recursive=True))[0]
-    ).parent
+    srcs = [
+        Path(m).parent
+        for m in sorted(glob.glob("/kaggle/input/**/pk_shops/manifest.csv", recursive=True))
+    ]
     work, crop_dir = Path("/kaggle/temp/pk"), Path("/kaggle/temp/crops")
     limit = int(settings.get("limit_photos", 800 if settings.get("mode") == "smoke" else 0))
-    rows = load_photos(src, work, limit)
+    rows = load_photos(srcs, work, limit)
     print(len(rows), "photos", flush=True)
     crops = make_crops(
         rows,

@@ -190,7 +190,7 @@ def test_collector_builds_on_the_last_run(tmp_path, monkeypatch):
                     "fabric": "lawn", "piece": "top", "uniform": 1})  # fmt: skip
     (prev / f"{store}.tar").write_bytes(b"")
     out = tmp_path / "out"
-    scrape.main(["--stores", store, "--out", str(out), "--prev", str(prev), "--gap", "0"])
+    scrape.main(["--stores", store, "--out", str(out), "--prev", str(prev), "--gap", "0", "--copy"])
     with open(out / "manifest.csv", newline="") as f:
         rows = list(csv.DictReader(f))
     assert [r["product_id"] for r in rows] == ["1", "3", "2"]  # kept, then velvet before lawn
@@ -201,26 +201,39 @@ def test_collector_builds_on_the_last_run(tmp_path, monkeypatch):
         assert len(tar.getnames()) >= 2
     totals = json.loads((out / "totals.json").read_text())
     assert totals["photos_new"] == 2 and totals["photos_carried_over"] == 1
+    assert totals["self_contained"]
+    out2 = tmp_path / "out2"  # the next run keeps no copy: it lists the photos, holds the new
+    catalogue.append(product(4, "chiffon"))
+    scrape.main(["--stores", store, "--out", str(out2), "--prev", str(prev), str(out)])
+    with open(out2 / "manifest.csv", newline="") as f:
+        assert [r["product_id"] for r in csv.DictReader(f)] == ["1", "3", "2", "4"]
+    assert not (out2 / f"{store}.tar").exists()
+    assert not json.loads((out2 / "totals.json").read_text())["self_contained"]
 
 
-def test_collections_alternate_between_two_kernels(tmp_path):
+def test_each_collection_builds_on_the_chain_before_it(tmp_path):
     import json
 
-    from training.pk_fabric.ci import SCRAPE_PAIR, kernels_for
+    from training.pk_fabric.ci import SCRAPE_PAIR, SCRAPE_PREFIX, kernels_for
 
     a, b = SCRAPE_PAIR
     assert kernels_for("scrape", tmp_path) == (a, [])
-    run = tmp_path / "20261216-093320-scrape-full"
-    run.mkdir()
-    (run / "metrics.json").write_text(json.dumps({"photos": 32109}))  # older runs name no kernel
-    assert kernels_for("scrape", tmp_path) == (b, [a])
-    assert kernels_for("train", tmp_path)[1] == [a]
-    run2 = tmp_path / "20261221-150000-scrape-full"
-    run2.mkdir()
-    (run2 / "metrics.json").write_text(json.dumps({"kernel": b, "photos_total": 40000}))
-    assert kernels_for("scrape", tmp_path) == (a, [b])
-    (run2 / "ERROR.md").write_text("failed")  # a failed run is never built on
-    assert kernels_for("scrape", tmp_path) == (b, [a])
+
+    def run(name, **metrics):
+        d = tmp_path / name
+        d.mkdir()
+        (d / "metrics.json").write_text(json.dumps(metrics))
+        return d
+
+    run("20261216-093320-scrape-full", photos=32109)  # older runs name no kernel
+    run("20261220-175236-scrape-full", kernel=b, photos_total=86515, photos_carried_over=32109)
+    assert kernels_for("scrape", tmp_path, "202612210000") == (f"{SCRAPE_PREFIX}-202612210000", [b])
+    c = f"{SCRAPE_PREFIX}-202612210000"
+    run("20261221-000000-scrape-full", kernel=c, photos_total=90000, self_contained=False)
+    d2 = run("20261221-150000-scrape-full", kernel="k-d", photos_total=95000, self_contained=False)
+    assert kernels_for("train", tmp_path) == ("anastabba/texpilot-pk-fabric-train", [b, c, "k-d"])
+    (d2 / "ERROR.md").write_text("failed")  # a failed run is never built on
+    assert kernels_for("train", tmp_path)[1] == [b, c]
 
 
 def test_mixups_count_wrong_answers():

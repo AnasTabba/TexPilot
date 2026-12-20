@@ -30,8 +30,10 @@ KERNELS = {
     "scrape": "anastabba/texpilot-pk-shop-scrape",
     "train": "anastabba/texpilot-pk-fabric-train",
 }
-#: The collection alternates between two kernels: each run takes the other's output (the last
-#: good collection) as its input and adds to it, so no day's photos are lost if a run fails.
+#: Each collection run is its own kernel holding only that run's new photos (plus the whole
+#: manifest), so the dataset can grow past Kaggle's 20 GB output limit. The first two runs
+#: (A, then B which copied A in) each hold everything up to them.
+SCRAPE_PREFIX = "anastabba/texpilot-pk-shop-scrape"
 SCRAPE_PAIR = ("anastabba/texpilot-pk-shop-scrape", "anastabba/texpilot-pk-shop-scrape-b")
 DOCS = Path("scanner/docs/pk-fabric")
 RUNNING = ("queued", "running", "new_script", "cancel_requested")
@@ -98,28 +100,41 @@ def read_config(path: Path) -> dict:
     return data
 
 
-def good_collections(docs: Path = DOCS) -> list[tuple[str, str, int]]:
-    """(run id, kernel, photos in all) of every full collection that ended well, oldest first."""
+def good_collections(docs: Path = DOCS) -> list[tuple[str, str, int, bool]]:
+    """(run id, kernel, photos in all, holds everything) of every full collection that ended
+    well, oldest first."""
     found = []
     for m in sorted(docs.glob("*-scrape-full/metrics.json")):
         if (m.parent / "ERROR.md").exists():
             continue
         data = json.loads(m.read_text())
         total = int(data.get("photos_total", data.get("photos", 0)) or 0)
+        whole = bool(data.get("self_contained", True))  # runs before 21 Dec copied everything
         if total > 0:
-            found.append((m.parent.name, data.get("kernel") or SCRAPE_PAIR[0], total))
+            found.append((m.parent.name, data.get("kernel") or SCRAPE_PAIR[0], total, whole))
     return found
 
 
-def kernels_for(stage: str, docs: Path = DOCS) -> tuple[str, list[str]]:
+def chain(docs: Path = DOCS) -> list[str]:
+    """Kernels whose outputs together hold the whole collection: the newest good run back to
+    the last one that held everything by itself."""
+    kernels = []
+    for _, kernel, _, whole in reversed(good_collections(docs)):
+        kernels.append(kernel)
+        if whole:
+            break
+    return kernels[::-1]
+
+
+def kernels_for(stage: str, docs: Path = DOCS, stamp: str = "") -> tuple[str, list[str]]:
     """The kernel to push for ``stage`` and the kernel outputs it reads."""
-    good = good_collections(docs)
-    latest = good[-1][1] if good else ""
+    sources = chain(docs)
     if stage == "scrape":
-        if not latest:
+        if not sources:
             return SCRAPE_PAIR[0], []
-        return SCRAPE_PAIR[1 - SCRAPE_PAIR.index(latest)], [latest]
-    return KERNELS[stage], [latest or SCRAPE_PAIR[0]]
+        stamp = stamp or time.strftime("%Y%m%d%H%M", time.gmtime())
+        return f"{SCRAPE_PREFIX}-{stamp}", sources
+    return KERNELS[stage], sources or [SCRAPE_PAIR[0]]
 
 
 def cmd_plan(a) -> None:
@@ -136,8 +151,9 @@ def cmd_plan(a) -> None:
         fail(f"stage must be scrape or train, got {stage!r}")
     if mode not in ("smoke", "full", "collect"):
         fail(f"mode must be smoke, full or collect, got {mode!r}")
-    # Until a collection is collected into the docs, the next kernel is still the one that ran.
     kernel, sources = kernels_for(stage)
+    if mode == "collect" and stage == "scrape":  # each run has its own kernel: name it
+        kernel = str(cfg.get("kernel") or fail('collect needs "kernel" in the run file'))
     output(stage=stage, mode=mode, kernel=kernel, sources=",".join(sources))
 
 
