@@ -127,7 +127,8 @@ test('supplier registers, admin approves, RFQ is bid and awarded, and supplier r
    // Inspections is a list and a record page (19 Dec): on a phone the lot opens from its row; a desktop shows the first lot.
    await expect(inspector.getByText('ERP-RCV-001').first()).toBeVisible();
    if (await inspector.locator('nav.live-bottom-nav').isVisible()) await inspector.locator('.split-row').filter({ hasText: 'ERP-RCV-001' }).click();
-   await inspector.getByRole('button', { name: 'Record inspection', exact: true }).click();
+   // The lot page inspects in one go (e2e/inspector-day.spec.ts); this test keeps the step-by-step draft, one tap away.
+   await inspector.getByRole('button', { name: 'Count now, finish later (save a draft)', exact: true }).click();
    await inspector.getByLabel('Accepted quantity (kg)', { exact: true }).fill('8');
    await inspector.getByLabel('Rejected quantity (kg)', { exact: true }).fill('2');
    await inspector.getByRole('button', { name: 'Save draft', exact: true }).click();

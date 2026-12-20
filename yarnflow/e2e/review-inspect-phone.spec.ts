@@ -162,7 +162,8 @@ test('inspector: lots, drafts and submitted inspections as lists; a draft shows 
   await expect(rows.filter({ hasText: 'RCV-2043' })).toContainText('Draft started');
   await rows.filter({ hasText: 'RCV-2045' }).click();
   await expect(page).toHaveURL(new RegExp(`#/lots/${seed.lots['RCV-2045']}$`));
-  await onFirstScreen(page, page.getByRole('button', { name: 'Record inspection', exact: true }));
+  // The inspection starts on the lot's own page (21 Dec): the first of its three choices is on the first screen.
+  await onFirstScreen(page, page.locator('.id-outcome .ui-choice').filter({ hasText: 'All good' }));
   await noSideways(page);
 
   // A notice's route to a draft opens it in Drafts.
