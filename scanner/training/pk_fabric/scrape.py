@@ -118,8 +118,10 @@ def scrape_store(
     labelled: Counter = Counter()
     candidates: list[tuple[dict, dict]] = []
     already = 0
+    labels: dict[str, dict | None] = {}  # today's label of every product read
     for p in products:
         lab = label(p)
+        labels[str(p["id"])] = lab
         if lab is None:
             continue
         labelled[lab["fabric"]] += 1
@@ -178,7 +180,37 @@ def scrape_store(
         "new_photos_per_fabric": dict(new_per_fabric.most_common()),
     }
     print(json.dumps(stats), flush=True)
+    stats["_labels"] = labels
     return rows, stats
+
+
+def relabel(rows: list[dict], labels: dict[str, dict | None]) -> tuple[list[dict], Counter]:
+    """Earlier rows of one shop with today's label rules applied, for products still listed.
+
+    A product whose listing no longer yields one fabric is dropped; one no longer listed keeps
+    its label."""
+    kept, changes = [], Counter()
+    for r in rows:
+        pid = str(r["product_id"])
+        if pid not in labels:
+            kept.append(r)
+            continue
+        lab = labels[pid]
+        if lab is None or lab["piece"] == "wrap":
+            changes[f"{r['fabric']} -> dropped"] += 1
+            continue
+        if lab["fabric"] != r["fabric"]:
+            changes[f"{r['fabric']} -> {lab['fabric']}"] += 1
+        kept.append(
+            r
+            | {
+                "fabric": lab["fabric"],
+                "uniform": int(lab["uniform"]),
+                "label_source": lab["source"],
+                "piece": lab["piece"],
+            }
+        )
+    return kept, changes
 
 
 def load_prev(prev: Path | None) -> list[dict]:
@@ -243,18 +275,31 @@ def main(argv: list[str] | None = None) -> int:
     for t in threads:
         t.join()
     new_rows = [r for s in args.stores for r in results.get(s, ([], {}))[0]]
-    rows = [{k: r.get(k, "") for k in FIELDS} for r in prev_rows] + new_rows
+    # Apply today's label rules to earlier photos of products the shops still list.
+    carried, relabelled = [], Counter()
+    for store in dict.fromkeys(r["store"] for r in prev_rows):
+        mine = [{k: r.get(k, "") for k in FIELDS} for r in prev_rows if r["store"] == store]
+        labels = results.get(store, ([], {}))[1].get("_labels")
+        if labels:
+            mine, changes = relabel(mine, labels)
+            relabelled += changes
+        carried += mine
+    rows = carried + new_rows
     with open(args.out / "manifest.csv", "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=FIELDS)
         w.writeheader()
         w.writerows(rows)
+    for s in args.stores:
+        if s in results:
+            results[s][1].pop("_labels", None)
     stats = [results[s][1] for s in args.stores if s in results]
     (args.out / "stats.json").write_text(json.dumps(stats, indent=1))
     totals = {
         "run_tag": run_tag,
         "photos_total": len(rows),
         "photos_new": len(new_rows),
-        "photos_carried_over": len(prev_rows),
+        "photos_carried_over": len(carried),
+        "photos_relabelled": dict(relabelled.most_common()),
         "products_total": len({(r["store"], str(r["product_id"])) for r in rows}),
         "photos_per_fabric": dict(Counter(r["fabric"] for r in rows).most_common()),
         "new_photos_per_fabric": dict(Counter(r["fabric"] for r in new_rows).most_common()),
