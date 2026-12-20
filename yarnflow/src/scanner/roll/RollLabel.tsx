@@ -1,10 +1,10 @@
 // Roll labels: a small printable sticker (QR, roll number, fabric, grade, points per 100 yd², date) so the grade
 // travels with the roll to the store and the cutting room; and reading that QR back to open the roll on this phone.
 import { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { Camera, ImageUp, LoaderCircle, Printer, Square, TriangleAlert, X } from 'lucide-react';
 import type { IScannerControls } from '@zxing/browser';
 import { getRoll, type Roll } from './roll-store';
+import { usePrintSheet } from '../../shared/print-sheet';
 
 type T = (en: string, ur?: string) => string;
 
@@ -46,11 +46,13 @@ function Label({ t, roll, grade, qr }: { t: T; roll: Roll; grade: LabelGrade; qr
   );
 }
 
-/** The label's preview on the report, with Print and Close. Printing shows only the label (roll.css @media print). */
+/** The label's preview on the report, with Print and Close. Printing shows only the label, on a 70 x 40 mm page
+ * (shared/print.css, `@page label`). */
 export function RollLabelBox({ t, roll, grade, onClose }: { t: T; roll: Roll; grade: LabelGrade; onClose: () => void }) {
   const [qr, setQr] = useState('');
   const [failed, setFailed] = useState(false);
   const box = useRef<HTMLElement>(null);
+  const { print, sheet } = usePrintSheet('label');
   useEffect(() => {
     let live = true;
     setQr(''); setFailed(false);
@@ -72,10 +74,10 @@ export function RollLabelBox({ t, roll, grade, onClose }: { t: T; roll: Roll; gr
         : <p className="rl-loading"><LoaderCircle className="spin" size={20} aria-hidden="true" /></p>}
       <p className="rl-hint is-start">{t('70 × 40 mm. Stick it on the roll end: scanning the QR opens this roll on this phone.', '70 × 40 ملی میٹر۔ رول کے سرے پر لگائیں: QR اسکین کرنے سے یہ رول اس فون پر کھلتا ہے۔')}</p>
       <div className="sc-actions">
-        <button type="button" className="sc-pill is-ink" disabled={!qr} onClick={() => window.print()}><Printer size={18} aria-hidden="true" />{t('Print', 'پرنٹ کریں')}</button>
+        <button type="button" className="sc-pill is-ink" disabled={!qr} onClick={() => void print()}><Printer size={18} aria-hidden="true" />{t('Print', 'پرنٹ کریں')}</button>
         <button type="button" className="sc-pill is-pale" onClick={onClose}>{t('Done', 'ہو گیا')}</button>
       </div>
-      {qr && createPortal(<div className="rl-print-sheet" aria-hidden="true"><Label t={t} roll={roll} grade={grade} qr={qr} /></div>, document.body)}
+      {qr && sheet(<Label t={t} roll={roll} grade={grade} qr={qr} />)}
     </section>
   );
 }
