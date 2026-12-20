@@ -1,5 +1,5 @@
 import { test, expect, type BrowserContext, type Page } from '@playwright/test';
-import { signIn } from './helpers';
+import { seededLot, signIn } from './helpers';
 
 // Screens other than Home, Stock and a batch load their code when first opened (src/shared/lazy-screen.tsx).
 // These tests check that this changes nothing a person sees: deep links still open them, the service worker
@@ -25,6 +25,29 @@ test.describe('lazily loaded screens', () => {
     await page.reload();
     await expect(team(page, 'نیا فرد شامل کریں')).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  });
+
+  test('the Urdu dictionary downloads only for Urdu, and Urdu screens use it as soon as they show', async ({ page }) => {
+    await page.request.post('/__test/reset');
+    await page.setViewportSize({ width: 390, height: 844 }); // the phone's top bar names the batch page
+    const dictionary: string[] = [];
+    page.on('request', request => { if (/\/assets\/translations-/.test(request.url())) dictionary.push(request.url()); });
+    await signIn(page);
+    const { lot } = await seededLot(page, 'LOT-1024');
+    await page.goto('/#/inventory/' + lot.id);
+    await expect(page.getByRole('banner')).toContainText('Batch details');
+    expect(dictionary, 'an English phone never downloads the Urdu dictionary').toEqual([]);
+    // Switched in the app: the page turns Urdu once the dictionary is here, with the dictionary's words.
+    await page.goto('/#/app-settings');
+    await page.getByRole('radio', { name: 'اردو', exact: true }).check();
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await page.goto('/#/inventory/' + lot.id);
+    await expect(page.getByRole('banner')).toContainText('بیچ کی تفصیل');
+    // Opened again in Urdu: nothing shows until the dictionary is here, so no English flashes first.
+    await page.reload();
+    await expect(page.getByRole('banner')).toContainText('بیچ کی تفصیل');
+    await expect(page.getByRole('banner')).not.toContainText('Batch details');
+    expect(dictionary.length).toBe(2);
   });
 
   test('offline without the saved app, a screen says it cannot open and opens after Try again', async ({ page, context }) => {

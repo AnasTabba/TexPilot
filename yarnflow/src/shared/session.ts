@@ -27,7 +27,38 @@ let pinAsker: PinAsker | null = null;
 export function setPinAsker(asker: PinAsker | null) { pinAsker = asker; }
 export const pinCancelled = () => new InventoryError('Nothing was decided. The PIN was not entered.', 0, 'PIN_CANCELLED');
 
+// Reads started early, while the screen that needs them is still waiting for something else (startEarlyReads). On
+// a slow link each one saves a round trip. An answer is used once, only within a few seconds, and any sign-in or
+// sign-out drops them all, so one person's answer never reaches the next person on a shared phone.
+const EARLY_READ_MS = 8000;
+const earlyReads = new Map<string, { at: number; answer: Promise<unknown> }>();
+// A report window that ends "now" (analytics `to=<ms>`) asks for the same thing a moment later.
+const earlyKey = (path: string) => path.replace(/([?&]to=)\d+/, '$1now');
+/** Start these GET reads now; the next inventoryRequest for the same path gets the answer instead of asking again. */
+export function startEarlyReads(paths: readonly string[]) {
+  const now = Date.now();
+  for (const path of paths) {
+    const key = earlyKey(path), held = earlyReads.get(key);
+    if (held && now - held.at < EARLY_READ_MS) continue;
+    const answer = send(path);
+    answer.catch(() => {}); // Not used, or used later: the screen's own request reports the failure.
+    earlyReads.set(key, { at: now, answer });
+  }
+}
+export const dropEarlyReads = () => earlyReads.clear();
+function earlyAnswer<T>(path: string): Promise<T> | null {
+  const key = earlyKey(path), held = earlyReads.get(key);
+  if (!held) return null;
+  earlyReads.delete(key);
+  if (Date.now() - held.at >= EARLY_READ_MS) return null;
+  // A failed early read is asked again, as if it had never been started.
+  return (held.answer as Promise<T>).catch(() => send<T>(path));
+}
+
 export function inventoryRequest<T>(path: string, data?: unknown, signal?: AbortSignal): Promise<T> {
+  if (data === undefined && !signal?.aborted) { const early = earlyAnswer<T>(path); if (early) return early; }
+  // A sign-in or sign-out changes whose answers these would be.
+  if (data !== undefined && path.startsWith('/auth/')) dropEarlyReads();
   // A decision goes through the PIN sheet, which adds the PIN and keeps asking after a wrong one.
   if (pinAsker && PIN_DECISIONS.has(path) && data !== null && typeof data === 'object' && !Array.isArray(data)) {
     const body = data as Record<string, unknown>;
@@ -74,6 +105,7 @@ export const SIGNED_OUT_KEY = 'yarnflow.signedOut';
 export const announceSignOut = () => { try { localStorage.setItem(SIGNED_OUT_KEY, `${Date.now()}:${Math.random()}`); } catch { /* The other tabs keep their drafts until someone signs in there. */ } };
 export const clearPendingSignOut = () => { try { localStorage.removeItem(PENDING_SIGN_OUT_KEY); } catch { /* Nothing more this tab can do. */ } };
 export function postLogout() {
+  dropEarlyReads();
   return fetch('/api/auth/logout', {
     method: 'POST', credentials: 'same-origin', cache: 'no-store', redirect: 'error', keepalive: true,
     headers: { 'Content-Type': 'application/json' }, body: '{}', signal: AbortSignal.timeout(20000),

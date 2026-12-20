@@ -3,7 +3,7 @@ import { Camera, ChevronLeft, Globe2, KeyRound, LoaderCircle, LogOut, MoreHorizo
 import { LanguageSelect, useLanguage } from '../shared/i18n';
 import SignIn, { ChangePin } from '../shared/SignIn';
 import { IdleWarning, useIdleLock } from '../shared/IdleLock';
-import { clearPendingSignOut, InventoryError, inventoryRequest, markPendingSignOut, pendingSignOut, postLogout, PENDING_SIGN_OUT_KEY, roleLabel, type Role } from '../shared/session';
+import { clearPendingSignOut, InventoryError, inventoryRequest, markPendingSignOut, pendingSignOut, postLogout, PENDING_SIGN_OUT_KEY, roleLabel, startEarlyReads, type Role } from '../shared/session';
 import Scanner from './Scanner';
 // The fabric scanner opens first; yarn count and roll inspection (#rolls) load their code when first opened.
 // Their CSS stays in the first download, in its old order (vite-screen-styles.ts).
@@ -39,6 +39,10 @@ export default function ScannerApp() {
   const openRolls = (to: string) => { location.hash = to; window.scrollTo({ top: 0, behavior: 'instant' }); };
   const sessionRead = useRef(0);
   const logoutInProgress = useRef(false);
+  // The factory's name, for printed sheets (the cut plan). It comes with the names list the scanner already reads:
+  // from the sign-in screen, or, when a session was still open, the early read of that list started beside the
+  // session read below (no extra request; a new one only if that read is gone, as after a very slow session read).
+  const [factory, setFactory] = useState('');
 
   const readSession = useCallback(async (signal?: AbortSignal) => {
     if (logoutInProgress.current) return;
@@ -87,6 +91,16 @@ export default function ScannerApp() {
       window.removeEventListener('storage', remoteSignOut);
     };
   }, [readSession]);
+  // If nobody is signed in, the sign-in screen needs the names next: ask now, beside the session read (one round trip less).
+  useEffect(() => { if (!pendingSignOut()) startEarlyReads(['/auth/people']); }, []);
+
+  const signedInNow = screen.view === 'scanner';
+  useEffect(() => {
+    if (!signedInNow || factory) return;
+    let current = true;
+    inventoryRequest<{ workspace: string }>('/auth/people').then(list => { if (current) setFactory(list.workspace); }, () => { /* The sheet prints without it. */ });
+    return () => { current = false; };
+  }, [signedInNow, factory]);
 
   async function signOut(ended = false) {
     logoutInProgress.current = true;
@@ -121,7 +135,8 @@ export default function ScannerApp() {
     window.scrollTo({ top: 0, behavior: 'instant' });
   }
 
-  if (screen.view === 'sign-in') return <SignIn scanner sessionEnded={sessionEnded} lockedName={lockedName} onSignedIn={async () => {
+  if (screen.view === 'sign-in') return <SignIn scanner sessionEnded={sessionEnded} lockedName={lockedName} onSignedIn={async who => {
+    if (who?.workspace) setFactory(who.workspace);
     clearPendingSignOut();
     setLockedName('');
     setSessionEnded(false);
@@ -166,7 +181,7 @@ export default function ScannerApp() {
       <h1 className="control-label">{mode === 'fabric' ? (rollRoute !== null ? t('Inspect a roll', 'رول جانچیں') : t('Scan fabric', 'کپڑا اسکین کریں')) : t('Measure yarn count', 'یارن کاؤنٹ ناپیں')}</h1>
       {mode === 'yarn' ? <SpecScan />
         : rollRoute !== null ? <RollApp route={rollRoute} inspector={screen.session.name} />
-        : <Scanner t={t} onMeasure={() => open('yarn')} serverRequest={serverRequest}
+        : <Scanner t={t} factory={factory} onMeasure={() => open('yarn')} serverRequest={serverRequest}
             onRoll={() => openRolls('#rolls/new')} onRolls={() => openRolls('#rolls')} onSample={() => openRolls('#rolls/sample')} />}
     </main>
     {changingPin && <ChangePin name={screen.session.name} onClose={() => setChangingPin(false)} onSessionEnded={() => void signOut(true)} />}

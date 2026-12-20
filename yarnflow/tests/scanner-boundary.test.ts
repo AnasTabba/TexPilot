@@ -23,7 +23,8 @@ test('scanner and shared modules stay independent of the factory; factory uses t
       } else if (under(source, shared)) {
         assert.ok(under(target, shared), message);
       } else if (under(target, scanner)) {
-        assert.equal(target.replace(/\.[jt]sx?$/, ''), join(src, 'scanner', 'inspection'), message);
+        // `?styles` is the same entry's CSS only (vite-screen-styles.ts), kept in place while its code loads later.
+        assert.equal(target.replace(/\?styles$/, '').replace(/\.[jt]sx?$/, ''), join(src, 'scanner', 'inspection'), message);
       }
     }
   }
