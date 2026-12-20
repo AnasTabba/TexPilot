@@ -31,7 +31,7 @@
   body:not(:has(> .print-sheet:not(:empty))) :is(.live-topbar, .live-sidebar, .live-bottom-nav, .skip-link, .notice-toast-wrap, .yf-stock-actions, .yf-batch-actions, .sc-top) { display: none !important; }
   body:not(:has(> .print-sheet:not(:empty))) :is(.live-main-shell, .live-content) { background: white !important; }
   /* On a phone-width page the title lives in the hidden top bar: the page's own heading says what was printed. */
-  body:not(:has(> .print-sheet:not(:empty))) .live-content > .live-page-heading { display: block !important; }
+  body:not(:has(> .print-sheet:not(:empty))) .live-content > .live-page-heading { display: block !important; position: static !important; width: auto !important; height: auto !important; overflow: visible !important; clip-path: none !important; }
 }
 
 /* The document. Sizes in pt and mm: paper, not screen. */
