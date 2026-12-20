@@ -131,3 +131,103 @@ def test_folded_head_matches_standardised_regression():
     p = softmax(X @ W.T + b)
     assert (p.argmax(1) == y).mean() > 0.95 and f1 > 0.9
     assert p[:, 2].max() < 1e-6  # a class without training rows is never answered
+    W2, b2, C2, _ = fit_head(X, y, X[:10], y[:10], None, 3, C=C)  # the refit keeps C
+    assert C2 == C and (softmax(X @ W2.T + b2).argmax(1) == y).mean() > 0.95
+
+
+def test_rarest_fabric_goes_first():
+    from collections import Counter
+
+    from training.pk_fabric.scrape import by_rarity
+
+    cands = [({"id": i}, {"fabric": f}) for i, f in enumerate("LLLLNNV")]
+    have = Counter({"L": 100, "N": 5, "V": 0})
+    order = []
+    for _p, lab in by_rarity(cands, have):
+        order.append(lab["fabric"])
+        have[lab["fabric"]] += 5  # each product brings photos
+    assert order[0] == "V" and order[1] == "N" and order.count("L") == 4
+    assert order[-4:] == ["L"] * 4
+
+
+def test_collector_builds_on_the_last_run(tmp_path, monkeypatch):
+    import csv
+    import io
+    import json
+    import tarfile
+
+    PIL = pytest.importorskip("PIL.Image")
+    from training.pk_fabric import scrape
+
+    buf = io.BytesIO()
+    PIL.new("RGB", (40, 30), "red").save(buf, "JPEG")
+    jpg = buf.getvalue()
+
+    def product(i, fabric):
+        return {"id": i, "title": f"{fabric.title()} 3 piece suit", "handle": f"p{i}",
+                "body_html": "", "product_type": "Unstitched",
+                "images": [{"src": f"https://cdn.example/{i}.jpg"}]}  # fmt: skip
+
+    catalogue = [product(1, "lawn"), product(2, "lawn"), product(3, "velvet")]
+
+    class FakeHTTP:
+        def __init__(self, gap):
+            pass
+
+        def get(self, url, key="", accept=""):
+            if "products.json" in url:
+                return json.dumps({"products": catalogue if "page=1" in url else []}).encode()
+            return jpg
+
+    monkeypatch.setattr(scrape, "Polite", FakeHTTP)
+    store = next(iter(scrape.USABLE))
+    prev = tmp_path / "prev"
+    prev.mkdir()
+    with open(prev / "manifest.csv", "w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=scrape.FIELDS)
+        w.writeheader()
+        w.writerow({"path": f"{store}/img/1_0.jpg", "store": store, "product_id": 1,
+                    "fabric": "lawn", "piece": "top", "uniform": 1})  # fmt: skip
+    (prev / f"{store}.tar").write_bytes(b"")
+    out = tmp_path / "out"
+    scrape.main(["--stores", store, "--out", str(out), "--prev", str(prev), "--gap", "0"])
+    with open(out / "manifest.csv", newline="") as f:
+        rows = list(csv.DictReader(f))
+    assert [r["product_id"] for r in rows] == ["1", "3", "2"]  # kept, then velvet before lawn
+    assert (out / f"{store}.tar").exists()  # carried over
+    new_tar = [t for t in out.glob("*.tar") if "__" in t.name]
+    assert len(new_tar) == 1
+    with tarfile.open(new_tar[0]) as tar:
+        assert len(tar.getnames()) >= 2
+    totals = json.loads((out / "totals.json").read_text())
+    assert totals["photos_new"] == 2 and totals["photos_carried_over"] == 1
+
+
+def test_collections_alternate_between_two_kernels(tmp_path):
+    import json
+
+    from training.pk_fabric.ci import SCRAPE_PAIR, kernels_for
+
+    a, b = SCRAPE_PAIR
+    assert kernels_for("scrape", tmp_path) == (a, [])
+    run = tmp_path / "20261216-093320-scrape-full"
+    run.mkdir()
+    (run / "metrics.json").write_text(json.dumps({"photos": 32109}))  # older runs name no kernel
+    assert kernels_for("scrape", tmp_path) == (b, [a])
+    assert kernels_for("train", tmp_path)[1] == [a]
+    run2 = tmp_path / "20261221-150000-scrape-full"
+    run2.mkdir()
+    (run2 / "metrics.json").write_text(json.dumps({"kernel": b, "photos_total": 40000}))
+    assert kernels_for("scrape", tmp_path) == (a, [b])
+    (run2 / "ERROR.md").write_text("failed")  # a failed run is never built on
+    assert kernels_for("scrape", tmp_path) == (b, [a])
+
+
+def test_mixups_count_wrong_answers():
+    from training.pk_fabric.train import confusion, top_mixups
+
+    probs = np.eye(3)[[0, 1, 1, 2, 1]]
+    m = confusion(probs, np.array([0, 0, 1, 2, 0]), 3)
+    assert m.tolist() == [[1, 2, 0], [0, 1, 0], [0, 0, 1]]
+    top = top_mixups(m, ["lawn", "cambric", "silk"])
+    assert top == [{"true": "lawn", "predicted": "cambric", "count": 2, "share_of_true": 0.667}]

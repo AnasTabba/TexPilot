@@ -2,7 +2,11 @@
 # listings. Two kernels on the anastabba account (scanner/training/pk_fabric/ci.py):
 #   scrape  anastabba/texpilot-pk-shop-scrape  collects the photos; its private output is the dataset
 #   train   anastabba/texpilot-pk-fabric-train crops, encodes and retrains on both T4s
-# Start a run by changing .github/pk-fabric-run.json on claude/pk-fabric, e.g.
+# Daily (cron, fires only from the default branch): collect at 15:00 UTC (20:00 in Pakistan) on
+# CPU, adding new products to the last collection, rarest fabrics first; retrain at 21:30 UTC on
+# one T4 (about 1-2 GPU hours of the 30-hour weekly quota). The collection alternates between two
+# kernels so each run builds on the last good one (ci.py kernels_for).
+# Start a run by hand by changing .github/pk-fabric-run.json, e.g.
 #   {"stage": "scrape", "mode": "smoke"}  {"stage": "scrape", "mode": "full"}
 #   {"stage": "train", "mode": "full"}    {"stage": "train", "mode": "collect"}
 # or from the Actions tab. Commits report.md, metrics.json, stats.json, DATASET_CARD.md and the
@@ -11,8 +15,11 @@
 name: Kaggle fabric type (PK shops)
 
 on:
+  schedule:
+    - cron: "0 15 * * *"   # collect
+    - cron: "30 21 * * *"  # retrain on the day's collection
   push:
-    branches: [claude/pk-fabric]
+    branches: [claude/pk-fabric, main]
     paths: [.github/pk-fabric-run.json]
   workflow_dispatch:
     inputs:
@@ -33,8 +40,9 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  BRANCH: claude/pk-fabric
+  BRANCH: ${{ github.ref_name }}
   HELPER: scanner/training/pk_fabric/ci.py
+  TRAIN_CRON: "30 21 * * *"
 
 jobs:
   kaggle:
@@ -43,7 +51,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: claude/pk-fabric
           fetch-depth: 1
 
       - uses: actions/setup-python@v5
@@ -54,6 +61,7 @@ jobs:
         id: plan
         env:
           EVENT_NAME: ${{ github.event_name }}
+          SCHEDULE: ${{ github.event.schedule }}
           INPUT_STAGE: ${{ inputs.stage }}
           INPUT_MODE: ${{ inputs.mode }}
         run: python "$HELPER" plan
@@ -74,22 +82,29 @@ jobs:
         env:
           STAGE: ${{ steps.plan.outputs.stage }}
           MODE: ${{ steps.plan.outputs.mode }}
+          KERNEL: ${{ steps.plan.outputs.kernel }}
+          SOURCES: ${{ steps.plan.outputs.sources }}
         run: |
           python "$HELPER" bake --stage "$STAGE" --mode "$MODE" --dst "$RUNNER_TEMP/kernel" \
-            --branch "$BRANCH" --commit "$GITHUB_SHA"
-          python "$HELPER" push --stage "$STAGE" --dir "$RUNNER_TEMP/kernel" --retry-minutes 150
+            --branch "$BRANCH" --commit "$GITHUB_SHA" --kernel "$KERNEL" --sources "$SOURCES"
+          python "$HELPER" push --stage "$STAGE" --kernel "$KERNEL" --dir "$RUNNER_TEMP/kernel" \
+            --retry-minutes 150
 
       - name: Wait for the kernel
         id: wait
         if: steps.push.outputs.pushed == 'true'
         env:
           WAITED: ${{ steps.push.outputs.waited }}
-        run: python "$HELPER" wait --stage "${{ steps.plan.outputs.stage }}" --minutes $((330 - ${WAITED:-0}))
+        run: >-
+          python "$HELPER" wait --stage "${{ steps.plan.outputs.stage }}"
+          --kernel "${{ steps.plan.outputs.kernel }}" --minutes $((330 - ${WAITED:-0}))
 
       - name: Kernel status
         id: check
         if: steps.plan.outputs.mode == 'collect'
-        run: python "$HELPER" status --stage "${{ steps.plan.outputs.stage }}"
+        run: >-
+          python "$HELPER" status --stage "${{ steps.plan.outputs.stage }}"
+          --kernel "${{ steps.plan.outputs.kernel }}"
 
       - name: Collect outputs
         id: collect
@@ -99,6 +114,7 @@ jobs:
           MESSAGE: ${{ steps.wait.outputs.message || steps.check.outputs.message }}
         run: >-
           python "$HELPER" collect --stage "${{ steps.plan.outputs.stage }}" --state "$STATE"
+          --kernel "${{ steps.plan.outputs.kernel }}"
           --message "$MESSAGE" --out "$RUNNER_TEMP/out" --artifact "$RUNNER_TEMP/artifact"
 
       - name: Upload the head and small outputs (30 days)
