@@ -169,6 +169,7 @@ class Config:
     limit_per_source: int
     hard_negative_cap: int
     source_caps: bool
+    accept_changed_downloads: bool
     download_max_mb: int
     holdout_sources: list[str]
     memory_shots: list[int]
@@ -221,6 +222,9 @@ def load_config(env=None, baked=None) -> Config:
         hard_negative_cap=int(get("hard_negative_cap", d["hard_negative_cap"])),
         # per-source good/defect caps (Source.good_cap/defect_cap); off keeps every photo
         source_caps=str(get("source_caps", "1")).lower() not in ("0", "false", "no"),
+        # keep a pinned download that changed upstream when it is still a valid zip
+        accept_changed_downloads=str(get("accept_changed_downloads", "0")).lower()
+        in ("1", "true", "yes"),
         download_max_mb=int(get("download_max_mb", d["download_max_mb"])),
         holdout_sources=words(get("holdout_sources", "factory,fabrid")),
         memory_shots=ints(get("memory_shots", d["memory_shots"])),
@@ -872,6 +876,9 @@ class Pipeline:
             args += ["--hard-negative-cap", cfg.hard_negative_cap]
             if not cfg.source_caps:
                 args.append("--no-source-caps")
+            if cfg.accept_changed_downloads:
+                # sources.ACCEPT_CHANGED_ENV; the build subprocess inherits it
+                os.environ["TEXPILOT_ACCEPT_CHANGED_DOWNLOADS"] = "1"
             free = {str(p): round(shutil.disk_usage(p).free / GIB, 1) for p in (BUILD, WORK)}
             self.metrics["disk_free_gb_before_build"] = free
             print("disk free (GB) before build:", free, flush=True)

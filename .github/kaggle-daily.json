@@ -3,5 +3,6 @@
   "gpus": 2,
   "source_caps": false,
   "hard_negative_cap": 2500,
-  "datasets": []
+  "datasets": [],
+  "accept_changed_downloads": true
 }
