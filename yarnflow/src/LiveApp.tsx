@@ -235,7 +235,10 @@ function LotDetail({ lot, state, onAction, onProduce, onFinish, onDispatch, onCh
       setEvidenceError('');
     } catch (error) { setEvidenceError(errorMessage(error)); } finally { setEvidenceBusy(false); }
   }
-  useEffect(() => { let alive = true; import('qrcode').then(({ default: QRCode }) => QRCode.toDataURL(`YF:${lot.id}`, { width: 240, margin: 2, errorCorrectionLevel: 'M' })).then(value => { if (alive) setQr(value); }).catch(() => setQrError(t("Could not generate the QR image. Refresh to try again."))); return () => { alive = false; }; }, [lot.id]);
+  // The QR (and the QR library) only for the More actions sheet, where the label and its Print button are: opening a
+  // batch on a slow phone no longer waits for them.
+  useEffect(() => { setQr(''); setQrError(''); }, [lot.id]);
+  useEffect(() => { if (!moreOpen) return; let alive = true; import('qrcode').then(({ default: QRCode }) => QRCode.toDataURL(`YF:${lot.id}`, { width: 240, margin: 2, errorCorrectionLevel: 'M' })).then(value => { if (alive) setQr(value); }).catch(() => { if (alive) setQrError(t("Could not generate the QR image. Refresh to try again.")); }); return () => { alive = false; }; }, [lot.id, moreOpen]);
   const lotMoves = state.movements.filter(m => m.lot_id === lot.id);
   const lotBalances = state.balances.filter(b => b.lot_id === lot.id);
   const at = (...stages: StockStage[]) => lotBalances.filter(b => stages.includes(b.stage)).reduce((sum, b) => sum + b.grams, 0);
