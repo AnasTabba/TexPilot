@@ -65,7 +65,8 @@ const IncomingFabricQC = lazyScreen(() => import('./IncomingFabricQC'));
 const InspectArrival = lazyScreen(() => import('./InspectArrival'));
 const AdminScreens = lazyScreen(() => import('./AdminScreens'));
 const SalesScreens = lazyScreen(() => import('./SalesScreens'));
-const DispatchScreens = lazyScreen(() => import('./DispatchScreens'));
+// The dispatch list's own read starts with its code (once, the first time it opens), not after the code has arrived.
+const DispatchScreens = lazyScreen(() => { startEarlyReads(['/erp/dispatch']); return import('./DispatchScreens'); });
 const SupervisorScreens = lazyScreen(() => import('./SupervisorScreens').then(module => ({ default: module.SupervisorScreens })));
 const Review = lazyScreen(() => import('./Review'));
 const Team = lazyScreen(() => import('./Team'));
