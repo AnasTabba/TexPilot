@@ -54,9 +54,9 @@ def main():
         smoke = s.get("mode") == "smoke"
         args = ["--out", f"{OUT}/pk_shops"]
         prev = sorted(glob.glob("/kaggle/input/**/pk_shops/manifest.csv", recursive=True))
-        if prev:  # the last good collection, attached as this kernel's source
-            args += ["--prev", os.path.dirname(prev[0])]
-            print("building on", prev[0], flush=True)
+        if prev:  # earlier collections, attached as this kernel's sources
+            args += ["--prev", *[os.path.dirname(p) for p in prev]]
+            print("earlier collections:", prev, flush=True)
         args += ["--max-pages", "1", "--max-images", "40", "--hours", "0.4"] if smoke else []
         for key in ("max_images", "per_product", "hours", "gap", "max_pages"):
             if key in s and not smoke:

@@ -213,6 +213,22 @@ def relabel(rows: list[dict], labels: dict[str, dict | None]) -> tuple[list[dict
     return kept, changes
 
 
+def newest(dirs: list[Path]) -> Path | None:
+    """The collection folder whose manifest is the latest: every run writes the whole manifest,
+    so the newest one covers all earlier photos (by totals.json's run tag, else by size)."""
+    found = [d for d in dirs if (d / "manifest.csv").is_file()]
+    if not found:
+        return None
+
+    def rank(d: Path):
+        tag = ""
+        if (d / "totals.json").is_file():
+            tag = json.loads((d / "totals.json").read_text()).get("run_tag", "")
+        return (tag, (d / "manifest.csv").stat().st_size)
+
+    return max(found, key=rank)
+
+
 def load_prev(prev: Path | None) -> list[dict]:
     if not prev or not (prev / "manifest.csv").is_file():
         return []
@@ -227,7 +243,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--per-product", type=int, default=5)
     ap.add_argument("--max-pages", type=int, default=400)
     ap.add_argument("--max-images", type=int, default=7000, help="new photos per shop per run")
-    ap.add_argument("--prev", type=Path, default=None, help="last run's pk_shops folder")
+    ap.add_argument(
+        "--prev", type=Path, nargs="*", default=[], help="earlier runs' pk_shops folders"
+    )
+    ap.add_argument("--copy", action="store_true", help="copy earlier photos into this output too")
     ap.add_argument("--max-side", type=int, default=1024)
     ap.add_argument("--gap", type=float, default=2.0, help="seconds between a shop's requests")
     ap.add_argument("--hours", type=float, default=10.5, help="stop starting new work after")
@@ -240,15 +259,17 @@ def main(argv: list[str] | None = None) -> int:
     deadline = time.time() + args.hours * 3600
     results: dict[str, tuple[list[dict], dict]] = {}
     args.out.mkdir(parents=True, exist_ok=True)
-    prev_rows = load_prev(args.prev)
+    base = newest(list(args.prev))
+    prev_rows = load_prev(base)
     seen = {f"{r['store']}/{r['product_id']}" for r in prev_rows}
     have = Counter(r["fabric"] for r in prev_rows)
     lock = threading.Lock()
     run_tag = time.strftime("%Y%m%d-%H%M", time.gmtime())
-    if prev_rows:  # carry the earlier photos over: this run's output is the whole dataset
-        for t in sorted(args.prev.glob("*.tar")):
-            shutil.copy(t, args.out / t.name)
-        print(f"carried over {len(prev_rows)} photos from {args.prev}", flush=True)
+    print(f"building on {len(prev_rows)} photos listed in {base}", flush=True)
+    if prev_rows and args.copy:  # this output then holds the whole dataset by itself
+        for d in args.prev:
+            for t in sorted(d.glob("*.tar")):
+                shutil.copy(t, args.out / t.name)
 
     def run(store: str) -> None:
         try:
@@ -299,6 +320,7 @@ def main(argv: list[str] | None = None) -> int:
         "photos_total": len(rows),
         "photos_new": len(new_rows),
         "photos_carried_over": len(carried),
+        "self_contained": bool(args.copy or not prev_rows),
         "photos_relabelled": dict(relabelled.most_common()),
         "products_total": len({(r["store"], str(r["product_id"])) for r in rows}),
         "photos_per_fabric": dict(Counter(r["fabric"] for r in rows).most_common()),
