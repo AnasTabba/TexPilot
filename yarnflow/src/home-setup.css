@@ -1,0 +1,66 @@
+/* "Set up your factory" on Home (home-setup.tsx). Same card language as Home's figures and waiting rows. */
+.hsu { display: grid; gap: 14px; min-width: 0; padding: 20px; border-radius: 26px; background: var(--panel); box-shadow: var(--shadow-card); }
+.hsu-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.hsu-titles { display: grid; gap: 4px; min-width: 0; }
+.hsu-titles h2 { margin: 0; font-size: 19px; font-weight: 600; letter-spacing: -.01em; line-height: 1.3; }
+.hsu-titles p { margin: 0; color: var(--ink-2); font-size: 14px; line-height: 1.45; }
+.hsu-hide { display: grid; flex: none; place-items: center; width: 44px; height: 44px; margin: -6px; padding: 0; border: 0; border-radius: 50%; background: var(--ground); color: var(--ink-2); cursor: pointer; }
+.hsu-hide:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) { .hsu-hide:hover { color: var(--ink); } }
+.hsu-progress { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; }
+.hsu-count { color: var(--ink-2); font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hsu-bar { display: flex; height: 8px; overflow: hidden; border-radius: var(--r-pill); background: var(--sunken); }
+.hsu-bar > span { display: block; border-radius: inherit; background: var(--peach); }
+.hsu-steps { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.hsu-steps li { display: grid; min-width: 0; }
+.hsu-steps a { display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; align-items: center; column-gap: 12px; min-height: 72px; padding: 12px 14px; border-radius: 20px; background: var(--ground); color: var(--ink); text-decoration: none; transition: transform .18s var(--ease-out); }
+.hsu-steps a:active { transform: scale(.985); }
+.hsu-steps a:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.hsu-mark { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 16px; background: color-mix(in srgb, var(--peach) 30%, var(--panel)); color: var(--peach-ink); }
+.hsu-copy { display: grid; gap: 2px; min-width: 0; }
+.hsu-copy strong { font-size: 15.5px; font-weight: 600; line-height: 1.3; }
+.hsu-copy small { color: var(--ink-2); font-size: 14px; line-height: 1.4; }
+.hsu-go { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--panel); }
+/* A step that is done: a tick in the status green, the title kept so the list still reads as the whole plan. */
+.hsu-steps li[data-done] .hsu-mark { background: var(--ok-bg); color: var(--ok); }
+.hsu-steps li[data-done] .hsu-copy strong { color: var(--ink-2); font-weight: 500; }
+.hsu-steps li[data-done] .hsu-copy small { color: var(--ok); font-weight: 600; }
+.hsu-note { margin: 0; color: var(--ink-3); font-size: 14px; line-height: 1.4; }
+@media (prefers-reduced-motion: reduce) { .hsu-steps a { transition: none; } }
+
+/* Phone order: after the three counts, before the work waiting and the batches. */
+.wh > .hsu { order: 2; }
+
+/* Desktop: the list runs across the top of Home, above the figures, while the factory is new.
+   Each layout of Home (warm-home.css, desktop.css) gets one more row at the top. */
+@media (min-width: 901px) {
+  .hsu-steps { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+  .wh > .hsu { grid-area: setup; }
+  .wh:has(> .hsu) > .wh-hero-bg { grid-row: 2 / 4; }
+  .wd-home.wh:has(> .hsu) { grid-template-areas: "setup setup setup" "gauge stats week" "gauge mix week" "action action action" "floor floor sales" "start start start" "updates updates updates"; }
+  .wd-home.wh:not([data-sales]):has(> .hsu) { grid-template-areas: "setup setup setup" "gauge stats week" "gauge mix week" "action action action" "floor floor floor" "start start start" "updates updates updates"; }
+}
+@media (min-width: 901px) and (max-width: 1199px) {
+  .live-app .wd-home.wh:has(> .hsu) { grid-template-areas: "setup setup" "gauge stats" "gauge mix" "action action" "week recent" "sales sales" "floor floor" "start start" "updates updates"; }
+  .live-app .wd-home.wh:not([data-sales]):has(> .hsu) { grid-template-areas: "setup setup" "gauge stats" "gauge mix" "action action" "week recent" "floor floor" "start start" "updates updates"; }
+  .live-app .wd-home.wh:has(> .home-action[data-empty]):has(> .hsu) { grid-template-areas: "setup setup" "gauge stats" "gauge mix" "week recent" "sales sales" "floor floor" "start start" "updates updates"; }
+  .live-app .wd-home.wh:not([data-sales]):has(> .home-action[data-empty]):has(> .hsu) { grid-template-areas: "setup setup" "gauge stats" "gauge mix" "week recent" "floor floor" "start start" "updates updates"; }
+}
+@media (min-width: 1200px) {
+  .live-app .wd-home.wh:has(> .hsu) {
+    grid-template-rows: auto auto auto auto auto 1fr auto;
+    grid-template-areas: "setup setup setup" "gauge stats action" "gauge mix action" "week recent action" "sales sales action" "floor floor action" "start start updates";
+  }
+  .live-app .wd-home.wh:not([data-sales]):has(> .hsu) {
+    grid-template-rows: auto auto auto auto 1fr auto;
+    grid-template-areas: "setup setup setup" "gauge stats action" "gauge mix action" "week recent action" "floor floor action" "start start updates";
+  }
+  .live-app .wd-home.wh:has(> .home-action[data-empty]):has(> .hsu) {
+    grid-template-rows: auto auto auto auto auto 1fr auto;
+    grid-template-areas: "setup setup setup" "gauge stats recent" "gauge mix recent" "week week recent" "sales sales recent" "floor floor recent" "start start updates";
+  }
+  .live-app .wd-home.wh:not([data-sales]):has(> .home-action[data-empty]):has(> .hsu) {
+    grid-template-rows: auto auto auto auto 1fr auto;
+    grid-template-areas: "setup setup setup" "gauge stats recent" "gauge mix recent" "week week recent" "floor floor recent" "start start updates";
+  }
+}

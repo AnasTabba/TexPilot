@@ -1,6 +1,7 @@
-import { Component, Suspense, lazy, useState, type ComponentType, type JSX, type ReactNode } from 'react';
+import { Suspense, lazy, useState, type ComponentType, type JSX } from 'react';
 import { useLanguage } from './i18n';
 import { ErrorState, LoadingCards } from './ui';
+import { RenderBoundary } from './render-boundary';
 
 /** A screen's code could not be fetched: offline before the service worker saved it, a dropped
  * connection, or an old page asking for a file that a newer release replaced. */
@@ -12,7 +13,7 @@ type Loaded<P> = { default: ComponentType<P> };
  * Load a screen's code the first time it is shown, so the first page a phone opens downloads less.
  * While the code arrives the screen shows loading cards (or nothing, with `quiet`); if it cannot arrive
  * it says so plainly, in English or Urdu, with a Try again button. Errors thrown by the screen itself
- * are not caught here; they reach the app exactly as before.
+ * are not caught here; they go up to the page's ScreenBoundary (render-boundary.tsx), which keeps the app's bars working.
  * Example: `const Chat = lazyScreen(() => import('./Chat'));`
  */
 export function lazyScreen<P extends object>(load: () => Promise<Loaded<P>>, { quiet = false }: { quiet?: boolean } = {}): ComponentType<P> {
@@ -31,9 +32,10 @@ export function lazyScreen<P extends object>(load: () => Promise<Loaded<P>>, { q
       Code = make();
       setAttempt(n => n + 1);
     };
-    return <LoadBoundary key={attempt} retry={retry}>
+    // Only a failed download is this boundary's business; anything else goes up as it always did.
+    return <RenderBoundary key={attempt} name="screen download" catches={error => error instanceof ScreenLoadError} fallback={() => <ScreenUnavailable retry={retry} />}>
       <Suspense fallback={quiet ? null : <ScreenLoading />}><Code {...(props as P & JSX.IntrinsicAttributes)} /></Suspense>
-    </LoadBoundary>;
+    </RenderBoundary>;
   }
   return LazyScreen;
 }
@@ -49,16 +51,4 @@ function ScreenUnavailable({ retry }: { retry: () => void }) {
     ? t('This screen could not load. Check the connection and try again.', 'یہ اسکرین نہیں کھل سکی۔ کنکشن دیکھیں اور دوبارہ کوشش کریں۔')
     : t('This screen is not saved on this phone yet, so it cannot open offline. Connect to the internet and try again.', 'یہ اسکرین ابھی اس فون پر محفوظ نہیں، اس لیے انٹرنیٹ کے بغیر نہیں کھل سکتی۔ انٹرنیٹ سے جڑیں اور دوبارہ کوشش کریں۔');
   return <ErrorState reason={reason} onRetry={retry} />;
-}
-
-class LoadBoundary extends Component<{ retry: () => void; children: ReactNode }, { error: unknown }> {
-  state: { error: unknown } = { error: null };
-  static getDerivedStateFromError(error: unknown) { return { error }; }
-  render() {
-    const { error } = this.state;
-    if (error == null) return this.props.children;
-    // Only a failed download is this boundary's business; anything else goes up as it always did.
-    if (!(error instanceof ScreenLoadError)) throw error;
-    return <ScreenUnavailable retry={this.props.retry} />;
-  }
 }

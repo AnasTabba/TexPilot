@@ -10,10 +10,12 @@ branches (`claude/fyp-upgrades` and the others) were merged into `main` and dele
 create branches; commit small, tested changes straight to `main`.
 
 Exception: while `claude/fyp-upgrades` is ahead of `main`, it holds tested work that waits for
-Anas's yes to go live. `main` went live on 18 Dec (version fc7e84b3); since then the branch adds
-(19 Dec): solid top bar and 14 px tab names, Urdu text direction fixes, Review and Inspections as
-list-and-record pages, one shared behaviour for every list screen, the admin Security view with
-sign-in logging, and a smoother scanner flow that keeps the photo when a check fails. To try it,
+Anas's yes to go live. `main` went live on 19 Dec (version 2b6e061c); since then the branch adds
+(20 Dec): a fix for the Approvals page going blank on an escalated QC rejection, crash containment
+(one bad record shows a message instead of blanking the app), approvals naming who asked, the
+laptop and monitor layout with Recent activity on Home, a "Set up your factory" card for a new
+factory, and printing (the invoice Print button no longer prints a blank page; new gate pass,
+delivery challan and purchase order prints; 70 x 40 mm labels). To try it,
 `git fetch origin claude/fyp-upgrades && git checkout claude/fyp-upgrades`.
 Don't push to it; it is folded into `main` when Anas says yes.
 
@@ -78,6 +80,11 @@ New since 15 Dec:
 | Top and bottom bars: solid top bar with a hairline once scrolled; tab names at least 14 px, with short tab-only names where needed (`dockLabel`) | `yarnflow/src/shared/scrolled-flag.ts`, `src/stock-nav.ts`, `e2e/app-chrome.spec.ts`, `DESIGN.md` |
 | Safe retries: creates (dispatch, stock issue, quotation, stock question, person, material, portal sign-up) carry a request id, so a resend after a lost answer returns the first record; another person reusing an id gets 409 | `yarnflow/src/shared/kept-draft.ts` (`useKeptRequestId`), `tests/safe-retries.test.mjs`, `SECURITY.md` 3.11 |
 | Scanner flow on phones: analysing sweep uses transform/opacity only; a failed, offline or slow check keeps the photo and offers Try again | `yarnflow/src/scanner/`, `e2e/scanner-phone.spec.ts` |
+| Crash containment: a page or a single record that fails to render shows a short message, the rest keeps working. Render server values through the named-field helpers, never raw objects | `yarnflow/src/shared/render-boundary.tsx`, `src/approval-text.ts`, `e2e/crash-containment.spec.ts` |
+| Laptop and monitor layout (1240 px page width, filters across list and record, arrow keys move rows, Recent activity on Home) | `yarnflow/src/desktop.css`, `src/home-recent.tsx`, `e2e/desktop-sweep.spec.ts` |
+| New factory: "Set up your factory" card on Home (team, materials, first delivery, buyer, scanner); dismissed per user. Test server `POST /__test/reset?fresh=1` starts an empty factory | `yarnflow/src/home-setup.tsx`, `e2e/first-run.spec.ts` |
+| Printing: every document prints from its own sheet (no app chrome, factory name, number, date, page x of y). Invoice, gate pass, delivery challan, purchase order, cut plan, 70 x 40 mm batch and roll labels | `yarnflow/src/shared/print-sheet.tsx`, `src/print.css`, `src/dispatch-print.tsx`, `src/purchase-order-print.tsx`, `e2e/print.spec.ts` |
+| Sweeps that open every page for every role: phones at 360 px and laptops at 1366 px, English and Urdu. Run them after any layout change | `yarnflow/e2e/phone-sweep.spec.ts`, `e2e/desktop-sweep.spec.ts`, `src/roles.ts` (`pagesFor`) |
 | Access audit: a second factory's records are refused on every route; buyers never see draft quotes | `yarnflow/tests/idor.test.mjs`, `server/buyer-portal.mjs`, `SECURITY.md` 3.10 |
 | Roll saves always build on the latest roll, so a late grade can't drop a photo | `yarnflow/src/scanner/roll/roll-keeper.ts`, `tests/roll-keeper.test.ts` |
 | Fabric names for people ("Denim 3/1"), chosen per scan | `yarnflow/src/scanner/fault-fabric.ts`, `FabricChoice.tsx` |

@@ -3,6 +3,7 @@ import { Camera, ChevronRight, Factory, FileText, Package, Send, Truck, UserRoun
 import { errorMessage } from './shared/forms';
 import { portal } from './PortalCommon';
 import { useLanguage } from './shared/i18n';
+import { displayText } from './shared/display-text';
 import { type Member, type Role, type WorkspaceState } from './inventory-client';
 import { downloadInvoicePdf, invoiceDocData, type BuyerSource, type InvoiceSource, type SaleLineSource } from './invoice-pdf';
 import './chat.css';
@@ -178,7 +179,7 @@ function SharePicker({ available, onShare, onRetry, retryAvailable, onClose, err
         : !failure && (filtered.length ? <ul className="yf-people">{filtered.map(item => <li key={item.id}>
           <button className="yf-person" disabled={busy} onClick={() => onShare({ type: item.type, id: item.id })}>
             <span className="yf-chat-lot-icon"><Package size={20} aria-hidden="true" /></span>
-            <span><strong>{item.label}</strong>{refDetails(type, item.detail, t, language) && <small>{refDetails(type, item.detail, t, language)}</small>}</span>
+            <span><strong>{displayText(item.label)}</strong>{refDetails(type, item.detail, t, language) && <small>{refDetails(type, item.detail, t, language)}</small>}</span>
             <ChevronRight size={20} aria-hidden="true" />
           </button></li>)}</ul> : <p className="yf-chat-note">{t('No matching records to share.', 'شیئر کرنے کے لیے کوئی ریکارڈ نہیں ملا۔')}</p>)}
     </div>
@@ -364,7 +365,7 @@ function Thread({ member, state, threadId, title }: ThreadProps) {
             {message.body && <p className="yf-chat-text">{message.body}</p>}
             {message.ref && <div className="yf-chat-shared-record">
               <span className="yf-chat-lot-icon"><Package size={19} aria-hidden="true" /></span>
-              <span><small>{typeLabel(message.ref.type, t)}{message.ref.capturedAt ? `, ${t('Shared snapshot', 'شیئر کیا گیا خلاصہ')} ${stamp(message.ref.capturedAt)}` : ''}</small><strong>{message.ref.label}</strong>
+              <span><small>{typeLabel(message.ref.type, t)}{message.ref.capturedAt ? `, ${t('Shared snapshot', 'شیئر کیا گیا خلاصہ')} ${stamp(message.ref.capturedAt)}` : ''}</small><strong>{displayText(message.ref.label)}</strong>
                 {refDetails(message.ref.type, message.ref.detail, t, language) && <small>{refDetails(message.ref.type, message.ref.detail, t, language)}</small>}
                 {invoiceDocument && <SharedInvoicePdf document={invoiceDocument} t={t} />}</span>
             </div>}

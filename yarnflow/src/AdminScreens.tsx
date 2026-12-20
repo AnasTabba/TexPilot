@@ -25,6 +25,9 @@ type ThresholdHistory = { type: string; old_value: number | null; new_value: num
 import { ADMIN_SECTIONS } from './screen-sections';
 import { factoryClock } from './shared/clock';
 import { joinParts } from './shared/bidi';
+import { approvalFacts, approvalRequester, approvalSentence } from './approval-text';
+import { displayText } from './shared/display-text';
+import { ItemBoundary } from './shared/render-boundary';
 export { ADMIN_SECTIONS };
 
 const types = ['purchase', 'inventory_adjustment', 'claim', 'dispatch_stock_issue'];
@@ -38,8 +41,6 @@ const named = (type: string): [string, string] => words[type] || [type, type];
 const outcomes: [string, string, string][] = [['return', 'Return', 'واپسی'], ['replacement', 'Replacement', 'تبدیلی'], ['claim', 'Claim', 'دعویٰ']];
 const amountOf = (row: any, value: number, currency: string) => (row.unit === 'minor' ? money(value, row.currency || currency) : kg(value));
 const dateOnly = (value: number) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Karachi', dateStyle: 'medium' }).format(value);
-const factRows = (value: unknown): [string, unknown][] =>
-  value && typeof value === 'object' && !Array.isArray(value) ? Object.entries(value) : [];
 
 // The audit log filtered to one record: the place every record without its own admin screen opens.
 const recordHistory = (recordId: string) => auditFilterToHash({ ...NO_AUDIT_FILTER, record: recordId });
@@ -96,6 +97,8 @@ export default function AdminScreens({ member, section, tab, id, navigate }: Pro
 function Approvals({ member, currency, id }: { member: Member; currency: string; id: string }) {
   const { t } = useLanguage();
   const list = useLoad<{ approvals: any[] }>('/erp/approvals');
+  // Who asked: the list sends the requester's id only, so the name comes from the team list (removed people included).
+  const { names } = useTeamNames();
   const [group, setGroup] = useState('all');
   // A link to one request (from a notification) shows every kind, so that request is in the list to scroll to.
   useEffect(() => { if (id) setGroup('all'); }, [id]);
@@ -107,7 +110,7 @@ function Approvals({ member, currency, id }: { member: Member; currency: string;
     return <section className="yf-approval-queue">
       {gone && <GoneNotice text={t('This request is no longer waiting: it was decided or withdrawn.', 'یہ درخواست اب منتظر نہیں: اس کا فیصلہ ہو چکا یا واپس لی گئی۔')} recordId={id} />}
       <Tabs items={tabs} value={group} onChange={setGroup} label={t('Request kind', 'درخواست کی قسم')} className="yf-kind-tabs" />
-      {visible.length ? visible.map((row: any) => <ApprovalDetail key={row.id} member={member} row={row} currency={currency} reload={list.reload} target={row.id === id} />) : <EmptyState emptyIso="inbox" message={t('Nothing to approve', 'منظوری کے لیے کچھ نہیں')} action={<button className="button" type="button" onClick={list.reload}><RotateCw size={18} aria-hidden="true" />{t('Refresh', 'تازہ کریں')}</button>} />}
+      {visible.length ? visible.map((row: any) => <ItemBoundary key={row.id} name="approval card"><ApprovalDetail member={member} row={row} names={names} currency={currency} reload={list.reload} target={row.id === id} /></ItemBoundary>) : <EmptyState emptyIso="inbox" message={t('Nothing to approve', 'منظوری کے لیے کچھ نہیں')} action={<button className="button" type="button" onClick={list.reload}><RotateCw size={18} aria-hidden="true" />{t('Refresh', 'تازہ کریں')}</button>} />}
     </section>;
   }}</Loaded>;
 }
@@ -129,7 +132,7 @@ function useTarget<T extends HTMLElement>(target: boolean) {
   return ref;
 }
 
-function ApprovalDetail({ member, row, currency, reload, target = false }: { member: Member; row: any; currency: string; reload: () => void; target?: boolean }) {
+function ApprovalDetail({ member, row, names, currency, reload, target = false }: { member: Member; row: any; names: Record<string, string>; currency: string; reload: () => void; target?: boolean }) {
   const { t, language } = useLanguage();
   const ref = useTarget<HTMLElement>(target);
   const detail = useLoad<any>(`/erp/approvals/${row.id}`);
@@ -142,13 +145,14 @@ function ApprovalDetail({ member, row, currency, reload, target = false }: { mem
   }
   return <article className={`yf-approval-card${target ? ' is-target' : ''}`} ref={ref} tabIndex={target ? -1 : undefined}>
     <div className="yf-request-head"><span className="yf-icon-chip" aria-hidden="true"><ClipboardCheck /></span>
-      <div className="yf-request-copy"><p className="yf-request-sentence">{row.requested_by_name} {t('asks to approve', 'منظوری کی درخواست کرتے ہیں')} {t(...named(row.type))} {t('for', 'کے لیے')} {amountOf(row, row.amount, currency)}.</p>
+      <div className="yf-request-copy"><p className="yf-request-sentence">{approvalSentence(approvalRequester(row.requested_by, names), t(...named(row.type)), amountOf(row, row.amount, currency), language)}</p>
       <p className="yf-request-meta">{when.format(row.created_at, language)}</p></div></div>
     <Loaded res={detail}>{data => data.object ? <KeyFacts items={[
-      { label: t('Item', 'آئٹم'), value: data.object.label },
-      { label: t('Request limit', 'درخواست کی حد'), value: amountOf(row, row.threshold, currency) },
-      ...factRows(data.object.evidence).map(([label, value]) => ({ label: label || t('Evidence', 'ثبوت'), value })),
-      ...factRows(data.object.proposed).map(([label, value]) => ({ label: label || t('Proposed change', 'مجوزہ تبدیلی'), value })),
+      { label: t('Item', 'آئٹم'), value: displayText(data.object.label) },
+      // An escalation has no limit of its own (threshold null): it reaches the admin whatever the amount.
+      ...(row.threshold == null ? [] : [{ label: t('Request limit', 'درخواست کی حد'), value: amountOf(row, row.threshold, currency) }]),
+      ...approvalFacts(data.object.evidence, t, data.object.currency || currency),
+      ...approvalFacts(data.object.proposed, t, data.object.currency || currency),
     ]} /> : <p className="live-empty">{t('Request details are unavailable.', 'درخواست کی تفصیل دستیاب نہیں۔')}</p>}</Loaded>
     <InterventionField member={member} owners={['purchase_manager', 'supervisor', 'dispatch']} value={intervention} onChange={setIntervention} />
     {showReject && <ReasonField label={t('Reason for rejection', 'مسترد کرنے کی وجہ')} value={reason} onChange={setReason} required />}
@@ -288,10 +292,7 @@ function AuditMonitor({ navigate }: { navigate: Navigate }) {
         days.set(label, [...(days.get(label) || []), event]);
       }
       // The day heads each group, so a row shows its time once and nothing else.
-      return [...days].map(([day, rows]) => <section key={day}><h3>{day}</h3><ul className="yf-admin-list">{rows.map(event => <li key={event.id}><button onClick={() => open(event)}>
-        <span className="yf-icon-chip" aria-hidden="true">{isSystemActor(event) ? <Cog /> : <History />}</span>
-        <span className="yf-row-copy"><strong>{auditSentence(event, language, names)}</strong><small><time dateTime={isoTime(event.created_at)}>{timeOnly(event.created_at, language)}</time></small><AuditReasons event={event} /></span>
-        <ChevronRight aria-hidden="true" /></button></li>)}</ul></section>);
+      return [...days].map(([day, rows]) => <section key={day}><h3>{day}</h3><ul className="yf-admin-list">{rows.map(event => <li key={event.id}><ItemBoundary name="activity row"><MonitorRow event={event} names={names} onOpen={open} /></ItemBoundary></li>)}</ul></section>);
     }}</Loaded>
   </section>;
 }
@@ -351,22 +352,40 @@ function AuditLog({ filterHash, navigate }: { filterHash: string; navigate: Navi
     {error && <RetryError error={error} reload={retry} />}
     {!error && rows === null && <LoadingRows />}
     {rows && !rows.length && !error && <EmptyState emptyIso="inbox" message={chips.length ? t('No activity matches these filters.', 'ان فلٹرز سے کوئی سرگرمی نہیں ملی۔') : t('No activity recorded yet.', 'ابھی کوئی سرگرمی درج نہیں ہوئی۔')} action={chips.length ? <button className="button" onClick={() => apply(NO_AUDIT_FILTER)}>{t('Clear filters', 'فلٹر ہٹائیں')}</button> : undefined} />}
-    {rows && rows.length > 0 && <ul className="yf-admin-list">{rows.map(event => {
-      const to = auditDestination(event);
-      return <li key={event.id}><div className="yf-activity-row">
-        <span className="yf-icon-chip" aria-hidden="true">{isSystemActor(event) ? <Cog /> : <History />}</span>
-        <span className="yf-row-copy"><strong>{auditSentence(event, language, names)}</strong>
-          <small><time dateTime={isoTime(event.created_at)}>{when.format(event.created_at, language)}</time></small>
-          <AuditReasons event={event} />
-          {(to || (event.record_id && !filter.record)) && <span className="yf-audit-links">
-            {to && <a className="live-text-button" href={`#/${to}`}>{t('Open', 'کھولیں')}</a>}
-            {event.record_id && !filter.record && <button type="button" className="live-text-button" onClick={() => apply({ ...filter, record: event.record_id! })}>{t('This record’s history', 'اس ریکارڈ کی تاریخ')}</button>}
-          </span>}
-        </span>
-      </div></li>;
-    })}</ul>}
+    {rows && rows.length > 0 && <ul className="yf-admin-list">{rows.map(event => <li key={event.id}><ItemBoundary name="audit row">
+      <AuditRow event={event} names={names} onRecord={!filter.record && event.record_id ? () => apply({ ...filter, record: event.record_id! }) : undefined} />
+    </ItemBoundary></li>)}</ul>}
     {rows && next && <button className="button" disabled={busy} onClick={() => void loadOlder()}><ChevronDown size={18} aria-hidden="true" />{t('Load older', 'پرانے ریکارڈ')}</button>}
   </section>;
+}
+
+/** A supervisor report's flag notes, one line; anything that is not a note is left out. */
+const flaggedNotes = (flagged: unknown) => (Array.isArray(flagged) ? flagged.map(item => displayText(item?.note).trim()).filter(Boolean).join(', ') : '');
+
+/** One Monitor row; its own component so a row that cannot be drawn says so alone (ItemBoundary). */
+function MonitorRow({ event, names, onOpen }: { event: AuditEvent; names: Record<string, string>; onOpen: (event: AuditEvent) => void }) {
+  const { language } = useLanguage();
+  return <button onClick={() => onOpen(event)}>
+    <span className="yf-icon-chip" aria-hidden="true">{isSystemActor(event) ? <Cog /> : <History />}</span>
+    <span className="yf-row-copy"><strong>{auditSentence(event, language, names)}</strong><small><time dateTime={isoTime(event.created_at)}>{timeOnly(event.created_at, language)}</time></small><AuditReasons event={event} /></span>
+    <ChevronRight aria-hidden="true" /></button>;
+}
+
+/** One audit log row; `onRecord` filters the log to its record. */
+function AuditRow({ event, names, onRecord }: { event: AuditEvent; names: Record<string, string>; onRecord?: () => void }) {
+  const { t, language } = useLanguage();
+  const to = auditDestination(event);
+  return <div className="yf-activity-row">
+    <span className="yf-icon-chip" aria-hidden="true">{isSystemActor(event) ? <Cog /> : <History />}</span>
+    <span className="yf-row-copy"><strong>{auditSentence(event, language, names)}</strong>
+      <small><time dateTime={isoTime(event.created_at)}>{when.format(event.created_at, language)}</time></small>
+      <AuditReasons event={event} />
+      {(to || onRecord) && <span className="yf-audit-links">
+        {to && <a className="live-text-button" href={`#/${to}`}>{t('Open', 'کھولیں')}</a>}
+        {onRecord && <button type="button" className="live-text-button" onClick={onRecord}>{t('This record’s history', 'اس ریکارڈ کی تاریخ')}</button>}
+      </span>}
+    </span>
+  </div>;
 }
 
 /** Loading: calm rows in the shape of the list, replaced as soon as it loads. */
@@ -386,12 +405,12 @@ function Reports({ id, navigate }: { id: string; navigate: Navigate }) {
     if (report) return <div className="yf-report-detail"><button className="live-text-button" onClick={() => navigate('reports')}><ArrowLeft size={18} aria-hidden="true" />{t('All reports', 'تمام رپورٹیں')}</button>
       <h3>{dateOnly(report.period_from)} – {dateOnly(report.period_to)}</h3>
       <KeyFacts items={[
-        { label: t('Created by', 'تیار کردہ'), value: report.created_by_name },
+        { label: t('Created by', 'تیار کردہ'), value: displayText(report.created_by_name) },
         { label: t('Created', 'تاریخ'), value: when.format(report.created_at, language) },
         { label: t('Confirmed rejections', 'تصدیق شدہ مسترد مقداریں'), value: report.content?.confirmedRejections?.length ?? 0 },
         { label: t('Escalations', 'ایڈمن کو بھیجی گئی'), value: report.content?.escalations?.length ?? 0 },
         { label: t('Adjustments', 'درستگیاں'), value: report.content?.adjustments?.length ?? 0 },
-        { label: t('Flagged items', 'نشان زد آئٹمز'), value: (report.flagged || []).length ? (report.flagged as any[]).map((item: any) => item.note).join(', ') : t('None', 'کوئی نہیں') },
+        { label: t('Flagged items', 'نشان زد آئٹمز'), value: flaggedNotes(report.flagged) || t('None', 'کوئی نہیں') },
       ]} />
     </div>;
     const missing = id ? <GoneNotice text={t('This report is not in the list. It may have been voided and replaced.', 'یہ رپورٹ فہرست میں نہیں۔ ممکن ہے منسوخ کر کے بدل دی گئی ہو۔')} recordId={id} /> : null;
@@ -425,14 +444,15 @@ function ReportsEmpty() {
 function Claims({ member, id, currency, navigate }: { member: Member; id: string; currency: string; navigate: Navigate }) {
   const { t } = useLanguage();
   const list = useLoad<{ claims: any[] }>('/erp/qc/claims');
-  return <section className="yf-section"><h2>{t('Claims', 'دعوے')}</h2>
+  // The page title already says Claims; the section keeps its name for screen readers only.
+  return <section className="yf-section" aria-labelledby="claims-title"><h2 id="claims-title" className="ui-sr-only">{t('Claims', 'دعوے')}</h2>
     <Loaded res={list}>{data => {
       const rows = data.claims || [];
       const claim = id ? rows.find(c => c.id === id) : undefined;
       const missing = id && !claim ? <GoneNotice text={t('This claim is not in the list any more.', 'یہ دعویٰ اب فہرست میں نہیں۔')} recordId={id} /> : null;
-      if (!rows.length) return <>{missing}<EmptyState emptyIso="inbox" message={t('Nothing to approve', 'منظوری کے لیے کچھ نہیں')} /></>;
+      if (!rows.length) return <>{missing}<EmptyState emptyIso="inbox" message={t('No claims yet. When an inspection rejects part of a delivery, the claim against the supplier waits here for your decision.', 'ابھی کوئی دعویٰ نہیں۔ جب معائنے میں کسی آمد کا کچھ حصہ مسترد ہو تو سپلائر کے خلاف دعویٰ یہاں آپ کے فیصلے کا منتظر ہوتا ہے۔')} /></>;
       const visible = claim ? [claim] : rows;
-      return <>{missing}<div className="yf-claim-queue">{visible.map((c: any) => <ClaimDetail key={c.id} member={member} claim={c} currency={currency} navigate={id ? navigate : undefined} reload={list.reload} />)}</div></>;
+      return <>{missing}<div className="yf-claim-queue">{visible.map((c: any) => <ItemBoundary key={c.id} name="claim card"><ClaimDetail member={member} claim={c} currency={currency} navigate={id ? navigate : undefined} reload={list.reload} /></ItemBoundary>)}</div></>;
     }}</Loaded>
   </section>;
 }

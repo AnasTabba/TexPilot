@@ -519,12 +519,7 @@ html[dir="rtl"] .yf-steps li:not(:last-child)::after { left: 6px; right: 36px; }
   *, *::before, *::after { animation: none !important; transition-duration: 0.01ms !important; transition-delay: 0s !important; scroll-behavior: auto !important; }
 }
 
-@media print {
-  body * { visibility: hidden !important; }
-  .live-print-label, .live-print-label * { visibility: visible !important; }
-  .live-print-label { position: absolute; left: 0; top: 0; width: 80mm; padding: 8mm; color: #111; background: #fff; }
-  .live-print-label .live-qr { width: 55mm; height: 55mm; }
-}
+/* Printing: src/shared/print.css (a document prints from its own sheet, never this page). */
 
 /* Field focus is clear without adding elevation. */
 input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-color: var(--focus); }

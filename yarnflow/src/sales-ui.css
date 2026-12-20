@@ -50,6 +50,8 @@
 /* Split views: a filterable list on the left, the selected record on the right. On phones they are two pages (below). */
 .yf-split { display: grid; grid-template-columns: minmax(280px, 0.85fr) minmax(0, 1.5fr); gap: 24px; align-items: start; }
 .split-list-pane { position: sticky; top: 16px; display: grid; gap: 12px; min-width: 0; }
+/* The total or main button (`head`) and the filters: above the list on a phone; across the page on a desktop (desktop.css). */
+.split-top { display: grid; gap: 12px; min-width: 0; margin-block-end: 12px; }
 /* The filter buttons wrap onto a second line when their words do not fit, on every screen: a strip that scrolls sideways
    hides lists off the edge (on a 360 px phone "With the admin", "Decided" and "Orders" were out of sight), and a count
    nobody sees is work nobody does. Each button grows to share its line, so a wrapped strip still reads as one block. */
@@ -135,7 +137,7 @@
   /* A record opens as its own page under the top bar, not as a sheet behind the top and bottom bars, so Back and
      the record's main button stay in reach. */
   #live-main .yf-split:not(.has-detail) .split-detail { display: none; }
-  #live-main .yf-split.has-detail .split-list-pane { display: none; }
+  #live-main .yf-split.has-detail :is(.split-list-pane, .split-top) { display: none; }
   #live-main .split-back { display: inline-flex; min-height: 48px; }
   #live-main .split-facts > .is-key dd { font-size: 26px; }
 }
