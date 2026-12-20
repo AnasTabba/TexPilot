@@ -3,7 +3,7 @@ import { Cone, materialHue } from './Cone';
 import { moveIcon } from './icons';
 import { pagesFor } from './roles';
 import { useLanguage } from './shared/i18n';
-import { joinParts } from './shared/bidi';
+import { joinParts, listComma } from './shared/bidi';
 import { factoryDateTime } from './shared/clock';
 import { stageName, weight, type WorkspaceState } from './inventory-client';
 import { movedName, yarnName } from './WorkspaceDashboard';
@@ -35,7 +35,7 @@ export function HomeRecent({ state }: { state: WorkspaceState }) {
         <span className="home-recent-cone" aria-hidden="true"><Cone hue={materialHue(state.products, lot?.product_id)} size={22} /><span><Icon size={12} /></span></span>
         <span className="home-recent-text">
           <strong>{t(movedName[move.action] || move.action)}<span className="home-recent-kg"><bdi>{weight(move.grams)}</bdi> kg</span></strong>
-          <small>{joinParts([product ? yarnName(product.name) : '', lot?.batch, where], language)}</small>
+          <small>{product && <><bdi>{yarnName(product.name)}</bdi>{listComma(language)}</>}{lot && <><bdi className="home-recent-code">{lot.batch}</bdi>{listComma(language)}</>}{where}</small>
           <small>{joinParts([move.actor_name, factoryDateTime(move.created_at, language)], language)}</small>
         </span>
       </a></li>;

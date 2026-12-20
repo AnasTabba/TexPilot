@@ -113,7 +113,9 @@
   .live-app .wh > .hb { align-self: start; }
   .live-app .wh > .hb ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .live-app .wh > .hf-sales, .live-app .wh > .home-figures:not(.hf-mix, .hf-week) { margin-top: 0; align-self: start; }
-  .live-app .wh > .hf-week { align-self: stretch; }
+  /* The week keeps its own height beside a long recent list (its bars stretched to 380 px on a monitor). */
+  .live-app .wh > .hf-week { align-self: start; }
+  .live-app .wh > .hf-week .hf-cols { min-height: 190px; }
   .live-app .wh:has(> .home-action[data-empty]) > .home-recent { align-self: start; }
 }
 
