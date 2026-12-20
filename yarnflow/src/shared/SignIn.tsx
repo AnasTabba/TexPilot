@@ -6,7 +6,10 @@ import { useLanguage } from './i18n';
 import { noteActivity } from './idle-lock';
 import { idleLockedLine } from './IdleLock';
 import './auth.css';
-import heroImage from './assets/signin-denim.jpg';
+// The hero is decoration: WebP (41 KB, was an 87 KB JPEG), and on a phone a wide crop (27 KB) of the band the
+// phone shows, cut so the hole stays at 67% 30% where the pin points (object-position in auth.css).
+import heroImage from './assets/signin-denim.webp';
+import heroWide from './assets/signin-denim-wide.webp';
 
 export function Avatar({ name, large = false }: { name: string; large?: boolean }) {
   return <span className={`yf-avatar${large ? ' is-large' : ''}`} aria-hidden="true">{name.trim().charAt(0).toUpperCase()}</span>;
@@ -16,7 +19,7 @@ const pinInput = { type: 'password', inputMode: 'numeric', pattern: '[0-9]{4}', 
 type Step = { at: 'people' } | { at: 'pin'; name: string } | { at: 'choose'; name: string; currentPin: string };
 
 /** Sign-in: choose your name, enter your 4-digit PIN. Admins create accounts. */
-export default function SignIn({ onSignedIn, sessionEnded = false, scanner = false, lockedName = '' }: { onSignedIn: () => Promise<void>; sessionEnded?: boolean; scanner?: boolean; lockedName?: string }) {
+export default function SignIn({ onSignedIn, sessionEnded = false, scanner = false, lockedName = '' }: { onSignedIn: (who?: { role?: Role }) => Promise<void>; sessionEnded?: boolean; scanner?: boolean; lockedName?: string }) {
   const { t, language, setLanguage } = useLanguage();
   const [list, setList] = useState<{ workspace: string; people: { name: string; role: Role }[] } | null>(null);
   const [loadError, setLoadError] = useState(''); const [retry, setRetry] = useState(0);
@@ -36,7 +39,10 @@ export default function SignIn({ onSignedIn, sessionEnded = false, scanner = fal
       </div>
     </header>
     <figure className="tp-signin-hero" aria-hidden="true">
-      <img src={heroImage} alt="" width={780} height={1040} />
+      <picture>
+        <source media="(max-width: 899px)" srcSet={heroWide} width={780} height={578} />
+        <img src={heroImage} alt="" width={780} height={1040} decoding="async" fetchPriority="low" />
+      </picture>
       <span className="tp-hero-pin"><b>{t('Hole', 'سوراخ')}</b></span>
       <figcaption>
         <strong>{scanner ? t('TexPilot checks every roll.', 'ٹیکس پائلٹ ہر رول جانچتا ہے۔') : t('Yarn comes in, fabric goes out.', 'دھاگا اندر، کپڑا باہر۔')}</strong>
@@ -98,7 +104,7 @@ function Keypad({ disabled, onDigit, onDelete }: { disabled: boolean; onDigit: (
     : <button type="button" key={key} className={key === 'delete' ? 'is-delete' : undefined} disabled={disabled} aria-label={key === 'delete' ? t('Delete last digit', 'آخری ہندسہ مٹائیں') : undefined} onClick={() => key === 'delete' ? onDelete() : onDigit(key)}>{key === 'delete' ? <Delete size={26} aria-hidden="true" /> : key}</button>)}</div>;
 }
 
-function PinPad({ name, role, note = '', onBack, onSignedIn, onMustChoose }: { name: string; role?: Role; note?: string; onBack: () => void; onSignedIn: () => Promise<void>; onMustChoose: (currentPin: string) => void }) {
+function PinPad({ name, role, note = '', onBack, onSignedIn, onMustChoose }: { name: string; role?: Role; note?: string; onBack: () => void; onSignedIn: (who?: { role?: Role }) => Promise<void>; onMustChoose: (currentPin: string) => void }) {
   const { t } = useLanguage();
   const [pin, setPin] = useState(''); const [busy, setBusy] = useState(false);
   const [error, setError] = useState(''); const [shake, setShake] = useState(false);
@@ -117,7 +123,7 @@ function PinPad({ name, role, note = '', onBack, onSignedIn, onMustChoose }: { n
       const result = await api<{ name: string; mustChangePin?: boolean }>('/auth/login', { name, pin: digits });
       if (result.mustChangePin) { onMustChoose(digits); return; }
       noteActivity(); // A fresh sign-in starts the idle time from now, not from before the lock.
-      await onSignedIn();
+      await onSignedIn({ role });
     }
     catch (error) { setError(errorMessage(error)); setLocked(error instanceof InventoryError && error.status === 429); setPin(''); setShake(true); setBusy(false); }
   }
