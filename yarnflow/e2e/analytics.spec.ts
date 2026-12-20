@@ -174,6 +174,28 @@ test.describe('phone (390 x 844)', () => {
     expect(value.x).toBeGreaterThan(label.x);
   });
 
+  test('passed and rejected read apart without colour: rejected is hatched and much lighter, each with an icon and a word', async ({ page }) => {
+    await openAnalytics(page);
+    const quality = question(page, 'quality');
+    const look = (selector: string) => quality.locator(selector).first().evaluate(element => {
+      const style = getComputedStyle(element);
+      const [r, g, b] = style.backgroundColor.match(/\d+(\.\d+)?/g)!.map(Number);
+      // Relative luminance of the ground colour (sRGB), the part that stays when hue is lost.
+      const lin = (c: number) => { const v = c / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+      return { pattern: style.backgroundImage, luminance: 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b) };
+    });
+    const passed = await look('.ak-seg.is-ok'), rejected = await look('.ak-seg.is-bad');
+    expect(passed.pattern).toBe('none');
+    expect(rejected.pattern).toContain('repeating-linear-gradient');
+    // Contrast between the two grounds at least 3:1, so they differ in lightness, not only in hue.
+    const ratio = (Math.max(passed.luminance, rejected.luminance) + 0.05) / (Math.min(passed.luminance, rejected.luminance) + 0.05);
+    expect(ratio).toBeGreaterThanOrEqual(3);
+    // The legend swatch matches its segment, and each row names its status with an icon and a word.
+    expect((await look('.ak-swatch.is-bad')).pattern).toContain('repeating-linear-gradient');
+    await expect(quality.locator('.ak-legend > div').filter({ hasText: 'Passed' }).locator('svg')).toHaveCount(1);
+    await expect(quality.locator('.ak-legend > div').filter({ hasText: 'Rejected' }).locator('svg')).toHaveCount(1);
+  });
+
   test('Urdu: every question reads in Urdu, numbers keep their order, nothing runs off the side', async ({ page }) => {
     const seed = (await openAnalytics(page, { urdu: true }))!;
     await expect(page.getByRole('button', { name: 'اس مہینے', exact: true })).toHaveAttribute('aria-pressed', 'true');
