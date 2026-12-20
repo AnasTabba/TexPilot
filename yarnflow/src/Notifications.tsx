@@ -15,10 +15,14 @@ import { HomeGauge, HomeStats } from './home-gauge';
 import { HomeRecent } from './home-recent';
 import { HomeBatches } from './home-batches';
 import { HomeRolls } from './home-rolls';
-import { HomeSetup } from './home-setup';
+// The first-run card's code loads only while a new factory still needs it (home-setup-needed.ts); its CSS stays here.
+import './home-setup?styles';
+import { setupNeeded } from './home-setup-needed';
+import { lazyScreen } from './shared/lazy-screen';
 import './people-ui.css';
 import './WorkspaceDashboard.css';
 import './home-dashboard.css';
+const HomeSetup = lazyScreen(() => import('./home-setup').then(module => ({ default: module.HomeSetup })), { quiet: true });
 
 export interface Notice { id: string; event: string; object_type: string; object_id: string; label: string; status: 'unread' | 'read'; created_at: number }
 export interface Inbox { notifications: Notice[]; unread: number }
@@ -208,7 +212,7 @@ export function Dashboard({ member, inbox, reload, state, onChanged }: { member:
     <span className="wh-hero-bg" aria-hidden="true" />
     <HomeGauge state={state} greeting={greeting} />
     <HomeStats state={state} waiting={waitingText} waitingCount={nothing ? 0 : waitingCount} />
-    <HomeSetup member={member} state={state} />
+    {setupNeeded(member, state) && <HomeSetup member={member} state={state} />}
     <HomeBatches state={state} />
     {/* Kept out of view while the first check runs, so the cards below do not jump up when it finds nothing; the line under the counts says it is checking. */}
     <section className="home-action" data-empty={nothing || (checking && waitingCount === 0) || undefined} aria-labelledby="home-action-title">

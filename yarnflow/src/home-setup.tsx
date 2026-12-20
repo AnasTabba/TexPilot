@@ -3,6 +3,7 @@ import { Boxes, Check, ChevronRight, PackagePlus, ScanLine, UsersRound, UserPlus
 import { inventoryRequest, type Member, type WorkspaceState } from './inventory-client';
 import { isolateIn } from './shared/bidi';
 import { useLanguage } from './shared/i18n';
+import { setupNeeded } from './home-setup-needed';
 import './home-setup.css';
 
 /**
@@ -45,8 +46,7 @@ export function HomeSetup({ member, state }: { member: Member; state: WorkspaceS
   const hasTeam = state.members.some(person => person.role !== 'admin');
   const hasMaterials = state.products.length > 0;
   const hasStock = state.lots.length > 0 || (state.qcArrivals?.length ?? 0) > 0;
-  const lacksBasics = !hasTeam || !hasMaterials || !hasStock;
-  const show = isAdmin && !hidden && lacksBasics;
+  const show = isAdmin && !hidden && setupNeeded(member, state);
   const buyers = useBuyers(show);
   if (!show) return null;
 

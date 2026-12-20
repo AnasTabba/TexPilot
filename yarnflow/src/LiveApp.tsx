@@ -8,7 +8,7 @@ import { listComma } from './shared/bidi';
 import { moveIcon } from './icons';
 import { Dashboard, Notifications, type Inbox, type Notice } from './Notifications';
 import { NoticeToast } from './NoticeToast';
-import Profile from './Profile';
+import './Profile?styles';
 import AppSettings from './AppSettings';
 import { portal } from './PortalCommon';
 import { EmptyIso } from './shared/iso/EmptyIso';
@@ -39,7 +39,8 @@ import './Procurement?styles';
 import { permissionInfo } from './permission-info';
 import CommandPalette, { type PaletteItem } from './CommandPalette';
 import './BarcodeScanner?styles';
-import { AttachScan, type ScanResult } from './scanner/inspection';
+import './scanner/inspection?styles';
+import type { ScanResult } from './scanner/inspection';
 import { LotRolls } from './lot-rolls';
 import { BatchLabel } from './batch-label';
 import { usePrintSheet } from './shared/print-sheet';
@@ -70,6 +71,9 @@ const Review = lazyScreen(() => import('./Review'));
 const Team = lazyScreen(() => import('./Team'));
 const Procurement = lazyScreen(() => import('./Procurement'));
 const BarcodeScanner = lazyScreen(() => import('./BarcodeScanner'));
+// Opened from a person's name, and the photo check inside the inspection form: neither is on the first screen.
+const Profile = lazyScreen(() => import('./Profile'));
+const AttachScan = lazyScreen(() => import('./scanner/inspection').then(module => ({ default: module.AttachScan })));
 
 type FormType = 'product' | 'finished' | 'adjust' | 'inspection';
 type Action = { type: FormType; lotId?: string; productId?: string };
