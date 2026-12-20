@@ -161,9 +161,9 @@ export function AdminAnalytics({ member }: { member: Member }) {
   const rolls = sources.rolls.value;
   const glance: { key: string; label: string; value: string; tone?: Tone; icon: ReactNode; target: string }[] = [
     { key: 'qc', label: t('Passed quality check', 'کوالٹی جانچ میں پاس'), value: inspected ? `${pass}%` : '—', tone: inspected ? passTone(pass) : undefined, icon: <CheckCircle2 size={18} aria-hidden="true" />, target: 'ak-q-quality' },
-    { key: 'owed', label: t('Overdue from buyers', 'خریداروں کا واجب الادا'), value: sources.sales.value ? (overdueTotal ? money(overdueTotal, mainCurrency) : t('None', 'کچھ نہیں')) : '—', tone: sources.sales.value ? (overdueTotal ? 'bad' : 'ok') : undefined, icon: <Clock size={18} aria-hidden="true" />, target: 'ak-q-money' },
-    { key: 'late', label: t('Orders past delivery date', 'تاریخ گزرنے والے آرڈر'), value: dispatchReady ? whole(late.length) : '—', tone: dispatchReady ? (late.length ? 'warn' : 'ok') : undefined, icon: <Truck size={18} aria-hidden="true" />, target: 'ak-q-dispatch' },
-    { key: 'stock', label: t('Stock on hand', 'موجودہ اسٹاک'), value: sources.stock.value ? qty(onHand) : '—', tone: over60 ? 'warn' : undefined, icon: <Package size={18} aria-hidden="true" />, target: 'ak-q-stock' },
+    { key: 'owed', label: t('Overdue from buyers', 'خریداروں کا واجب الادا'), value: sources.sales.value?.invoices.length ? (overdueTotal ? money(overdueTotal, mainCurrency) : t('None', 'کچھ نہیں')) : '—', tone: sources.sales.value?.invoices.length ? (overdueTotal ? 'bad' : 'ok') : undefined, icon: <Clock size={18} aria-hidden="true" />, target: 'ak-q-money' },
+    { key: 'late', label: t('Orders past delivery date', 'تاریخ گزرنے والے آرڈر'), value: dispatchReady && sources.sales.value!.orders.length ? whole(late.length) : '—', tone: dispatchReady && sources.sales.value!.orders.length ? (late.length ? 'warn' : 'ok') : undefined, icon: <Truck size={18} aria-hidden="true" />, target: 'ak-q-dispatch' },
+    { key: 'stock', label: t('Stock on hand', 'موجودہ اسٹاک'), value: aged.length ? qty(onHand) : '—', tone: over60 ? 'warn' : undefined, icon: <Package size={18} aria-hidden="true" />, target: 'ak-q-stock' },
   ];
   const jump = (target: string) => {
     const element = document.getElementById(target);
