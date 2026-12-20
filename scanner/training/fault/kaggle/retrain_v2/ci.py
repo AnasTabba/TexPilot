@@ -66,6 +66,7 @@ SETTINGS = (
     "limit_per_source",
     "hard_negative_cap",
     "source_caps",
+    "accept_changed_downloads",
     "download_max_mb",
     "holdout_sources",
     "memory_shots",
