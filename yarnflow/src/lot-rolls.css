@@ -13,9 +13,10 @@
   background: var(--peach); color: var(--ink); font-size: 20px; font-weight: 600; letter-spacing: -.02em;
 }
 .lr-grade[data-grade="B"], .lr-grade[data-grade="C"] { background: var(--peach-soft); }
-.lr-grade[data-grade="R"] { background: var(--ink); color: var(--on-ink); font-size: 10px; letter-spacing: 0; }
+/* "Reject" at 14 px is wider than the round badge: the badge grows into a pill. */
+.lr-grade[data-grade="R"] { width: auto; min-width: 44px; padding-inline: 8px; border-radius: var(--r-pill); background: var(--ink); color: var(--on-ink); font-size: 14px; letter-spacing: 0; }
 .lr-text { display: grid; gap: 2px; min-width: 0; }
 .lr-text strong { overflow: hidden; font-size: 16px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-.lr-text small { color: var(--ink-3); font-size: 13px; line-height: 1.4; }
+.lr-text small { color: var(--ink-3); font-size: 14px; line-height: 1.4; }
 .lr-chevron { color: var(--ink-3); }
 html[dir="rtl"] .lr-chevron { transform: scaleX(-1); }

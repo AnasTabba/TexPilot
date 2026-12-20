@@ -2,13 +2,14 @@ import { useEffect, useState } from 'react';
 import { LoaderCircle } from 'lucide-react';
 import { useLanguage } from '../shared/i18n';
 
-export function useSlowScanner(busy: boolean) {
+/** True once the work has run for `after` ms (5 s by default), so the screen can say it is still going. */
+export function useSlowScanner(busy: boolean, after = 5000) {
   const [slow, setSlow] = useState(false);
   useEffect(() => {
     if (!busy) { setSlow(false); return; }
-    const timer = setTimeout(() => setSlow(true), 5000);
+    const timer = setTimeout(() => setSlow(true), after);
     return () => clearTimeout(timer);
-  }, [busy]);
+  }, [busy, after]);
   return busy && slow;
 }
 

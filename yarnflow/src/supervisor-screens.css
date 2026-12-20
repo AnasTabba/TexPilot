@@ -17,7 +17,6 @@
 .yf-request-record .yf-request-form { display: grid; gap: 12px; margin: 0; }
 .yf-request-record .yf-request-form .live-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .yf-request-record .live-muted p { margin: 0 0 4px; }
-.yf-requests-foot { display: flex; justify-content: center; padding-block: 8px; }
 .yf-report-history { display: grid; gap: 8px; list-style: none; padding: 0; }
 .yf-report-history li { padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r-row); background: var(--paper); line-height: 1.5; }
 .yf-supervisor-screen .button { min-height: 48px; }

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { scanRollPhoto } from "../src/scanner/roll/roll-scan.ts";
-import { chosenFabric, cleanFabric, FABRIC_KEY, fabricChoices, fabricLabel, rememberFabric, savedFabric } from "../src/scanner/fault-fabric.ts";
+import { chosenFabric, cleanFabric, FABRIC_KEY, fabricChoices, fabricLabel, fabricLabelUr, rememberFabric, savedFabric } from "../src/scanner/fault-fabric.ts";
 
 const jpeg = (name: string) => new File([new Uint8Array([255, 216, 255])], name, { type: "image/jpeg" });
 
@@ -74,4 +74,9 @@ test("A fabric name kept on a roll is checked the scanner's way; anything else i
   assert.equal(fabricLabel("denim-3x1"), "Denim 3/1");
   assert.equal(fabricLabel("pk-khaddar-plain"), "Khaddar plain");
   assert.equal(fabricLabel("pk"), "Pk");
+  // Urdu word by word, or nothing (the pill then keeps the English name rather than mixing the two).
+  assert.equal(fabricLabelUr("plain_poplin"), "سادہ پاپلن");
+  assert.equal(fabricLabelUr("denim-3x1"), "ڈینم 3/1");
+  assert.equal(fabricLabelUr("wfdd__grey_cloth"), "گرے کپڑا");
+  assert.equal(fabricLabelUr("mvtec__carpet"), null);
 });

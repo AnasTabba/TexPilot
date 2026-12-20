@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { isolateIn, listComma } from './shared/bidi';
 import { ReceiptText, RotateCw } from 'lucide-react';
 import { useLanguage } from './shared/i18n';
 import { useReportingSummary, ReportingPeriodLabel, type InvoiceMetric, type ReportingPeriod } from './AnalyticsKit';
@@ -77,12 +78,12 @@ const STAGES = [
 
 /** Where the yarn is right now: every balance on the floor split by stage, as one stacked bar. Current, not a period. */
 function StockMix({ state }: { state: WorkspaceState }) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const sum = (stages: readonly string[]) => state.balances.reduce((total, balance) => (stages.includes(balance.stage) ? total + balance.grams : total), 0);
   const parts = STAGES.map(stage => ({ ...stage, grams: sum(stage.stages) }));
   const total = parts.reduce((s, p) => s + p.grams, 0);
   const pct = (grams: number) => total > 0 ? Math.round((grams / total) * 100) : 0;
-  const summary = parts.map(p => `${t(p.en, p.ur)} ${weight(p.grams)} kg`).join(', ');
+  const summary = parts.map(p => `${t(p.en, p.ur)} ${isolateIn(`${weight(p.grams)} kg`, language)}`).join(listComma(language));
   return <section className="home-figures hf-mix" aria-labelledby="home-mix-title">
     <div className="home-figures-head"><h2 id="home-mix-title">{t('Where the yarn is', 'دھاگہ کہاں ہے')}</h2><span className="hf-period">{t('Right now', 'اس وقت')}</span></div>
     <div className="hf-bar" role="img" aria-label={total > 0 ? summary : t('No stock yet', 'ابھی کوئی اسٹاک نہیں')}>

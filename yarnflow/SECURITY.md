@@ -93,7 +93,7 @@ A second person must check every decision, and this applies to admins too:
 | Approve an approval request (`/erp/approvals/decide`), such as a large stock adjustment, a claim over the threshold or an escalation | The admin who raised the request, and anyone who worked on the record it decides |
 | Review a QC v2 sample (adjudication) | Whoever picked, registered or photographed that sample |
 
-The server refuses these with **403** and a plain message ("You worked on this inspection, so another person must decide it."), translated into Urdu in the app. An admin may still **reject** their own approval request, because that only withdraws it.
+The server refuses these with **403** and a plain message ("You worked on this inspection, so another person must decide it."), translated into Urdu in the app. Each refusal is also written to the audit trail as `approval.own_work_refused` (one row per person and record in 10 minutes), so the admin's Security view lists it (3.12). An admin may still **reject** their own approval request, because that only withdraws it.
 
 **PIN re-entry before each of these decisions (new).** The four routes above (`/erp/qc/reports/decide`, `/erp/qc/rejections/decide`, `/erp/qc/claims/decide`, `/erp/approvals/decide`) need the person's PIN again in the request (`pin`), for every decision on them, approve or reject. Someone who picks up a phone that is still signed in cannot decide in that person's name.
 
@@ -154,7 +154,7 @@ There are no secrets in the repository or in the browser bundle. We checked the 
 
 ### 3.9 Audit trail
 
-Business actions, admin changes to people, PIN changes, and wrong PINs and locks (section 3.1) go to `erp_audit_events` with the actor, role and any intervention reason. Successful sign-ins are not logged there. Database triggers stop decided records from being rewritten or deleted (see `tests/approvals.test.mjs`).
+Business actions, admin changes to people, PIN changes, and wrong PINs and locks (section 3.1) go to `erp_audit_events` with the actor, role and any intervention reason. Successful sign-ins, other devices signed out and refused own-work decisions are logged there too, by the system (3.12). Database triggers stop decided records from being rewritten or deleted (see `tests/approvals.test.mjs`). Admins read the security part of it in plain words in the Security view (3.12).
 
 ### 3.9a Roll inspections saved from the phone (new, `server/rolls.mjs`)
 
@@ -287,6 +287,86 @@ sign-ups still accept a request with no id (an app version from before this chan
 behaves as before. State changes (approve, hold, dispatched, delivered, decisions) are guarded by the record's status and need
 no request id.
 
+### 3.12 The admin's Security view (new, 19 Dec 2026: `server/security-log.mjs`, `src/SecurityView.tsx`)
+
+Admins see, in one screen (`#/security`, under Records in the sidebar and in More on a phone), what the server already
+records about sign-ins, PINs and approvals. It is built only on `erp_audit_events` and `users.locked_until`: no new
+table, column or package. The route itself writes nothing; the few events it needed and the server did not yet record
+are written by the routes where they happen (see "Recorded since 19 Dec" below).
+
+**Route.** `GET /api/erp/admin/security?kind=all|sign-in|locks|approvals|pins&limit=1..100&before=<at>:<id>`.
+- Admin only: `viewer()` with no other role, so every other role gets 403 and a half-signed-in admin (must choose a PIN) 401.
+- Always the caller's own factory: every query is `workspace_id=?` from the session, never from the request. Names and
+  lock state are joined on the same factory too, so an audit row that names another factory's person gets no name or lock.
+- Paged newest first, at most 100 a page (default 50); the cursor is the last row's time and id, checked by pattern,
+  and still filtered by factory, so a cursor built from another factory's row opens nothing. Bad limits, cursors and
+  filters get 422.
+- Never a PIN, hash, salt, session or raw `detail_json`: each event is a fixed list of named fields read out of the
+  row (who, when, whose account, where the wrong PIN was typed, the count, lock minutes, role and name changes, which
+  limit, the kind of request, the stored reasons, the kind of device, why a PIN changed, how many devices were signed
+  out and why, what kind of own work was refused, how a timed lock ended). A test checks every field name and that no hash, salt, token or PIN
+  appears in the answer. `Cache-Control: no-store` like every API answer (3.6).
+- A summary for today (from midnight Pakistan time): sign-ins, refused own-work tries, wrong PINs at sign-in, on
+  decisions and as the current PIN, locks, admin-set PINs and PIN changes, and who is locked now with the time left.
+
+**What it lists.** Successful sign-ins and other devices signed out; wrong PINs (sign-in, decision, change-PIN, QC
+check) and the locks they caused (3.1), with how a timed lock ended; refused attempts to decide one's own work; PINs set by an
+admin and PINs people chose; people added, removed, restored, deactivated, reactivated, renamed or given another role;
+factory and personal approval limits; tracking settings (the address that receives the tracking key); a checker
+refusing a request (`approval.rejected`) and an approved request undone (`approval.undone`); and any work an admin did
+in another role's place, with the reason they gave (3.4). Approvals themselves are ordinary work and stay in the audit log.
+Filters: All, Sign-in (sign-ins, other devices signed out, wrong PINs at sign-in), Locks, Approvals (decision PINs,
+refusals, refused own-work tries, undone approvals, limits, stepping in), PIN changes.
+
+**Screen.** The list-and-record pattern (`SplitView`): today's counts in one sentence, the people locked now with a
+"Set a new PIN" button, then each event in plain words with who, when (factory time) and "If this looks wrong": what to
+check and, where the app has a fix, a link to it. A lock links to that person's PIN form in Team (`#/team/<id>/pin`,
+the existing admin reset that unlocks and signs out every device); other people events open the person in Team; the
+rest open the audit log. English and Urdu, names and numbers isolated inside Urdu sentences (`shared/bidi.ts`).
+
+**Recorded since 19 Dec, for this view** (`server/security-events.mjs`, still only `erp_audit_events` and its
+`detail_json`: no new table, column, migration or package). Each row names a system actor (`system:sign-in`,
+`system:sessions`, `system:maker-checker`) and the person as the record, like wrong PINs, so it never counts as that
+person's work in Analytics or their own history, and the view still joins names on the same factory only.
+
+| Event | Action | Detail kept | Why it is worth it |
+|---|---|---|---|
+| Successful sign-in | `user.signed_in` | name, kind of device and browser family, whether the PIN must still be replaced | Shows who was in and when; a sign-in at an odd hour or from an unusual kind of phone is the first sign of a shared or guessed PIN |
+| Other devices signed out | `user.signed_out_elsewhere` | how many open sessions ended, and the cause: `pin-change`, `pin-reset`, `removed`, `deactivated` | Proves a phone left signed in stopped working; counted in the same batch just before the sessions are deleted, written only when there were any |
+| PIN change, forced or chosen | `user.pin_changed` gains `why`: `given` (a PIN an admin gave: a starting PIN, a reset, the seed's starting PIN), `weak` (on the weak list), `own` | A forced change is the expected end of a reset; a change nobody required is the one to ask about. Older rows have no `why` and read as "PIN changed" |
+| Refused own-work decision | `approval.own_work_refused` | kind (`approval`, `inspection`, `claim`, `sample`), raised or worked on, the request type, and the record id (kept on the server, never shown) | Maker-checker (3.4) already refused it; now an admin can see someone keep trying. Written before the 403, and a failed write never turns the refusal into an error |
+| Wrong PIN at sign-in or PIN change | `user.pin_failed` gains the kind of device and browser family | Says whether the guesses came from a phone or a computer |
+
+*Volume.* Rows are kept for good (triggers refuse deletes), so repeats are collapsed: a sign-in by the same person
+with the same kind of device and browser within 10 minutes writes no new row unless something happened to the account
+in between (a wrong PIN, a lock, a PIN change or reset, a sign-out elsewhere, a role or status change); a refused
+own-work try on the same record within 10 minutes writes one row. Each needs a valid session or PIN, so nobody outside
+the factory can write them. A factory of 50 people signing in a few times a day adds a few hundred small rows a day.
+
+*Device hint.* Only `phone`, `tablet` or `computer` and a browser family (`chrome`, `safari`, `firefox`, `edge`,
+`samsung`, `opera`, `other`) are worked out from the user agent; the user agent itself (with its phone model and
+versions) and the network address are never stored. The view reads them back against these fixed lists, so a stored
+value outside them shows as unknown.
+
+*A timed lock running out* is not written: the view works it out when the page loads from the lock's own row (its
+minutes) and the first admin reset after it, and says "The lock ran out by itself at 10:35" or "It ended when an admin
+set a new PIN". Nothing new is stored for it.
+
+**Still not recorded, so not shown** (the screen says so under "What this screen cannot show"):
+- ordinary sign-outs (pressing Sign out, or a session running out): the safe action, low value, and it would double the
+  sign-in rows;
+- sign-in attempts with a name that is not on the team: a name that matches nobody belongs to no factory, so filing it
+  under one would be a guess that leaks once the app hosts several, and anyone on the internet can send them, so they
+  could fill a table that keeps rows for good. The per-address limit in 3.1 still counts them;
+- the network address or exact phone of a sign-in or wrong PIN: only the coarse device hint above;
+- which device a wrong PIN on a decision or a QC check came from: those checks run inside a signed-in session, whose
+  sign-in row already names the device;
+- each repeat inside the 10-minute window (above).
+
+Tests: `tests/security-events.test.mjs` (each event, the device hint, the repeat window, the read-time lock end, and
+another factory never seeing them), `tests/security-log.test.mjs`, `tests/security-text.test.ts`,
+`e2e/security-view.spec.ts`.
+
 ## 4. What changed for people, and how it is deployed
 
 **At the next sign-in on the live app:**
@@ -340,6 +420,8 @@ no request id.
 `tests/idor.test.mjs` covers record ownership with a second factory (section 3.10): factory A's ids are refused on every staff route that takes one, and nothing of factory A changes. Factory B's lists and exports show none of factory A's records. Buyers and suppliers cannot reach each other's records. Drafts stay out of the buyer portal, and each write route admits its owning role only.
 
 `tests/safe-retries.test.mjs` covers safe retries (section 3.11): a send repeated after a lost answer writes once, and other values, another person or another factory get 409 and never the record. `e2e/kept-drafts.spec.ts` sends a new dispatch, a stock issue and a stock question whose answer is lost, locks the phone, and checks that the second send carries the same id and saves once.
+
+`tests/security-log.test.mjs` covers the Security view's route (section 3.12): an admin sees wrong sign-in PINs, the lock and who is locked now, and the reset clears it; no PIN, hash, salt, session or raw detail leaves the route and only the named fields do; every other role gets 403 for every filter and a half-signed-in admin 401; a second factory's events, names and locks never appear, on any filter, page or crafted cursor; each filter picks its events; pages are newest first with no overlap or gap, and bad limits, cursors and filters get 422. `tests/security-text.test.ts` covers the plain English and Urdu words. `e2e/security-view.spec.ts` makes five wrong-PIN sign-ins, then the admin opens Security from More, reads the counts, filters to locks and follows the lock's link to the PIN form in Team; the same screen in Urdu; and a non-admin is sent Home, has no Security in More and gets 403 from the route.
 
 `tests/idle-lock.test.ts` covers the idle lock with fake timers: the countdown, activity, never during a scan or upload, a phone that wakes late, a stale or future stored time, and the write tracker.
 

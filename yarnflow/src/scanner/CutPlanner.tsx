@@ -6,6 +6,7 @@ import type { ScanResult } from "./scanner-client";
 import { boxToRect, planCuts, type CutInput, type Rect } from "./cut-plan";
 import CutLayout from "./CutLayout";
 import { faultVerdict } from "./scan-fault-text";
+import { useScrolledFlag } from "../shared/scrolled-flag";
 import "./cut-planner.css";
 
 type Setup = Omit<CutInput, "defects"> & { roll: string };
@@ -26,6 +27,8 @@ function within(area: Rect, sheet: Setup) {
 
 export default function CutPlanner({ open, onClose, fault, scanId, photo }: Props) {
   const { t } = useLanguage();
+  // Same bar rule as /scan and the factory app: solid, a hairline only once the page scrolls under it.
+  const topRef = useScrolledFlag<HTMLDivElement>();
   const heading = useRef<HTMLHeadingElement>(null);
   const [step, setStep] = useState(0);
   const [setup, setSetup] = useState<Setup | null>(null);
@@ -157,7 +160,7 @@ export default function CutPlanner({ open, onClose, fault, scanId, photo }: Prop
   const canExclude = active && setup && within(active.area, setup);
   const title = [t("Measure the fabric", "کپڑا ناپیں"), t("Check the marks", "نشانات جانچیں"), t("Compare cut layouts", "کٹائی کے نقشے دیکھیں")];
   return <section className="cut-planner scanner-stage-result">
-    <div className="cut-top">
+    <div className="cut-top" ref={topRef}>
       <button className="sc-icon" type="button" aria-label={step === 0 ? t("Back to scan", "اسکین پر واپس") : t("Back", "واپس")} onClick={() => {
         setError("");
         if (step === 0) onClose();

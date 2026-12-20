@@ -27,3 +27,19 @@ export function phoneBarIds(role: Role, available: readonly string[]): string[] 
   }
   return picked;
 }
+
+/**
+ * Bottom-bar names, English and Urdu, for the sections whose full name does not fit under the icon at 14px
+ * on a 360px phone (measured in bold, the current tab's weight). Every other section keeps its own name.
+ */
+const DOCK_LABELS: Record<string, [string, string]> = {
+  procurement: ['Buying', 'خریداری'],
+  'incoming-qc': ['Arrival QC', 'آمد کی جانچ'],
+  lots: ['To inspect', 'معائنے'],
+  dispatches: ['Dispatch', 'ڈسپیچز'],
+};
+
+/** The [English, Urdu] name a section shows on the phone bottom bar. */
+export function dockLabel(id: string, en: string, ur: string): [string, string] {
+  return DOCK_LABELS[id] || [en, ur];
+}

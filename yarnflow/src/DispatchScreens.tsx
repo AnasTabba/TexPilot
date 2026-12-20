@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { isolate } from './shared/bidi';
 import { useKeptDraft, useKeptRequestId } from './shared/kept-draft';
 import { LoadingCards, StatusTag as KitStatusTag, type StatusTone } from './shared/ui';
 import { CheckCircle2, ChevronDown, Clock3, PackageCheck, Plus, RefreshCw, TriangleAlert, Truck, type LucideIcon } from 'lucide-react';
@@ -44,11 +45,11 @@ function DispatchDetail({ row, member, call }: { row: Dispatch; member: Member; 
   return <article className="split-record yf-dispatch-detail">
     <header className="live-panel yf-dispatch-head">
       <div className="split-title"><h2>{row.buyer_name}</h2><DispatchStatus status={row.status} /></div>
-      <p className="split-ref">{t('Sale', 'فروخت')} <bdi>{row.order_reference}</bdi></p>
+      <p className="split-ref">{t('Sale', 'فروخت')} <bdi className="split-code">{row.order_reference}</bdi></p>
       <dl className="split-facts">
         <div className="is-key"><dt>{t('Weight', 'وزن')}</dt><dd><bdi>{kg(row.grams)}</bdi></dd></div>
         <div><dt>{t('Material', 'مٹیریل')}</dt><dd><bdi>{row.product_name}</bdi></dd></div>
-        <div><dt>{t('Batch', 'بیچ')}</dt><dd><bdi>{row.lot_batch}</bdi></dd></div>
+        <div><dt>{t('Batch', 'بیچ')}</dt><dd><bdi className="split-code">{row.lot_batch}</bdi></dd></div>
         {row.vehicle && <div><dt>{t('Vehicle', 'گاڑی')}</dt><dd><bdi>{row.vehicle}</bdi></dd></div>}
         {row.transporter && <div><dt>{t('Transporter', 'ٹرانسپورٹر')}</dt><dd>{row.transporter}</dd></div>}
         {row.status === 'delivered' && row.delivery_proof && <div><dt>{t('Delivery proof', 'ترسیل کا ثبوت')}</dt><dd>{row.delivery_proof}</dd></div>}
@@ -136,8 +137,6 @@ const emptyWords: Record<string, [string, string]> = {
   dispatched: ['No truck is on the way.', 'کوئی ٹرک راستے میں نہیں۔'],
   delivered: ['No delivery is confirmed yet.', 'ابھی کوئی ترسیل تصدیق شدہ نہیں۔'],
 };
-/** Latin text (a weight, a batch, a date) set apart inside Urdu, so "40 kg" never reads "kg 40". */
-const isolate = (text: string) => `\u2068${text}\u2069`;
 const weight = (grams: number) => isolate(kg(grams));
 // "18 Dec, 08:25", kept on one line.
 const shortWhen = (time: number | null) => time == null ? '—' : isolate(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Karachi', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(time).replace(/ /g, '\u00a0'));
@@ -166,10 +165,7 @@ export function DispatchScreens({ member, section, tab, id, navigate }: Props) {
     finally { setBusy(false); }
   }, [allowed]);
   useEffect(() => { void load(); }, [load, section, tab]);
-  // On a phone a dispatch opens as its own page: start it at the top. The chosen filter scrolls into view, so an
-  // empty list still shows which filter is on.
-  useEffect(() => { if (id && matchMedia('(max-width: 860px)').matches) window.scrollTo({ top: 0 }); }, [id]);
-  useEffect(() => { document.querySelector('.yf-dispatch-screens .split-tabs [aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }, [tab, busy]);
+  // On a phone an opened record starts at the top of the page (SplitView).
 
   // Throws on failure so AsyncForm shows the reason next to the form.
   const call = async (path: string, data: unknown, done: string, next?: string) => {
@@ -247,7 +243,7 @@ export function DispatchScreens({ member, section, tab, id, navigate }: Props) {
   const splitView = () => {
     const history = section === 'history';
     const basePath = history ? 'history' : 'dispatches/' + currentTab;
-    return <SplitView label={history ? t('Delivered', 'پہنچائی گئی') : t('Dispatches', 'ڈسپیچز')}
+    return <SplitView onRefresh={() => void load()} refreshing={busy} label={history ? t('Delivered', 'پہنچائی گئی') : t('Dispatches', 'ڈسپیچز')}
       tabs={history ? undefined : statusTabs.map(item => ({ id: item.id, label: t(item.en, item.ur), count: item.id === 'all' ? rows.length : rows.filter(row => row.status === item.id).length }))}
       tab={currentTab} onTab={next => navigate('dispatches/' + next)}
       items={filtered.map(row => ({ id: row.id, title: row.buyer_name, meta: [isolate(row.lot_batch), isolate(row.product_name), shortWhen(row.created_at)].join('\u00a0· '), text: row.order_reference, figure: <bdi>{kg(row.grams)}</bdi>, status: <DispatchStatus status={row.status} /> }))}
@@ -260,8 +256,8 @@ export function DispatchScreens({ member, section, tab, id, navigate }: Props) {
   return <div className="erp-workspace yf-dispatch-screens">
     {error && <p className="live-error" role="alert">{t(error, 'درخواست مکمل نہیں ہوئی۔ دوبارہ کوشش کریں۔')} <button className="live-text-button" onClick={() => void load()}>{t('Retry', 'دوبارہ کوشش')}</button></p>}
     {notice && <p role="status" className="live-success">{notice}</p>}
-    <div className="erp-toolbar"><span>{t('Dispatch changes are saved to the shared factory records.', 'ڈسپیچ کی تبدیلیاں مشترکہ فیکٹری ریکارڈ میں محفوظ ہوتی ہیں۔')}</span>
-      <button className="button" onClick={() => void load()} disabled={busy}><RefreshCw size={18} aria-hidden="true" />{t('Refresh', 'تازہ کریں')}</button></div>
+    {section !== 'dispatches' && section !== 'history' && <div className="erp-toolbar"><span>{t('Dispatch changes are saved to the shared factory records.', 'ڈسپیچ کی تبدیلیاں مشترکہ فیکٹری ریکارڈ میں محفوظ ہوتی ہیں۔')}</span>
+      <button className="button" onClick={() => void load()} disabled={busy}><RefreshCw size={18} aria-hidden="true" />{t('Refresh', 'تازہ کریں')}</button></div>}
     {busy && <p role="status">{t('Refreshing dispatch records…', 'ڈسپیچ ریکارڈ تازہ ہو رہا ہے…')}</p>}
     {section === 'dashboard' && dashboardView()}
     {section === 'new-dispatch' && newDispatchView()}

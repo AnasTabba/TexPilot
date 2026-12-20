@@ -3,6 +3,8 @@ import { all, one, query, json, fail, keys, text, recordId, integer, role, viewe
 import { THRESHOLDS, DEFAULT_SETTINGS, settingsOf, settingValue } from './governance.mjs';
 import { notifyRole } from './notify.mjs';
 import { reversalReason, replayed, reversalRow } from './governance.mjs';
+import { securityLog } from './security-log.mjs';
+import { sessionsEnded } from './security-events.mjs';
 // A safe retry (SECURITY.md 3.11) is the same id from the same admin with the same values; anything else is 409.
 const REUSED = 'This request ID was already used for different values.';
 const roleOf = value => { if (!ROLES.includes(value)) fail(422, 'Choose a valid role.'); return value; };
@@ -18,6 +20,8 @@ export async function adminApi(request, env, member, path, data) {
   if (request.method === 'GET') {
     viewer(member);
     if (path === '/api/erp/admin/settings') return json({ settings: await settingsOf(db, w) });
+    // Admin only (viewer() above with no other role): wrong PINs, locks, PIN changes and team changes (SECURITY.md 3.12).
+    if (path === '/api/erp/admin/security') return securityLog(request, db, w);
     if (path === '/api/erp/admin/thresholds') return json({
       thresholds: await all(db, `SELECT t.type,t.value,t.currency,u.name AS updated_by_name,t.updated_at FROM thresholds t
         LEFT JOIN users u ON u.id=t.updated_by AND u.workspace_id=t.workspace_id WHERE t.workspace_id=? ORDER BY t.type`, w),
@@ -186,6 +190,7 @@ export async function adminApi(request, env, member, path, data) {
     try {
       await db.batch([guard,
         query(db, 'UPDATE users SET deactivated_at=?,deactivated_by=?,removed_at=?,updated_at=? WHERE id=?', now, member.user_id, now, Math.max(now, (target.updated_at ?? 0) + 1), target.id),
+        sessionsEnded(db, target, 'removed', { now }),
         query(db, 'DELETE FROM sessions WHERE user_id=?', target.id),
         notifyRole(db, w, 'admin', 'user.removed', 'user', target.id, target.name, member.user_id),
         audit(db, member, 'user.removed', target.id, { name: target.name, role: target.portal_role }, 'staff', { before: { removed: false }, after: { removed: true } })]);
@@ -228,7 +233,8 @@ export async function adminApi(request, env, member, path, data) {
     changes.push(query(db, 'UPDATE users SET pin_salt=?,pin_hash=?,failed_attempts=0,locked_until=0 WHERE id=?', salt, hash, target.id));
     events.push(audit(db, member, 'user.pin_reset', target.id, {}));
   }
-  if (data.active === false || data.pin !== undefined) changes.push(query(db, 'DELETE FROM sessions WHERE user_id=?', target.id));
+  // Other devices signed out, counted as their own event just before the sessions go (security-events.mjs).
+  if (data.active === false || data.pin !== undefined) changes.push(sessionsEnded(db, target, data.pin !== undefined ? 'pin-reset' : 'deactivated', { now }), query(db, 'DELETE FROM sessions WHERE user_id=?', target.id));
   if (changes.length) {
     // Abort the batch if another account edit won after our read; audit must describe the actual transition.
     const guard = query(db, `INSERT INTO users(id) SELECT ? WHERE NOT EXISTS (

@@ -1,5 +1,5 @@
 import { Shirt } from "lucide-react";
-import { fabricLabel } from "./fault-fabric";
+import { fabricLabel, fabricLabelUr } from "./fault-fabric";
 import "./scan.css";
 
 type T = (en: string, ur?: string) => string;
@@ -31,7 +31,7 @@ export default function FabricChoice({ t, id, choices, chosen, onPick, note }: {
         </button>
         {choices.map((name) => (
           <button key={name} type="button" aria-pressed={chosen === name} title={name} onClick={() => onPick(name)}>
-            <bdi dir="ltr">{fabricLabel(name)}</bdi>
+            <bdi>{t(fabricLabel(name), fabricLabelUr(name) ?? fabricLabel(name))}</bdi>
           </button>
         ))}
       </div>

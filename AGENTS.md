@@ -10,8 +10,11 @@ branches (`claude/fyp-upgrades` and the others) were merged into `main` and dele
 create branches; commit small, tested changes straight to `main`.
 
 Exception: while `claude/fyp-upgrades` is ahead of `main`, it holds tested work that waits for
-Anas's yes to go live (17 Dec: PIN before approvals, idle-lock fixes, access audit, faster first
-load). To try it, `git fetch origin claude/fyp-upgrades && git checkout claude/fyp-upgrades`.
+Anas's yes to go live. `main` went live on 18 Dec (version fc7e84b3); since then the branch adds
+(19 Dec): solid top bar and 14 px tab names, Urdu text direction fixes, Review and Inspections as
+list-and-record pages, one shared behaviour for every list screen, the admin Security view with
+sign-in logging, and a smoother scanner flow that keeps the photo when a check fails. To try it,
+`git fetch origin claude/fyp-upgrades && git checkout claude/fyp-upgrades`.
 Don't push to it; it is folded into `main` when Anas says yes.
 
 Where each version runs:
@@ -69,6 +72,12 @@ New since 15 Dec:
 | Pick the fault fabric per scan (`fault_fabric` on POST /api/v1/scan, GET /api/v1/fabrics) | `scanner/services/api/`, `yarnflow/src/scanner/` |
 | Rough photo width (cm) for thread-count scale on rolls | `yarnflow/src/scanner/roll/` |
 | PIN asked again before a decision (inspection, rejection, claim, approval, dispatch, stock issue); wrong PINs count toward lockout, admins are told when an account locks | `yarnflow/server/pin-check.mjs`, `e2e/dispatch-pin.spec.ts`, `SECURITY.md` |
+| Security view for admins (`#/security`, `GET /api/erp/admin/security`): sign-ins (coarse device hint, never IP or full user agent), wrong PINs, locks (expiry worked out on read), PIN changes (forced or chosen), other devices signed out, team changes, refused own-work decisions and undone approvals; all in the existing audit table, admin only, own factory, paged | `yarnflow/server/security-log.mjs`, `server/security-events.mjs`, `src/SecurityView.tsx`, `src/security-text.ts`, `tests/security-log.test.mjs`, `tests/security-events.test.mjs`, `e2e/security-view.spec.ts`, `SECURITY.md` 3.12 |
+| List-and-record screens (sales, dispatch, purchasing, supervisor requests, review, inspections, security): one shared component. On a phone an opened record is a page with Back under the top bar; filters wrap; Refresh under the list; focus moves to the record heading and back to the row. New list screens: use it, don't copy it | `yarnflow/src/SplitView.tsx`, `src/sales-ui.css`, `e2e/lists-consistent.spec.ts`, `e2e/sales-phone.spec.ts`, `e2e/purchasing-phone.spec.ts` |
+| Ids, numbers and English names inside Urdu sentences: wrap them with the bidi helper so they don't jump around | `yarnflow/src/shared/bidi.ts` |
+| Top and bottom bars: solid top bar with a hairline once scrolled; tab names at least 14 px, with short tab-only names where needed (`dockLabel`) | `yarnflow/src/shared/scrolled-flag.ts`, `src/stock-nav.ts`, `e2e/app-chrome.spec.ts`, `DESIGN.md` |
+| Safe retries: creates (dispatch, stock issue, quotation, stock question, person, material, portal sign-up) carry a request id, so a resend after a lost answer returns the first record; another person reusing an id gets 409 | `yarnflow/src/shared/kept-draft.ts` (`useKeptRequestId`), `tests/safe-retries.test.mjs`, `SECURITY.md` 3.11 |
+| Scanner flow on phones: analysing sweep uses transform/opacity only; a failed, offline or slow check keeps the photo and offers Try again | `yarnflow/src/scanner/`, `e2e/scanner-phone.spec.ts` |
 | Access audit: a second factory's records are refused on every route; buyers never see draft quotes | `yarnflow/tests/idor.test.mjs`, `server/buyer-portal.mjs`, `SECURITY.md` 3.10 |
 | Roll saves always build on the latest roll, so a late grade can't drop a photo | `yarnflow/src/scanner/roll/roll-keeper.ts`, `tests/roll-keeper.test.ts` |
 | Fabric names for people ("Denim 3/1"), chosen per scan | `yarnflow/src/scanner/fault-fabric.ts`, `FabricChoice.tsx` |
@@ -125,6 +134,17 @@ Quick check:
 curl -s -F "surface_image=@any.jpg" -F "label_text=60% COTTON 40% POLYESTER" \
      http://127.0.0.1:8000/api/v1/scan | python3 -m json.tool
 ```
+
+Browser tests (Playwright) for the app, run inside `yarnflow/`:
+
+```bash
+npx vite build && node scripts/prepare-offline.mjs && node scripts/build-worker.mjs   # some specs need the production Worker bundle
+npx playwright install chromium                                                       # once
+npx playwright test --project=desktop-chromium --workers=1 e2e/<spec>.ts             # tests share one in-memory database
+```
+
+If two of you run tests at once on one machine, give each run its own port with `YARNFLOW_TEST_PORT=<port>`.
+The phone specs (`*-phone.spec.ts`, `lists-consistent`, `app-chrome`) set a phone-sized window themselves.
 
 ## Layout
 

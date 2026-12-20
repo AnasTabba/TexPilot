@@ -1,5 +1,6 @@
 import { ChevronRight } from 'lucide-react';
 import { useLanguage } from './shared/i18n';
+import { listComma } from './shared/bidi';
 import { weight, type StockLot, type WorkspaceState } from './inventory-client';
 import { Cone, materialHue } from './Cone';
 import { yarnName } from './WorkspaceDashboard';
@@ -34,7 +35,7 @@ export function HomeBatches({ state, limit = 4 }: { state: WorkspaceState; limit
       const total = weight(grams(lot));
       return <li key={lot.id}><a className="hb-card" href={`#/inventory/${lot.id}`}>
         <span className="hb-thumb" aria-hidden="true"><Cone hue={materialHue(state.products, lot.product_id)} size={30} /></span>
-        <span className="hb-name" title={lot.supplier ? `${name}, ${lot.supplier}` : name}><strong>{base}</strong><small>{count && <><bdi dir="ltr">{count}</bdi>, </>}<bdi dir="ltr">{lot.batch}</bdi>{!count && lot.supplier ? <>, {lot.supplier}</> : null}</small><span className="ui-sr-only">{lot.supplier ? `${t('Supplier', 'سپلائر')}: ${lot.supplier}` : ''}</span></span>
+        <span className="hb-name" title={lot.supplier ? `${name}, ${lot.supplier}` : name}><strong>{base}</strong><small>{count && <><bdi dir="ltr">{count}</bdi>{listComma(language)}</>}<bdi dir="ltr">{lot.batch}</bdi>{!count && lot.supplier ? <>{listComma(language)}<bdi>{lot.supplier}</bdi></> : null}</small><span className="ui-sr-only">{lot.supplier ? `${t('Supplier', 'سپلائر')}: ${lot.supplier}` : ''}</span></span>
         <span className="hb-weight"><b dir="ltr">{total}<small>kg</small></b><em data-tone={tone}>{label}</em></span>
         <span className="hb-foot">
           <span className="hb-fig"><i>{t('Raw', 'خام')}</i><b dir="ltr" data-zero={grams(lot, 'raw') === 0 || undefined}>{weight(grams(lot, 'raw'))}</b></span>

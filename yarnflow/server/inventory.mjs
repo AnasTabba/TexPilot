@@ -5,6 +5,7 @@ import { CHOSEN_PIN_SQL, ROLE_PERMISSIONS, SESSION_MS, hashPin, mustChoosePin, n
 import { adminApi } from './admin.mjs';
 import { ErpProblem, audit, role } from './erp-utils.mjs';
 import { checkStaffPin } from './pin-check.mjs';
+import { deviceHint, pinChangeWhy, sessionsEnded, signInRecord } from './security-events.mjs';
 import { supplierPortal } from './supplier-portal.mjs';
 import { staffProcurement, approvalHandlers } from './procurement.mjs';
 import { receiving } from './receiving.mjs';
@@ -311,7 +312,8 @@ async function authRoute(request, env, path) {
       address, now + LOGIN_WINDOW_MS, now, now, now + LOGIN_WINDOW_MS).run();
     const user = await first(db, 'SELECT * FROM users WHERE name_key=?', name);
     if (!user) { await failed(); fail(401, 'That name and PIN do not match.'); }
-    const check = await checkStaffPin(db, user, pin, now, 'sign-in');
+    // The wrong PIN's row carries the coarse device hint (phone or computer, browser family), never the address.
+    const check = await checkStaffPin(db, user, pin, now, 'sign-in', deviceHint(request));
     if (!check.ok) { await failed(); fail(check.locked ? 429 : 401, check.message); }
     if (user.deactivated_at !== null) fail(403, 'This account is deactivated. Ask an admin.');
     if (user.portal_role === null) fail(403, 'An admin must assign your role first.');
@@ -326,6 +328,7 @@ async function authRoute(request, env, path) {
       ...(rewrite ? [statement(db, 'UPDATE users SET pin_salt=?,pin_hash=? WHERE id=? AND pin_hash=?', rewrite.salt, rewrite.hash, user.id, user.pin_hash)] : []),
       statement(db, 'DELETE FROM sessions WHERE expires_at<?', now),
       statement(db, 'INSERT INTO sessions(token_hash,user_id,expires_at,created_at) VALUES(?,?,?,?)', await sha256(token), user.id, now + SESSION_MS, now),
+      signInRecord(db, user, request, { mustChangePin: mustChange, now }),
     ]);
     return json({ name: user.name, mustChangePin: mustChange }, 200, { 'Set-Cookie': sessionCookie(request, token) });
   }
@@ -335,7 +338,7 @@ async function authRoute(request, env, path) {
     const session = await sessionUser(db, request, { chosenPin: false });
     if (!session) fail(401, 'Sign in with your name and PIN.');
     const currentPin = pinOf(data.currentPin, 'Your current PIN'), newPin = pinOf(data.newPin, 'The new PIN');
-    const now = Date.now(), check = await checkStaffPin(db, session.user, currentPin, now, 'pin-change');
+    const now = Date.now(), check = await checkStaffPin(db, session.user, currentPin, now, 'pin-change', deviceHint(request));
     if (!check.ok) fail(check.locked ? 429 : 403, check.locked ? check.message : 'Your current PIN is not right.');
     if (newPin === currentPin) fail(422, 'Choose a PIN that is different from your current one.');
     if (weakPin(newPin)) fail(422, 'That PIN is too easy to guess. Avoid repeated digits, runs like 1234 and common PINs.');
@@ -345,9 +348,11 @@ async function authRoute(request, env, path) {
       await db.batch([
         statement(db, 'UPDATE users SET pin_salt=?,pin_hash=?,failed_attempts=0,locked_until=0 WHERE id=? AND pin_hash=?', salt, hash, user.id, user.pin_hash),
         statement(db, "SELECT json('!') WHERE changes()=0"),
-        // Every other device signs in again with the new PIN; this one stays signed in.
+        // Every other device signs in again with the new PIN; this one stays signed in (counted first, as its own event).
+        sessionsEnded(db, user, 'pin-change', { keep: session.hash, now }),
         statement(db, 'DELETE FROM sessions WHERE user_id=? AND token_hash<>?', user.id, session.hash),
-        audit(db, member, 'user.pin_changed', user.id, {}),
+        // Forced (a PIN set by an admin, the seed's starting PIN, or one on the weak list) or chosen freely.
+        audit(db, member, 'user.pin_changed', user.id, { why: pinChangeWhy(user, currentPin) }),
       ]);
     } catch { fail(409, 'Your PIN was changed somewhere else. Sign in again.'); }
     return json({ changed: true });

@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { signIn, onPhone, openProfile, signOutAs } from './helpers';
 import { NAV, COMMON, CHAT, type Section } from '../src/roles';
-import { phoneBarIds } from '../src/stock-nav';
+import { dockLabel, phoneBarIds } from '../src/stock-nav';
 
 test.beforeEach(async ({ page }) => { await page.request.post('/__test/reset'); });
 
@@ -37,7 +37,8 @@ for (const [name, role] of [
     const onBar = phoneBarFor(role);
     expect(onBar).toHaveLength(3);
     const inMore = [...expected, COMMON.find(section => section.id === 'notifications')!].filter(section => !onBar.includes(section.id));
-    for (const section of expected.filter(section => onBar.includes(section.id))) await expect(bar.getByRole('button', { name: new RegExp(`^${section.en}`) })).toBeVisible();
+    // The bar may show a shorter name where the full one cannot fit at 14px (dockLabel); the page title still says it in full.
+    for (const section of expected.filter(section => onBar.includes(section.id))) await expect(bar.getByRole('button', { name: new RegExp(`^${dockLabel(section.id, section.en, section.ur)[0]}`) })).toBeVisible();
     for (const section of inMore) await expect(more.getByRole('button', { name: new RegExp(`^${section.en}`) })).toBeVisible();
     await expect(more.getByRole('button')).toHaveCount(inMore.length + 2); // + Settings and Sign out
     return;
