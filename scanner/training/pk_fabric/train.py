@@ -68,19 +68,15 @@ def by_product(probs: np.ndarray, keys: list[str]) -> tuple[np.ndarray, list[str
 # ---- data -----------------------------------------------------------------------------------
 
 
-def load_photos(srcs: list[Path], work: Path, limit: int) -> list[dict]:
-    """Photos of every attached collection; labels from the newest manifest, which lists all."""
+def load_photos(srcs: list[Path], work: Path, limit: int, cap: int = 0) -> list[dict]:
+    """Photos of every attached collection; labels from the newest manifest, which lists all.
+    Only the photos kept (``limit`` in all, ``cap`` per fabric) are unpacked."""
     from training.pk_fabric.scrape import newest
 
-    work.mkdir(parents=True, exist_ok=True)
-    for d in srcs:
-        for t in sorted(d.glob("*.tar")):
-            with tarfile.open(t) as tar:
-                tar.extractall(work, filter="data")
     src = newest(srcs)
     print("labels from", src, flush=True)
     with open(src / "manifest.csv") as f:
-        rows = [r for r in csv.DictReader(f) if (work / r["path"]).is_file()]
+        rows = list(csv.DictReader(f))
     for r in rows:
         r["split"] = split_of(r["store"], r["product_id"])
         r["uniform"] = r.get("uniform") in ("1", "True", "true")
@@ -88,7 +84,36 @@ def load_photos(srcs: list[Path], work: Path, limit: int) -> list[dict]:
     if limit:
         rng = np.random.default_rng(0)
         rows = [rows[i] for i in sorted(rng.choice(len(rows), min(limit, len(rows)), False))]
-    return rows
+    if cap:
+        before = len(rows)
+        rows = cap_per_class(rows, cap)
+        print(f"capped at {cap} photos per fabric: {len(rows)} of {before}", flush=True)
+    wanted = {r["path"] for r in rows}
+    work.mkdir(parents=True, exist_ok=True)
+    for d in srcs:
+        for t in sorted(d.glob("*.tar")):
+            with tarfile.open(t) as tar:
+                members = [m for m in tar.getmembers() if m.name in wanted]
+                tar.extractall(work, members=members, filter="data")
+    return [r for r in rows if (work / r["path"]).is_file()]
+
+
+def cap_per_class(rows: list[dict], cap: int) -> list[dict]:
+    """At most about ``cap`` photos per fabric, taken whole product by whole product in a fixed
+    pseudo-random order, so the big classes don't spend the GPU time the rare ones need."""
+    if not cap:
+        return rows
+    by_product: dict[tuple, list[dict]] = defaultdict(list)
+    for r in rows:
+        by_product[(r["fabric"], r["store"], str(r["product_id"]))].append(r)
+    order = sorted(by_product, key=lambda k: hashlib.md5(f"cap:{k[1]}:{k[2]}".encode()).hexdigest())
+    taken: Counter = Counter()
+    keep = []
+    for k in order:
+        if taken[k[0]] < cap:
+            keep += by_product[k]
+            taken[k[0]] += len(by_product[k])
+    return keep
 
 
 def make_crops(rows: list[dict], work: Path, crop_dir: Path, size: int, k: int, batch: int):
@@ -388,7 +413,7 @@ def run(settings: dict, out: Path = Path("/kaggle/working")) -> dict:
     ]
     work, crop_dir = Path("/kaggle/temp/pk"), Path("/kaggle/temp/crops")
     limit = int(settings.get("limit_photos", 800 if settings.get("mode") == "smoke" else 0))
-    rows = load_photos(srcs, work, limit)
+    rows = load_photos(srcs, work, limit, int(settings.get("max_photos_per_class", 0)))
     print(len(rows), "photos", flush=True)
     crops = make_crops(
         rows,

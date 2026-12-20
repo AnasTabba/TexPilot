@@ -263,3 +263,45 @@ def test_cotton_is_the_fibre_and_old_rows_get_todays_labels():
     kept, changes = relabel(rows, today)
     assert [(r["product_id"], r["fabric"]) for r in kept] == [("1", "cambric"), ("3", "silk")]
     assert changes == {"cotton -> cambric": 1, "lawn -> dropped": 1}
+
+
+def test_cap_keeps_whole_products_and_rare_classes():
+    from training.pk_fabric.train import cap_per_class
+
+    rows = [{"fabric": "lawn", "store": "s", "product_id": str(i)} for i in range(50) for _ in "ab"]
+    rows += [{"fabric": "net", "store": "s", "product_id": "n1"}]
+    kept = cap_per_class(rows, 10)
+    lawn = [r for r in kept if r["fabric"] == "lawn"]
+    assert len(lawn) == 10 and len({r["product_id"] for r in lawn}) == 5
+    assert any(r["fabric"] == "net" for r in kept)
+
+
+def test_training_unpacks_only_the_kept_photos(tmp_path):
+    import csv
+    import io
+    import json
+    import tarfile
+
+    from training.pk_fabric.scrape import FIELDS
+    from training.pk_fabric.train import load_photos
+
+    old, new = tmp_path / "a" / "pk_shops", tmp_path / "b" / "pk_shops"
+    for d, ids in ((old, [1, 2]), (new, [3])):
+        d.mkdir(parents=True)
+        with tarfile.open(d / "s.tar", "w") as tar:
+            for i in ids:
+                info = tarfile.TarInfo(f"s/img/{i}_0.jpg")
+                info.size = 3
+                tar.addfile(info, io.BytesIO(b"jpg"))
+    (new / "totals.json").write_text(json.dumps({"run_tag": "20261221-0000"}))
+    for d, ids in ((old, [1, 2]), (new, [1, 2, 3])):
+        with open(d / "manifest.csv", "w", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=FIELDS)
+            w.writeheader()
+            for i in ids:
+                fab = "lawn" if i < 3 else "net"
+                path = f"s/img/{i}_0.jpg"
+                w.writerow({"path": path, "store": "s", "product_id": i, "fabric": fab})
+    rows = load_photos([old, new], tmp_path / "work", 0, cap=1)
+    assert sorted(r["fabric"] for r in rows) == ["lawn", "net"]
+    assert len(list((tmp_path / "work" / "s" / "img").iterdir())) == 2
