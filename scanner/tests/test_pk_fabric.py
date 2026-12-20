@@ -231,3 +231,22 @@ def test_mixups_count_wrong_answers():
     assert m.tolist() == [[1, 2, 0], [0, 1, 0], [0, 0, 1]]
     top = top_mixups(m, ["lawn", "cambric", "silk"])
     assert top == [{"true": "lawn", "predicted": "cambric", "count": 2, "share_of_true": 0.667}]
+
+
+def test_cotton_is_the_fibre_and_old_rows_get_todays_labels():
+    from training.pk_fabric.scrape import relabel
+
+    p = {"title": "2 Piece Suit", "body_html": "Shirt: Cotton Cambric. Trouser: Cotton"}
+    assert label(p)["fabric"] == "cambric"
+    assert label({"title": "Pure Cotton Khaddar Suit", "body_html": ""})["fabric"] == "khaddar"
+    assert label({"title": "Printed Cotton Shirt", "body_html": ""})["fabric"] == "cotton"
+    rows = [
+        {"product_id": "1", "fabric": "cotton"},
+        {"product_id": "2", "fabric": "lawn"},
+        {"product_id": "3", "fabric": "silk"},
+    ]
+    today = {"1": {"fabric": "cambric", "uniform": False, "source": "shirt", "piece": "top"},
+             "2": None}  # fmt: skip
+    kept, changes = relabel(rows, today)
+    assert [(r["product_id"], r["fabric"]) for r in kept] == [("1", "cambric"), ("3", "silk")]
+    assert changes == {"cotton -> cambric": 1, "lawn -> dropped": 1}

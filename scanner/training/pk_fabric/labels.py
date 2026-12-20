@@ -50,6 +50,21 @@ SYNONYMS: dict[str, tuple[str, ...]] = {
     "fleece": ("fleece",),
     "cotton": ("cotton", "pure cotton", "printed cotton"),
 }
+#: Cotton is the fibre, not the weave: "cotton cambric", "pure cotton khaddar" and "printed cotton
+#: lawn" are cambric, khaddar and lawn. These spellings make the weave win over "cotton".
+_WEAVES_OF_COTTON = (
+    "lawn", "khaddar", "karandi", "cambric", "marina", "jacquard", "dobby", "slub", "wash_and_wear",
+    "boski", "dhanak", "cottel", "velvet", "denim", "jersey", "fleece", "organza", "crepe",
+)  # fmt: skip
+SYNONYMS = {
+    cls: names
+    + (
+        tuple(f"{pre} {n}" for pre in ("cotton", "pure cotton", "printed cotton") for n in names)
+        if cls in _WEAVES_OF_COTTON
+        else ()
+    )
+    for cls, names in SYNONYMS.items()
+}
 #: Names that look like a fabric but are a blend or a finish we can't place on one class.
 AMBIGUOUS = ("cotton silk", "cotton net", "cotton linen", "linen blend", "silk blend", "poly")
 
