@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ChangeEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type ReactNode } from 'react';
 import { useKeptDraft, useKeptRequestId } from './shared/kept-draft';
 import { LoadingCards, StatusTag, type StatusTone } from './shared/ui';
 import { Camera, CheckCheck, MessageSquare, Pencil, Plus, RotateCcw, Send, Trash2, TriangleAlert } from 'lucide-react';
@@ -10,13 +10,14 @@ import { factoryDateTime } from './shared/clock';
 import { joinParts, listComma } from './shared/bidi';
 import { SplitView, type SplitItem } from './SplitView';
 import { IssueCard, PhotoStrip } from './qc-evidence';
+import InspectDelivery, { pastIssues } from './inspect-delivery';
 import './review-inspect.css';
 
 type Severity = 'minor' | 'major' | 'critical';
 interface Lot { id: string; reference: string; product_name: string; supplier_name: string; order_reference: string; quantity_milli: number; open_milli: number; unit: string; arrived_at: number; status: 'awaiting_inspection' | 'under_review' | 'settled' }
 interface Photo { id: string; issue_id: string | null; taken_at: number }
 interface Issue { id: string; type: string; severity: Severity; description: string; status: string }
-interface Inspection { id: string; lot_id: string; lot_reference: string; product_name: string; unit: string; accepted_milli: number; rejected_milli: number; note: string; status: 'draft' | 'submitted'; report_status: string | null; rejection_status: string | null; submitted_at: number | null; photos: Photo[]; issues: Issue[] }
+interface Inspection { id: string; lot_id: string; created_at?: number; lot_reference: string; product_name: string; unit: string; accepted_milli: number; rejected_milli: number; note: string; status: 'draft' | 'submitted'; report_status: string | null; rejection_status: string | null; submitted_at: number | null; photos: Photo[]; issues: Issue[] }
 type View = 'lots' | 'drafts' | 'sent';
 const decision = (status: string | null) => status === null ? null : ({ pending: ['waiting for the supervisor', 'سپروائزر کے فیصلے کا منتظر'], accepted: ['accepted', 'قبول'], returned: ['returned for re-inspection', 'دوبارہ معائنے کے لیے واپس'], confirmed: ['rejection confirmed', 'مسترد کرنا تصدیق شدہ'], dismissed: ['rejection dismissed', 'مسترد کرنا خارج'], escalated: ['sent to the admin', 'ایڈمن کو بھیجا گیا'] } as Record<string, [string, string]>)[status];
 // Undo and void requests carry their own ID so a retry after a dropped response replays the same change.
@@ -57,6 +58,8 @@ export default function Inspections({ itemId = '' }: { itemId?: string }) {
   const show = (next: View, id: string) => { setView(next); select(id); };
   const saved = (message: string, next?: View, id = '') => async () => { setOpen(''); setNotice(message); await load(); if (next) show(next, id); };
   const toInspect = (lots || []).filter(l => l.open_milli > 0).sort((a, b) => a.arrived_at - b.arrived_at);
+  // The inspector's own past issues by supplier and material: the lot page offers them first.
+  const history = useMemo(() => pastIssues(lots ?? [], inspections), [lots, inspections]);
   const drafts = inspections.filter(i => i.status === 'draft'), sent = inspections.filter(i => i.status === 'submitted').sort((a, b) => (b.submitted_at ?? 0) - (a.submitted_at ?? 0));
 
   // A notice opens #/lots/<lot id> or #/lots/<inspection id>: show the list that holds it.
@@ -82,22 +85,28 @@ export default function Inspections({ itemId = '' }: { itemId?: string }) {
       ? drafts.map(i => ({ id: i.id, title: i.lot_reference, meta: i.product_name, figure: <>{kg(i.accepted_milli + i.rejected_milli, i.unit)}<small>{t('counted', 'گنا گیا')}</small></>, status: draftStatus(i) }))
       : sent.map(i => ({ id: i.id, title: i.lot_reference, meta: joinParts([i.product_name, i.submitted_at ? factoryDateTime(i.submitted_at, language) : ''], language), figure: <>{kg(i.accepted_milli, i.unit)}<small>{t('accepted', 'قبول')}</small></>, status: sentTag(i) }));
 
-  const lotRecord = (l: Lot) => {
-    const draft = drafts.find(i => i.lot_id === l.id);
+  // `resume`: a lot whose whole quantity is in a draft of this inspector's that the one-screen form started (its answer
+  // was lost, or the phone locked): the lot page finishes that draft instead of saying the lot left the list.
+  const lotRecord = (l: Lot, resume?: Inspection) => {
+    const draft = resume ? undefined : drafts.find(i => i.lot_id === l.id);
+    const delivery = resume ? { ...l, draft_id: resume.id, draft_accepted: resume.accepted_milli, draft_rejected: resume.rejected_milli, draft_has_photo: resume.photos.some(p => !p.issue_id), draft_has_issue: resume.issues.length > 0 } : l;
     return <article className="split-record ri-record">
       <header className="live-panel">
-        <div className="split-title"><h2><bdi className="split-code">{l.reference}</bdi></h2>{lotStatus(l)}</div>
-        <p className="split-ref"><bdi>{l.product_name}</bdi>{listComma(language)}<bdi>{l.supplier_name}</bdi></p>
+        <div className="split-title"><h2><bdi className="split-code">{l.reference}</bdi></h2>{resume ? <StatusTag tone="progress" label={t('Draft started', 'مسودہ شروع')} /> : lotStatus(l)}</div>
+        <p className="split-ref"><bdi>{l.product_name}</bdi>{listComma(language)}<bdi>{l.supplier_name}</bdi>{listComma(language)}{t('order', 'آرڈر')} <bdi className="split-code">{l.order_reference}</bdi></p>
         <dl className="split-facts">
-          <div className="is-key"><dt>{t('Still to inspect', 'معائنہ باقی')}</dt><dd>{kg(l.open_milli, l.unit)}</dd></div>
-          <div><dt>{t('Arrived', 'آمد')}</dt><dd>{kg(l.quantity_milli, l.unit)}</dd></div>
+          <div className="is-key"><dt>{t('Still to inspect', 'معائنہ باقی')}</dt><dd>{kg(resume ? resume.accepted_milli + resume.rejected_milli : l.open_milli, l.unit)}</dd></div>
+          {l.quantity_milli !== (resume ? resume.accepted_milli + resume.rejected_milli : l.open_milli) && <div><dt>{t('Arrived', 'آمد')}</dt><dd>{kg(l.quantity_milli, l.unit)}</dd></div>}
           <div><dt>{t('Arrived on', 'آمد کی تاریخ')}</dt><dd>{factoryDateTime(l.arrived_at, language)}</dd></div>
-          <div><dt>{t('Order', 'آرڈر')}</dt><dd><bdi className="split-code">{l.order_reference}</bdi></dd></div>
         </dl>
       </header>
       {draft && <p className="split-note"><Pencil size={20} aria-hidden="true" /><span>{t('You have a draft for this lot.', 'اس لاٹ کا آپ کا ایک مسودہ موجود ہے۔')} <button type="button" className="live-text-button" onClick={() => show('drafts', draft.id)}>{t('Open the draft', 'مسودہ کھولیں')}</button></span></p>}
+      {/* 21 Dec: the inspection itself is on the lot's own page (what you found, photo, issue, summary, Send). Counting now
+          and finishing later stays one tap away as a draft. */}
       {open === 'new:' + l.id ? <NewInspection lot={l} onSaved={id => saved(t('Draft saved. Add photos and issues, then submit it.', 'مسودہ محفوظ ہو گیا۔ تصاویر اور مسائل شامل کریں، پھر جمع کریں۔'), 'drafts', id)()} onCancel={() => setOpen('')} />
-        : <div className="ri-actions"><button className="button primary" onClick={() => setOpen('new:' + l.id)}><Plus size={18} aria-hidden="true" />{t('Record inspection', 'معائنہ درج کریں')}</button></div>}
+        : <InspectDelivery key={l.id} delivery={delivery} isAdmin={false} history={history} onDone={(message, id) => saved(message, id ? 'sent' : 'lots', id)()}>
+          {!resume && <button type="button" className="live-text-button ri-later" onClick={() => setOpen('new:' + l.id)}><Pencil size={16} aria-hidden="true" /> {t('Count now, finish later (save a draft)', 'ابھی گنیں، بعد میں مکمل کریں (مسودہ محفوظ کریں)')}</button>}
+        </InspectDelivery>}
     </article>;
   };
 
@@ -120,6 +129,8 @@ export default function Inspections({ itemId = '' }: { itemId?: string }) {
 
   const renderDetail = (id: string) => {
     const lot = view === 'lots' && toInspect.find(l => l.id === id); if (lot) return lotRecord(lot);
+    const started = view === 'lots' && (lots || []).find(l => l.id === id && l.open_milli === 0), resume = started && drafts.find(i => i.lot_id === started.id);
+    if (started && resume) return lotRecord(started, resume);
     const draft = view === 'drafts' && drafts.find(i => i.id === id);
     if (draft) return <Draft key={draft.id} inspection={draft} open={open} setOpen={setOpen} onChanged={load}
       onSubmitted={saved(t('Inspection submitted. Supervisors have been told.', 'معائنہ جمع ہو گیا۔ سپروائزرز کو بتا دیا گیا ہے۔'), 'sent', draft.id)} onDeleted={saved(t('Draft deleted.', 'مسودہ حذف ہو گیا۔'), 'drafts')} />;

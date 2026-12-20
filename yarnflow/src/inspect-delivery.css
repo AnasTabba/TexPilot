@@ -1,0 +1,70 @@
+/* One delivery inspected on one screen (src/inspect-delivery.tsx, 21 Dec): big choices, the photo with its preview and
+   Retake, the issue as tappable words, a summary, then Send. Phone first: every control is 48 px or taller. */
+.id-form { display: grid; gap: 16px; min-width: 0; }
+.id-fields { display: grid; gap: 16px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.id-form .live-field { display: grid; gap: 6px; min-width: 0; }
+.id-form .live-field > label, .id-label { color: var(--ink); font-size: 16px; font-weight: 600; line-height: 1.4; }
+.id-label small { color: var(--ink-2); font-size: 14px; font-weight: 500; }
+.id-form .live-field input, .id-form .live-field textarea { min-height: 52px; font-size: 18px; }
+.id-form .live-field small { display: flex; align-items: center; gap: 6px; font-size: 14px; }
+.id-count input { max-inline-size: 220px; font-size: 22px; font-weight: 600; }
+
+/* "What did you find?": three tiles in one column, each the width of the screen. */
+.id-outcome .ui-choice-tiles { grid-template-columns: minmax(0, 1fr); }
+.id-outcome .ui-choice { min-height: 64px; align-items: center; }
+.id-outcome .ui-choice strong { font-size: 18px; }
+.id-outcome .ui-choice-copy span { font-size: 15px; }
+.id-severity .ui-choice-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.id-severity .ui-choice { min-height: 52px; align-items: center; justify-content: center; padding: 8px; }
+.id-severity .ui-choice-icon { display: none; }
+.id-outcome .ui-choice.is-selected, .id-severity .ui-choice.is-selected { border-width: 2px; border-color: var(--ink); background: var(--raised); }
+
+/* Photos: one big button before; the picture, "Photo added" and Retake after. */
+.id-photo { display: grid; gap: 8px; min-width: 0; }
+.id-file { position: relative; justify-content: center; min-height: 52px; cursor: pointer; }
+.id-take { min-height: 60px; font-size: 17px; }
+.id-file-input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 0; }
+.id-file:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
+.id-photo-row { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.id-preview { flex: none; width: 112px; height: 112px; object-fit: cover; border-radius: var(--r-row); background: var(--sunken); }
+.id-preview.is-saved { display: grid; place-items: center; color: var(--ok); }
+.id-photo-copy { display: grid; gap: 8px; min-width: 0; flex: 1; }
+.id-ok { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--ok); font-size: 16px; font-weight: 600; line-height: 1.4; }
+.id-ok svg { flex: none; }
+
+/* The issue: suggested words as chips, then the details. */
+.id-issue { display: grid; gap: 14px; min-width: 0; padding: 16px; border-radius: var(--r-row); background: var(--panel); border: 1px solid var(--line); }
+.id-issue h3 { margin: 0; font-size: 18px; line-height: 1.35; }
+.id-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.id-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 48px; padding: 8px 14px; border: 1.5px solid var(--line-strong); border-radius: var(--r-pill); background: var(--chip); color: var(--ink); font-size: 16px; font-weight: 500; line-height: 1.3; cursor: pointer; text-align: start; }
+.id-chip small { color: var(--ink-2); font-size: 14px; font-weight: 500; }
+.id-chip[aria-pressed="true"] { border-color: var(--ink); background: var(--ink); color: var(--on-ink); }
+.id-chip[aria-pressed="true"] small { color: var(--rail-muted); }
+.id-chip:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.id-hint { margin: -4px 0 0; font-size: 14px; line-height: 1.4; }
+
+.id-more > summary { display: flex; align-items: center; min-height: 48px; color: var(--ink); font-size: 16px; font-weight: 600; cursor: pointer; }
+.id-more[open] > summary { margin-block-end: 8px; }
+
+/* The last look before sending. */
+.id-summary { display: grid; gap: 10px; padding: 16px; border-radius: var(--r-row); background: var(--raised); }
+.id-summary h3 { margin: 0; font-size: 18px; line-height: 1.35; }
+.id-summary dl { display: grid; gap: 8px; margin: 0; }
+.id-summary dl > div { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.id-summary dt { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 500; }
+.id-summary dd { display: grid; justify-items: end; margin: 0; font-size: 20px; font-weight: 700; text-align: end; font-variant-numeric: tabular-nums; }
+.id-summary dd small { color: var(--ink-2); font-size: 14px; font-weight: 500; }
+.id-summary p { margin: 0; color: var(--ink-2); font-size: 15px; line-height: 1.45; }
+
+.id-note, .id-offline, .id-back, .id-progress { display: flex; align-items: flex-start; gap: 10px; margin: 0; padding: 12px 16px; border-radius: var(--r-row); font-size: 16px; line-height: 1.45; }
+.id-note > svg, .id-offline > svg, .id-back > svg, .id-progress > svg { flex: none; margin-block-start: 2px; }
+.id-note { background: var(--panel); color: var(--ink); border: 1px solid var(--line); }
+.id-offline { background: var(--warn-bg); color: var(--warn); }
+.id-back { background: var(--ok-bg); color: var(--ok); }
+.id-progress { background: var(--panel); color: var(--ink); border: 1px solid var(--line); }
+
+.id-actions { display: grid; gap: 10px; }
+.id-actions .button { width: 100%; min-height: 52px; justify-content: center; }
+.id-send { font-size: 17px; }
+.id-again { justify-self: center; min-height: 48px; }
+@media (min-width: 720px) { .id-actions { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); } .id-again { grid-column: 1 / -1; } }
