@@ -1,1 +1,1 @@
-{"stage": "scrape", "mode": "smoke", "hours": 4.5, "max_images": 3000, "note": "daily collection test: builds on the 16 Dec collection, 16 shops, rarest fabrics first"}
+{"stage": "scrape", "mode": "full", "hours": 4.5, "max_images": 5000, "note": "first daily-style collection: 16 shops, new products only, rarest fabrics first, up to 5000 new photos per shop"}
