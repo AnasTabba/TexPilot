@@ -42,6 +42,7 @@ FINISHED = ("complete", "error", "cancel_acknowledged")
 SETTINGS = (
     "stores", "max_images", "per_product", "hours", "gap", "max_pages", "limit_photos",
     "min_products", "crop_size", "crops_per_photo", "seg_batch", "feat_batch", "served_encoder",
+    "max_photos_per_class", "flip_aug", "refit_trainval",
 )  # fmt: skip
 #: Kept from a kernel's output; the photos, crops and their tars stay on Kaggle.
 KEEP = ("report.md", "metrics.json", "stats.json", "DATASET_CARD.md", "confusion.csv")

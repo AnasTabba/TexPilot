@@ -1,1 +1,1 @@
-{"stage": "scrape", "mode": "full", "hours": 3, "max_images": 2500, "note": "relabel with the cotton fix and add up to 2500 new photos per shop; first run that keeps only its new photos"}
+{"stage": "train", "mode": "full", "hours": 4.5, "max_images": 3000, "max_photos_per_class": 3000, "note": "retrain on 105,492 photos (relabelled), at most 3000 per fabric, 16 shops"}
