@@ -3,7 +3,7 @@ import { Camera, ChevronLeft, Globe2, KeyRound, LoaderCircle, LogOut, MoreHorizo
 import { LanguageSelect, useLanguage } from '../shared/i18n';
 import SignIn, { ChangePin } from '../shared/SignIn';
 import { IdleWarning, useIdleLock } from '../shared/IdleLock';
-import { clearPendingSignOut, InventoryError, inventoryRequest, markPendingSignOut, pendingSignOut, postLogout, PENDING_SIGN_OUT_KEY, roleLabel, type Role } from '../shared/session';
+import { clearPendingSignOut, InventoryError, inventoryRequest, markPendingSignOut, pendingSignOut, postLogout, PENDING_SIGN_OUT_KEY, roleLabel, startEarlyReads, type Role } from '../shared/session';
 import Scanner from './Scanner';
 // The fabric scanner opens first; yarn count and roll inspection (#rolls) load their code when first opened.
 // Their CSS stays in the first download, in its old order (vite-screen-styles.ts).
@@ -87,6 +87,8 @@ export default function ScannerApp() {
       window.removeEventListener('storage', remoteSignOut);
     };
   }, [readSession]);
+  // If nobody is signed in, the sign-in screen needs the names next: ask now, beside the session read (one round trip less).
+  useEffect(() => { if (!pendingSignOut()) startEarlyReads(['/auth/people']); }, []);
 
   async function signOut(ended = false) {
     logoutInProgress.current = true;
