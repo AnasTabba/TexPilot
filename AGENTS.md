@@ -88,7 +88,9 @@ New since 15 Dec:
 | Access audit: a second factory's records are refused on every route; buyers never see draft quotes | `yarnflow/tests/idor.test.mjs`, `server/buyer-portal.mjs`, `SECURITY.md` 3.10 |
 | Roll saves always build on the latest roll, so a late grade can't drop a photo | `yarnflow/src/scanner/roll/roll-keeper.ts`, `tests/roll-keeper.test.ts` |
 | Fabric names for people ("Denim 3/1"), chosen per scan | `yarnflow/src/scanner/fault-fabric.ts`, `FabricChoice.tsx` |
-| Screens load on first use (smaller first download). New screens: import them lazily like the others | `yarnflow/src/LiveApp.tsx` (`lazyScreen`), `src/shared/lazy-screen.tsx`, `vite-screen-styles.ts`, `e2e/lazy-screens.spec.ts` |
+| Screens load on first use (smaller first download). New screens: import them lazily like the others, with `import './X?styles'` where the import stood; a screen's first read can start with its code (`lazyScreen(() => { startEarlyReads([...]); return import('./X'); })`). Libraries for a later step (QR, PDF, camera) load with import() where used. `npm test` fails if the first-load JS or CSS (gzip) of `/` or `/scan` grows over 10% (`tests/first-load-budget.test.mjs`); measure with `node scripts/slow-phone-timings.mjs` | `yarnflow/src/LiveApp.tsx` (`lazyScreen`), `src/shared/lazy-screen.tsx`, `vite-screen-styles.ts`, `src/shared/session.ts` (`startEarlyReads`), `src/home-reads.ts`, `e2e/lazy-screens.spec.ts` |
+| Urdu dictionary (`translations.ts`, `ui-copy.ts` pairs) loads only for Urdu; keep passing Urdu inline as `t('English', 'اردو')` | `yarnflow/src/shared/i18n.tsx`, `src/shared/urdu-dictionary.ts` |
+| Offline copy: the service worker saves first-load files first, reuses unchanged `/assets/` files after an update, answers them without the network, and skips the scanner's result pictures | `yarnflow/public/sw.js`, `scripts/prepare-offline.mjs`, `tests/offline-shell.test.mjs` |
 | Daily UI log and before/after screens | `.orca/FYP_UPGRADE_PLAN.md` (UI log), `.orca/ui/<date>/` |
 
 Enrol a fabric (needs the DINOv2 ViT-B/14 reg4 encoder file that a `selfref` fault folder uses):

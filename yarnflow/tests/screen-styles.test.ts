@@ -27,9 +27,10 @@ test('the styles-only twin follows the imports that run, in source order', () =>
 // A screen loaded with lazyScreen(() => import('./X')) brings its CSS after the override layers unless the same
 // file imports './X?styles' where `import X from './X'` used to stand (see vite-screen-styles.ts).
 test('every lazily loaded screen keeps its CSS in the first download', () => {
-  for (const file of ['src/LiveApp.tsx', 'src/main.tsx', 'src/scanner/ScannerApp.tsx']) {
+  for (const file of ['src/LiveApp.tsx', 'src/main.tsx', 'src/scanner/ScannerApp.tsx', 'src/Notifications.tsx']) {
     const source = readFileSync(new URL('../' + file, import.meta.url), 'utf8');
-    const lazy = [...source.matchAll(/lazyScreen\(\(\) => import\(['"]([^'"]+)['"]\)/g)].map(match => match[1]);
+    // `lazyScreen(() => import('./X'))`, or a loader that starts the screen's first read: `lazyScreen(() => { …; return import('./X'); })`.
+    const lazy = [...source.matchAll(/lazyScreen\(\(\) => (?:\{[^}]*?return )?import\(['"]([^'"]+)['"]\)/g)].map(match => match[1]);
     assert.ok(lazy.length > 0, file);
     const styles = staticImports(source).filter(specifier => specifier.endsWith('?styles')).map(specifier => specifier.slice(0, -'?styles'.length));
     assert.deepEqual([...lazy].sort(), [...styles].sort(), file);
