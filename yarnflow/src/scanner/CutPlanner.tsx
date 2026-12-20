@@ -18,6 +18,8 @@ type Props = {
   fault: NonNullable<ScanResult["fault"]>;
   scanId: string;
   photo: { file: File; url: string };
+  /** The factory's name, at the top of the printed plan (empty if it could not be read). */
+  factory?: string;
 };
 
 function within(area: Rect, sheet: Setup) {
@@ -26,7 +28,7 @@ function within(area: Rect, sheet: Setup) {
     area.y + area.height <= sheet.height;
 }
 
-export default function CutPlanner({ open, onClose, fault, scanId, photo }: Props) {
+export default function CutPlanner({ open, onClose, fault, scanId, photo, factory = "" }: Props) {
   const { t } = useLanguage();
   // Same bar rule as /scan and the factory app: solid, a hairline only once the page scrolls under it.
   const topRef = useScrolledFlag<HTMLDivElement>();
@@ -174,7 +176,7 @@ export default function CutPlanner({ open, onClose, fault, scanId, photo }: Prop
     </div>
     {/* Only on paper: what this sheet is, for which roll, and who checked it on the cloth. */}
     {step === 2 && setup && <header className="cut-print-head">
-      <div><p>{t("TexPilot cut plan", "ٹیکس پائلٹ کٹائی کا نقشہ")}</p><h1>{t("Roll", "رول")} <bdi>{setup.roll}</bdi></h1></div>
+      <div>{factory && <p className="cut-print-factory"><bdi>{factory}</bdi></p>}<p>{t("TexPilot cut plan", "ٹیکس پائلٹ کٹائی کا نقشہ")}</p><h1>{t("Roll", "رول")} <bdi>{setup.roll}</bdi></h1></div>
       <p><bdi>{setup.width} × {setup.height} mm</bdi><br /><bdi>{printDateTime(Date.now())}</bdi></p>
     </header>}
     <div className="cut-work">

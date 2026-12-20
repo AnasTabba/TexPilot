@@ -19,7 +19,7 @@ const pinInput = { type: 'password', inputMode: 'numeric', pattern: '[0-9]{4}', 
 type Step = { at: 'people' } | { at: 'pin'; name: string } | { at: 'choose'; name: string; currentPin: string };
 
 /** Sign-in: choose your name, enter your 4-digit PIN. Admins create accounts. */
-export default function SignIn({ onSignedIn, sessionEnded = false, scanner = false, lockedName = '' }: { onSignedIn: (who?: { role?: Role }) => Promise<void>; sessionEnded?: boolean; scanner?: boolean; lockedName?: string }) {
+export default function SignIn({ onSignedIn: signedIn, sessionEnded = false, scanner = false, lockedName = '' }: { onSignedIn: (who?: { role?: Role; workspace?: string }) => Promise<void>; sessionEnded?: boolean; scanner?: boolean; lockedName?: string }) {
   const { t, language, setLanguage } = useLanguage();
   const [list, setList] = useState<{ workspace: string; people: { name: string; role: Role }[] } | null>(null);
   const [loadError, setLoadError] = useState(''); const [retry, setRetry] = useState(0);
@@ -30,6 +30,8 @@ export default function SignIn({ onSignedIn, sessionEnded = false, scanner = fal
     api<{ workspace: string; people: { name: string; role: Role }[] }>('/auth/people').then(setList).catch(error => setLoadError(errorMessage(error)));
   }, [retry]);
   const back = () => setStep({ at: 'people' });
+  // The factory's name came with the names list: passed on, so the app need not ask for it again (the scanner prints it).
+  const onSignedIn = (who?: { role?: Role }) => signedIn({ ...who, workspace: list?.workspace });
   return <main className="tp-signin" data-step={step.at} data-app={scanner ? 'scanner' : 'workspace'}>
     <header className="tp-signin-bar yf-signin-rail">
       <span className="tp-wordmark" dir="ltr"><span className="tp-wordmark-dot" aria-hidden="true" />TexPilot</span>

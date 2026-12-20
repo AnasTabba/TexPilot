@@ -191,7 +191,8 @@ test('roll label: the inspected roll prints one 70 x 40 mm sticker', async ({ pa
   await expect(sheet).toContainText('R-2041/7');
 });
 
-test('cut plan: prints with its title, roll and a signature line, without the scanner bar; the piece table repeats its header', async ({ page }) => {
+for (const opening of ['session already open', 'signed in on the scanner'] as const)
+test(`cut plan (${opening}): prints with the factory, its title, roll and a signature line, without the scanner bar; the piece table repeats its header`, async ({ page }) => {
   const head = (label: string) => ({ label, confidence: 0.91, topk: [[label, 0.91]] });
   const answer = {
     scan_id: 'print', verdict: 'INSUFFICIENT_EVIDENCE', structure: head('denim'), treatment: null, fibre_family: null, garment: null, flat_fabric: true,
@@ -203,8 +204,16 @@ test('cut plan: prints with its title, roll and a signature line, without the sc
   await page.route('**/api/v1/model', route => route.fulfill({ json: { ready: true, model_version: answer.model_version, mode: 'scanner' } }));
   await page.route('**/api/v1/fabrics', route => route.fulfill({ json: { fabrics: ['denim_3x1'], default: null } }));
   await page.route('**/api/v1/scan', route => route.fulfill({ json: answer }));
-  await signIn(page);
+  // The factory's name comes with the names list the scanner reads anyway (sign-in screen, or its early read beside
+  // the session read): no extra request for it.
+  const people: string[] = [];
+  if (opening === 'session already open') await signIn(page);
+  page.on('request', request => { if (new URL(request.url()).pathname === '/api/auth/people') people.push(request.url()); });
   await page.goto('/scan');
+  if (opening === 'signed in on the scanner') {
+    await page.getByRole('button', { name: /^Anas\b/ }).click();
+    await page.getByLabel('4-digit PIN', { exact: true }).fill('2468');
+  }
   await page.locator('input[type=file]').first().setInputFiles('src/assets/fabrics/denim.webp');
   await page.getByRole('switch').check();
   await page.locator('.sc-actions .is-ink').click();
@@ -220,6 +229,9 @@ test('cut plan: prints with its title, roll and a signature line, without the sc
   await expect(page.locator('.sc-top')).toBeHidden();
   await expect(page.locator('.cut-top')).toBeHidden();
   await expect(page.locator('.cut-print-head')).toContainText('Roll R-12');
+  await expect(page.locator('.cut-print-head .cut-print-factory')).toHaveText('FAZ Textile Factory');
+  await expect(page.locator('.cut-print-head')).toContainText('TexPilot cut plan');
+  expect(people, 'the names list (with the factory name) is read once').toHaveLength(1);
   await expect(page.locator('.cut-print-sign')).toBeVisible();
   await expect(page.locator('.cut-table thead')).toHaveCSS('display', 'table-header-group');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);

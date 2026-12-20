@@ -151,6 +151,7 @@ function IdleArt({ t }: { t: T }) {
 
 export default function Scanner({
   t,
+  factory = '',
   onMeasure,
   serverRequest = 0,
   onRoll,
@@ -158,6 +159,8 @@ export default function Scanner({
   onSample,
 }: {
   t: T;
+  /** The factory's name, printed on the cut plan. */
+  factory?: string;
   /** Opens the Yarn spec scan (printed card + weight), which measures the exact count. */
   onMeasure?: () => void;
   /** Increments when the top bar's menu asks for the scanner server card. */
@@ -1357,7 +1360,7 @@ export default function Scanner({
   return (
     <>
     {surface && result && fullCheck &&
-      <CutPlanner key={result.scan_id} open={planning} photo={surface} scanId={result.scan_id}
+      <CutPlanner key={result.scan_id} open={planning} photo={surface} scanId={result.scan_id} factory={factory}
         fault={fullCheck} onClose={() => {
           setPlanning(false);
           requestAnimationFrame(() => planButton.current?.focus());

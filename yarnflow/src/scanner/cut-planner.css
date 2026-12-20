@@ -97,6 +97,7 @@ html[dir="rtl"] .cut-top .ui-step { padding: 0 6px 0 12px; }
   .cut-print-head h1 { margin: 0; font-size: 15pt; }
   .cut-print-head p { margin: 0; font-size: 10.5pt; text-align: end; }
   .cut-print-head div p { text-align: start; font-weight: 600; }
+  .cut-print-head .cut-print-factory { font-size: 15pt; font-weight: 700; overflow-wrap: anywhere; }
   .cut-print-sign { display: grid; gap: 1mm; max-width: 90mm; margin-block-start: 8mm; font-size: 10.5pt; break-inside: avoid; }
   .cut-print-sign span { display: block; height: 12mm; border-block-end: 0.3mm solid black; }
   .cut-work { grid-template-columns: 1fr 1fr; break-inside: avoid; }
