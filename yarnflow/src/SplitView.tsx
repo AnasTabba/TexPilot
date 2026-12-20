@@ -1,5 +1,7 @@
 import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { withoutIsolates } from './shared/bidi';
+import { displayText } from './shared/display-text';
+import { ItemBoundary } from './shared/render-boundary';
 import { ArrowLeft, ImageOff, Inbox, RefreshCw, Search } from 'lucide-react';
 import { useLanguage } from './shared/i18n';
 import { StageIcon, stageState, type StageIconName } from './iso/StageIcons';
@@ -24,7 +26,9 @@ function usePhoneLayout() {
 // A reference code such as "RFQ-2026-0012", "INV-2026-0001" or "SO-2026-4C0D1C8E": capitals or digits joined by hyphens.
 const CODE = /[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+/g;
 /** Text with each reference code kept on one line: a browser may otherwise break "RFQ-2026-" / "0012" at a hyphen. */
-export function keepCodes(text: string): ReactNode {
+export function keepCodes(value: string): ReactNode {
+  // Typed as text, but it comes from the server: a missing reference or name shows as nothing, not a blank app.
+  const text = displayText(value);
   const parts: ReactNode[] = [];
   let last = 0;
   for (const match of text.matchAll(CODE)) {
@@ -36,6 +40,16 @@ export function keepCodes(text: string): ReactNode {
   if (last < text.length) parts.push(text.slice(last));
   return <>{parts.map((part, i) => <Fragment key={i}>{part}</Fragment>)}</>;
 }
+
+function SplitRow({ item, current, onSelect }: { item: SplitItem; current: boolean; onSelect: (id: string) => void }) {
+  return <button type="button" className={item.figure != null ? 'split-row has-figure' : 'split-row'} data-split-id={item.id} aria-current={current ? 'true' : undefined} onClick={() => onSelect(item.id)}>
+    <span className="split-row-text"><strong>{keepCodes(item.title)}</strong><small>{keepCodes(item.meta)}</small></span>
+    {item.figure != null && <span className="split-row-figure">{item.figure}</span>}
+    {item.status && <span className="split-row-status">{item.status}</span>}
+  </button>;
+}
+/** The screen's record, drawn as its own component so an error while drawing it stops at its ItemBoundary. */
+function SplitDetail({ id, render }: { id: string; render: (id: string) => ReactNode }) { return <>{render(id)}</>; }
 
 /** Filterable list on the left, the selected record on the right. On phones the list and the record are two pages:
  * the record opens under the top bar with a Back button, and its main button stays above the bottom bar (sales-ui.css).
@@ -118,11 +132,7 @@ export function SplitView({ label, tabsLabel, head, foot, onRefresh, refreshing,
         <input type="search" value={query} onChange={event => setQuery(event.target.value)} aria-label={t('Search this list', 'اس فہرست میں تلاش کریں')} placeholder={t('Search', 'تلاش')} />
       </div>
       {shown.length ? <ol className="split-list" aria-label={label} onKeyDown={moveInList}>{shown.map(item => <li key={item.id}>
-        <button type="button" className={item.figure != null ? 'split-row has-figure' : 'split-row'} data-split-id={item.id} aria-current={item.id === marked ? 'true' : undefined} onClick={() => onSelect(item.id)}>
-          <span className="split-row-text"><strong>{keepCodes(item.title)}</strong><small>{keepCodes(item.meta)}</small></span>
-          {item.figure != null && <span className="split-row-figure">{item.figure}</span>}
-          {item.status && <span className="split-row-status">{item.status}</span>}
-        </button>
+        <ItemBoundary name="list row"><SplitRow item={item} current={item.id === marked} onSelect={onSelect} /></ItemBoundary>
       </li>)}</ol>
         : <div className="split-none split-empty">
           <Inbox size={28} aria-hidden="true" />
@@ -138,7 +148,8 @@ export function SplitView({ label, tabsLabel, head, foot, onRefresh, refreshing,
     </div>
     <section className="split-detail" ref={detailRef} tabIndex={-1} aria-label={t('Selected record', 'منتخب ریکارڈ')}>
       <button type="button" className="button split-back" onClick={() => onSelect('')}><ArrowLeft size={18} aria-hidden="true" />{t('Back to list', 'فہرست پر واپس')}</button>
-      {active ? renderDetail(active) : <p className="split-none">{emptyDetail}</p>}
+      {/* A record that cannot be drawn says so here; the list and Back to list keep working. */}
+      {active ? <ItemBoundary resetKey={active} name="record"><SplitDetail id={active} render={renderDetail} /></ItemBoundary> : <p className="split-none">{emptyDetail}</p>}
     </section>
   </div>;
 }

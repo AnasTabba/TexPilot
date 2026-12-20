@@ -15,11 +15,8 @@ export function useResource<T>(path: string) {
   return { data, error, loading, reload };
 }
 
-// Rupees use lakh grouping (12,34,567.00); other currencies keep thousands.
-export const money = (minor: number, currency = 'PKR') => `${currency} ${new Intl.NumberFormat(currency === 'PKR' ? 'en-IN' : 'en', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(minor / 100)}`;
-/** Money as a headline figure: the same lakh grouping as `money`, but whole amounts drop the ".00" (PKR 1,47,500). */
-export const moneyFigure = (minor: number, currency = 'PKR') => `${currency} ${new Intl.NumberFormat(currency === 'PKR' ? 'en-IN' : 'en', { minimumFractionDigits: minor % 100 === 0 ? 0 : 2, maximumFractionDigits: 2 }).format(minor / 100)}`;
-export const kg = (grams: number) => `${new Intl.NumberFormat('en', { maximumFractionDigits: 3 }).format(grams / 1000)} kg`;
+// Money and weight as words live in figures.ts (pure, unit tested); re-exported here where the screens import them.
+export { kg, money, moneyFigure } from './figures';
 
 export function ReasonField({ label, value, onChange, required = true }: { label: string; value: string; onChange: (value: string) => void; required?: boolean }) {
   return <Field>{label}<textarea value={value} onChange={event => onChange(event.target.value)} minLength={required ? 5 : undefined} maxLength={1000} required={required} /></Field>;

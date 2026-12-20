@@ -69,6 +69,6 @@ export function ScreenBoundary({ resetKey, home, name = 'page', children }: { re
 /** Around one record in a list (an approval card, a notification, an audit row): if that record cannot be drawn, it
  * alone says "This item could not be shown" and the rest of the list stays. Example:
  * `{rows.map(row => <ItemBoundary key={row.id} name="approval card"><ApprovalCard row={row} /></ItemBoundary>)}` */
-export function ItemBoundary({ name = 'item', resetKey, children }: { name?: string; resetKey?: unknown; children: ReactNode }) {
-  return <RenderBoundary name={name} resetKey={resetKey} fallback={retry => <ItemProblem retry={retry} />}>{children}</RenderBoundary>;
+export function ItemBoundary({ name = 'item', resetKey, listItem = false, children }: { name?: string; resetKey?: unknown; /** The children are an <li>: the message is one too. */ listItem?: boolean; children: ReactNode }) {
+  return <RenderBoundary name={name} resetKey={resetKey} fallback={retry => listItem ? <li><ItemProblem retry={retry} /></li> : <ItemProblem retry={retry} />}>{children}</RenderBoundary>;
 }

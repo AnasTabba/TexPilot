@@ -4,6 +4,7 @@ import { RowCard, StatusTag, ActionBar, EmptyState, Section, JobTile } from './s
 import { portal } from './PortalCommon';
 import { when } from './WorkspaceDashboard';
 import { joinParts } from './shared/bidi';
+import { ItemBoundary } from './shared/render-boundary';
 import { useLanguage } from './shared/i18n';
 import { eventTitle, INSTALLED_MODULES, objectRoute } from './roles';
 import { NO_ROUTE, needsAction } from './routes.ts';
@@ -92,7 +93,7 @@ export function Notifications({ member, inbox, reload }: { member: Member; inbox
   const markAll = async () => { await portal('/notifications/read', { all: true }); await reload(); };
   const waiting = inbox.notifications.filter(notice => notice.status === 'unread' && needsAction(notice.event));
   const updates = inbox.notifications.filter(notice => !waiting.includes(notice));
-  const row = (notice: Notice) => <NoticeRow key={notice.id} notice={notice} blocked={blocked === notice.id} failed={failed === notice.id} onOpen={notice => void open(notice)} onMarkRead={notice => void markRead(notice)} />;
+  const row = (notice: Notice) => <ItemBoundary key={notice.id} name="notification" listItem><NoticeRow notice={notice} blocked={blocked === notice.id} failed={failed === notice.id} onOpen={notice => void open(notice)} onMarkRead={notice => void markRead(notice)} /></ItemBoundary>;
   return <section className="wd-inbox" aria-label={t('Notifications', 'اطلاعات')}>
     {waiting.length > 0 && <Section title={t('Needs action', 'کارروائی درکار')} className="nt-group"><ul className="wd-inbox-list">{waiting.map(row)}</ul></Section>}
     {updates.length > 0 && <Section title={t('Updates', 'تازہ کاری')} className="nt-group"><ul className="wd-inbox-list">{updates.map(row)}</ul></Section>}
@@ -214,7 +215,7 @@ export function Dashboard({ member, inbox, reload, state, onChanged }: { member:
       {(approvals || joinRequests > 0 || actionable.length > 0) ? <ul className="wd-do-list wh-act-list">
         {!!approvals && actCard('approvals', <ListChecks size={20} />, t(`${approvals} ${approvals === 1 ? 'approval is' : 'approvals are'} waiting`, `${approvals} منظوریاں منتظر ہیں`), t('Purchase awards, stock changes, claims and dispatch issues', 'خریداری ایوارڈ، اسٹاک کی تبدیلی، دعوے اور ڈسپیچ مسائل'), '#/approvals')}
         {joinRequests > 0 && actCard('join', <UserPlus size={20} />, t(`${joinRequests} ${joinRequests === 1 ? 'person asks' : 'people ask'} to join`, `${joinRequests} افراد شامل ہونا چاہتے ہیں`), t('Choose a role and approve them in Team', 'ٹیم میں کردار چن کر منظوری دیں'), '#/team')}
-        {actionable.map(notice => <NoticeRow key={notice.id} notice={notice} blocked={blocked === notice.id} failed={failed === notice.id} onOpen={notice => void open(notice)} onMarkRead={notice => void markRead(notice)} />)}
+        {actionable.map(notice => <ItemBoundary key={notice.id} name="notification" listItem><NoticeRow notice={notice} blocked={blocked === notice.id} failed={failed === notice.id} onOpen={notice => void open(notice)} onMarkRead={notice => void markRead(notice)} /></ItemBoundary>)}
       </ul> : null}
       <AttentionWidget member={member} onChanged={onChanged} queue={queue} />
       {nothing && <div className="home-clear"><CheckCircle2 size={24} aria-hidden="true" /><p>{t('Nothing needs you right now.', 'اس وقت آپ کے لیے کوئی کام منتظر نہیں۔')}</p></div>}
