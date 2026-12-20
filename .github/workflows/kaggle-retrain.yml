@@ -2,6 +2,7 @@
 # back. Start a run by changing .github/kaggle-run.json on main, e.g.
 #   {"mode": "smoke", "note": "first try"}    small run, about 30 min of GPU
 #   {"mode": "full", "note": "v2 candidate"}  10,000 iterations, about 6 to 10 h of GPU
+#   {"mode": "daily"}                         a full run sized to the GPU hours left this week
 #   {"mode": "collect"}                       only fetch the results of the last run
 # or run it from the Actions tab (workflow_dispatch). A full run outlives this job (GitHub stops a
 # job at 6 h): the job then ends green with a note, and a later collect (schedule, dispatch or
@@ -22,11 +23,15 @@ on:
       mode:
         description: "smoke, full, or collect (fetch the last run's results)"
         type: choice
-        options: [collect, smoke, full]
+        options: [collect, daily, smoke, full]
         default: collect
   schedule:
-    # Only fires once this file is on the default branch; it collects, never pushes.
+    # Only fires once this file is on the default branch. Every 2 h it collects, never pushes.
     - cron: "17 */2 * * *"
+    # Daily retrain (Anas, 20 Dec: train every day and use the weekly GPU hours): 01:40 Pakistan
+    # time. ci.py's DAILY_CRON must match. It skips while the kernel runs, and sizes the run to
+    # the hours left until Kaggle's weekly reset (30 GPU h a week, 12 h a session).
+    - cron: "40 20 * * *"
 
 permissions:
   contents: write
@@ -62,6 +67,7 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           INPUT_MODE: ${{ inputs.mode }}
+          SCHEDULE: ${{ github.event.schedule }}
         run: python "$HELPER" mode --config "$RUN_CONFIG"
 
       - name: Kaggle credentials
@@ -90,15 +96,22 @@ jobs:
           echo "Kaggle sign-in works. Latest kernels on the account:"
           cat "$RUNNER_TEMP/kl.txt"
 
+      - name: Daily gate (skips while the kernel runs; sizes the run to the GPU hours left)
+        id: gate
+        if: steps.creds.outputs.configured == 'true' && steps.mode.outputs.mode == 'daily'
+        run: python "$HELPER" daily --out "$RUNNER_TEMP/daily.json"
+
       - name: Bake settings and push the kernel
         id: push
         if: >-
           steps.creds.outputs.configured == 'true' &&
-          (steps.mode.outputs.mode == 'smoke' || steps.mode.outputs.mode == 'full' || steps.mode.outputs.mode == 'memory')
+          (steps.mode.outputs.mode == 'smoke' || steps.mode.outputs.mode == 'full' ||
+           steps.mode.outputs.mode == 'memory' || steps.gate.outputs.go == 'true')
         env:
-          MODE: ${{ steps.mode.outputs.mode }}
+          MODE: ${{ steps.mode.outputs.mode == 'daily' && 'full' || steps.mode.outputs.mode }}
+          CONFIG: ${{ steps.gate.outputs.config || env.RUN_CONFIG }}
         run: |
-          python "$HELPER" bake --dst "$RUNNER_TEMP/kernel" --config "$RUN_CONFIG" \
+          python "$HELPER" bake --dst "$RUNNER_TEMP/kernel" --config "$CONFIG" \
             --mode "$MODE" --branch "$BRANCH" --commit "$GITHUB_SHA"
           python "$HELPER" push --dir "$RUNNER_TEMP/kernel"
 

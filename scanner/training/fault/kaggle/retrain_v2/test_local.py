@@ -529,3 +529,66 @@ def test_photo_calibrated_can_read_the_top1pct_point():
     (out,) = run.photo_calibrated([row], "photo_top")
     assert (out["auroc"], out["f1"]) == (0.9, 0.8)
     assert run.photo_calibrated([row]) == []  # no "photo" point recorded
+
+
+def test_daily_gate_reads_the_quota_and_shares_it_out():
+    from datetime import datetime, timezone
+
+    ci = load("retrain_v2_ci_daily", HERE / "ci.py")
+    text = (
+        "Resource  Used    Limit     Remaining  Resets\n"
+        "GPU       0.00h  30.00h     30.00h  2026-12-26T00:00:00+00:00\n"
+    )
+    used, limit, left, reset = ci.parse_quota(text)
+    assert (used, limit, left) == (0.0, 30.0, 30.0)
+    assert reset == datetime(2026, 12, 26, tzinfo=timezone.utc)
+    assert ci.parse_quota("no quota here") is None
+    # 20 Dec 18:00 UTC: 6 daily runs before the reset share 29 h (1 h kept back)
+    now = datetime(2026, 12, 20, 18, tzinfo=timezone.utc)
+    assert ci.daily_budget(30.0, reset, now) == pytest.approx(29 / 6, abs=0.01)
+    # the last day may take what is left, but never more than one Kaggle session
+    last = datetime(2026, 12, 25, 20, tzinfo=timezone.utc)
+    assert ci.daily_budget(30.0, reset, last) == ci.MAX_SESSION_HOURS
+    assert ci.daily_budget(1.2, reset, now) < ci.MIN_DAILY_HOURS
+
+
+def test_daily_cron_is_the_only_schedule_that_trains(monkeypatch, tmp_path):
+    ci = load("retrain_v2_ci_mode", HERE / "ci.py")
+    cfg = tmp_path / "run.json"
+    cfg.write_text('{"mode": "collect"}')
+    out = tmp_path / "out.txt"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(out))
+    monkeypatch.setenv("EVENT_NAME", "schedule")
+    for cron, mode in ((ci.DAILY_CRON, "daily"), ("17 */2 * * *", "collect")):
+        monkeypatch.setenv("SCHEDULE", cron)
+        out.write_text("")
+        ci.main(["mode", "--config", str(cfg)])
+        assert out.read_text().strip() == f"mode={mode}"
+    assert f'cron: "{ci.DAILY_CRON}"' in WORKFLOW.read_text()
+
+
+def test_daily_gate_writes_a_full_run_sized_to_the_week(monkeypatch, tmp_path):
+    ci = load("retrain_v2_ci_gate", HERE / "ci.py")
+    base = tmp_path / "daily.json"
+    base.write_text('{"note": "daily", "gpus": 2}')
+    out, gh = tmp_path / "cfg.json", tmp_path / "gh.txt"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(gh))
+    monkeypatch.setattr(ci, "status", lambda strict=True: ("complete", ""))
+    from datetime import datetime, timedelta, timezone
+
+    reset = (datetime.now(timezone.utc) + timedelta(days=2)).strftime("%Y-%m-%dT%H:%M:%S+00:00")
+    quota = f"GPU       6.00h  30.00h     24.00h  {reset}\n"
+    monkeypatch.setattr(
+        ci.subprocess, "run",
+        lambda *a, **k: ci.subprocess.CompletedProcess(a, 0, stdout=quota, stderr=""),
+    )  # fmt: skip
+    ci.main(["daily", "--base", str(base), "--out", str(out)])
+    cfg = json.loads(out.read_text())
+    assert cfg["mode"] == "full" and cfg["gpus"] == 2
+    assert 0 < cfg["budget_hours"] <= ci.MAX_SESSION_HOURS
+    assert "go=true" in gh.read_text()
+
+    monkeypatch.setattr(ci, "status", lambda strict=True: ("running", ""))
+    gh.write_text("")
+    ci.main(["daily", "--base", str(base), "--out", str(tmp_path / "x.json")])
+    assert "go=false" in gh.read_text() and not (tmp_path / "x.json").exists()

@@ -1,0 +1,5 @@
+{
+  "note": "daily retrain (Anas, 20 Dec: train every day, use the weekly GPU hours)",
+  "gpus": 2,
+  "datasets": []
+}

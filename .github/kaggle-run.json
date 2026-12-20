@@ -1,1 +1,1 @@
-{"mode":"collect","kernel":"texpilot-retrain-v2-memory","note":"collected: the overnight memory-only run (scanner/docs/retrain-v2/2026-12-16-memory)","datasets":[]}
+{"mode": "daily", "kernel": "texpilot-retrain-v2", "note": "first daily retrain, started by hand (Anas, 20 Dec)", "datasets": []}
