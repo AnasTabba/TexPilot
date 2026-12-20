@@ -86,8 +86,19 @@ html[dir="rtl"] .cut-top .ui-step { padding: 0 6px 0 12px; }
   .cut-controls h2 { font-size: 26px; }
   .cut-table th, .cut-table td { padding-inline: 8px; }
 }
+/* Paper only: the plan's title and a line for the person who checked the marks. */
+.cut-print-head, .cut-print-sign { display: none; }
 @media print {
+  .cut-planner { page: a4-doc; }
+  html[lang="ur"] .cut-planner { page: a4-doc-ur; }
   .sc-app:has(.cut-planner) :is(.sc-top, .cut-top, .cut-actions, .cut-hint, .cut-switch, .cut-controls h2) { display: none; }
+  .sc-app:has(.cut-planner), .sc-app:has(.cut-planner) :is(.scanner-stage-result, .cut-table, .cut-table th, .cut-warning) { background: white !important; box-shadow: none !important; color: black; }
+  .cut-print-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 8mm; margin-block-end: 5mm; padding-block-end: 3mm; border-block-end: 0.6mm solid black; color: black; }
+  .cut-print-head h1 { margin: 0; font-size: 15pt; }
+  .cut-print-head p { margin: 0; font-size: 10.5pt; text-align: end; }
+  .cut-print-head div p { text-align: start; font-weight: 600; }
+  .cut-print-sign { display: grid; gap: 1mm; max-width: 90mm; margin-block-start: 8mm; font-size: 10.5pt; break-inside: avoid; }
+  .cut-print-sign span { display: block; height: 12mm; border-block-end: 0.3mm solid black; }
   .cut-work { grid-template-columns: 1fr 1fr; break-inside: avoid; }
   .cut-visual, .cut-table thead { position: static; }
   .cut-table > div { max-height: none; overflow: visible; }

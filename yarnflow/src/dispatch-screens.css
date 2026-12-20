@@ -45,3 +45,5 @@
 @media (prefers-reduced-motion: no-preference) {
   .yf-dispatch-chevron { transition: transform 160ms var(--ease-out); }
 }
+/* Print gate pass: under the facts, on the first screen of an approved dispatch. */
+.yf-dispatch-print { display: flex; margin-block-start: 12px; }

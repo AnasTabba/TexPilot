@@ -547,14 +547,6 @@ html[dir="rtl"] .sc-status.is-off:has(.sc-status-actions) { padding: 12px 16px 1
 .rl-label-grade b { font-size: 16pt; font-weight: 700; letter-spacing: -.02em; }
 .rl-label-grade em { font-size: 7.5pt; font-style: normal; font-weight: 600; }
 .rl-label-small { font-size: 7pt; color: #3d3935; white-space: nowrap; }
-.rl-print-sheet { display: none; }
-@media print {
-  @page { size: auto; margin: 10mm; }
-  body:has(> .rl-print-sheet) > :not(.rl-print-sheet) { display: none !important; }
-  body:has(> .rl-print-sheet) { background: #fff !important; }
-  .rl-print-sheet { display: block; }
-  .rl-print-sheet .rl-label { -webkit-print-color-adjust: exact; print-color-adjust: exact; break-inside: avoid; }
-}
 
 /* Scan roll label (roll list). */
 .rl-scan-btn[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); }

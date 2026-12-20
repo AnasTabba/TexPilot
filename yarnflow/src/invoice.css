@@ -60,16 +60,3 @@
   .invoice-doc-totals { width: 100%; }
   .invoice-void-stamp { padding: 6px 16px; font-size: 32px; }
 }
-
-@media print {
-  body * { visibility: hidden; }
-  .invoice-doc, .invoice-doc * { visibility: visible; }
-  .invoice-doc { position: absolute; inset-inline-start: 0; inset-block-start: 0; width: 100%; border: 0; padding: 0; background: var(--paper); }
-  .invoice-doc, .invoice-doc * { color: black !important; background: var(--paper) !important; border-color: black !important; }
-  .invoice-void-stamp { color: black !important; border-color: black !important; opacity: 1; }
-  .invoice-doc-table, .invoice-doc-table tbody, .invoice-doc-table tr, .invoice-doc-table td { display: table-cell; width: auto; }
-  .invoice-doc-table { display: table; }
-  .invoice-doc-table tbody { display: table-row-group; }
-  .invoice-doc-table tr { display: table-row; }
-  .invoice-doc-table td::before { display: none; }
-}

@@ -1,6 +1,7 @@
 // Invoice data and the A4 PDF builder. No React here, so the node test can load it directly.
 // jsPDF is loaded with a dynamic import: it stays out of the main bundle until someone downloads a PDF.
 import type { jsPDF } from 'jspdf';
+import { money } from './figures.ts';
 
 /** The invoice fields the document needs; the staff sales overview and the buyer invoice route both supply them. */
 export type InvoiceSource = {
@@ -42,8 +43,9 @@ export function invoiceDocData(invoice: InvoiceSource, saleLines: SaleLineSource
   };
 }
 
-/** Same format as the on-screen money helper; the PDF is English and Helvetica has no Urdu. */
-export const pdfMoney = (minor: number, currency: string) => `${currency} ${new Intl.NumberFormat('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(minor / 100)}`;
+/** The on-screen money helper itself (rupees in lakh grouping, always with paisa), so the PDF and the printed invoice
+ * show the same figures; the PDF is English and Helvetica has no Urdu. */
+export const pdfMoney = (minor: number, currency: string) => money(minor, currency);
 export const pdfDate = (time: number) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Karachi', dateStyle: 'medium' }).format(time);
 const quantityText = (milli: number) => new Intl.NumberFormat('en', { maximumFractionDigits: 3 }).format(milli / 1000);
 

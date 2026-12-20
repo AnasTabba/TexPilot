@@ -41,6 +41,8 @@ import CommandPalette, { type PaletteItem } from './CommandPalette';
 import './BarcodeScanner?styles';
 import { AttachScan, type ScanResult } from './scanner/inspection';
 import { LotRolls } from './lot-rolls';
+import { BatchLabel } from './batch-label';
+import { usePrintSheet } from './shared/print-sheet';
 import { announceIdleLock, announceSignOut, clearPendingSignOut, IDLE_LOCK_KEY, markPendingSignOut, pendingSignOut, postLogout, PENDING_SIGN_OUT_KEY, SIGNED_OUT_KEY } from './shared/session';
 import { Cone, materialHue } from './Cone';
 import { EmptyState, RowCard, Sheet, StatusTag } from './shared/ui';
@@ -51,6 +53,7 @@ import { useScrolledFlag } from './shared/scrolled-flag';
 import './stock-shell.css';
 import { roleLabel, can, gramsFromKg, InventoryError, inventoryRequest as api, stageName, timestamp, weight, type Permission, type Role, type StockLot, type StockMovement, type StockStage, type WorkspaceState } from './inventory-client';
 import { lazyScreen } from './shared/lazy-screen';
+import { ScreenBoundary } from './shared/render-boundary';
 // Screens other than Home, Stock and a batch load their code the first time they open: a phone on weak
 // data then downloads only what the first page needs. The service worker still saves every file for offline.
 const Chat = lazyScreen(() => import('./Chat'));
@@ -201,6 +204,7 @@ function LotDetail({ lot, state, onAction, onProduce, onFinish, onDispatch, onCh
   const { t, language } = useLanguage();
   const product = state.products.find(p => p.id === lot.product_id);
   const [qr, setQr] = useState(''); const [qrError, setQrError] = useState('');
+  const label = usePrintSheet('label');
   type Evidence = Pick<WorkspaceState, 'inspections' | 'qualityEvents' | 'photos'> & { nextOffset: number | null };
   const [evidence, setEvidence] = useState<Evidence | null>(null);
   const [evidenceError, setEvidenceError] = useState(''); const [evidenceBusy, setEvidenceBusy] = useState(false);
@@ -349,7 +353,7 @@ function LotDetail({ lot, state, onAction, onProduce, onFinish, onDispatch, onCh
         {others.map(type => { const [label, Icon] = actions[type]; return <button className="yf-sheet-action" key={type} onClick={() => { setMoreOpen(false); onAction({ type, lotId: lot.id }); }}><Icon size={22} aria-hidden="true" /><span><strong>{label}</strong><small>{t('Record this batch action', 'اس بیچ کا کام درج کریں')}</small></span></button>; })}
         {produceMore && onProduce && <button className="yf-sheet-action" onClick={() => { setMoreOpen(false); onProduce(); }}><Factory size={22} aria-hidden="true" /><span><strong>{t('To production')}</strong><small>{t('Move approved yarn into production', 'منظور شدہ دھاگہ پیداوار میں بھیجیں')}</small></span></button>}
         {finishMore && onFinish && <button className="yf-sheet-action" onClick={() => { setMoreOpen(false); onFinish(); }}><CheckCircle2 size={22} aria-hidden="true" /><span><strong>{t('Mark finished', 'تیار درج کریں')}</strong><small>{t('Record finished yarn', 'تیار دھاگہ درج کریں')}</small></span></button>}
-        <div className="yf-sheet-label"><div className="live-print-label"><Cone hue={materialHue(state.products, lot.product_id)} size={30} /><strong>{product?.name}</strong><p>{t('Batch', 'بیچ')} {lot.batch}, {product?.sku}</p>{qr && <img src={qr} alt={`${t('QR code for batch', 'بیچ کا QR کوڈ')} ${lot.batch}`} width={240} height={240} className="live-qr" />}<code>YF:{lot.id}</code></div>{qrError && <p role="alert" className="live-error">{qrError}</p>}<p>{t('Print and attach this label to the batch.', 'یہ لیبل پرنٹ کرکے بیچ پر لگائیں۔')}</p><button className="button" disabled={!qr} onClick={() => window.print()}><Printer size={20} aria-hidden="true" />{t('Print batch label', 'بیچ کا لیبل پرنٹ کریں')}</button></div>
+        <div className="yf-sheet-label"><div className="live-print-label"><Cone hue={materialHue(state.products, lot.product_id)} size={30} /><strong>{product?.name}</strong><p>{t('Batch', 'بیچ')} {lot.batch}, {product?.sku}</p>{qr && <img src={qr} alt={`${t('QR code for batch', 'بیچ کا QR کوڈ')} ${lot.batch}`} width={240} height={240} className="live-qr" />}<code>YF:{lot.id}</code></div>{qrError && <p role="alert" className="live-error">{qrError}</p>}<p>{t('Print and attach this label to the batch.', 'یہ لیبل پرنٹ کرکے بیچ پر لگائیں۔')}</p><button className="button" disabled={!qr} onClick={() => void label.print()}><Printer size={20} aria-hidden="true" />{t('Print batch label', 'بیچ کا لیبل پرنٹ کریں')}</button>{qr && label.sheet(<BatchLabel qr={qr} factory={state.workspace.name} material={product?.name ?? ''} batch={lot.batch} sku={product?.sku ?? ''} code={`YF:${lot.id}`} />)}</div>
       </div>
     </Sheet>
   </div>;
@@ -553,6 +557,16 @@ export default function LiveApp() {
   // The hash is kept too, so a filtered Stock list (Needs QC) comes back filtered.
   const openedFrom = useRef({ route: 'inventory', hash: '#/inventory' });
   useEffect(() => { if (!selectedId) openedFrom.current = { route, hash: location.hash || '#/dashboard' }; }, [route, selectedId, hash]);
+  // On a short laptop screen the sidebar scrolls; the current page's item is scrolled into its view (Security, Team and
+  // Analytics sat below the fold at 1366 x 768, so nothing in the sidebar showed where you were). Only the sidebar moves.
+  useEffect(() => {
+    const nav = document.querySelector<HTMLElement>('.live-sidebar nav');
+    const item = nav?.querySelector<HTMLElement>('button.active');
+    if (!nav || !item) return;
+    const top = item.offsetTop, bottom = top + item.offsetHeight;
+    if (top < nav.scrollTop) nav.scrollTop = Math.max(0, top - 48);
+    else if (bottom > nav.scrollTop + nav.clientHeight) nav.scrollTop = bottom - nav.clientHeight + 48;
+  }, [route, state === null]);
   // The white pill in both navs glides to the current tab (yarnflow.css reads --glide-*); segmented controls glide the same way.
   useLayoutEffect(() => {
     const selector = '.live-sidebar nav, .live-bottom-nav, .live-segments';
@@ -682,8 +696,10 @@ export default function LiveApp() {
           {firstRows(waiting).map(a => <RowCard key={a.id} title={a.reference} titleContext={t('Arrival', 'آمد')} detail={`${a.supplier_name}, ${t('Arrival', 'آمد')}`} status={dot('warn', t('Needs inspection', 'معائنہ درکار ہے'))} value={<span dir="ltr">{weight(arrivalGrams(a))}<small> kg</small></span>} onClick={canInspect ? () => setInspecting(a) : undefined} className="yf-stock-row ws-row is-arrival" />)}
         </div>}
         {!lots.length && !waiting.length && <p className="yf-stock-empty ws-empty">{t('No batches match this filter.', 'اس فلٹر میں کوئی بیچ نہیں۔')}</p>}
-      </section>) : <EmptyState emptyIso={workspace.products.length ? 'inbox' : 'stock'} message={workspace.products.length ? t('Nothing matches. Try another name, batch or filter.', 'کچھ نہیں ملا۔ دوسرا نام، بیچ یا فلٹر آزمائیں۔') : canAddMaterial ? t('Start by adding your first material.', 'اپنا پہلا مٹیریل شامل کریں۔') : t('Materials are added by the supervisor or purchase manager.', 'مٹیریل سپروائزر یا پرچیز مینیجر شامل کرتا ہے۔')} />}</div>
-      {canAddMaterial && <button type="button" className="ws-add" onClick={() => setAction({ type: 'product' })}><Plus size={20} aria-hidden="true" />{t('Add a material', 'مٹیریل شامل کریں')}</button>}
+      </section>) : <EmptyState emptyIso={workspace.products.length ? 'inbox' : 'stock'} message={workspace.products.length ? t('Nothing matches. Try another name, batch or filter.', 'کچھ نہیں ملا۔ دوسرا نام، بیچ یا فلٹر آزمائیں۔') : canAddMaterial ? t('Start by adding your first material: each yarn or cloth you buy. Its batches show under it as they arrive.', 'اپنا پہلا مٹیریل شامل کریں: ہر دھاگہ یا کپڑا جو آپ خریدتے ہیں۔ آنے پر اس کے بیچ اس کے نیچے نظر آئیں گے۔') : t('Materials are added by the supervisor or purchase manager.', 'مٹیریل سپروائزر یا پرچیز مینیجر شامل کرتا ہے۔')}
+        action={!workspace.products.length && canAddMaterial ? <button type="button" className="button primary" onClick={() => setAction({ type: 'product' })}><Plus size={20} aria-hidden="true" />{t('Add a material', 'مٹیریل شامل کریں')}</button> : undefined} />}</div>
+      {/* With no material yet the empty card carries the button. */}
+      {canAddMaterial && workspace.products.length > 0 && <button type="button" className="ws-add" onClick={() => setAction({ type: 'product' })}><Plus size={20} aria-hidden="true" />{t('Add a material', 'مٹیریل شامل کریں')}</button>}
     </div>;
   }
   function activityList(movements: StockMovement[]) {
@@ -785,6 +801,8 @@ export default function LiveApp() {
       {error && <div className="live-error" role="alert"><TriangleAlert size={20} aria-hidden="true" />{t(error)}<button className="live-text-button" onClick={() => void refresh()}>{t("Retry connection")}</button></div>}
       {!online && <div className="live-warning" role="status"><WifiOff size={18} />{t("You are offline. Entries are not saved until the connection is back.")}</div>}
       {notice && <div className="live-success" role="status"><CheckCheck size={19} /><span>{t(notice)}</span><button aria-label={t("Dismiss message")} className="live-icon-button" onClick={() => setNotice('')}><X size={17} /></button></div>}
+      {/* A page that throws while drawing says so here; the bars above and below keep working (render-boundary.tsx). */}
+      <ScreenBoundary resetKey={`${route}:${selected?.id || ''}:${action?.type || ''}`} home={page === 'dashboard' && !selected && !action ? undefined : '#/dashboard'} name={`page ${page}`}>
       {action ? <InventoryForm key={`${action.type}:${action.lotId || ''}`} action={action} state={workspace} onSaved={saved} onCancel={() => setAction(null)} /> : selected ? <LotDetail key={selected.id} lot={selected} state={workspace} onAction={setAction} onChanged={message => saved(message)} onProduce={canProduce(selected) ? () => openProduction(selected) : undefined} onFinish={canFinish(selected) ? () => openFinish(selected) : undefined} onDispatch={me.role === 'dispatch' ? () => go('new-dispatch') : undefined} /> : <>
       {page === 'dashboard' && <Dashboard member={me} inbox={inbox} reload={reloadInbox} state={state} onChanged={() => refresh(true)} />}
       {page === 'notifications' && <Notifications member={me} inbox={inbox} reload={reloadInbox} />}
@@ -798,13 +816,14 @@ export default function LiveApp() {
       {page==='lots' && <Inspections itemId={routeId} />}
       {page === 'incoming-qc' && <IncomingFabricQC member={me} workspaceId={workspace.workspace.id} sessionGeneration={qcSessionGeneration} sampleId={routeId} />}
       {page==='reviews' && <Review itemId={routeId} />}
-      {page==='procurement' && <Procurement member={me} onInventoryChanged={() => refresh(true)} />}
+      {page==='procurement' && <Procurement member={me} onInventoryChanged={() => refresh(true)} factoryName={workspace.workspace.name} />}
       {isAdmin && page !== 'dashboard' && ADMIN_SECTIONS.includes(adminSection) && <AdminScreens member={me} section={adminSection} tab={routeTab} id={routeId} navigate={go} state={workspace} onInventoryChanged={() => refresh(true)} />}
       {(role === 'sales_manager' || (isAdmin && page !== 'analytics')) && page !== 'dashboard' && SALES_SECTIONS.includes(page) && <SalesScreens member={me} section={page} tab={routeTab} id={routeId} navigate={go} />}
       {role === 'dispatch' && page !== 'dashboard' && DISPATCH_SECTIONS.includes(page) && <DispatchScreens member={me} section={page} tab={routeTab} id={routeId} navigate={go} />}
       {(role === 'supervisor' || isAdmin) && (SUPERVISOR_SECTIONS as readonly string[]).includes(page) && <SupervisorScreens section={page as 'requests' | 'report'} member={me} tab={routeTab} itemId={routeId} />}
 
       </>}
+      </ScreenBoundary>
     </main><footer className="live-sync" role="status"><CheckCheck size={17} aria-hidden="true"/><span>{t("All changes saved")}{savedAt ? ', '+t('checked', 'چیک کیا')+' '+new Intl.DateTimeFormat(language === 'ur' ? 'ur-PK' : 'en-GB',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Karachi'}).format(savedAt) : ''}</span></footer></div>
     <nav className="live-bottom-nav" aria-label={t("Phone navigation")}>
       {barTab(barSection(phonePrimaryIds[0]))}

@@ -13,14 +13,17 @@ import { SplitView, StepFlow } from './SplitView';
 import './sales-screens.css';
 import './sales-ui.css';
 import './dispatch-screens.css';
+import { DispatchGatePass, gatePassReady } from './dispatch-print';
+import { PrintButton, usePrintSheet } from './shared/print-sheet';
 
 type Order = { id: string; reference: string; status: string; buyer_name: string; product_id: string | null; product_name: string | null; quantity_milli: number; remaining_milli: number };
 type Dispatch = { id: string; sales_order_id: string; lot_id: string; status: string; order_reference: string; buyer_name: string; product_name: string; lot_batch: string; quantity_milli: number; grams: number; vehicle: string; transporter: string; delivery_proof: string; hold_reason: string | null; approval_request_id: string | null; hold_notice_id: string | null; remaining_milli: number; created_at: number; dispatched_at: number | null; delivered_at: number | null };
 type Props = { member: Member; section: string; tab: string; id: string; navigate: (to: string) => void };
 
 /** One dispatch: its steps and the actions for its status. Mounted with `key={row.id}`, so its drafts start empty for each dispatch. */
-function DispatchDetail({ row, member, call }: { row: Dispatch; member: Member; call: (path: string, data: unknown, done: string, next?: string) => Promise<void> }) {
+function DispatchDetail({ row, member, factory, call }: { row: Dispatch; member: Member; factory: string; call: (path: string, data: unknown, done: string, next?: string) => Promise<void> }) {
   const { t } = useLanguage();
+  const gatePass = usePrintSheet();
   // Each form keeps its own draft under `dispatch.row:<id>/<form>`, so saving one (a stock issue, say) never deletes another's.
   const kept = (form: string) => `dispatch.row:${row.id}/${form}`;
   const [requestIntervention, setRequestIntervention] = useKeptDraft(`${kept('request')}/intervention`, '');
@@ -54,6 +57,8 @@ function DispatchDetail({ row, member, call }: { row: Dispatch; member: Member; 
         {row.transporter && <div><dt>{t('Transporter', 'ٹرانسپورٹر')}</dt><dd>{row.transporter}</dd></div>}
         {row.status === 'delivered' && row.delivery_proof && <div><dt>{t('Delivery proof', 'ترسیل کا ثبوت')}</dt><dd>{row.delivery_proof}</dd></div>}
       </dl>
+      {gatePassReady(row.status) && <div className="yf-dispatch-print"><PrintButton onPrint={() => void gatePass.print()} label={t('Print gate pass', 'گیٹ پاس پرنٹ کریں')} /></div>}
+      {gatePassReady(row.status) && gatePass.sheet(<DispatchGatePass row={row} factory={factory} status={t(statusWords[row.status].en, statusWords[row.status].ur)} />)}
     </header>
     {row.status === 'on_hold' && <p className="live-warning split-note"><TriangleAlert size={20} aria-hidden="true" /><span><strong>{t('On hold', 'روکی گئی')}:</strong> {row.hold_reason}</span></p>}
     {row.status === 'pending_approval' && row.hold_notice_id && <p className="live-warning split-note"><TriangleAlert size={20} aria-hidden="true" /><span>{t('The sales manager sent a hold notice. Review it before proceeding.', 'سیلز مینیجر نے روکنے کا نوٹس بھیجا ہے۔ پہلے اسے دیکھیں۔')}</span></p>}
@@ -248,7 +253,7 @@ export function DispatchScreens({ member, section, tab, id, navigate }: Props) {
       tab={currentTab} onTab={next => navigate('dispatches/' + next)}
       items={filtered.map(row => ({ id: row.id, title: row.buyer_name, meta: [isolate(row.lot_batch), isolate(row.product_name), shortWhen(row.created_at)].join('\u00a0· '), text: row.order_reference, figure: <bdi>{kg(row.grams)}</bdi>, status: <DispatchStatus status={row.status} /> }))}
       selectedId={id} onSelect={next => navigate(next ? `${basePath}/${next}` : basePath)}
-      renderDetail={rowId => { const row = rows.find(item => item.id === rowId); return row ? <DispatchDetail key={row.id} row={row} member={member} call={call} /> : <p className="split-none">{t('This dispatch is not in the list.', 'یہ ڈسپیچ فہرست میں نہیں۔')}</p>; }}
+      renderDetail={rowId => { const row = rows.find(item => item.id === rowId); return row ? <DispatchDetail key={row.id} row={row} member={member} factory={stock.workspace.name} call={call} /> : <p className="split-none">{t('This dispatch is not in the list.', 'یہ ڈسپیچ فہرست میں نہیں۔')}</p>; }}
       empty={t(...(emptyWords[history ? 'delivered' : currentTab] ?? emptyWords.all))}
       emptyAction={<button className="button primary" onClick={() => navigate('new-dispatch')}><Plus size={18} aria-hidden="true" />{t('New dispatch', 'نئی ڈسپیچ')}</button>} emptyDetail={t('Choose a dispatch to see its steps and next action.', 'مراحل اور اگلا کام دیکھنے کے لیے ڈسپیچ منتخب کریں۔')} />;
   };
