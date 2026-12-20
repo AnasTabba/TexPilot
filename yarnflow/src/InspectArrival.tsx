@@ -28,7 +28,7 @@ export default function InspectArrival({ arrival, isAdmin, onClose, onDone }: Pr
     <div className="inspect-arrival-form">
       <header><h2 id="inspect-arrival-title">{t('Inspect arrival', 'آمد کا معائنہ کریں')}</h2>
         <p><bdi>{arrival.reference}</bdi>{t(', ', '، ')}<bdi>{arrival.supplier_name}</bdi></p>
-        <p>{t('Still to inspect:', 'معائنہ باقی:')} <bdi dir="ltr">{quantity(open)} {arrival.unit}</bdi></p></header>
+        <p><span>{t('Still to inspect:', 'معائنہ باقی:')}&nbsp;<bdi dir="ltr">{quantity(open)} {arrival.unit}</bdi></span></p></header>
       <InspectDelivery delivery={arrival} isAdmin={isAdmin} onDone={message => onDone(message)} onCancel={() => dialog.current?.close()} />
     </div>
   </dialog>;

@@ -5,6 +5,7 @@ import { ChoiceTiles } from './shared/ui';
 import { errorMessage } from './shared/forms';
 import { useLanguage } from './shared/i18n';
 import { quantity } from './erp-client';
+import { isolate } from './shared/bidi';
 import { inventoryRequest as api } from './inventory-client';
 import './inspect-delivery.css';
 
@@ -152,7 +153,7 @@ export default function InspectDelivery({ delivery, isAdmin, history, onDone, on
     const list = [
       !chosen ? t('Choose what you found.', 'منتخب کریں کہ آپ کو کیا ملا۔') : '',
       chosen === 'some' && typedRejected === null ? t('Type the rejected quantity as a number.', 'مسترد مقدار نمبر میں لکھیں۔') : '',
-      chosen === 'some' && typedRejected !== null && (typedRejected <= 0 || typedRejected >= open) ? t(`The rejected quantity must be more than 0 and less than ${quantity(open)} ${unit}.`, `مسترد مقدار 0 سے زیادہ اور ${quantity(open)} ${unit} سے کم ہو۔`) : '',
+      chosen === 'some' && typedRejected !== null && (typedRejected <= 0 || typedRejected >= open) ? t(`The rejected quantity must be more than 0 and less than ${quantity(open)} ${unit}.`, `مسترد مقدار 0 سے زیادہ اور ${isolate(`${quantity(open)} ${unit}`)} سے کم ہو۔`) : '',
       chosen && acc > 0 && !file && !saved.photo ? t('Take a photo of the accepted goods.', 'قبول شدہ مال کی تصویر لیں۔') : '',
       chosen && rej > 0 && !saved.issue && issueType.trim().length < 2 ? t('Choose or type what is wrong.', 'منتخب کریں یا لکھیں کہ کیا خرابی ہے۔') : '',
       chosen && rej > 0 && !saved.issue && description.trim().length < 5 ? t('Describe the rejected goods in a few words (5 letters or more).', 'مسترد مال چند الفاظ میں بیان کریں (کم از کم 5 حروف)۔') : '',
@@ -183,10 +184,10 @@ export default function InspectDelivery({ delivery, isAdmin, history, onDone, on
       }
       forget(kept);
       await onDone(acc > 0 && rej > 0
-        ? t(`Sent to the supervisor. ${delivery.reference}: ${quantity(acc)} ${unit} accepted, ${quantity(rej)} ${unit} rejected. The supervisor decides both.`, `سپروائزر کو بھیج دیا گیا۔ ${delivery.reference}: ${quantity(acc)} ${unit} قبول، ${quantity(rej)} ${unit} مسترد۔ دونوں کا فیصلہ سپروائزر کرے گا۔`)
+        ? t(`Sent to the supervisor. ${delivery.reference}: ${quantity(acc)} ${unit} accepted, ${quantity(rej)} ${unit} rejected. The supervisor decides both.`, `سپروائزر کو بھیج دیا گیا۔ ${isolate(delivery.reference)}: ${isolate(`${quantity(acc)} ${unit}`)} قبول، ${isolate(`${quantity(rej)} ${unit}`)} مسترد۔ دونوں کا فیصلہ سپروائزر کرے گا۔`)
         : rej > 0
-          ? t(`Sent to the supervisor. ${delivery.reference}: all ${quantity(rej)} ${unit} rejected. The supervisor decides the return and any claim.`, `سپروائزر کو بھیج دیا گیا۔ ${delivery.reference}: پورا ${quantity(rej)} ${unit} مسترد۔ واپسی اور کلیم کا فیصلہ سپروائزر کرے گا۔`)
-          : t(`Sent to the supervisor. ${delivery.reference}: all ${quantity(acc)} ${unit} accepted. It goes into stock when the supervisor agrees.`, `سپروائزر کو بھیج دیا گیا۔ ${delivery.reference}: پورا ${quantity(acc)} ${unit} قبول۔ سپروائزر کی منظوری پر اسٹاک میں آئے گا۔`), id);
+          ? t(`Sent to the supervisor. ${delivery.reference}: all ${quantity(rej)} ${unit} rejected. The supervisor decides the return and any claim.`, `سپروائزر کو بھیج دیا گیا۔ ${isolate(delivery.reference)}: پورا ${isolate(`${quantity(rej)} ${unit}`)} مسترد۔ واپسی اور کلیم کا فیصلہ سپروائزر کرے گا۔`)
+          : t(`Sent to the supervisor. ${delivery.reference}: all ${quantity(acc)} ${unit} accepted. It goes into stock when the supervisor agrees.`, `سپروائزر کو بھیج دیا گیا۔ ${isolate(delivery.reference)}: پورا ${isolate(`${quantity(acc)} ${unit}`)} قبول۔ سپروائزر کی منظوری پر اسٹاک میں آئے گا۔`), id);
     } catch (e) {
       setError(navigator.onLine ? errorMessage(e, language) : '');
       if (!navigator.onLine) { setOnline(false); setWasOffline(true); }
@@ -200,7 +201,7 @@ export default function InspectDelivery({ delivery, isAdmin, history, onDone, on
     try {
       await api('/erp/qc/inspections/delete', { id, ...(isAdmin ? { interventionReason: reason.trim() } : {}) });
       forget(kept);
-      await onDone(t(`The draft of ${delivery.reference} was deleted. The delivery waits for inspection.`, `${delivery.reference} کا مسودہ حذف ہو گیا۔ آمد معائنے کا منتظر ہے۔`), '');
+      await onDone(t(`The draft of ${delivery.reference} was deleted. The delivery waits for inspection.`, `${isolate(delivery.reference)} کا مسودہ حذف ہو گیا۔ آمد معائنے کا منتظر ہے۔`), '');
     } catch (e) { setError(errorMessage(e, language)); } finally { setBusy(''); }
   }
 
@@ -208,15 +209,15 @@ export default function InspectDelivery({ delivery, isAdmin, history, onDone, on
   const severityName = (value: Severity) => value === 'minor' ? t('Minor', 'معمولی') : value === 'major' ? t('Major', 'بڑا') : t('Critical', 'سنگین');
   return <div className="id-form" aria-busy={!!busy}>
     <fieldset className="id-fields" disabled={!!busy}>
-      <legend className="ui-sr-only">{t(`Inspect ${delivery.reference}`, `${delivery.reference} کا معائنہ`)}</legend>
+      <legend className="ui-sr-only">{t(`Inspect ${delivery.reference}`, `${isolate(delivery.reference)} کا معائنہ`)}</legend>
       {fixed && <p className="id-note"><CheckCircle2 size={20} aria-hidden="true" /><span>{resuming
         ? t('You started this inspection earlier. The counts are saved; add what is still missing and send it.', 'آپ نے یہ معائنہ پہلے شروع کیا تھا۔ گنتی محفوظ ہے؛ جو باقی ہے شامل کر کے بھیجیں۔')
         : t('The counts are saved on the server. Add what is still missing and send it.', 'گنتی سرور پر محفوظ ہے۔ جو باقی ہے شامل کر کے بھیجیں۔')}</span></p>}
       <div className="id-outcome">
         <ChoiceTiles name={`id-outcome-${delivery.id}`} label={t('What did you find?', 'آپ کو کیا ملا؟')} value={chosen} onChange={fixed ? () => {} : choose} options={[
-          { value: 'all', title: t('All good', 'سب ٹھیک ہے'), hint: t(`Accept all ${quantity(open)} ${unit}`, `پورا ${quantity(open)} ${unit} قبول کریں`), icon: <CheckCircle2 aria-hidden="true" /> },
+          { value: 'all', title: t('All good', 'سب ٹھیک ہے'), hint: t(`Accept all ${quantity(open)} ${unit}`, `پورا ${isolate(`${quantity(open)} ${unit}`)} قبول کریں`), icon: <CheckCircle2 aria-hidden="true" /> },
           { value: 'some', title: t('Some is bad', 'کچھ خراب ہے'), hint: t('Count what you reject', 'مسترد مال گنیں'), icon: <CircleAlert aria-hidden="true" /> },
-          { value: 'none', title: t('Reject all', 'سب مسترد کریں'), hint: t(`Return all ${quantity(open)} ${unit}`, `پورا ${quantity(open)} ${unit} واپس کریں`), icon: <XCircle aria-hidden="true" /> },
+          { value: 'none', title: t('Reject all', 'سب مسترد کریں'), hint: t(`Return all ${quantity(open)} ${unit}`, `پورا ${isolate(`${quantity(open)} ${unit}`)} واپس کریں`), icon: <XCircle aria-hidden="true" /> },
         ]} />
       </div>
       {chosen === 'some' && <div className="live-field id-count">
@@ -224,17 +225,17 @@ export default function InspectDelivery({ delivery, isAdmin, history, onDone, on
         <input id={`id-rejected-${delivery.id}`} inputMode="decimal" enterKeyHint="done" dir="ltr" autoComplete="off" value={fixed ? String(rej / 1000) : rejectedText} disabled={fixed} onChange={e => setRejectedText(e.target.value)} />
         <small className="live-muted">{typedRejected !== null && typedRejected > 0 && typedRejected < open
           ? <>{t('Accepted:', 'قبول:')} {amount(acc)}</>
-          : t(`Out of ${quantity(open)} ${unit}. The rest is accepted.`, `${quantity(open)} ${unit} میں سے۔ باقی قبول ہوگا۔`)}</small>
+          : t(`Out of ${quantity(open)} ${unit}. The rest is accepted.`, `${isolate(`${quantity(open)} ${unit}`)} میں سے۔ باقی قبول ہوگا۔`)}</small>
       </div>}
       {ready && acc > 0 && <div ref={photoRef}><PhotoPick label={t('Photo of the accepted goods', 'قبول شدہ مال کی تصویر')} file={file} saved={saved.photo} required onPick={next => { photoIds.current.photo = crypto.randomUUID(); setFile(next); setProblems([]); }} /></div>}
       {ready && rej > 0 && <section className="id-issue" aria-labelledby={`id-issue-${delivery.id}`}>
         <h3 id={`id-issue-${delivery.id}`}>{t('What is wrong?', 'کیا خرابی ہے؟')}</h3>
         {saved.issue ? <p className="id-ok"><CheckCircle2 size={18} aria-hidden="true" />{issueType.trim() ? <>{t('Issue saved:', 'مسئلہ محفوظ:')} <bdi>{issueType}</bdi></> : t('Issue saved', 'مسئلہ محفوظ')}</p> : <>
-          <div className="id-chips" role="group" aria-label={fromSupplier ? t(`Issues you found before from ${delivery.supplier_name}`, `${delivery.supplier_name} میں پہلے ملنے والے مسائل`) : t('Common issues', 'عام مسائل')}>
+          <div className="id-chips" role="group" aria-label={fromSupplier ? t(`Issues you found before from ${delivery.supplier_name}`, `${isolate(delivery.supplier_name)} میں پہلے ملنے والے مسائل`) : t('Common issues', 'عام مسائل')}>
             {types.map((type, index) => <button key={type} type="button" className="id-chip" aria-pressed={issueType.trim().toLowerCase() === type.toLowerCase()} onClick={() => pickType(type)}>
               <bdi>{type}</bdi>{index < fromSupplier && <small>{t('before', 'پہلے')}</small>}</button>)}
           </div>
-          {fromSupplier > 0 && <p className="live-muted id-hint">{t(`"Before" marks what you found in earlier deliveries from ${delivery.supplier_name}.`, `"پہلے" ان مسائل پر ہے جو آپ کو ${delivery.supplier_name} کی پچھلی آمد میں ملے۔`)}</p>}
+          {fromSupplier > 0 && <p className="live-muted id-hint">{t(`"Before" marks what you found in earlier deliveries from ${delivery.supplier_name}.`, `"پہلے" ان مسائل پر ہے جو آپ کو ${isolate(delivery.supplier_name)} کی پچھلی آمد میں ملے۔`)}</p>}
           <div className="live-field"><label htmlFor={`id-type-${delivery.id}`}>{t('Issue (or type your own)', 'مسئلہ (یا خود لکھیں)')}</label><input id={`id-type-${delivery.id}`} dir="auto" value={issueType} maxLength={80} onChange={e => setIssueType(e.target.value)} /></div>
           <div className="id-severity"><ChoiceTiles name={`id-severity-${delivery.id}`} label={t('How serious?', 'کتنا سنگین؟')} value={severity} onChange={value => setSeverity(value as Severity)} options={(['minor', 'major', 'critical'] as Severity[]).map(value => ({ value, title: severityName(value), icon: null }))} /></div>
           <div className="live-field"><label htmlFor={`id-description-${delivery.id}`}>{t('Describe the rejected goods', 'مسترد مال کی تفصیل')}</label><textarea id={`id-description-${delivery.id}`} dir="auto" rows={2} maxLength={2000} value={description} placeholder={t('Which cartons or rolls, and what you saw', 'کون سے کارٹن یا رول، اور کیا دیکھا')} onChange={e => setDescription(e.target.value)} /></div>

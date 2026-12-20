@@ -237,6 +237,8 @@ test('Urdu: the lot page and the whole form read in Urdu, kg in order, nothing o
   await page.goto(`/#/lots/${seed.lots['RCV-2045']}`);
   await expect(page.locator('.id-outcome legend')).toHaveText('آپ کو کیا ملا؟');
   await expect(page.locator('.id-outcome .ui-choice').first()).toContainText('سب ٹھیک ہے');
+  // "250 kg" is isolated inside the Urdu hint, so it reads "250 kg" and not "kg 250".
+  expect(await page.locator('.id-outcome .ui-choice').first().innerText()).toContain('\u2068250 kg\u2069');
   await page.locator('.id-outcome .ui-choice').nth(1).click();
   await page.getByLabel('مسترد (kg)', { exact: true }).fill('20');
   await page.locator('.id-photo input[type=file]').first().setInputFiles(photo);
