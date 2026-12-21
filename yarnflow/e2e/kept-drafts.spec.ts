@@ -209,8 +209,9 @@ test('recording a payment keeps the credit note typed on the same invoice', asyn
   const credit = page.getByRole('form', { name: 'Credit note' });
   await credit.getByLabel(/^Credit amount/).fill('10');
   await credit.getByLabel('Reason', { exact: true }).fill('Two cones were wet on arrival');
-  await page.getByRole('button', { name: 'Record payment', exact: true }).click();
+  // The payment form is open on the invoice (22 Dec); a part payment takes the amount.
   const payment = page.getByRole('form', { name: 'Record payment' });
+  await payment.locator('.ui-choice').filter({ hasText: 'Part of it' }).click();
   await payment.getByLabel(/^Amount received/).fill('1000');
   await payment.getByRole('button', { name: 'Save payment', exact: true }).click();
   await expect(page.getByRole('listitem').filter({ hasText: 'PKR 1,000.00' })).toBeVisible();
@@ -245,7 +246,7 @@ test('a buyer rating sent again after an idle lock reuses its request id', async
   await logOut(page);
   await signIn(page, 'Sana');
   await page.goto(`/#/buyers/all/${buyerId}`);
-  await page.getByRole('button', { name: 'More actions', exact: true }).click();
+  // Rate buyer is an active buyer's main action (22 Dec).
   await page.getByRole('button', { name: 'Rate buyer', exact: true }).click();
   const form = page.getByRole('form', { name: 'Rate buyer' });
   for (const row of ['Payment terms followed', 'Communication', 'Orders as agreed']) await form.getByRole('group', { name: row }).getByRole('button', { name: '4 of 5 stars', exact: true }).click();
