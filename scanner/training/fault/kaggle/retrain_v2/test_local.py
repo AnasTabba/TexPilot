@@ -694,3 +694,21 @@ def test_compare_mode_scores_two_exported_models_without_training(monkeypatch):
         bad.compare_models()
     ci = load("retrain_v2_ci_compare", HERE / "ci.py")
     assert {"candidate_url", "candidate_sha256"} <= set(ci.SETTINGS)
+
+
+def test_push_waits_for_a_free_gpu_session(monkeypatch, tmp_path):
+    ci = load("retrain_v2_ci_slots", HERE / "ci.py")
+    monkeypatch.setattr(ci, "status", lambda strict=True: ("complete", ""))
+    answers = [
+        "Kernel push error: Maximum batch GPU session count of 2 reached.",
+        "Kernel version 3 successfully pushed. https://www.kaggle.com/code/a/b",
+    ]
+    monkeypatch.setattr(
+        ci, "kaggle",
+        lambda *a, **k: ci.subprocess.CompletedProcess(a, 0, stdout=answers.pop(0), stderr=""),
+    )  # fmt: skip
+    slept = []
+    monkeypatch.setattr(ci.time, "sleep", slept.append)
+    monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "out.txt"))
+    ci.main(["push", "--dir", str(tmp_path), "--slot-minutes", "90"])
+    assert slept == [300] and "pushed=true" in (tmp_path / "out.txt").read_text()

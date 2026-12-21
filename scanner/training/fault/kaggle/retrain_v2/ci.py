@@ -40,6 +40,8 @@ MODEL_DIR = "model/fault-texpilot-v2"
 RELEASE_LIMIT = 2 * 1024**3
 RUNNING = ("queued", "running", "new_script", "cancel_requested")
 FINISHED = ("complete", "error", "cancel_acknowledged")
+#: Kaggle's answer when both of the account's GPU sessions are busy.
+SESSIONS_FULL = "maximum batch gpu session count"
 #: The workflow's daily schedule (Anas, 20 Dec: train every day and use the weekly GPU hours).
 #: Keep it equal to the second cron line of .github/workflows/kaggle-retrain.yml.
 DAILY_CRON = "40 20 * * *"
@@ -386,8 +388,16 @@ def cmd_push(a) -> None:
             f"{KERNEL} is still {state}. A new push would start a second GPU session; wait for "
             'it, or set "mode": "collect" in .github/kaggle-run.json to fetch its results.'
         )
-    proc = kaggle("kernels", "push", "-p", a.dir)
-    text = (proc.stdout or "") + (proc.stderr or "")
+    deadline = time.time() + a.slot_minutes * 60
+    while True:
+        proc = kaggle("kernels", "push", "-p", a.dir)
+        text = (proc.stdout or "") + (proc.stderr or "")
+        # Kaggle runs two GPU sessions at once (the daily fault run and the fabric job share
+        # them): wait for a free one rather than fail.
+        if SESSIONS_FULL not in text.lower() or time.time() + 300 > deadline:
+            break
+        print("both Kaggle GPU sessions are in use; trying again in 5 min", flush=True)
+        time.sleep(300)
     if proc.returncode or "push error" in text.lower() or "successfully" not in text.lower():
         fail(explain(text) or f"kaggle kernels push failed: {text.strip()[-600:]}")
     if "not valid dataset sources" in text:
@@ -591,6 +601,9 @@ def main(argv=None) -> None:
     p.add_argument("--commit", default="")
     p = sub.add_parser("push")
     p.add_argument("--dir", required=True)
+    p.add_argument(
+        "--slot-minutes", type=float, default=0, help="wait this long for a free GPU session"
+    )
     sub.add_parser("status")
     p = sub.add_parser("daily")
     p.add_argument("--base", default=".github/kaggle-daily.json")

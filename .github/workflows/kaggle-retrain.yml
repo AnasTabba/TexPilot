@@ -121,7 +121,7 @@ jobs:
         run: |
           python "$HELPER" bake --dst "$RUNNER_TEMP/kernel" --config "$CONFIG" \
             --mode "$MODE" --branch "$BRANCH" --commit "$GITHUB_SHA"
-          python "$HELPER" push --dir "$RUNNER_TEMP/kernel"
+          python "$HELPER" push --dir "$RUNNER_TEMP/kernel" --slot-minutes 120
 
       - name: Weekly GPU quota (read only)
         if: steps.creds.outputs.configured == 'true'
