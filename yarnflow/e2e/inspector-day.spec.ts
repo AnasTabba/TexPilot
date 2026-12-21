@@ -279,3 +279,32 @@ test('an older "lot ready" notice for a lot already sent opens what was sent', a
   await expect(page.locator('.split-record .split-title')).toContainText('With the supervisor');
   await expect(page.getByText('This is not in this list any more.')).toHaveCount(0);
 });
+
+test('a "lot ready" notice stops needing the inspector once its inspection is sent, and stays listed as done', async ({ page }) => {
+  await seedInspections(page.request, origin);
+  await signInAs(page, 'Qasim');
+  const notice = (reference: string) => page.locator('.wd-notice-item').filter({ hasText: 'Lot ready for inspection' }).filter({ hasText: reference });
+  await page.goto('/#/notifications');
+  // Sent earlier: done. A saved draft (RCV-2043) and a delivery nobody has looked at (RCV-2045) still need the inspector.
+  await expect(notice('RCV-2041')).toContainText('Done');
+  await expect(notice('RCV-2041')).not.toContainText('Needs you');
+  await expect(notice('RCV-2043')).toContainText('Needs you');
+  await expect(notice('RCV-2045')).toContainText('Needs you');
+  await expect(page.locator('.nt-group').first().locator('h2, h3').first()).toContainText('Needs action');
+  await expect(page.locator('.nt-group').first()).not.toContainText('RCV-2041');
+  // Send RCV-2045 the usual way; its notice then reads done, here and on Home.
+  await openLot(page).click();
+  await page.locator('.split-row').filter({ hasText: 'RCV-2045' }).click();
+  await page.locator('.id-outcome .ui-choice').first().click();
+  await page.locator('.id-photo input[type=file]').setInputFiles(photo);
+  await page.locator('.id-send').click();
+  await expect(page.getByRole('status').filter({ hasText: 'Sent to the supervisor.' })).toBeVisible();
+  // No reload: opening the notification centre reads the inbox again.
+  await page.goto('/#/notifications');
+  await expect(notice('RCV-2045')).toContainText('Done');
+  await expect(notice('RCV-2045')).not.toContainText('Needs you');
+  await page.goto('/#/dashboard');
+  await expect(page.locator('.home-action')).toContainText('RCV-2043');
+  await expect(page.locator('.home-action')).not.toContainText('RCV-2045');
+  await expect(page.locator('.home-action')).not.toContainText('RCV-2041');
+});

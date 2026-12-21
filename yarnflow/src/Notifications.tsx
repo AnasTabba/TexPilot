@@ -24,7 +24,11 @@ import './WorkspaceDashboard.css';
 import './home-dashboard.css';
 const HomeSetup = lazyScreen(() => import('./home-setup').then(module => ({ default: module.HomeSetup })), { quiet: true });
 
-export interface Notice { id: string; event: string; object_type: string; object_id: string; label: string; status: 'unread' | 'read'; created_at: number }
+/** handled: the server found the work this notice asked for already done (an inspection sent, an approval decided...);
+ * absent on notices that ask for nothing. A handled notice stays listed as history but no longer needs anyone. */
+export interface Notice { id: string; event: string; object_type: string; object_id: string; label: string; status: 'unread' | 'read'; created_at: number; handled?: boolean }
+/** Work still waiting on this person: an action notice, not yet read, whose work is not done yet. */
+export const waitsOnYou = (notice: Notice) => notice.status === 'unread' && needsAction(notice.event) && notice.handled !== true;
 export interface Inbox { notifications: Notice[]; unread: number }
 
 /** Navigates and resolves true once that route is the current one (a hashchange happened, or it already was). */
@@ -67,13 +71,24 @@ function useOpen(member: Member, reload: () => Promise<void>, movements?: StockM
   return { open, blocked, failed, markRead: markByHand };
 }
 
+/** Reads the inbox again when Home or the notification centre opens, so work this person just finished (an
+ * inspection sent, an approval decided) stops reading "Needs you" at once instead of at the next 20 s poll. */
+function useFreshInbox(reload: () => Promise<void>) {
+  const latest = useRef(reload);
+  latest.current = reload;
+  useEffect(() => { latest.current().catch(() => { /* The regular poll tries again. */ }); }, []);
+}
+
 function NoticeRow({ notice, onOpen, blocked, failed = false, onMarkRead }: { notice: Notice; onOpen: (notice: Notice) => void; blocked: boolean; failed?: boolean; onMarkRead: (notice: Notice) => void }) {
   const { language, t } = useLanguage();
   const [en, ur] = eventTitle[notice.event] || [notice.event, notice.event];
-  const unread = notice.status === 'unread', action = needsAction(notice.event);
+  const unread = notice.status === 'unread', action = needsAction(notice.event) && notice.handled !== true;
   // Unread is a neutral dot (with the word for screen readers); only work waiting on this person is amber.
-  const status = !unread ? undefined : <span className="nt-status">
+  // A notice whose work someone already did says so quietly, so the list still reads as history.
+  const done = notice.handled === true && needsAction(notice.event);
+  const status = !unread && !done ? undefined : <span className="nt-status">
     {action && unread && <StatusTag tone="warn" label={t('Needs you', 'آپ کا منتظر')} />}
+    {done && <StatusTag tone="done" label={t('Done', 'ہو گیا')} />}
     {unread && <span className="nt-unread"><span className="nt-dot" aria-hidden="true" /><span className="ui-sr-only">{t('Unread', 'نہیں پڑھی')}</span></span>}
   </span>;
   return <li className="wd-notice-item">
@@ -95,8 +110,9 @@ function NoticeRow({ notice, onOpen, blocked, failed = false, onMarkRead }: { no
 export function Notifications({ member, inbox, reload }: { member: Member; inbox: Inbox; reload: () => Promise<void> }) {
   const { t } = useLanguage();
   const { open, blocked, failed, markRead } = useOpen(member, reload);
+  useFreshInbox(reload);
   const markAll = async () => { await portal('/notifications/read', { all: true }); await reload(); };
-  const waiting = inbox.notifications.filter(notice => notice.status === 'unread' && needsAction(notice.event));
+  const waiting = inbox.notifications.filter(waitsOnYou);
   const updates = inbox.notifications.filter(notice => !waiting.includes(notice));
   const row = (notice: Notice) => <ItemBoundary key={notice.id} name="notification" listItem><NoticeRow notice={notice} blocked={blocked === notice.id} failed={failed === notice.id} onOpen={notice => void open(notice)} onMarkRead={notice => void markRead(notice)} /></ItemBoundary>;
   return <section className="wd-inbox" aria-label={t('Notifications', 'اطلاعات')}>
@@ -165,13 +181,14 @@ export function Dashboard({ member, inbox, reload, state, onChanged }: { member:
   const isAdmin = member.role === 'admin';
   const { count: approvals, settled: approvalsSettled } = usePendingApprovals(isAdmin);
   const { open, blocked, failed, markRead } = useOpen(member, reload, state.movements);
+  useFreshInbox(reload);
   const attentionLive = queue.canAct && !queue.hidden;
-  const actionable = inbox.notifications.filter(notice => notice.status === 'unread' && needsAction(notice.event)
+  const actionable = inbox.notifications.filter(notice => waitsOnYou(notice)
     && !(approvals !== null && notice.object_type === 'approval' && (COVERED_BY_APPROVALS.has(notice.event) || notice.event === 'reminder'))
     && !(attentionLive && queue.data && COVERED_BY_ATTENTION.has(notice.event))
     // A submitted inspection whose report is already a row in the QC queue is the same piece of work.
     && !(attentionLive && notice.event === 'inspection.submitted' && queue.data?.reports.some(report => report.inspectionId === notice.object_id)));
-  const routineUnread = inbox.notifications.filter(notice => notice.status === 'unread' && !needsAction(notice.event)).length;
+  const routineUnread = inbox.notifications.filter(notice => notice.status === 'unread' && !waitsOnYou(notice)).length;
   const joinRequests = isAdmin ? state.pending : 0;
   const waitingCount = actionable.length + queue.total + (approvals ?? 0) + joinRequests;
   const checking = (attentionLive && !queue.data && !queue.loadError) || (isAdmin && !approvalsSettled);
