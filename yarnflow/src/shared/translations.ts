@@ -138,4 +138,18 @@ export const urdu: Record<string, string> = {
   'This registration ID was used for different values.': 'یہ رجسٹریشن نمبر پہلے کسی اور اندراج کے لیے استعمال ہو چکا ہے۔',
   'That name is already taken.': 'یہ نام پہلے سے استعمال میں ہے۔',
   'That SKU or barcode already exists in this workspace.': 'یہ SKU یا بارکوڈ اس فیکٹری میں پہلے سے موجود ہے۔',
+  // Buyer and supplier portals (portal-shell.tsx): refusals as plain sentences.
+  'That email and password do not match. Check both and try again.': 'یہ ای میل اور پاس ورڈ آپس میں نہیں ملتے۔ دونوں جانچ کر دوبارہ کوشش کریں۔',
+  'Too many wrong passwords. This account is locked for 15 minutes; try again after that.': 'بہت زیادہ غلط پاس ورڈ۔ یہ اکاؤنٹ ۱۵ منٹ کے لیے بند ہے؛ اس کے بعد دوبارہ کوشش کریں۔',
+  'Passwords have at least 12 characters.': 'پاس ورڈ کم از کم ۱۲ حروف کا ہوتا ہے۔',
+  'This email already has an account. Sign in instead, or ask the factory to reset it.': 'اس ای میل کا اکاؤنٹ پہلے سے موجود ہے۔ سائن اِن کریں، یا فیکٹری سے اسے ری سیٹ کروائیں۔',
+  'Your session has ended. Sign in again to continue.': 'آپ کا سیشن ختم ہو گیا۔ جاری رکھنے کے لیے دوبارہ سائن اِن کریں۔',
+  'No connection to the factory. Check your internet and try again.': 'فیکٹری سے رابطہ نہیں ہو سکا۔ انٹرنیٹ جانچ کر دوبارہ کوشش کریں۔',
+  'The sales team must approve your company before you can use the portal.': 'پورٹل استعمال کرنے سے پہلے فروخت ٹیم کو آپ کی کمپنی منظور کرنی ہوگی۔',
+  'This PO reference is already used. Choose another reference.': 'یہ آرڈر نمبر پہلے استعمال ہو چکا ہے۔ کوئی اور نمبر لکھیں۔',
+  'This quote changed. Reload and approve the current revision.': 'یہ کوٹیشن بدل گئی ہے۔ تازہ کر کے موجودہ ترمیم منظور کریں۔',
+  'Requested delivery must be in the future.': 'مطلوبہ ترسیل کی تاریخ آنے والی ہونی چاہیے۔',
+  'Quantity: use a positive number with up to 3 decimal places.': 'مقدار: تین اعشاریہ تک مثبت عدد لکھیں۔',
+  'Rate: use a positive number with up to 2 decimal places.': 'قیمت: دو اعشاریہ تک مثبت عدد لکھیں۔',
+  'The passwords do not match.': 'پاس ورڈ ایک جیسے نہیں ہیں۔',
 };

@@ -1,0 +1,94 @@
+/* Buyer and supplier portals (portal-shell.tsx). The staff app's tokens and split view; only what the portal frame needs. */
+.portal-header { flex-wrap: wrap; gap: 12px 20px; }
+.portal-id { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.portal-id > div { display: grid; min-width: 0; }
+.portal-factory { font: 700 20px/1.3 var(--font); overflow-wrap: anywhere; }
+.portal-kind { color: var(--rail-muted); font-size: 14px; }
+.portal-header .portal-kind .live-brand { display: inline; min-height: 0; padding: 0; color: inherit; font: inherit; }
+.portal-account { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.portal-account-name { display: grid; min-width: 0; text-align: end; font-weight: 600; }
+.portal-account-name small { color: var(--rail-muted); font-size: 14px; font-weight: 500; }
+.portal-header .portal-signout { min-height: 44px; background: var(--rail-ink); color: var(--rail); border-color: var(--rail-ink); }
+.portal-header .yf-language { margin-inline-start: auto; }
+
+/* Signed out: what the portal is for, beside the card (stacked on a phone). */
+.erp-portal-main.is-auth { max-width: 1060px; }
+.portal-auth { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 460px); gap: 40px; align-items: start; }
+.portal-intro { display: grid; gap: 16px; padding-block-start: 12px; }
+.portal-intro h1 { margin: 0; font: 700 34px/1.25 var(--font); text-wrap: balance; }
+.portal-intro ul { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.portal-intro li { display: flex; gap: 10px; align-items: flex-start; color: var(--ink-2); font-size: 17px; line-height: 1.5; }
+.portal-intro li svg { flex: none; margin-block-start: 3px; color: var(--ok); }
+.portal-card { display: grid; gap: 16px; min-width: 0; }
+.portal-card .live-form { margin: 0; }
+.portal-card .live-segments { width: 100%; }
+.portal-card .live-segments > button { flex: 1; min-height: 48px; }
+.portal-staff-link { justify-self: center; min-height: 44px; display: inline-flex; align-items: center; color: var(--ink-2); font-size: 15px; }
+.portal-ended { display: flex; gap: 10px; align-items: flex-start; }
+
+/* Password with Show; its rule is in sight before typing. */
+.portal-password { display: flex; align-items: stretch; gap: 0; }
+.portal-password input { flex: 1; min-width: 0; border-start-end-radius: 0; border-end-end-radius: 0; }
+.portal-reveal { display: grid; place-items: center; min-width: 52px; min-height: 48px; border: 1px solid var(--control); border-inline-start: 0; border-start-end-radius: var(--r-control); border-end-end-radius: var(--r-control); background: var(--raised); color: var(--ink); cursor: pointer; }
+.portal-reveal:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.portal-hint { display: flex; align-items: center; gap: 6px; margin-block-start: 6px; color: var(--ink-2); font-size: 14px; line-height: 1.4; }
+.portal-hint.is-met { color: var(--ok); }
+
+/* Signed in: the company's lists and records in the staff app's split view. */
+.portal-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; margin-block-end: 20px; }
+.portal-head h1 { margin: 0; font: 700 28px/1.3 var(--font); }
+.portal-head p { margin: 4px 0 0; color: var(--ink-2); }
+.portal-next { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border-radius: var(--r-row); background: var(--panel); box-shadow: var(--shadow-card); line-height: 1.45; }
+.portal-next > svg { flex: none; margin-block-start: 2px; }
+.portal-next.is-warn { background: var(--warn-bg); box-shadow: none; } .portal-next.is-warn > svg { color: var(--warn); }
+.portal-next.is-ok { background: var(--ok-bg); box-shadow: none; } .portal-next.is-ok > svg { color: var(--ok); }
+.portal-next strong { display: block; }
+.portal-record { display: grid; gap: 16px; padding: 20px; border-radius: var(--r-sheet); background: var(--panel); box-shadow: var(--shadow-card); min-width: 0; }
+.portal-record h2 { margin: 0; font: 700 22px/1.3 var(--font); overflow-wrap: anywhere; }
+.portal-record .live-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.portal-record .live-actions .button { min-height: 48px; }
+.portal-lines { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.portal-lines li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+.portal-lines li > span:last-child { font-variant-numeric: tabular-nums; }
+.erp-portal .split-detail .live-form { margin: 0; }
+.erp-portal .yf-split { margin-block-start: 4px; }
+
+/* Rows: the key figure in its own column, its note under it (as on the staff screens). */
+.erp-portal .split-row.has-figure { min-height: 88px; }
+.erp-portal .split-row-figure { grid-area: figure; display: grid; justify-items: end; gap: 2px; font: 700 18px/1.3 var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; text-align: end; }
+.erp-portal .split-row-figure small { color: var(--ink-2); font-size: 14px; font-weight: 500; }
+.erp-portal .split-back { display: none; }
+/* Laptop: filters across the top, the list and the open record side by side (desktop.css does this for staff pages). */
+@media (min-width: 861px) {
+  .erp-portal .yf-split { grid-template-columns: minmax(320px, 0.8fr) minmax(0, 1.5fr); grid-template-areas: "top top" "list detail"; row-gap: 16px; }
+  .erp-portal .split-top { grid-area: top; margin: 0; justify-items: start; }
+  .erp-portal .split-top > .split-tabs { width: max-content; max-width: 100%; }
+  .erp-portal .split-tabs > button { flex: 0 1 auto; }
+  .erp-portal .split-list-pane { grid-area: list; }
+  .erp-portal .split-detail { grid-area: detail; }
+  .erp-portal .yf-split.is-empty:not(.has-detail) { grid-template-columns: minmax(0, 1fr); grid-template-areas: "top" "list"; }
+  .erp-portal .yf-split.is-empty:not(.has-detail) .split-detail { display: none; }
+  .erp-portal .split-detail :is(p, li) { max-inline-size: 42em; }
+}
+@media (max-width: 860px) {
+  .portal-auth { grid-template-columns: 1fr; gap: 20px; }
+  .portal-intro { padding: 0; gap: 10px; }
+  .portal-intro h1 { font-size: 26px; }
+  .portal-intro li { font-size: 15px; }
+  /* As in the staff app: the list and an opened record are two pages; Back leads the record. */
+  .erp-portal .yf-split:not(.has-detail) .split-detail { display: none; }
+  .erp-portal .yf-split.has-detail :is(.split-list-pane, .split-top) { display: none; }
+  .erp-portal .split-back { display: inline-flex; min-height: 48px; }
+  /* An opened record is its own page: Back leads it, the company heading waits on the list page. */
+  .erp-portal-main:has(.yf-split.has-detail) .portal-head { display: none; }
+}
+@media (max-width: 640px) {
+  .portal-header { padding: 12px 16px; }
+  .portal-factory { font-size: 18px; }
+  .portal-header .yf-language { margin-inline-start: 0; }
+  .portal-account { margin-inline-start: auto; }
+  .portal-account-name { display: none; }
+  .portal-head h1 { font-size: 24px; }
+  .portal-record { padding: 16px; border-radius: var(--r-row); }
+}
+.portal-card .ui-action-bar { position: static; box-shadow: none; }
