@@ -1243,7 +1243,10 @@ class Pipeline:
         if unseen:  # fabric the model never saw (held-out sources): the scanner's real situation
             views.append(("held_out_real", eval_view(unseen, is_real), 0.6))
         views.append(("synthetic", eval_view(seen, is_synthetic), 1.0))
-        allowed = max(0.0, self.remaining() - EXPORT_RESERVE) * NEW_MODEL_EVAL_SHARE
+        # the export calibration scores every calib good photo the scanner's way next: keep it
+        calib = sum(1 for s in self.samples if s.split == "calib" and s.label == 0)
+        export_calib = calib * MAX_SERVED_TILES * self.eval_rate
+        allowed = max(0.0, self.remaining() - EXPORT_RESERVE - export_calib) * NEW_MODEL_EVAL_SHARE
         t0 = time.time()
         for view_name, view, share in views:
             tag = f"{name}__{view_name}"
@@ -1324,7 +1327,10 @@ class Pipeline:
         cap = cfg.clean_eval_max
         per_photo = MAX_SERVED_TILES * self.eval_rate
         # leave the export and the served model's pass over the same eval views their time
-        reference = sum(self.eval_tiles(v) for v in self.eval_views.values()) * self.eval_rate
+        reference = (
+            sum(self.eval_tiles(self.eval_views.get(v, [])) for v in ("real", "held_out_real"))
+            * self.eval_rate
+        )  # the synthetic view is not scored again
         allowed = self.remaining() - EXPORT_RESERVE - reference
         est = len(cap_per_category(photos, cap, name)) * per_photo
         if est > allowed:

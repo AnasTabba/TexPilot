@@ -790,7 +790,9 @@ def test_evaluation_is_trimmed_to_the_time_left_and_reused_for_the_served_model(
     monkeypatch.setattr(run, "tile_count", lambda path: 2)
     monkeypatch.setattr(run, "Frozen", lambda model: model)
     monkeypatch.setattr(pipe, "training_samples", lambda: [s for s in seen if s.split == "train"])
-    monkeypatch.setattr(pipe, "remaining", lambda: run.EXPORT_RESERVE + 600)  # 10 min to spend
+    calib = sum(s.split == "calib" for s in pipe.samples) * run.MAX_SERVED_TILES  # 1 s a tile
+    # 10 min to spend after the export reserve and the export's own pass over calib photos
+    monkeypatch.setattr(pipe, "remaining", lambda: run.EXPORT_RESERVE + calib + 600)
     pipe.eval_rate = 1.0  # one second a tile: 270 s for the new model's views
     benched = []
     monkeypatch.setattr(
