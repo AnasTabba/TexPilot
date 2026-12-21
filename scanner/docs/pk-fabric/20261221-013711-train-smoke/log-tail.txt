@@ -1,0 +1,133 @@
+settings: {"branch": "claude/pk-fabric", "commit": "df09f0c03b01dc46058d236cf7546aec0d9bcca4", "finetune": {"blocks": 6, "epochs": 1, "hours": 0.3}, "flip_aug": false, "hours": 4.5, "kernel": "anastabba/texpilot-pk-fabric-train", "max_images": 3000, "max_photos_per_class": 3000, "mode": "smoke", "note": "smoke: check the fine-tune code path on 800 photos", "run_id": "20261221-013711-train-smoke", "sources": ["anastabba/texpilot-pk-shop-scrape-b", "anastabba/texpilot-pk-shop-scrape-202612202100"], "stage": "train"}
+RUN_ID 20261221-013711-train-smoke
+labels from /kaggle/input/texpilot-pk-shop-scrape-202612202100/pk_shops
+capped at 3000 photos per fabric: 800 of 800
+800 photos
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+
+preprocessor_config.json:   0%|          | 0.00/271 [00:00<?, ?B/s]
+preprocessor_config.json: 100%|##########| 271/271 [00:00<00:00, 1.01MB/s]
+
+config.json:   0%|          | 0.00/1.73k [00:00<?, ?B/s]
+config.json: 100%|##########| 1.73k/1.73k [00:00<00:00, 4.45MB/s]
+
+
+model.safetensors: reconstructing file:   0%|          |  0.00B /  109MB            [A
+model.safetensors: downloading bytes:           |  0.00B            
+model.safetensors: downloading bytes: 1         | 1.36MB            
+model.safetensors: downloading bytes: #2        | 13.5MB,  135kB/s  
+model.safetensors: downloading bytes: ###2      | 35.1MB, 1.33MB/s  
+model.safetensors: downloading bytes: #####4    | 60.1MB, 3.45MB/s  
+model.safetensors: downloading bytes: #######7  | 85.3MB, 5.87MB/s  
+
+model.safetensors: reconstructing file: 100%|##########|  109MB /  109MB            [A
+model.safetensors: downloading bytes: ##########|  103MB, 9.93MB/s  
+model.safetensors: downloading bytes: ##########|  103MB, 9.93MB/s  
+
+model.safetensors: reconstructing file: 100%|##########|  109MB /  109MB, 10.6MB/s  
+
+Loading weights:   0%|          | 0/380 [00:00<?, ?it/s]
+Loading weights:  66%|######5   | 250/380 [00:00<00:00, 2495.62it/s]
+Loading weights: 100%|##########| 380/380 [00:00<00:00, 2573.93it/s]
+crops: 8/800 photos, 8 crops, 6 s
+crops: 408/800 photos, 607 crops, 25 s
+classes: ['cambric', 'chiffon', 'cotton', 'denim', 'dobby', 'fleece', 'jacquard', 'jersey', 'karandi', 'khaddar', 'lawn', 'linen', 'marina', 'net', 'organza', 'satin', 'silk', 'slub', 'velvet', 'viscose', 'wash_and_wear', 'wool'] dropped: {'cottel': 1, 'crepe': 2, 'boski': 1, 'georgette': 1}
+features: 128/1089, 7 s
+C=0.01: val product macro F1 0.3443
+C=0.03: val product macro F1 0.3511
+C=0.1: val product macro F1 0.3523
+C=0.3: val product macro F1 0.3610
+C=1.0: val product macro F1 0.3417
+/kaggle/temp/texpilot/scanner/training/pk_fabric/finetune.py:167: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+Consider using tensor.detach() first. (Triggered internally at /pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:836.)
+  seen, total = seen + len(t), total + float(loss) * len(t)
+fine-tune epoch 1 step 0: loss 3.245, 0 min
+fine-tune epoch 1: val product macro F1 0.0298
+fine-tuned: {"epoch": 1, "product": {"n": 78, "top1": 0.0641025641025641, "macro_f1": 0.016666666666666666, "per_class_f1": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.2, 0.15, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "answered": 0.0, "right_when_answering": 0.0}}
+# Fabric-type retrain on Pakistani shop photos (20261221-013711-train-smoke)
+
+800 photos, 1089 weave crops, 22 classes, encoder `vit_so400m_patch16_siglip_384.v2_webli+lora-625a9fe1`. Test = products never seen in training.
+
+| Head | Test products | Macro F1 | Top-1 | Answered | Right when answering |
+|---|---:|---:|---:|---:|---:|
+| Installed local_fabric (17 classes) | 78 | 0.128 | 26.9% | 9.0% | 14.3% |
+| New PK head | 78 | **0.169** | **28.2%** | 0.0% | 0.0% |
+
+Product = average over the product's test crops. Crop-level: new 0.207 macro F1, 28.9% top-1; installed 0.165, 27.6%.
+
+On test products whose fabric the installed head knows (cambric, chiffon, denim, fleece, jacquard, jersey, karandi, khaddar, lawn, linen, satin, silk, slub, velvet): installed 0.227 macro F1 / 36.8%, new 0.232 / 28.1%.
+
+For reference, the installed head scored 0.625 macro F1 on its own (older) shop test split; that number is not on these photos.
+
+| Class | New head F1 | Installed F1 |
+|---|---:|---:|
+| cambric | 0.154 | 0.000 |
+| chiffon | 0.400 | 0.286 |
+| cotton | 0.556 | 0.000 |
+| denim | 0.000 | 0.000 |
+| dobby | 0.250 | 0.000 |
+| fleece | 0.000 | 0.000 |
+| jacquard | 0.500 | 0.500 |
+| jersey | 0.500 | 0.000 |
+| karandi | 0.000 | 0.167 |
+| khaddar | 0.320 | 0.348 |
+| lawn | 0.250 | 0.545 |
+| linen | 0.333 | 0.000 |
+| marina | 0.000 | 0.000 |
+| net | 0.000 | 0.000 |
+| organza | 0.000 | 0.000 |
+| satin | 0.000 | 0.333 |
+| silk | 0.286 | 0.500 |
+| slub | 0.000 | 0.000 |
+| velvet | 0.000 | 0.000 |
+| viscose | 0.000 | 0.000 |
+| wash_and_wear | 0.000 | 0.000 |
+| wool | 0.000 | 0.000 |
+
+Fine-tuned encoder (last 6 blocks, epoch 1, 0.7 min), same test products: **0.017** macro F1, **6.4%** top-1, answers 0.0%, right when answering 0.0%. Linear head on frozen features: 0.169 / 28.2%.
+
+| Class | Fine-tuned F1 | Linear F1 |
+|---|---:|---:|
+| cambric | 0.000 | 0.154 |
+| chiffon | 0.000 | 0.400 |
+| cotton | 0.000 | 0.556 |
+| denim | 0.000 | 0.000 |
+| dobby | 0.000 | 0.250 |
+| fleece | 0.000 | 0.000 |
+| jacquard | 0.000 | 0.500 |
+| jersey | 0.000 | 0.500 |
+| karandi | 0.000 | 0.000 |
+| khaddar | 0.000 | 0.320 |
+| lawn | 0.200 | 0.250 |
+| linen | 0.150 | 0.333 |
+| marina | 0.000 | 0.000 |
+| net | 0.000 | 0.000 |
+| organza | 0.000 | 0.000 |
+| satin | 0.000 | 0.000 |
+| silk | 0.000 | 0.286 |
+| slub | 0.000 | 0.000 |
+| velvet | 0.000 | 0.000 |
+| viscose | 0.000 | 0.000 |
+| wash_and_wear | 0.000 | 0.000 |
+| wool | 0.000 | 0.000 |
+
+Fine-tuned mix-ups: khaddar as linen 5; lawn as linen 5; cotton as linen 4; khaddar as lawn 3; linen as lawn 3; silk as organza 3.
+
+Most common mix-ups (new head, test products):
+
+| True fabric | Answered as | Products | Share of the true fabric |
+|---|---|---:|---:|
+| khaddar | lawn | 4 | 28.6% |
+| linen | lawn | 3 | 37.5% |
+| cambric | lawn | 2 | 40.0% |
+| cotton | dobby | 2 | 22.2% |
+| khaddar | cotton | 2 | 14.3% |
+| khaddar | karandi | 2 | 14.3% |
+| lawn | khaddar | 2 | 22.2% |
+| cambric | jacquard | 1 | 20.0% |
+| cambric | linen | 1 | 20.0% |
+| chiffon | organza | 1 | 33.3% |
+
+Dropped (too few products): {'cottel': 1, 'crepe': 2, 'boski': 1, 'georgette': 1}.
+Run time 17.4 min (13.9 min finding crops).
+
