@@ -113,7 +113,8 @@ def test_memory_mode_only_scores_the_few_shot_memory(monkeypatch):
     calls = []
     pipe = run.Pipeline(cfg)
     for name in ("setup", "build", "train", "evaluate", "export", "export_memory",
-                 "evaluate_memory", "evaluate_baseline", "report", "cleanup"):  # fmt: skip
+                 "evaluate_served_reference", "evaluate_memory", "evaluate_baseline", "report",
+                 "cleanup"):  # fmt: skip
         monkeypatch.setattr(pipe, name, lambda n=name: calls.append(n))
     monkeypatch.setattr(run, "torch_available", lambda: True)
     pipe.run_all()
@@ -289,7 +290,8 @@ def test_notebook_and_workflow_are_valid():
         assert nb["nbformat"] == 4
     code = "\n".join("".join(c["source"]) for c in nb["cells"] if c["cell_type"] == "code")
     for stage in ("setup", "build", "train", "evaluate", "export", "export_memory",
-                  "evaluate_memory", "evaluate_baseline", "report", "cleanup"):  # fmt: skip
+                  "evaluate_served_reference", "evaluate_memory", "evaluate_baseline", "report",
+                  "cleanup"):  # fmt: skip
         assert f"pipe.{stage}" in code and callable(getattr(run.Pipeline, stage))
     yaml = pytest.importorskip("yaml")
     flow = yaml.safe_load(WORKFLOW.read_text())
@@ -609,3 +611,83 @@ def test_source_caps_setting_reaches_the_builder():
     assert "source_caps" in ci.SETTINGS
     daily = json.loads((SCANNER.parent / ".github" / "kaggle-daily.json").read_text())
     assert daily["source_caps"] is False  # the daily run keeps every photo (Anas, 20 Dec)
+
+
+def test_served_reference_runs_after_export_and_pins_the_makefile_model(monkeypatch):
+    run = load("retrain_v2_served", HERE / "run.py")
+    make = (SCANNER / "Makefile").read_text()
+    assert f"FAULT_V2_URL ?= {run.SERVED_URL}" in make
+    assert f"FAULT_V2_SHA256 ?= {run.SERVED_SHA256}" in make
+
+    calls = []
+    pipe = run.Pipeline(run.load_config(env={}, baked={"mode": "full"}))
+    for name in ("setup", "build", "train", "evaluate", "export", "export_memory",
+                 "evaluate_served_reference", "evaluate_memory", "evaluate_baseline", "report",
+                 "cleanup"):  # fmt: skip
+        monkeypatch.setattr(pipe, name, lambda n=name: calls.append(n))
+    monkeypatch.setattr(run, "torch_available", lambda: True)
+    pipe.run_all()
+    assert (
+        calls.index("export")
+        < calls.index("evaluate_served_reference")
+        < calls.index("evaluate_memory")
+    )
+
+
+def test_served_model_wraps_a_detector_for_bench():
+    run = load("retrain_v2_served_model", HERE / "run.py")
+
+    class Det:
+        def _score_tiles(self, tiles):
+            return [np.full((4, 4), float(t.mean()), np.float32) for t in tiles]
+
+    m = run.ServedModel(Det(), "served_v2")
+    m.fit([np.zeros((4, 4, 3))])  # nothing to fit
+    (out,) = m.score_tiles([np.ones((4, 4, 3), np.uint8)])
+    assert m.name == "served_v2" and out.shape == (4, 4) and out[0, 0] == 1.0
+
+
+def test_report_headline_shows_the_served_model_beside_the_new_one():
+    run = load("retrain_v2_served_report", HERE / "run.py")
+    row = {"categories": 2, "n_good": 10, "n_defect": 5, "defect_f1": 0.6, "auroc": 0.9,
+           "false_alarms_per_1000": 0.0, "macro_f1_two_class_pooled": 0.7}  # fmt: skip
+    m = {"results": {"served_v2__real": {"groups": {"all": row}},
+                     "dinomaly_v2__real": {"groups": {"all": row}}}}  # fmt: skip
+    text = run.render_report(m)
+    assert "served v2 (same photos)" in text
+
+
+def test_compare_mode_scores_two_exported_models_without_training(monkeypatch):
+    run = load("retrain_v2_compare", HERE / "run.py")
+    sha = "7f77fbb2eb5cdb81cb6ebbef6e70278461039a1ce4a1c2ac7a5ddcaf6ce430de"
+    url = "https://example.org/candidate.tar.gz"
+    cfg = run.load_config(
+        env={}, baked={"mode": "compare", "candidate_url": url, "candidate_sha256": sha}
+    )
+    assert (cfg.iters, cfg.synth_per_category, cfg.limit_per_source) == (0, 0, 0)
+    assert cfg.candidate_sha256 == sha
+
+    calls = []
+    pipe = run.Pipeline(cfg)
+    for name in ("setup", "build", "train", "evaluate", "export", "report", "cleanup"):
+        monkeypatch.setattr(pipe, name, lambda n=name: calls.append(n))
+    monkeypatch.setattr(run, "torch_available", lambda: True)
+    monkeypatch.setattr(pipe, "reference_views", lambda: (["s"], ["u"]))
+    scored = []
+    monkeypatch.setattr(
+        pipe, "score_exported", lambda name, u, h, seen, unseen: scored.append((name, u, h))
+    )
+    pipe.run_all()
+    assert calls == ["setup", "build", "report", "cleanup"]
+    assert scored == [
+        (run.SERVED_NAME, run.SERVED_URL, run.SERVED_SHA256),
+        (run.CANDIDATE_NAME, url, sha),
+    ]
+    assert set(pipe.metrics["results"]["served_vs_new"]) == {"real", "held_out"}
+
+    bad = run.Pipeline(run.load_config(env={}, baked={"mode": "compare"}))
+    monkeypatch.setattr(bad, "reference_views", lambda: ([], []))
+    with pytest.raises(ValueError, match="candidate"):
+        bad.compare_models()
+    ci = load("retrain_v2_ci_compare", HERE / "ci.py")
+    assert {"candidate_url", "candidate_sha256"} <= set(ci.SETTINGS)

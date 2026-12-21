@@ -67,6 +67,8 @@ SETTINGS = (
     "hard_negative_cap",
     "source_caps",
     "accept_changed_downloads",
+    "candidate_url",
+    "candidate_sha256",
     "download_max_mb",
     "holdout_sources",
     "memory_shots",
@@ -240,9 +242,9 @@ def cmd_mode(a) -> None:
     else:
         mode = str(cfg.get("mode", "smoke"))
     mode = mode.strip().lower()
-    if mode not in ("smoke", "full", "memory", "daily", "collect", "check"):
+    if mode not in ("smoke", "full", "memory", "compare", "daily", "collect", "check"):
         fail(
-            f"mode must be smoke, full, memory, daily, collect or check, got {mode!r} "
+            f"mode must be smoke, full, memory, compare, daily, collect or check, got {mode!r} "
             f"(from {a.config})"
         )
     output(mode=mode)
@@ -580,7 +582,7 @@ def main(argv=None) -> None:
     p = sub.add_parser("bake")
     p.add_argument("--dst", required=True)
     p.add_argument("--config", default=".github/kaggle-run.json")
-    p.add_argument("--mode", required=True, choices=("smoke", "full", "memory"))
+    p.add_argument("--mode", required=True, choices=("smoke", "full", "memory", "compare"))
     p.add_argument("--branch", required=True)
     p.add_argument("--commit", default="")
     p = sub.add_parser("push")
