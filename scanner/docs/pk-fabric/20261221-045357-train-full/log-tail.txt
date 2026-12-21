@@ -1,0 +1,250 @@
+crops: 15608/56961 photos, 21541 crops, 773 s
+crops: 16008/56961 photos, 22134 crops, 793 s
+crops: 16408/56961 photos, 22683 crops, 812 s
+crops: 16808/56961 photos, 23192 crops, 832 s
+crops: 17208/56961 photos, 23765 crops, 852 s
+crops: 17608/56961 photos, 24336 crops, 871 s
+crops: 18008/56961 photos, 24885 crops, 891 s
+crops: 18408/56961 photos, 25433 crops, 913 s
+crops: 18808/56961 photos, 26013 crops, 933 s
+crops: 19208/56961 photos, 26573 crops, 954 s
+crops: 19608/56961 photos, 27125 crops, 973 s
+crops: 20008/56961 photos, 27663 crops, 995 s
+crops: 20408/56961 photos, 28278 crops, 1015 s
+crops: 20808/56961 photos, 28827 crops, 1035 s
+crops: 21208/56961 photos, 29386 crops, 1055 s
+crops: 21608/56961 photos, 29922 crops, 1074 s
+crops: 22008/56961 photos, 30487 crops, 1093 s
+crops: 22408/56961 photos, 31065 crops, 1113 s
+crops: 22808/56961 photos, 31676 crops, 1133 s
+crops: 23208/56961 photos, 32187 crops, 1153 s
+crops: 23608/56961 photos, 32726 crops, 1173 s
+crops: 24008/56961 photos, 33271 crops, 1193 s
+crops: 24408/56961 photos, 33853 crops, 1213 s
+crops: 24808/56961 photos, 34436 crops, 1232 s
+crops: 25208/56961 photos, 34982 crops, 1252 s
+crops: 25608/56961 photos, 35516 crops, 1271 s
+crops: 26008/56961 photos, 36113 crops, 1291 s
+crops: 26408/56961 photos, 36702 crops, 1311 s
+crops: 26808/56961 photos, 37275 crops, 1330 s
+crops: 27208/56961 photos, 37802 crops, 1349 s
+crops: 27608/56961 photos, 38321 crops, 1368 s
+crops: 28008/56961 photos, 38893 crops, 1388 s
+crops: 28408/56961 photos, 39487 crops, 1407 s
+crops: 28808/56961 photos, 40049 crops, 1426 s
+crops: 29208/56961 photos, 40570 crops, 1445 s
+crops: 29608/56961 photos, 41167 crops, 1465 s
+crops: 30008/56961 photos, 41694 crops, 1484 s
+crops: 30408/56961 photos, 42276 crops, 1503 s
+crops: 30808/56961 photos, 42843 crops, 1523 s
+crops: 31208/56961 photos, 43418 crops, 1543 s
+crops: 31608/56961 photos, 43934 crops, 1562 s
+crops: 32008/56961 photos, 44486 crops, 1581 s
+crops: 32408/56961 photos, 45053 crops, 1600 s
+crops: 32808/56961 photos, 45558 crops, 1620 s
+crops: 33208/56961 photos, 46076 crops, 1639 s
+crops: 33608/56961 photos, 46664 crops, 1659 s
+crops: 34008/56961 photos, 47229 crops, 1678 s
+crops: 34408/56961 photos, 47827 crops, 1698 s
+crops: 34808/56961 photos, 48418 crops, 1717 s
+crops: 35208/56961 photos, 48976 crops, 1736 s
+crops: 35608/56961 photos, 49568 crops, 1756 s
+crops: 36008/56961 photos, 50077 crops, 1775 s
+crops: 36408/56961 photos, 50632 crops, 1795 s
+crops: 36808/56961 photos, 51204 crops, 1814 s
+crops: 37208/56961 photos, 51794 crops, 1833 s
+crops: 37608/56961 photos, 52374 crops, 1853 s
+crops: 38008/56961 photos, 52876 crops, 1873 s
+crops: 38408/56961 photos, 53427 crops, 1892 s
+crops: 38808/56961 photos, 53969 crops, 1912 s
+crops: 39208/56961 photos, 54492 crops, 1931 s
+crops: 39608/56961 photos, 55001 crops, 1950 s
+crops: 40008/56961 photos, 55547 crops, 1970 s
+crops: 40408/56961 photos, 56097 crops, 1989 s
+crops: 40808/56961 photos, 56638 crops, 2009 s
+crops: 41208/56961 photos, 57220 crops, 2029 s
+crops: 41608/56961 photos, 57766 crops, 2048 s
+crops: 42008/56961 photos, 58350 crops, 2067 s
+crops: 42408/56961 photos, 58865 crops, 2087 s
+crops: 42808/56961 photos, 59342 crops, 2106 s
+crops: 43208/56961 photos, 59894 crops, 2125 s
+crops: 43608/56961 photos, 60388 crops, 2144 s
+crops: 44008/56961 photos, 60895 crops, 2164 s
+crops: 44408/56961 photos, 61476 crops, 2184 s
+crops: 44808/56961 photos, 62042 crops, 2204 s
+crops: 45208/56961 photos, 62607 crops, 2223 s
+crops: 45608/56961 photos, 63187 crops, 2243 s
+crops: 46008/56961 photos, 63748 crops, 2262 s
+crops: 46408/56961 photos, 64308 crops, 2282 s
+crops: 46808/56961 photos, 64866 crops, 2302 s
+crops: 47208/56961 photos, 65343 crops, 2321 s
+crops: 47608/56961 photos, 65886 crops, 2340 s
+crops: 48008/56961 photos, 66457 crops, 2359 s
+crops: 48408/56961 photos, 66989 crops, 2379 s
+crops: 48808/56961 photos, 67510 crops, 2397 s
+crops: 49208/56961 photos, 68047 crops, 2417 s
+crops: 49608/56961 photos, 68629 crops, 2437 s
+crops: 50008/56961 photos, 69139 crops, 2457 s
+crops: 50408/56961 photos, 69651 crops, 2476 s
+crops: 50808/56961 photos, 70179 crops, 2495 s
+crops: 51208/56961 photos, 70721 crops, 2514 s
+crops: 51608/56961 photos, 71310 crops, 2534 s
+crops: 52008/56961 photos, 71810 crops, 2553 s
+crops: 52408/56961 photos, 72343 crops, 2574 s
+crops: 52808/56961 photos, 72890 crops, 2593 s
+crops: 53208/56961 photos, 73412 crops, 2614 s
+crops: 53608/56961 photos, 73921 crops, 2634 s
+crops: 54008/56961 photos, 74447 crops, 2653 s
+crops: 54408/56961 photos, 74976 crops, 2674 s
+crops: 54808/56961 photos, 75537 crops, 2694 s
+crops: 55208/56961 photos, 76099 crops, 2714 s
+crops: 55608/56961 photos, 76681 crops, 2734 s
+crops: 56008/56961 photos, 77209 crops, 2753 s
+crops: 56408/56961 photos, 77715 crops, 2773 s
+crops: 56808/56961 photos, 78216 crops, 2792 s
+classes: ['cambric', 'chiffon', 'cotton', 'crepe', 'denim', 'dobby', 'fleece', 'georgette', 'jacquard', 'jersey', 'karandi', 'khaddar', 'lawn', 'linen', 'marina', 'net', 'organza', 'satin', 'silk', 'slub', 'velvet', 'viscose', 'wash_and_wear', 'wool'] dropped: {'boski': 25, 'cottel': 6, 'dhanak': 2}
+features: 128/78224, 8 s
+features: 6528/78224, 166 s
+features: 12928/78224, 322 s
+features: 19328/78224, 478 s
+features: 25728/78224, 634 s
+features: 32128/78224, 790 s
+features: 38528/78224, 946 s
+features: 44928/78224, 1102 s
+features: 51328/78224, 1259 s
+features: 57728/78224, 1415 s
+features: 64128/78224, 1572 s
+features: 70528/78224, 1728 s
+features: 76928/78224, 1884 s
+C=0.01: val product macro F1 0.5510
+C=0.03: val product macro F1 0.5596
+C=0.1: val product macro F1 0.5595
+C=0.3: val product macro F1 0.5590
+C=1.0: val product macro F1 0.5575
+/kaggle/temp/texpilot/scanner/training/pk_fabric/finetune.py:172: UserWarning: Detected call of `lr_scheduler.step()` before `optimizer.step()`. In PyTorch 1.1.0 and later, you should call them in the opposite order: `optimizer.step()` before `lr_scheduler.step()`.  Failure to do this will result in PyTorch skipping the first value of the learning rate schedule. See more details at https://pytorch.org/docs/stable/optim.html#how-to-adjust-learning-rate
+  sched.step()
+/kaggle/temp/texpilot/scanner/training/pk_fabric/finetune.py:173: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+Consider using tensor.detach() first. (Triggered internally at /pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:836.)
+  seen, total = seen + len(t), total + float(loss) * len(t)
+fine-tune epoch 1 step 0: loss 2.107, 0 min
+fine-tune epoch 1 step 200: loss 2.281, 5 min
+fine-tune epoch 1 step 400: loss 2.281, 9 min
+fine-tune epoch 1 step 600: loss 2.249, 14 min
+fine-tune epoch 1 step 800: loss 2.219, 19 min
+fine-tune epoch 1 step 1000: loss 2.186, 23 min
+fine-tune epoch 1 step 1200: loss 2.154, 28 min
+fine-tune epoch 1 step 1400: loss 2.124, 32 min
+fine-tune epoch 1 step 1600: loss 2.095, 37 min
+fine-tune epoch 1: val product macro F1 0.5511
+fine-tune epoch 2 step 0: loss 1.912, 44 min
+fine-tune epoch 2 step 200: loss 1.702, 49 min
+fine-tune epoch 2 step 400: loss 1.676, 54 min
+fine-tune epoch 2 step 600: loss 1.660, 58 min
+fine-tune epoch 2 step 800: loss 1.640, 63 min
+fine-tune epoch 2 step 1000: loss 1.616, 67 min
+fine-tune epoch 2 step 1200: loss 1.598, 72 min
+fine-tune epoch 2 step 1400: loss 1.579, 77 min
+fine-tune epoch 2 step 1600: loss 1.563, 81 min
+fine-tune epoch 2: val product macro F1 0.6208
+fine-tune epoch 3 step 0: loss 1.155, 89 min
+fine-tune epoch 3 step 200: loss 1.263, 93 min
+fine-tune epoch 3 step 400: loss 1.256, 98 min
+fine-tune epoch 3 step 600: loss 1.248, 102 min
+fine-tune epoch 3 step 800: loss 1.247, 107 min
+fine-tune epoch 3 step 1000: loss 1.243, 112 min
+fine-tune epoch 3 step 1200: loss 1.239, 116 min
+fine-tune epoch 3 step 1400: loss 1.233, 121 min
+fine-tune epoch 3 step 1600: loss 1.227, 126 min
+fine-tune epoch 3: val product macro F1 0.6209
+fine-tuned: {"epoch": 3, "product": {"n": 1825, "top1": 0.6164383561643836, "macro_f1": 0.5942122987076375, "per_class_f1": [0.4807692307692308, 0.6852589641434262, 0.5485714285714286, 0.375, 0.875, 0.5, 0.8571428571428571, 0.10526315789473684, 0.6666666666666666, 0.8529411764705882, 0.5837837837837838, 0.5631067961165048, 0.5280898876404494, 0.5824175824175825, 0.5555555555555556, 0.5212121212121212, 0.5714285714285714, 0.5217391304347826, 0.5297297297297298, 0.45528455284552843, 0.7770700636942676, 0.4090909090909091, 0.9285714285714286, 0.7874015748031497], "answered": 0.34465753424657536, "right_when_answering": 0.8918918918918919}}
+# Fabric-type retrain on Pakistani shop photos (20261221-045357-train-full)
+
+56961 photos, 78224 weave crops, 24 classes, encoder `vit_so400m_patch16_siglip_384.v2_webli+lora-625a9fe1`. Test = products never seen in training.
+
+| Head | Test products | Macro F1 | Top-1 | Answered | Right when answering |
+|---|---:|---:|---:|---:|---:|
+| Installed local_fabric (17 classes) | 1825 | 0.205 | 27.6% | 10.4% | 51.1% |
+| New PK head | 1825 | **0.562** | **58.7%** | 17.7% | 91.3% |
+
+Product = average over the product's test crops. Crop-level: new 0.464 macro F1, 48.1% top-1; installed 0.180, 22.9%.
+
+On test products whose fabric the installed head knows (cambric, chiffon, denim, fleece, jacquard, jersey, karandi, khaddar, lawn, linen, satin, silk, slub, velvet): installed 0.404 macro F1 / 41.2%, new 0.652 / 61.5%.
+
+For reference, the installed head scored 0.625 macro F1 on its own (older) shop test split; that number is not on these photos.
+
+| Class | New head F1 | Installed F1 |
+|---|---:|---:|
+| cambric | 0.515 | 0.146 |
+| chiffon | 0.694 | 0.470 |
+| cotton | 0.524 | 0.000 |
+| crepe | 0.389 | 0.000 |
+| denim | 0.882 | 0.800 |
+| dobby | 0.536 | 0.000 |
+| fleece | 0.785 | 0.510 |
+| georgette | 0.353 | 0.000 |
+| jacquard | 0.621 | 0.437 |
+| jersey | 0.829 | 0.222 |
+| karandi | 0.517 | 0.341 |
+| khaddar | 0.533 | 0.299 |
+| lawn | 0.503 | 0.370 |
+| linen | 0.515 | 0.212 |
+| marina | 0.263 | 0.000 |
+| net | 0.438 | 0.000 |
+| organza | 0.543 | 0.000 |
+| satin | 0.376 | 0.133 |
+| silk | 0.500 | 0.309 |
+| slub | 0.500 | 0.078 |
+| velvet | 0.695 | 0.596 |
+| viscose | 0.361 | 0.000 |
+| wash_and_wear | 0.833 | 0.000 |
+| wool | 0.780 | 0.000 |
+
+Fine-tuned encoder (last 6 blocks, epoch 3, 137.8 min), same test products: **0.594** macro F1, **61.6%** top-1, answers 34.5%, right when answering 89.2%. Linear head on frozen features: 0.562 / 58.7%.
+
+| Class | Fine-tuned F1 | Linear F1 |
+|---|---:|---:|
+| cambric | 0.481 | 0.515 |
+| chiffon | 0.685 | 0.694 |
+| cotton | 0.549 | 0.524 |
+| crepe | 0.375 | 0.389 |
+| denim | 0.875 | 0.882 |
+| dobby | 0.500 | 0.536 |
+| fleece | 0.857 | 0.785 |
+| georgette | 0.105 | 0.353 |
+| jacquard | 0.667 | 0.621 |
+| jersey | 0.853 | 0.829 |
+| karandi | 0.584 | 0.517 |
+| khaddar | 0.563 | 0.533 |
+| lawn | 0.528 | 0.503 |
+| linen | 0.582 | 0.515 |
+| marina | 0.556 | 0.263 |
+| net | 0.521 | 0.438 |
+| organza | 0.571 | 0.543 |
+| satin | 0.522 | 0.376 |
+| silk | 0.530 | 0.500 |
+| slub | 0.455 | 0.500 |
+| velvet | 0.777 | 0.695 |
+| viscose | 0.409 | 0.361 |
+| wash_and_wear | 0.929 | 0.833 |
+| wool | 0.787 | 0.780 |
+
+Fine-tuned mix-ups: organza as net 15; khaddar as karandi 14; lawn as cambric 13; jacquard as dobby 12; slub as khaddar 12; chiffon as net 11.
+
+Most common mix-ups (new head, test products):
+
+| True fabric | Answered as | Products | Share of the true fabric |
+|---|---|---:|---:|
+| organza | net | 19 | 19.8% |
+| khaddar | karandi | 15 | 14.9% |
+| chiffon | net | 13 | 10.7% |
+| net | organza | 11 | 15.1% |
+| jacquard | dobby | 10 | 9.7% |
+| khaddar | linen | 10 | 9.9% |
+| silk | chiffon | 10 | 9.7% |
+| silk | net | 10 | 9.7% |
+| dobby | jacquard | 9 | 8.9% |
+| cambric | lawn | 8 | 8.2% |
+
+Dropped (too few products): {'boski': 25, 'cottel': 6, 'dhanak': 2}.
+Run time 259.7 min (70.3 min finding crops).
+
