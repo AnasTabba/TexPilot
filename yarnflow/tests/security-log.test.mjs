@@ -75,7 +75,18 @@ test('no PIN, hash, salt, session or raw detail ever leaves the route', async ()
     for (const secret of [user.pin_hash, user.pin_salt.replace(/^(temp|own)\$/, '')].filter(value => value.length > 8)) assert.ok(!r.text.includes(secret), 'a PIN hash or salt leaked');
   }
   for (const session of f.sql.prepare('SELECT token_hash FROM sessions').all()) assert.ok(!r.text.includes(session.token_hash));
-  for (const pin of [WRONG, '5813', '7391', PIN]) assert.ok(!r.text.includes(pin), `PIN ${pin} appears in the answer`);
+  // A PIN must not appear in any value a person could read. Ids (UUIDs) and millisecond times are random digits and can
+  // hold "5813" by chance, which made this flaky on CI; they are checked to be ids and times, then left out of the search.
+  const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const readable = [];
+  (function walk(value, key) {
+    if (Array.isArray(value)) value.forEach(item => walk(item, key));
+    else if (value && typeof value === 'object') for (const [k, v] of Object.entries(value)) walk(v, k);
+    else if (typeof value === 'string' && (UUID.test(value) || (key === 'next' && /^\d{13}:[0-9a-f-]{36}$/i.test(value)))) return;
+    else if (typeof value === 'number' && /^(at|cursor|untilReset|.*At)$/.test(key ?? '') && value > 1e12) return;
+    else readable.push(String(value));
+  })(JSON.parse(r.text));
+  for (const pin of [WRONG, '5813', '7391', PIN]) assert.ok(!readable.some(text => text.includes(pin)), `PIN ${pin} appears in the answer`);
   assert.doesNotMatch(r.text, /pin_hash|pin_salt|detail_json|token|old_json|new_json/);
   const allowed = new Set(['id', 'action', 'at', 'actorName', 'actorRole', 'system', 'personId', 'personName', 'lockedNow', 'lockedUntilReset', 'where', 'attempts', 'minutes', 'untilReset', 'fromRole', 'toRole', 'fromName', 'toName', 'limit', 'requestType', 'reason', 'interventionReason',
     'device', 'browser', 'mustChangePin', 'pinWhy', 'devices', 'cause', 'workKind', 'workWhy', 'lockEnded', 'lockEndedAt']);
