@@ -175,6 +175,14 @@ test('supplier on a laptop in Urdu: price a request, print the purchase order, r
   await page.getByRole('button', { name: 'مال بھیجیں', exact: true }).click();
   await page.getByLabel('بل آف لیڈنگ نمبر').fill('KHI-BL-7781');
   await page.getByLabel('شپنگ کمپنی').fill('Daewoo Cargo');
+  // A refusal from the server reads in Urdu, not as the server's English (21 Dec).
+  const containers = page.getByLabel('کنٹینر نمبر (اختیاری، کوما سے الگ کریں)');
+  await containers.fill('ABC');
+  await page.getByRole('button', { name: 'روانگی محفوظ کریں' }).click();
+  const refusal = page.locator('form .live-error[role="alert"]');
+  await expect(refusal).toContainText('کنٹینر نمبر چار بڑے انگریزی حروف اور سات ہندسوں میں لکھیں');
+  await expect(refusal).not.toContainText('Use container numbers');
+  await containers.fill('');
   await page.getByRole('button', { name: 'روانگی محفوظ کریں' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'کھیپ درج ہو گئی۔' })).toBeVisible();
   await page.locator('.split-tabs').getByRole('button', { name: /^روانگیاں/ }).click();
