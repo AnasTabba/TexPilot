@@ -1,1 +1,1 @@
-{"mode": "daily", "kernel": "texpilot-retrain-v2", "note": "first daily retrain, started by hand (Anas, 20 Dec)", "datasets": []}
+{"mode": "compare", "kernel": "texpilot-retrain-v2", "note": "served v2 (16 Dec) vs the first daily model (20 Dec) on the same real photos", "candidate_url": "https://github.com/AnasTabba/TexPilot/releases/download/retrain-v2-2026-12-20-full/fault-texpilot-v2-20261220-180725-full.tar.gz", "candidate_sha256": "7f77fbb2eb5cdb81cb6ebbef6e70278461039a1ce4a1c2ac7a5ddcaf6ce430de", "accept_changed_downloads": true, "source_caps": false, "datasets": []}

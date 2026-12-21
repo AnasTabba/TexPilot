@@ -3,6 +3,8 @@
 #   {"mode": "smoke", "note": "first try"}    small run, about 30 min of GPU
 #   {"mode": "full", "note": "v2 candidate"}  10,000 iterations, about 6 to 10 h of GPU
 #   {"mode": "daily"}                         a full run sized to the GPU hours left this week
+#   {"mode": "compare", "candidate_url": ..., "candidate_sha256": ...}
+#                                             served model vs a release on the same photos
 #   {"mode": "collect"}                       only fetch the results of the last run
 # or run it from the Actions tab (workflow_dispatch). A full run outlives this job (GitHub stops a
 # job at 6 h): the job then ends green with a note, and a later collect (schedule, dispatch or
@@ -108,7 +110,8 @@ jobs:
         if: >-
           steps.creds.outputs.configured == 'true' &&
           (steps.mode.outputs.mode == 'smoke' || steps.mode.outputs.mode == 'full' ||
-           steps.mode.outputs.mode == 'memory' || steps.gate.outputs.go == 'true')
+           steps.mode.outputs.mode == 'memory' || steps.mode.outputs.mode == 'compare' ||
+           steps.gate.outputs.go == 'true')
         env:
           MODE: ${{ steps.mode.outputs.mode == 'daily' && 'full' || steps.mode.outputs.mode }}
           CONFIG: ${{ steps.gate.outputs.config || env.RUN_CONFIG }}
