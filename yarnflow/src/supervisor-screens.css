@@ -42,8 +42,6 @@
 .yf-onhand bdi { font-weight: 700; color: var(--ink); }
 .yf-period { margin: 0; }
 .yf-report-flow .id-summary dd small { max-inline-size: 22ch; }
-.to-production .id-outcome .ui-choice-tiles { grid-template-columns: minmax(0, 1fr); }
-.to-production .id-summary { margin: 0; }
 .yf-report-flow .yf-report-items { margin-block: 8px 0; font-size: 18px; }
 .yf-report-flow .yf-report-group { margin: 0; font-size: 16px; color: var(--ink-2); }
 @media (max-width: 640px) {

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { isolate } from './shared/bidi';
+import { factoryClock } from './shared/clock';
 import { useForgetKept, useKeptDraft } from './shared/kept-draft';
 import { CheckCheck, RefreshCw, TriangleAlert, CircleCheck, CircleX, Package, MessageSquare, PackageCheck, Factory, CircleSlash, Scale, CalendarDays, Send, LoaderCircle } from 'lucide-react';
 import './erp.css';
@@ -63,8 +64,8 @@ const severityUr: Record<string, string> = { minor: 'معمولی', major: 'بڑ
 const pair = (table: Record<string, [string, string]>, key: string): [string, string] => table[key] ?? [key, key];
 const keyOf = (type: string, id: string) => `${type}:${id}`;
 const dateTime = (value: number) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Karachi', dateStyle: 'medium', timeStyle: 'short' }).format(value);
-const clockTime = (value: number) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Karachi', hour: '2-digit', minute: '2-digit' }).format(value);
-const shortDay = (day: string) => new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short' }).format(Date.parse(`${day}T00:00:00Z`));
+/** "22 Dec" / "22 دسمبر" for a factory day written as YYYY-MM-DD. */
+const shortDay = (day: string, language: 'en' | 'ur') => new Intl.DateTimeFormat(language === 'ur' ? 'ur-PK-u-nu-latn' : 'en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short' }).format(Date.parse(`${day}T00:00:00Z`));
 export const dateOnly = (value: number) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Karachi', dateStyle: 'medium' }).format(value);
 
 export function SupervisorScreens({ section, member, state, tab = '', itemId = '' }: { section: SupervisorSection; member: Member; state?: WorkspaceState; tab?: string; itemId?: string }) {
@@ -360,13 +361,13 @@ export function SupervisorScreens({ section, member, state, tab = '', itemId = '
       </div>
       {period === 'custom' && <div className="live-fields"><Field>{t('From', 'سے')}<input type="date" value={customFrom} onChange={event => setFromDate(event.target.value)} required /></Field><Field>{t('To', 'تک')}<input type="date" value={customTo} onChange={event => setToDate(event.target.value)} required /></Field></div>}
       {correcting && <p className="live-muted">{t('Correcting a voided report.', 'منسوخ شدہ رپورٹ کی درستگی جاری ہے۔')} <button className="live-text-button" type="button" onClick={() => setCorrecting(null)}>{t('Cancel correction', 'درستگی منسوخ کریں')}</button></p>}
-      {alreadySent && !sentNow && <p className="id-note"><CheckCheck size={20} aria-hidden="true" /><span>{t(`You already sent a report for this period at ${clockTime(alreadySent.created_at)}. Send again only if something changed.`, `آپ اس مدت کی رپورٹ ${isolate(clockTime(alreadySent.created_at))} پر بھیج چکے ہیں۔ دوبارہ صرف تب بھیجیں جب کچھ بدلا ہو۔`)}</span></p>}
+      {alreadySent && !sentNow && <p className="id-note"><CheckCheck size={20} aria-hidden="true" /><span>{t(`You already sent a report for this period at ${factoryClock(alreadySent.created_at, 'en')}. Send again only if something changed.`, `آپ اس مدت کی رپورٹ ${factoryClock(alreadySent.created_at, 'ur')} پر بھیج چکے ہیں۔ دوبارہ صرف تب بھیجیں جب کچھ بدلا ہو۔`)}</span></p>}
       {sentNow ? <p className="id-back" role="status"><CheckCheck size={20} aria-hidden="true" /><span>{t('Sent. The report is in History below.', 'بھیج دی گئی۔ رپورٹ نیچے سابقہ رپورٹس میں ہے۔')}</span></p>
         : !draft ? <LoadingLines lines={3} /> : <form onSubmit={event => void submitReport(event)} aria-label={t('Report snapshot', 'رپورٹ کا خلاصہ')}>
         <section className="id-summary" aria-label={t('You are sending', 'آپ بھیج رہے ہیں')}>
           <h3>{t('You are sending', 'آپ بھیج رہے ہیں')}</h3>
           <dl>
-            <div><dt>{t('Period', 'مدت')}</dt><dd><bdi dir="ltr">{fromDate === toDate ? shortDay(fromDate) : `${shortDay(fromDate)} – ${shortDay(toDate)}`}</bdi></dd></div>
+            <div><dt>{t('Period', 'مدت')}</dt><dd><bdi>{fromDate === toDate ? shortDay(fromDate, language) : `${shortDay(fromDate, language)} – ${shortDay(toDate, language)}`}</bdi></dd></div>
             <div><dt>{t('Items', 'آئٹمز')}</dt><dd><bdi dir="ltr">{draftCount}</bdi><small>{t(`${draft.confirmedRejections.length} rejected, ${draft.escalations.length} with the admin, ${draft.adjustments.length} stock changes`, `${draft.confirmedRejections.length} مسترد، ${draft.escalations.length} ایڈمن کے پاس، ${draft.adjustments.length} اسٹاک تبدیلیاں`)}</small></dd></div>
             <div><dt>{t('Flagged for the admin', 'ایڈمن کے لیے نشان زد')}</dt><dd><bdi dir="ltr">{Object.values(flags).filter(flag => flag.selected).length}</bdi></dd></div>
           </dl>

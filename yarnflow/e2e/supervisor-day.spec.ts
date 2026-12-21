@@ -5,9 +5,11 @@ import { seedSupervisorDay } from './supervisor-seed';
 // The floor supervisor's day on a cheap phone (22 Dec), counted from Home the way a person works: send a batch to
 // production, record finished yarn, answer a stock question from sales, decide a shortage the loading bay found (the
 // supervisor's part of a dispatch; approving the dispatch itself is the sales manager's) and send the daily report.
-// Before: 3 taps; 6 taps and a typed number; 3 taps and a typed number; 5 taps and 3 typed fields (correction, reason,
-// PIN); 5 taps and a typed date. Now: 2; 3 with one number (2 and nothing typed the next time); 3; 4 with only the PIN;
-// 3. Seeded through the app's own routes (e2e/supervisor-seed.ts).
+// Before (measured on the 21 Dec build): 2 taps, but the second, "Review amount", sent the batch without showing the
+// review (the button became the form's submit button during its own press); 5 taps and a typed number (from Stock);
+// 3 taps and a typed number; 5 taps and 3 typed fields (correction, reason, PIN); 5 taps and a typed date. Now: 2 with a
+// summary on screen; 3 with one number from Home (2 and nothing typed the next time); 3; 4 with only the PIN; 3.
+// Seeded through the app's own routes (e2e/supervisor-seed.ts).
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 test.beforeEach(async ({ page }) => { await page.request.post('/__test/reset'); });
 

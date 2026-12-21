@@ -35,7 +35,7 @@ export function lastMove(movements: readonly StockMovement[], lotId: string, sam
   const other = moves.find(row => sameMaterial(row.lot_id));
   return other ? { grams: other.grams, at: other.created_at, sameBatch: false } : null;
 }
-const dayMonth = (time: number) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Karachi', day: 'numeric', month: 'short' }).format(time);
+const dayMonth = (time: number, language: 'en' | 'ur' = 'en') => new Intl.DateTimeFormat(language === 'ur' ? 'ur-PK-u-nu-latn' : 'en-GB', { timeZone: 'Asia/Karachi', day: 'numeric', month: 'short' }).format(time);
 
 /**
  * Moves raw stock of one batch into production (start), or work-in-progress stock into finished stock (finish), on one
@@ -109,8 +109,8 @@ export default function ToProduction({ lotId, batch, productName, rawGrams, mode
   const options = [
     { value: 'all', title: t(`All ${weight(rawGrams)} kg`, `پورا ${kgWords(rawGrams)}`), hint: finishing ? t('Everything in production is done', 'پیداوار میں موجود سب تیار ہے') : t('The whole batch', 'پورا بیچ'), icon: <Layers aria-hidden="true" /> },
     ...(lastFits && last ? [{ value: 'last', title: t(`${weight(last.grams)} kg`, kgWords(last.grams)), hint: last.sameBatch
-      ? t(`Same as last time for this batch (${dayMonth(last.at)})`, `اس بیچ کے لیے پچھلی بار جتنا (${isolate(dayMonth(last.at))})`)
-      : t(`Same as last time for ${productName} (${dayMonth(last.at)})`, `${isolate(productName)} کے لیے پچھلی بار جتنا (${isolate(dayMonth(last.at))})`), icon: <RotateCcw aria-hidden="true" /> }] : []),
+      ? t(`Same as last time for this batch (${dayMonth(last.at)})`, `اس بیچ کے لیے پچھلی بار جتنا (${isolate(dayMonth(last.at, 'ur'))})`)
+      : t(`Same as last time for ${productName} (${dayMonth(last.at)})`, `${isolate(productName)} کے لیے پچھلی بار جتنا (${isolate(dayMonth(last.at, 'ur'))})`), icon: <RotateCcw aria-hidden="true" /> }] : []),
     ...(half > 0 && half !== rawGrams && !(lastFits && last?.grams === half) ? [{ value: 'half', title: t(`Half: ${weight(half)} kg`, `آدھا: ${kgWords(half)}`), hint: t('Half of what is on hand', 'موجود کا آدھا'), icon: <Factory aria-hidden="true" /> }] : []),
   ];
   const title = finishing ? t('Record finished yarn', 'تیار دھاگہ درج کریں') : t('Send to production', 'پیداوار کے لیے بھیجیں');
@@ -129,17 +129,17 @@ export default function ToProduction({ lotId, batch, productName, rawGrams, mode
           <input id={`tp-kg-${lotId}`} name="kg" inputMode="decimal" enterKeyHint="done" dir="ltr" autoComplete="off" value={kg} onChange={e => edit(() => { setChoice('other'); setKg(e.target.value); })} />
           <small className="live-muted">{t(`Up to ${weight(rawGrams)} kg.`, `زیادہ سے زیادہ ${kgWords(rawGrams)}۔`)}</small>
         </div>
+        {ready && <section className="id-summary" aria-labelledby={`tp-summary-${lotId}`}>
+          <h3 id={`tp-summary-${lotId}`}>{finishing ? t('You are recording', 'آپ درج کر رہے ہیں') : t('You are sending', 'آپ بھیج رہے ہیں')}</h3>
+          <dl>
+            <div><dt>{finishing ? <PackageCheck size={18} aria-hidden="true" /> : <Factory size={18} aria-hidden="true" />}{finishing ? t('Finished', 'تیار') : t('To production', 'پیداوار میں')}</dt><dd>{amount(grams!)}</dd></div>
+            <div><dt><Layers size={18} aria-hidden="true" />{finishing ? t('Still in production', 'ابھی پیداوار میں') : t('Left in raw stock', 'باقی خام اسٹاک')}</dt><dd>{amount(left)}</dd></div>
+          </dl>
+          <p>{finishing ? t('It moves to finished stock and can be dispatched.', 'یہ تیار اسٹاک میں جائے گا اور ڈسپیچ ہو سکے گا۔') : t('It moves from raw stock to work in progress.', 'یہ خام اسٹاک سے زیرِ کار میں جائے گا۔')}</p>
+        </section>}
         <Field>{t('Note (optional)', 'نوٹ (اختیاری)')}<textarea name="note" rows={2} maxLength={1000} dir="auto" value={note} onChange={e => edit(() => setNote(e.target.value))} /></Field>
         {isAdmin && <ReasonField label={t('Reason for this admin action', 'ایڈمن کارروائی کی وجہ')} value={reason} onChange={value => edit(() => setReason(value))} />}
       </FormProblems.Provider></fieldset>
-      {ready && <section className="id-summary" aria-labelledby={`tp-summary-${lotId}`}>
-        <h3 id={`tp-summary-${lotId}`}>{finishing ? t('You are recording', 'آپ درج کر رہے ہیں') : t('You are sending', 'آپ بھیج رہے ہیں')}</h3>
-        <dl>
-          <div><dt>{finishing ? <PackageCheck size={18} aria-hidden="true" /> : <Factory size={18} aria-hidden="true" />}{finishing ? t('Finished', 'تیار') : t('To production', 'پیداوار میں')}</dt><dd>{amount(grams!)}</dd></div>
-          <div><dt><Layers size={18} aria-hidden="true" />{finishing ? t('Still in production', 'ابھی پیداوار میں') : t('Left in raw stock', 'باقی خام اسٹاک')}</dt><dd>{amount(left)}</dd></div>
-        </dl>
-        <p>{finishing ? t('It moves to finished stock and can be dispatched.', 'یہ تیار اسٹاک میں جائے گا اور ڈسپیچ ہو سکے گا۔') : t('It moves from raw stock to work in progress.', 'یہ خام اسٹاک سے زیرِ کار میں جائے گا۔')}</p>
-      </section>}
       {checked && (problems.length > 0 || !choice) && <ProblemList problems={choice ? problems : [[finishing ? 'Choose how much is finished.' : 'Choose how much to send.', finishing ? 'منتخب کریں کہ کتنا تیار ہوا۔' : 'منتخب کریں کہ کتنا بھیجنا ہے۔']]} attempt={attempt} />}
       {!online && <p className="id-offline" role="status"><WifiOff size={20} aria-hidden="true" /><span>{t('No signal. Nothing is lost: the amount stays on this phone. Send when the signal is back.', 'سگنل نہیں ہے۔ کچھ ضائع نہیں ہوا: مقدار اسی فون پر محفوظ ہے۔ سگنل آنے پر بھیجیں۔')}</span></p>}
       {online && wasOffline && !busy && !error && <p className="id-back" role="status"><CheckCircle2 size={20} aria-hidden="true" /><span>{t('Signal is back. You can send now.', 'سگنل واپس آ گیا۔ اب بھیج سکتے ہیں۔')}</span></p>}

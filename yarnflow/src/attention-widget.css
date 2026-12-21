@@ -48,3 +48,7 @@
 .yf-to-production { flex: none; min-height: 48px; }
 /* A row a notification linked to takes focus; the ring shows where it is. */
 .att-row:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+/* The production sheet (ToProduction, 22 Dec): the stock pill keeps a space after its label; the summary sits flush. */
+.to-production .inspect-arrival-form header p + p { gap: 6px; }
+.to-production .id-summary { margin: 0; }
