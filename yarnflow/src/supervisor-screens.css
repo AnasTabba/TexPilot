@@ -35,3 +35,18 @@
   }
   #live-main .yf-request-record .yf-request-form > .live-actions { margin-inline: -8px; padding: 8px; border-radius: 24px; background: var(--panel); box-shadow: var(--shadow-card); }
 }
+/* Supervisor's day (22 Dec): big choices, tappable reasons and a summary before anything final (shared id-* styles
+   from inspect-delivery.css). */
+.yf-request-record .id-outcome .ui-choice-tiles { grid-template-columns: minmax(0, 1fr); }
+.yf-onhand { margin: 0; font-size: 16px; }
+.yf-onhand bdi { font-weight: 700; color: var(--ink); }
+.yf-period { margin: 0; }
+.yf-report-flow .id-summary dd small { max-inline-size: 22ch; }
+.to-production .id-outcome .ui-choice-tiles { grid-template-columns: minmax(0, 1fr); }
+.to-production .id-summary { margin: 0; }
+.yf-report-flow .yf-report-items { margin-block: 8px 0; font-size: 18px; }
+.yf-report-flow .yf-report-group { margin: 0; font-size: 16px; color: var(--ink-2); }
+@media (max-width: 640px) {
+  /* Send report stays above the bottom bar while the items are read and flagged. */
+  #live-main .yf-report-flow form > .yf-send-report { position: sticky; inset-block-end: calc(96px + var(--safe-bottom)); z-index: 1; min-height: 52px; }
+}
