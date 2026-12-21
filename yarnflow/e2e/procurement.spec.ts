@@ -66,8 +66,11 @@ test('supplier registers, admin approves, RFQ is bid and awarded, and supplier r
   await page.getByLabel('Why you are acting for this role').fill('Purchase manager not set up yet');
   await page.getByRole('button', { name: 'Publish price request', exact: true }).click();
   await expect(page.getByText('Sent to 1 supplier', { exact: false })).toBeVisible();
-  await supplier.reload(); await supplierLogin();
-  await supplier.getByRole('button', { name: /^Give a price/ }).click();
+  // The portal session lasts 12 hours: after a reload the supplier is usually still signed in.
+  await supplier.reload();
+  await expect(supplier.getByRole('button', { name: 'Sign out' }).or(supplier.getByLabel('Password', { exact: true }))).toBeVisible();
+  if (await supplier.getByLabel('Password', { exact: true }).isVisible()) await supplierLogin();
+  await supplier.getByRole('list', { name: 'Price requests' }).getByRole('button', { name: /Cotton 30\/1 trial order/ }).click();
   await supplier.getByRole('button', { name: 'Give price', exact: true }).click();
   await supplier.getByLabel('Price per kg (PKR)', { exact: true }).fill('1250.50');
   // The supplier form has no payment-terms field; the terms go in the note.
@@ -83,14 +86,17 @@ test('supplier registers, admin approves, RFQ is bid and awarded, and supplier r
   await page.getByRole('button', { name: 'Accept and create purchase order' }).click();
   await expect(page.locator('.split-record .ui-status').filter({ hasText: /^Accepted$/ })).toBeVisible();
   await supplier.getByRole('button', { name: 'Refresh', exact: true }).click();
-  await supplier.getByRole('button', { name: 'Home', exact: true }).click();
-  await supplier.getByRole('button', { name: /^Send goods/ }).click();
+  const backToList = supplier.getByRole('button', { name: 'Back to list' });
+  if (await backToList.isVisible()) await backToList.click();
+  await supplier.locator('.split-tabs').getByRole('button', { name: /^Orders/ }).click();
+  await supplier.getByRole('list', { name: 'Orders' }).getByRole('button', { name: /Cotton 30\/1 trial order/ }).click();
   await supplier.getByRole('button', { name: 'Send goods', exact: true }).click();
   await supplier.getByLabel('Bill of lading number', { exact: true }).fill('TESTBOL-1001');
   await supplier.getByLabel('Shipping carrier', { exact: true }).fill('Test carrier');
   await supplier.getByRole('button', { name: 'Save dispatch notice' }).click();
-  // The supplier portal does not show the bill of lading back; the purchase side checks it below.
-  await expect(supplier.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible();
+  await expect(supplier.getByRole('status').filter({ hasText: 'Shipment recorded.' })).toBeVisible();
+  // The order lists the shipment with its bill of lading; the purchase side checks it below too.
+  await expect(supplier.getByRole('region', { name: 'Shipments on this order' })).toContainText('TESTBOL-1001');
   await refresh(page);
   await stageButton(page, /^Arriving\b/).click();
   await row(page, 'Arriving', /Test supplier mill/).click();

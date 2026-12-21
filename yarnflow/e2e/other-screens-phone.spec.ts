@@ -144,9 +144,12 @@ test('portals: tabs wrap on a phone and the supplier portal carries the TexPilot
   await page.goto('/#/buyer');
   expect((await page.request.post('/api/buyer/login', { data: { email: 'alpha@example.com', password: 'Str0ng-pass-1234' }, ...staff })).ok()).toBeTruthy();
   await page.reload();
-  const strip = page.getByRole('tablist').first();
+  // The buyer's lists are the staff app's split-view filter buttons (21 Dec); each sits fully on the screen.
+  const strip = page.getByRole('group', { name: 'Your records' });
   await expect(strip).toBeVisible();
-  await tabsOnScreen(strip, await strip.getByRole('tab').count());
+  const filters = strip.getByRole('button');
+  await expect(filters).toHaveCount(4);
+  for (let i = 0; i < 4; i++) { const box = (await filters.nth(i).boundingBox())!; expect(box.x).toBeGreaterThanOrEqual(0); expect(box.x + box.width).toBeLessThanOrEqual(390); expect(box.height).toBeGreaterThanOrEqual(44); }
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 
   await page.goto('/#/supplier');
