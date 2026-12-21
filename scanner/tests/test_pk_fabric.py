@@ -305,3 +305,18 @@ def test_training_unpacks_only_the_kept_photos(tmp_path):
     rows = load_photos([old, new], tmp_path / "work", 0, cap=1)
     assert sorted(r["fabric"] for r in rows) == ["lawn", "net"]
     assert len(list((tmp_path / "work" / "s" / "img").iterdir())) == 2
+
+
+def test_finetune_weights_and_trainable_blocks():
+    from types import SimpleNamespace
+
+    from training.pk_fabric.finetune import class_weights, trainable_names
+
+    w = class_weights(np.array([0] * 100 + [1] * 25), 3)
+    assert w[2] == 0 and w[1] == pytest.approx(2 * w[0]) and w.sum() == pytest.approx(2)
+    names = ["patch_embed.proj.weight"] + [f"blocks.{i}.attn.qkv.weight" for i in range(4)]
+    names += ["norm.weight", "attn_pool.q", "head.weight"]
+    model = SimpleNamespace(blocks=[0] * 4, named_parameters=lambda: [(n, None) for n in names])
+    assert trainable_names(model, 2) == [
+        "blocks.2.attn.qkv.weight", "blocks.3.attn.qkv.weight", "norm.weight", "attn_pool.q"
+    ]  # fmt: skip

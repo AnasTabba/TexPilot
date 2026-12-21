@@ -1,1 +1,1 @@
-{"stage": "train", "mode": "full", "hours": 4.5, "max_images": 3000, "max_photos_per_class": 3000, "note": "retrain on 105,492 photos (relabelled), at most 3000 per fabric, 16 shops"}
+{"stage": "train", "mode": "smoke", "hours": 4.5, "max_images": 3000, "max_photos_per_class": 3000, "flip_aug": false, "finetune": {"blocks": 6, "epochs": 1, "hours": 0.3}, "note": "smoke: check the fine-tune code path on 800 photos"}

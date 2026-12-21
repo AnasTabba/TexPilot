@@ -520,6 +520,24 @@ def run(settings: dict, out: Path = Path("/kaggle/working")) -> dict:
             base["product_shared_only"] = scores(bp[sm], yt[sm], n + 1)
             new["product_shared_only"] = scores(p_prod[sm], yt[sm], n)
 
+    tuned = None
+    if settings.get("finetune"):  # tune the encoder's last blocks too (training/pk_fabric/finetune)
+        from training.pk_fabric import finetune
+
+        tuned = finetune.run(
+            model,
+            meta,
+            [crop_dir / c["crop"] for c in crops],
+            y,
+            sp,
+            key,
+            n,
+            classes,
+            settings,
+            out,
+        )
+        print("fine-tuned:", json.dumps({k: tuned[k] for k in ("epoch", "product")}), flush=True)
+
     # Outputs: the head, the crops (one tar), their manifest, the card and the report.
     from services.vision.custom import CustomHead
 
@@ -551,6 +569,7 @@ def run(settings: dict, out: Path = Path("/kaggle/working")) -> dict:
         "encoder": encoder_id,
         "served_encoder": installed is not None,
         "new_head": new,
+        "finetuned": tuned,
         "installed_head": base,
         "installed_reference_old_split": INSTALLED_REFERENCE,
         "photos": len(rows),
@@ -677,6 +696,28 @@ def write_report(m: dict) -> str:
         if base:
             row += f" {base['product']['per_class_f1'][i]:.3f} |"
         lines.append(row)
+    ft = m.get("finetuned")
+    if ft:
+        p = ft["product"]
+        lines += [
+            "",
+            f"Fine-tuned encoder (last {ft['config']['blocks']} blocks, epoch {ft['epoch']}, "
+            f"{ft['minutes']} min), same test products: **{p['macro_f1']:.3f}** macro F1, "
+            f"**{pct(p['top1'])}** top-1, answers {pct(p['answered'])}, right when answering "
+            f"{pct(p['right_when_answering'])}. Linear head on frozen features: "
+            f"{new['product']['macro_f1']:.3f} / {pct(new['product']['top1'])}.",
+            "",
+            "| Class | Fine-tuned F1 | Linear F1 |",
+            "|---|---:|---:|",
+        ]
+        lines += [
+            f"| {c} | {p['per_class_f1'][i]:.3f} | {new['product']['per_class_f1'][i]:.3f} |"
+            for i, c in enumerate(m["classes"])
+        ]
+        if ft.get("mixups"):
+            lines += ["", "Fine-tuned mix-ups: " + "; ".join(
+                f"{x['true']} as {x['predicted']} {x['count']}" for x in ft["mixups"][:6]
+            ) + "."]  # fmt: skip
     if new.get("mixups"):
         lines += [
             "",
