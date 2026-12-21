@@ -79,8 +79,8 @@ async function openFinishSheet(page: Page) {
   const { lot } = await seededLot(page, 'LOT-1023');
   await page.goto(`/#/inventory/${lot.id}`);
   await page.getByRole('button', { name: 'Mark finished', exact: true }).first().click();
-  const sheet = page.getByRole('dialog', { name: 'Finish production' });
-  await expect(sheet).toContainText('2100 kg');
+  const sheet = page.getByRole('dialog', { name: 'Record finished yarn' });
+  await expect(sheet).toContainText('2,100 kg');
   await sheet.getByLabel('Note (optional)').fill('Cones counted twice');
   return { lot, sheet };
 }
@@ -114,7 +114,7 @@ test('a daily report sent again after an idle lock reuses its request id', async
   await page.clock.install();
   await signIn(page, 'Saima');
   await page.goto('/#/report');
-  await page.getByRole('button', { name: 'Check items', exact: true }).click();
+  // Today's items load as the page opens (22 Dec: no "Check items" step).
   const send = page.getByRole('button', { name: 'Send report', exact: true });
   await expect(send).toBeVisible();
   // The first send reaches the server, but its answer never arrives.

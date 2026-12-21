@@ -21,6 +21,8 @@ test('deciding a stock issue asks for the PIN again; Cancel and a wrong PIN deci
   await page.request.post('/api/auth/logout', { headers: { Origin: origin } });
   await signIn(page, 'Saima');
   await page.goto(`/#/requests/stock-issues/${raised.issue.id}`);
+  // The decision is a big choice (22 Dec); Reject then names the button that asks for the PIN.
+  await page.locator('.ui-choice').filter({ hasText: 'Reject: the stock is right' }).click();
   await page.getByLabel('Decision reason', { exact: true }).fill('Recount found no discrepancy');
   const reject = page.getByRole('button', { name: 'Reject', exact: true });
   const pinSheet = page.getByRole('dialog', { name: 'Confirm with your PIN' });
@@ -38,6 +40,6 @@ test('deciding a stock issue asks for the PIN again; Cancel and a wrong PIN deci
   expect(await status()).toBe('open');
   await pinSheet.getByLabel('Your 4-digit PIN', { exact: true }).fill('2468');
   await expect(pinSheet).toBeHidden();
-  await expect(page.getByRole('status').filter({ hasText: 'Stock issue rejected.' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'Stock issue rejected. The stock stays as it is.' })).toBeVisible();
   expect(await status()).toBe('rejected');
 });

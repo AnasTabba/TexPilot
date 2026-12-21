@@ -103,7 +103,7 @@ test('supervisor: requests are a list and a record page; Save answer stays above
   expect(backBox.y).toBeGreaterThanOrEqual(await topBarBottom(page));
   const form = page.getByRole('form', { name: 'Answer stock query' });
   await form.getByLabel('Available (kg)').fill('180');
-  await form.getByLabel('Answer').fill('180 kg ready by 8 January; 20 kg the week after.');
+  await form.getByLabel('Answer (optional)').fill('180 kg ready by 8 January; 20 kg the week after.');
   await expectReachable(page, form.getByRole('button', { name: 'Save answer', exact: true }));
   await form.getByRole('button', { name: 'Save answer', exact: true }).click();
   await expect(page.getByText('Stock query answered.')).toBeVisible();
