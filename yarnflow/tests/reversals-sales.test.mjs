@@ -245,3 +245,26 @@ test('the invoice list and buyer totals follow the reversal and void state', asy
   await reverse(f, payment.id, { reason: 'Keyed against the wrong invoice' });
   assert.notEqual((await overview(f)).invoicePayments[0].reversal_id, null);
 });
+
+test('a buyer sees the payments the sales team recorded on their invoices, not reversed ones and not another buyer\'s', async () => {
+  const f = await setup(), mine = await issued(f), other = await issued(f);
+  const session = (buyerId) => {
+    const userId = uuid(), token = uuid().replace(/-/g, '') + uuid().replace(/-/g, ''), now = Date.now();
+    f.sql.prepare(`INSERT INTO buyer_users(id,buyer_id,email,name,password_hash,password_salt,created_at)
+      VALUES(?,?,?,'Buyer Contact','unused','unused',?)`).run(userId, buyerId, `${userId}@buyer.test`, now);
+    f.sql.prepare('INSERT INTO buyer_sessions(token_hash,user_id,created_at,expires_at) VALUES(?,?,?,?)')
+      .run(createHash('sha256').update(token).digest('hex'), userId, now, now + 3600000);
+    return token;
+  };
+  const read = async (token) => (await (await inventoryApi(new Request('https://yarnflow.test/api/buyer/workspace', {
+    headers: { Cookie: `yf_buyer_session=${token}` } }), f.env)).json()).payments;
+  const kept = (await pay(f, mine.invoice.id, 100000)).data.payment;
+  const undone = (await pay(f, mine.invoice.id, 50000)).data.payment;
+  assert.equal((await reverse(f, undone.id)).status, 201);
+  await pay(f, other.invoice.id, 70000);
+  const payments = await read(session(mine.buyerId));
+  assert.deepEqual(payments.map(p => [p.id, p.amount_minor]), [[kept.id, 100000]], 'the kept payment only');
+  assert.equal(payments[0].invoice_id, mine.invoice.id);
+  assert.ok(payments[0].currency, 'the invoice currency comes with the payment');
+  assert.equal('note' in payments[0], false, 'staff notes stay with the factory');
+});

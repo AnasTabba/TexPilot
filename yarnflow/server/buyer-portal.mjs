@@ -39,7 +39,13 @@ async function buyerWorkspace(db, buyerId, workspaceId) {
     all(db, `SELECT y.id,y.dispatch_id,y.delivery_date,y.evidence_note,y.created_at FROM sales_deliveries y JOIN sales_dispatches d ON d.id=y.dispatch_id JOIN sales_orders o ON o.id=d.sales_order_id WHERE o.buyer_id=? AND y.workspace_id=? ORDER BY y.created_at DESC LIMIT 500`, buyerId, workspaceId),
     all(db, `SELECT c.id,c.delivery_id,c.previous_date,c.corrected_date,c.due_revision,c.created_at FROM delivery_corrections c JOIN sales_deliveries y ON y.id=c.delivery_id JOIN sales_dispatches d ON d.id=y.dispatch_id JOIN sales_orders o ON o.id=d.sales_order_id WHERE o.buyer_id=? AND c.workspace_id=? ORDER BY c.created_at DESC LIMIT 500`, buyerId, workspaceId),
     all(db, 'SELECT r.id,r.invoice_id,r.amount_minor,r.paid_minor,r.currency,r.due_at,r.due_revision,r.status FROM receivables r WHERE r.buyer_id=? AND r.workspace_id=? ORDER BY r.created_at DESC LIMIT 500', buyerId, workspaceId),
-    all(db, 'SELECT p.id,p.invoice_id,p.amount_minor,p.currency,p.created_at FROM sales_payments p JOIN invoices i ON i.id=p.invoice_id WHERE i.buyer_id=? AND p.workspace_id=? ORDER BY p.created_at DESC LIMIT 500', buyerId, workspaceId),
+    // Payments the sales team records live in invoice_payments (older ones in sales_payments). A reversed payment is not a payment.
+    all(db, `SELECT * FROM (
+      SELECT p.id,p.invoice_id,p.amount_minor,p.currency,p.created_at FROM sales_payments p JOIN invoices i ON i.id=p.invoice_id WHERE i.buyer_id=? AND p.workspace_id=? AND i.workspace_id=p.workspace_id
+      UNION ALL
+      SELECT p.id,p.invoice_id,p.amount_minor,i.currency,p.received_at AS created_at FROM invoice_payments p JOIN invoices i ON i.id=p.invoice_id WHERE i.buyer_id=? AND p.workspace_id=? AND i.workspace_id=p.workspace_id
+        AND NOT EXISTS(SELECT 1 FROM payment_reversals r WHERE r.payment_id=p.id)
+    ) ORDER BY created_at DESC LIMIT 500`, buyerId, workspaceId, buyerId, workspaceId),
   ]);
   return { pos, revisions, orders: orders.map(o => ({ ...o, terms: JSON.parse(o.terms_snapshot) })), invoices, dispatches, deliveries, corrections, receivables, payments, serverTime: Date.now() };
 }

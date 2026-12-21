@@ -278,6 +278,13 @@ function BuyerWorkspaceView({ state, identity, open, setOpen, saved, reload }: {
         { label: t('Issued', 'جاری'), value: factoryDate(invoice.issued_at) },
         ...(invoice.due_at ? [{ label: t('Due date', 'آخری تاریخ'), value: factoryDate(invoice.due_at) }] : []),
       ]} />
+      {(() => {
+        const paid = state.payments.filter(p => p.invoice_id === invoice.id);
+        return paid.length ? <section className="portal-payments" aria-label={t('Payments received', 'موصول ادائیگیاں')}>
+          <h3>{t('Payments received', 'موصول ادائیگیاں')}</h3>
+          <ul className="ui-rows">{paid.map(p => <li key={p.id} className="ui-row"><span>{factoryDate(p.created_at)}</span><b>{rate(p.amount_minor, p.currency || invoice.currency)}</b></li>)}</ul>
+        </section> : null;
+      })()}
       <InvoicePaper invoiceId={invoice.id} />
     </article>;
   };

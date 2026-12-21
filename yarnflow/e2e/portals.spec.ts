@@ -90,6 +90,8 @@ test('buyer on a phone: sign in, approve a quote, confirm a delivery, print the 
   await page.getByRole('list', { name: 'Invoices' }).getByRole('button', { name: new RegExp(seed.alphaInvoice) }).click();
   await expect(page.getByText('still to pay')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Download PDF' })).toBeVisible();
+  // The payment the sales team recorded shows under the invoice (it used to read from a table staff never write).
+  await expect(page.getByRole('region', { name: 'Payments received' })).toContainText('20,000');
   await page.getByRole('button', { name: 'Print invoice' }).click();
   await expect(page.locator('.print-sheet .pd-invoice')).toContainText(seed.alphaInvoice);
   await expect(page.locator('.print-sheet .pd-invoice')).toContainText('FAZ Textile Factory');

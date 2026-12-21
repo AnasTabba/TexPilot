@@ -94,3 +94,7 @@
 .portal-card .ui-action-bar { position: static; box-shadow: none; }
 /* No bottom bar in the portals: a form's sticky buttons sit at the screen's foot, not above a bar that is not there. */
 @media (max-width: 640px) { .erp-portal .ui-action-bar { inset-block-end: var(--safe-bottom); } }
+
+/* Payments received on one invoice: date on the start side, amount lined up on the end side. */
+.portal-payments h3 { font-size: 16px; margin: 16px 0 8px; }
+.portal-payments .ui-row { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; font-variant-numeric: tabular-nums; }
