@@ -8,6 +8,7 @@ import { useLanguage } from './shared/i18n';
 import { StarMeter } from './Procurement';
 import { factoryTime } from './erp-client';
 import './erp.css';
+import { Summary } from './sales-day';
 import './buyer-rating.css';
 
 export interface BuyerRatingAverages { payment: number; communication: number; reliability: number; overall: number; count: number }
@@ -74,11 +75,17 @@ export function RateBuyer({ member, buyerId, onSaved, onCancel }: { member: Memb
  const { t } = useLanguage(); const [id] = useKeptRequestId(`rating.new:${buyerId}/requestId`);
  const [scores, setScores] = useKeptDraft<Record<Criterion, number>>(`rating.new:${buyerId}/scores`, { payment: 0, communication: 0, reliability: 0 }), [hover, setHover] = useState<Partial<Record<Criterion, number>>>({});
  const [feedback, setFeedback] = useKeptDraft(`rating.new:${buyerId}/feedback`, ''), [intervention, setIntervention] = useKeptDraft(`rating.new:${buyerId}/intervention`, '');
+ // The newest rating still standing, offered as one tap (22 Dec): most buyers behave as they did last time.
+ const { data } = useBuyerRatings(buyerId);
+ const previous = data?.ratings.find(r => r.voided_at === null);
+ const complete = CRITERIA.every(c => scores[c.key] > 0);
  return <AsyncForm title={t('Rate buyer', 'خریدار کی ریٹنگ دیں')} submit={t('Save rating', 'ریٹنگ محفوظ کریں')} kept={`rating.new:${buyerId}`} onCancel={onCancel} note={t('Ratings stay in the buyer history and cannot be edited afterwards.', 'ریٹنگ خریدار کی تاریخ میں محفوظ رہے گی اور بعد میں بدلی نہیں جا سکتی۔')} onSubmit={async () => {
   if (CRITERIA.some(c => !scores[c.key])) throw new Error(t('Rate all three criteria before saving.', 'محفوظ کرنے سے پہلے تینوں پہلوؤں کی ریٹنگ دیں۔'));
   await api('/erp/buyer-ratings', { id, buyerId, ...scores, feedback, ...(intervention ? { interventionReason: intervention } : {}) });
   await onSaved(t('Rating saved.', 'ریٹنگ محفوظ ہو گئی۔'));
  }}>
+  {previous && <button type="button" className="id-chip sd-same" aria-pressed={CRITERIA.every(c => scores[c.key] === previous[c.key])} onClick={() => setScores({ payment: previous.payment, communication: previous.communication, reliability: previous.reliability })}>
+   {t('Same as last time', 'پچھلی بار جیسی')} <small dir="ltr">{CRITERIA.map(c => previous[c.key]).join(' · ')}</small></button>}
   {CRITERIA.map(c => { const shown = hover[c.key] ?? scores[c.key]; return <fieldset className="erp-rating-row" key={c.key} onPointerLeave={() => setHover(h => ({ ...h, [c.key]: undefined }))}>
    <legend>{t(c.en, c.ur)}</legend>
    <div className="erp-rating-stars">{[1, 2, 3, 4, 5].map(n => <button type="button" key={n} className={`erp-star-button${n <= shown ? ' is-on' : ''}`} aria-label={t(`${n} of 5 stars`, `5 میں سے ${n} ستارے`)} aria-pressed={scores[c.key] === n} onPointerEnter={() => setHover(h => ({ ...h, [c.key]: n }))} onClick={() => setScores(s => ({ ...s, [c.key]: n }))}><Star size={36} /></button>)}</div>
@@ -86,5 +93,6 @@ export function RateBuyer({ member, buyerId, onSaved, onCancel }: { member: Memb
   </fieldset>; })}
   <Field>{t('Feedback (optional)', 'رائے (اختیاری)')}<textarea value={feedback} onChange={e => setFeedback(e.target.value)} maxLength={1000} /></Field>
   <InterventionField member={member} owners={['sales_manager']} value={intervention} onChange={setIntervention} />
+  {complete && <Summary title={t('You are saving', 'آپ محفوظ کر رہے ہیں')} rows={CRITERIA.map(c => [t(c.en, c.ur), `${scores[c.key]}/5`, t(RATING_WORDS[scores[c.key]].en, RATING_WORDS[scores[c.key]].ur)])} />}
  </AsyncForm>;
 }

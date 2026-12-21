@@ -1,0 +1,23 @@
+/* The sales manager's day (src/sales-day.tsx, 22 Dec). Builds on the inspector's shared form styles (inspect-delivery.css):
+   big choices, chips, the summary and full-width buttons. Only what sales adds lives here. */
+.sd-form { display: grid; gap: 16px; min-width: 0; }
+.sd-heading { margin: 0; font-size: 18px; line-height: 1.35; }
+.sd-hint { color: var(--ink-2); font-size: 14px; font-weight: 500; line-height: 1.45; }
+.sd-summary dd bdi { overflow-wrap: anywhere; }
+.sd-chips { display: grid; gap: 8px; }
+.sd-date { min-height: 48px; padding: 8px 12px; border: 1.5px solid var(--line-strong); border-radius: var(--r-pill); background: var(--chip); color: var(--ink); font: inherit; font-size: 16px; }
+.sd-follow { display: grid; gap: 12px; }
+.sd-follow h3 { margin: 0; font-size: 18px; line-height: 1.35; }
+.sd-follow .button, .sd-decide .button { width: 100%; min-height: 52px; justify-content: center; }
+.sd-follow-actions, .sd-decide { display: grid; gap: 10px; }
+.sd-follow .sd-hint { margin: 0; }
+.sd-accepted { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.sd-accepted a { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 52px; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--r-row); background: var(--panel); color: var(--ink); font-size: 16px; font-weight: 600; text-decoration: none; }
+.sd-accepted a small { color: var(--ink-2); font-size: 14px; font-weight: 500; }
+.sd-accepted a:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.sd-same { justify-self: start; }
+@media (min-width: 720px) { .sd-follow-actions, .sd-decide { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); } }
+.sales-head-accepted { flex-basis: 100%; display: grid; gap: 8px; min-width: 0; }
+.id-summary dd small.sd-bad { display: inline-flex; align-items: center; gap: 4px; color: var(--bad); font-weight: 600; }
+.id-summary dd small.sd-bad svg { flex: none; }
+.sd-summary bdi, .sd-summary small { white-space: normal; }
