@@ -5,7 +5,6 @@ import { inventoryRequest as api, can, type Member } from './inventory-client';
 import { AsyncForm, Field, errorMessage } from './shared/forms';
 import { InterventionField } from './PortalCommon';
 import { useLanguage } from './shared/i18n';
-import { urdu } from './shared/translations';
 import { CategoryPicker } from './ErpCommon';
 import { OrderShipments, type OrderRecord } from './PurchaseOrders';
 import { PurchaseOrderPrintAction } from './purchase-order-print';
@@ -102,7 +101,7 @@ function Note({ tone, children }: { tone: 'ok' | 'warn' | 'bad'; children: React
 }
 
 export default function Procurement({ member, onInventoryChanged, factoryName = '' }: { member: Member; onInventoryChanged: () => Promise<void>; factoryName?: string }) {
- const { language, t } = useLanguage(); const directoryAllowed = can(member, 'suppliers'), buyingAllowed = can(member, 'procure');
+ const { language, t, fromServer } = useLanguage(); const directoryAllowed = can(member, 'suppliers'), buyingAllowed = can(member, 'procure');
  const canManage = member.role === 'purchase_manager' || member.admin, canAct = buyingAllowed && canManage;
  // The view and the Buying stage live in the hash (#/procurement/<view>/<stage>), so refresh, Back and Forward keep them.
  const fallback: View = buyingAllowed ? 'board' : directoryAllowed ? 'suppliers' : 'incoming';
@@ -374,7 +373,7 @@ export default function Procurement({ member, onInventoryChanged, factoryName = 
  const boardEmpty = !items.length && !filtered;
  return <div className="erp-workspace pb">
   <div className="pb-bar"><div className="live-segments" aria-label={t('Procurement views', 'خریداری کے حصے')}>{buyingAllowed && <button aria-pressed={view === 'board'} onClick={() => goView('board')}>{t('Buying', 'خریداری')}</button>}{directoryAllowed && <button aria-pressed={view === 'suppliers'} onClick={() => goView('suppliers')}>{t('Suppliers', 'سپلائرز')}</button>}{buyingAllowed && <button aria-pressed={view === 'tracking'} onClick={() => goView('tracking')}>{t('Tracking', 'ٹریکنگ')}</button>}{!buyingAllowed && can(member, 'receive') && <button aria-pressed={view === 'incoming'} onClick={() => goView('incoming')}><Truck size={18} />{t('Incoming stock', 'آنے والا اسٹاک')}</button>}</div></div>
-  {error && <p className="live-error" role="alert">{t(error, urdu[error] || 'کچھ غلط ہو گیا۔ دوبارہ کوشش کریں۔')}<button className="live-text-button" onClick={() => void load()}>{t('Retry', 'دوبارہ کوشش کریں')}</button></p>}{notice && <p className="live-success" role="status">{notice}</p>}{missing && <p className="live-warning" role="status">{t('This record is no longer here. It may have finished or been removed.', 'یہ ریکارڈ اب یہاں نہیں۔ ہو سکتا ہے مکمل ہو گیا ہو یا ہٹا دیا گیا ہو۔')}<button type="button" className="live-text-button" onClick={() => setMissing(false)}>{t('Dismiss', 'ہٹائیں')}</button></p>}{loading && <p role="status">{t('Loading procurement…', 'خریداری کی تفصیلات لوڈ ہو رہی ہیں…')}</p>}
+  {error && <p className="live-error" role="alert">{fromServer(error)}<button className="live-text-button" onClick={() => void load()}>{t('Retry', 'دوبارہ کوشش کریں')}</button></p>}{notice && <p className="live-success" role="status">{notice}</p>}{missing && <p className="live-warning" role="status">{t('This record is no longer here. It may have finished or been removed.', 'یہ ریکارڈ اب یہاں نہیں۔ ہو سکتا ہے مکمل ہو گیا ہو یا ہٹا دیا گیا ہو۔')}<button type="button" className="live-text-button" onClick={() => setMissing(false)}>{t('Dismiss', 'ہٹائیں')}</button></p>}{loading && <p role="status">{t('Loading procurement…', 'خریداری کی تفصیلات لوڈ ہو رہی ہیں…')}</p>}
   {view === 'board' && buyingAllowed && !loading && <SplitView label={col.name} tabsLabel={t('Buying stages', 'خریداری کے مراحل')}
    tabs={COLUMNS.map(c => ({ id: c.stage, label: c.tab, count: count(c.stage) }))} tab={stage} onTab={v => goStage(v as Stage)}
    head={<section className="live-panel pb-head">
@@ -472,9 +471,9 @@ interface SupplierDetail {
  performance: { qcPassRate: number | null; onTimeRate: number | null; claims: { return: number; replacement: number; claim: number } };
 }
 function SupplierDetails({ member, supplierId }: { member: Member; supplierId: string }) {
- const { t } = useLanguage(); const [detail, setDetail] = useState<SupplierDetail | null>(null), [error, setError] = useState(''), [version, setVersion] = useState(0);
+ const { t, fromServer } = useLanguage(); const [detail, setDetail] = useState<SupplierDetail | null>(null), [error, setError] = useState(''), [version, setVersion] = useState(0);
  useEffect(() => { let alive = true; api<SupplierDetail>('/erp/suppliers/' + supplierId).then(d => { if (alive) setDetail(d); }).catch(e => { if (alive) setError(errorMessage(e)); }); return () => { alive = false; }; }, [supplierId, version]);
- if (error) return <p className="live-error" role="alert">{t(error)}</p>;
+ if (error) return <p className="live-error" role="alert">{fromServer(error)}</p>;
  if (!detail) return <p className="live-muted" role="status">{t('Loading supplier details…', 'سپلائر کی تفصیلات لوڈ ہو رہی ہیں…')}</p>;
  const pct = (value: number | null) => value === null ? t('No data yet', 'ابھی ڈیٹا نہیں') : `${Math.round(value * 100)}%`, p = detail.performance;
  return <div className="erp-bid">

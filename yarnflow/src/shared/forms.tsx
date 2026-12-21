@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, useId, Children, cloneElement, isValidElement, type ReactElement, type FormEvent, type ReactNode } from 'react';
 import { Check, CheckCheck, LoaderCircle, TriangleAlert, X } from 'lucide-react';
-import { translate, useLanguage } from './i18n';
+import { serverText, translate, useLanguage } from './i18n';
 import { ActionBar, KeyFacts } from './ui';
 import { useForgetKept } from './kept-draft';
 
@@ -18,9 +18,11 @@ export function afterPress(run: () => void) {
 }
 
 
+/** What went wrong, as a sentence in the reader's language: a server refusal through serverText (its Urdu, or a plain
+ * Urdu line with the English kept after it), anything else as "This could not be saved". */
 export const errorMessage = (error: unknown, language: 'en' | 'ur' = 'en') => {
-  if (error instanceof Error) return translate(language, error.message,
-    error.message === 'The two PINs are different. Type the same 4 digits twice.' ? 'دونوں پن مختلف ہیں۔ ایک ہی چار ہندسے دو بار درج کریں۔' : undefined);
+  if (error instanceof Error && error.message === 'The two PINs are different. Type the same 4 digits twice.') return translate(language, error.message, 'دونوں پن مختلف ہیں۔ ایک ہی چار ہندسے دو بار درج کریں۔');
+  if (error instanceof Error && error.message) return serverText(language, error.message);
   return translate(language, 'This could not be saved. Try again.', 'محفوظ نہیں ہو سکا۔ دوبارہ کوشش کریں۔');
 };
 /** [English, Urdu, control name?]. With a name, the problem is also shown under that control and links to it. */
