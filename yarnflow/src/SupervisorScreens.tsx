@@ -54,7 +54,7 @@ const dateTime = (value: number) => new Intl.DateTimeFormat('en-GB', { timeZone:
 export const dateOnly = (value: number) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Karachi', dateStyle: 'medium' }).format(value);
 
 export function SupervisorScreens({ section, member, tab = '', itemId = '' }: { section: SupervisorSection; member: Member; state?: WorkspaceState; tab?: string; itemId?: string }) {
-  const { t } = useLanguage();
+  const { t, fromServer } = useLanguage();
   const [error, setError] = useState(''), [notice, setNotice] = useState(''), [busy, setBusy] = useState(false), [loaded, setLoaded] = useState(false);
   // What the supervisor types is kept across an idle lock for the same person (kept-draft.ts), and dropped once sent.
   const [intervention, setIntervention] = useKeptDraft('supervisor.intervention', '');
@@ -241,9 +241,9 @@ export function SupervisorScreens({ section, member, tab = '', itemId = '' }: { 
     : openFirst(queries).map(row => ({ id: row.id, title: row.product_name, meta: `${row.asked_by_name}: ${row.question}`, figure: row.quantity_milli === null ? undefined : <bdi>{quantity(row.quantity_milli)} kg</bdi>, status: <StatusTag status={row.status} /> }));
   if (section === 'requests') return <section className="yf-supervisor-screen yf-requests" aria-label={t('Supervisor workspace', 'سپروائزر کا کام')}>
     <InterventionField member={member} owners={['supervisor']} value={intervention} onChange={setIntervention} />
-    {error && <p className="live-error" role="alert"><TriangleAlert size={18} aria-hidden="true" />{t(error)}</p>}
+    {error && <p className="live-error" role="alert"><TriangleAlert size={18} aria-hidden="true" />{fromServer(error)}</p>}
     {notice && <p className="live-success" role="status"><CheckCheck size={18} aria-hidden="true" />{notice}</p>}
-    {!loaded ? <LoadingLines lines={3} /> : error && !(issueTab ? issues.length : queries.length) ? <ErrorState reason={t(error)} onRetry={() => void refresh()} />
+    {!loaded ? <LoadingLines lines={3} /> : error && !(issueTab ? issues.length : queries.length) ? <ErrorState reason={fromServer(error)} onRetry={() => void refresh()} />
       : <SplitView label={issueTab ? t('Stock issues', 'اسٹاک کے مسائل') : t('Stock queries', 'اسٹاک کی درخواستیں')} tabsLabel={t('Request type', 'درخواست کی قسم')}
         tabs={requestTabs} tab={issueTab ? 'stock-issues' : 'queries'} onTab={value => { location.hash = `#/requests/${value}`; }}
         items={requestItems} selectedId={itemId} onSelect={openRequest}
@@ -257,7 +257,7 @@ export function SupervisorScreens({ section, member, tab = '', itemId = '' }: { 
   return <section className="live-panel yf-supervisor-screen" aria-label={t('Supervisor workspace', 'سپروائزر کا کام')}>
     <div className="live-panel-heading"><h2>{t('Report to admin', 'ایڈمن کو رپورٹ')}</h2>{actions}</div>
     <InterventionField member={member} owners={['supervisor']} value={intervention} onChange={setIntervention} />
-    {error && <p className="live-error" role="alert"><TriangleAlert size={18} aria-hidden="true" />{t(error)}</p>}
+    {error && <p className="live-error" role="alert"><TriangleAlert size={18} aria-hidden="true" />{fromServer(error)}</p>}
     {notice && <p className="live-success" role="status"><CheckCheck size={18} aria-hidden="true" />{notice}</p>}
 
     {section === 'report' && <div className="yf-report-flow">

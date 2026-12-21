@@ -20,7 +20,7 @@ type Navigate = (to: string, id?: string) => void;
  * Read-only: the only actions are links to steps that already exist (a new PIN in Team, the audit log).
  * The filter and the open event live in the URL (#/security/<filter>/<event>), so Back and refresh keep them. */
 export default function SecurityView({ tab, id, navigate }: { tab: string; id: string; navigate: Navigate }) {
-  const { t, language } = useLanguage();
+  const { t, language, fromServer } = useLanguage();
   const kind = securityKind(tab);
   const [events, setEvents] = useState<SecurityEvent[] | null>(null), [summary, setSummary] = useState<SecuritySummary | null>(null);
   const [next, setNext] = useState<string | null>(null), [error, setError] = useState(''), [busy, setBusy] = useState(false), [revision, setRevision] = useState(0);
@@ -102,7 +102,7 @@ export default function SecurityView({ tab, id, navigate }: { tab: string; id: s
   }
 
   return <section className="yf-section sec-view">
-    {error && <p className="live-error" role="alert">{t(error)} <button type="button" className="live-text-button" onClick={retry}><RotateCw size={16} aria-hidden="true" />{t('Retry', 'دوبارہ کوشش کریں')}</button></p>}
+    {error && <p className="live-error" role="alert">{fromServer(error)} <button type="button" className="live-text-button" onClick={retry}><RotateCw size={16} aria-hidden="true" />{t('Retry', 'دوبارہ کوشش کریں')}</button></p>}
     {events === null && !error ? <>{head}<LoadingCards label={t('Loading…', 'لوڈ ہو رہا ہے…')} /></>
       : <SplitView label={t('Security events', 'سیکیورٹی کے واقعات')} tabsLabel={t('Show', 'دکھائیں')} head={head} foot={foot}
         tabs={SECURITY_FILTERS.map(([value, en, ur]) => ({ id: value, label: t(en, ur) }))} tab={kind} onTab={value => navigate(`security/${value}`)}

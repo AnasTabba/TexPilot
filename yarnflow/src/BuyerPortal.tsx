@@ -39,7 +39,7 @@ const unitWord = (unit: string, t: Translate) => unit === 'metre' ? t('m', 'می
 const amount = (milli: number, unit: string, t: Translate) => `${quantity(milli)} ${unitWord(unit, t)}`;
 
 export default function BuyerPortal() {
-  const { t } = useLanguage();
+  const { t, fromServer } = useLanguage();
   const [identity, setIdentity] = useState<BuyerIdentity | null>(null), [loading, setLoading] = useState(true), [error, setError] = useState('');
   const [config, setConfig] = useState<{ factory: string | null; registrationAvailable: boolean } | null>(null), [configError, setConfigError] = useState(false);
   const [mode, setMode] = useState<'login' | 'register' | 'sent'>('login');
@@ -76,7 +76,7 @@ export default function BuyerPortal() {
   return <div className="erp-portal yf-buyer">
     <PortalHeader kind="buyer" factory={factory} company={identity?.buyer.name} person={identity?.user.name} onSignOut={identity ? () => void signOut() : undefined} />
     <main className={`erp-portal-main${!identity ? ' is-auth' : ''}`}>
-      {error && <p className="live-error" role="alert"><CircleAlert aria-hidden="true" />{t(error)}<button className="live-text-button" onClick={() => void load()}>{t('Try again', 'دوبارہ کوشش کریں')}</button></p>}
+      {error && <p className="live-error" role="alert"><CircleAlert aria-hidden="true" />{fromServer(error)}<button className="live-text-button" onClick={() => void load()}>{t('Try again', 'دوبارہ کوشش کریں')}</button></p>}
       {notice && <p className="live-success" role="status">{t(notice)}</p>}
       {loading ? <p role="status">{t('Opening your portal…', 'آپ کا پورٹل کھل رہا ہے…')}</p> : !identity ? <PortalAuth kind="buyer" factory={factory} points={[
         ['Ask for a quote and approve it when it arrives', 'کوٹیشن مانگیں اور آنے پر منظور کریں'],

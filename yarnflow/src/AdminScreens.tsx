@@ -58,8 +58,8 @@ function useLoad<T>(path: string) {
 }
 
 function RetryError({ error, reload }: { error: string; reload: () => void }) {
-  const { t } = useLanguage();
-  return <p className="live-error" role="alert">{t(error)} <button className="live-text-button" onClick={reload}><RotateCw size={16} aria-hidden="true" />{t('Retry', 'دوبارہ کوشش کریں')}</button></p>;
+  const { t, fromServer } = useLanguage();
+  return <p className="live-error" role="alert">{fromServer(error)} <button className="live-text-button" onClick={reload}><RotateCw size={16} aria-hidden="true" />{t('Retry', 'دوبارہ کوشش کریں')}</button></p>;
 }
 
 /** Loading, error (with retry) and then the loaded content. */
@@ -133,7 +133,7 @@ function useTarget<T extends HTMLElement>(target: boolean) {
 }
 
 function ApprovalDetail({ member, row, names, currency, reload, target = false }: { member: Member; row: any; names: Record<string, string>; currency: string; reload: () => void; target?: boolean }) {
-  const { t, language } = useLanguage();
+  const { t, language, fromServer } = useLanguage();
   const ref = useTarget<HTMLElement>(target);
   const detail = useLoad<any>(`/erp/approvals/${row.id}`);
   const [reason, setReason] = useKeptDraft(`admin.approval:${row.id}/reason`, ''), [showReject, setShowReject] = useKeptDraft(`admin.approval:${row.id}/showReject`, false), [intervention, setIntervention] = useKeptDraft(`admin.approval:${row.id}/intervention`, ''), [error, setError] = useState(''), [busy, setBusy] = useState(false);
@@ -161,19 +161,19 @@ function ApprovalDetail({ member, row, names, currency, reload, target = false }
       {showReject ? <button className="button" disabled={busy || reason.trim().length < 5} onClick={() => void decide('reject')}><X size={20} aria-hidden="true" />{t('Confirm reject', 'مسترد کریں')}</button> : <button className="button" disabled={busy} onClick={() => setShowReject(true)}><X size={20} aria-hidden="true" />{t('Reject', 'مسترد کریں')}</button>}
     </div>
     {row.status === 'approved' && row.undo && <UndoApproval member={member} row={row} reload={reload} />}
-    {error && <p role="alert" className="live-error">{t(error)}</p>}
+    {error && <p role="alert" className="live-error">{fromServer(error)}</p>}
   </article>;
 }
 
 /** Undo is offered only where the server can compensate (an award, undone by cancelling its order). Other decisions say they are final. */
 function UndoApproval({ member, row, reload }: { member: Member; row: any; reload: () => void }) {
-  const { t } = useLanguage();
-  if (!row.undo.available) return <p className="live-muted" role="status">{row.undo.message}</p>;
+  const { t, fromServer } = useLanguage();
+  if (!row.undo.available) return <p className="live-muted" role="status">{fromServer(row.undo.message)}</p>;
   return <Correction member={member} keepAs={`admin.undo:${row.id}`} label={t('Undo this approval', 'یہ منظوری واپس لیں')} title={t('Undo this approval', 'یہ منظوری واپس لیں')} effect={t('The purchase order this approval created is cancelled and the RFQ reopens for awarding. Only possible before dispatch, arrival or a bill of lading.', 'اس منظوری سے بنا خریداری آرڈر منسوخ ہوگا اور درخواست دوبارہ منظوری کے لیے کھل جائے گی۔ صرف روانگی، آمد یا بل آف لیڈنگ سے پہلے ممکن ہے۔')} submit={t('Undo approval', 'منظوری واپس لیں')} owners={['admin']} path="/erp/approvals/undo" requestField="requestId" payload={() => ({ id: row.id })} onSaved={async () => reload()} />;
 }
 
 export function Thresholds({ currency }: { currency: string }) {
-  const { t, language } = useLanguage();
+  const { t, language, fromServer } = useLanguage();
   const data = useLoad<{ thresholds: Threshold[]; history: ThresholdHistory[] }>('/erp/admin/thresholds');
   // Typed limits are kept across an idle lock; once the saved ones load, kept ones replace them (only those still unsaved differ).
   const [saved, setSaved] = useState<Record<string, string> | null>(null), [error, setError] = useState('');
@@ -211,12 +211,12 @@ export function Thresholds({ currency }: { currency: string }) {
         {history.length > 0 && <details className="ad-history"><summary>{t('Change history', 'تبدیلی کی تاریخ')}, {history.length}</summary><ul className="yf-facts">{history.map((h, i) => <li key={`${h.changed_at}-${i}`}><span>{h.changed_by_name}, {when.format(h.changed_at, language)}</span><strong>{h.old_value === null ? '—' : show(h.old_value, h.old_currency)} → {show(h.new_value, h.new_currency)}</strong></li>)}</ul></details>}
       </section>;
     })}</>}</Loaded>
-    {error && <p role="alert" className="live-error">{t(error)}</p>}
+    {error && <p role="alert" className="live-error">{fromServer(error)}</p>}
   </div>;
 }
 
 export function InvoiceSettings({ settings, loadError, reload }: { settings: Settings | null; loadError: string; reload: () => void }) {
-  const { t } = useLanguage();
+  const { t, fromServer } = useLanguage();
   // Kept across an idle lock for the same person: once the saved settings load, a kept draft replaces them.
   const [ready, setReady] = useState(false);
   const [draft, setDraft] = useKeptDraft<Settings | null>(ready ? 'admin.invoice-settings/draft' : null, settings ? { ...settings } : null), [creditText, setCreditText] = useKeptDraft(ready ? 'admin.invoice-settings/creditText' : null, settings ? settings.credit_alert_days.join(', ') : ''), [error, setError] = useState(''), [busy, setBusy] = useState(false), [step, setStep] = useKeptDraft('admin.invoice-settings/step', 1);
@@ -246,7 +246,7 @@ export function InvoiceSettings({ settings, loadError, reload }: { settings: Set
       <p>{t('This saves invoice currency, tax, number format and payment reminders.', 'اس سے انوائس کی کرنسی، ٹیکس، نمبر کی ترتیب اور ادائیگی کی یاددہانیاں محفوظ ہوں گی۔')}</p>
       <ActionBar primary={{ label: step === 1 ? t('Next', 'اگلا') : t('Save settings', 'ترتیبات محفوظ کریں'), icon: step === 2 ? <Save aria-hidden="true" /> : undefined, type: step === 1 ? 'button' : 'submit', disabled: busy, onClick: step === 1 ? () => setStep(2) : () => undefined }} secondary={step === 2 ? { label: t('Back', 'واپس'), type: 'button', onClick: () => setStep(1) } : undefined} />
     </form>
-    {error && <p className="live-error" role="alert">{t(error)}</p>}
+    {error && <p className="live-error" role="alert">{fromServer(error)}</p>}
   </section>;
 }
 
@@ -458,7 +458,7 @@ function Claims({ member, id, currency, navigate }: { member: Member; id: string
 }
 
 function ClaimDetail({ member, claim, currency, navigate, reload }: { member: Member; claim: any; currency: string; navigate?: Navigate; reload: () => void }) {
-  const { t } = useLanguage();
+  const { t, fromServer } = useLanguage();
   const [outcome, setOutcome] = useKeptDraft(`admin.claim:${claim.id}/outcome`, 'claim'), [amount, setAmount] = useKeptDraft(`admin.claim:${claim.id}/amount`, ''), [reason, setReason] = useKeptDraft(`admin.claim:${claim.id}/reason`, ''), [intervention, setIntervention] = useKeptDraft(`admin.claim:${claim.id}/intervention`, ''), [error, setError] = useState(''), [busy, setBusy] = useState(false);
   const forget = useForgetKept();
   const facts: [string, string, ReactNode][] = [
@@ -489,6 +489,6 @@ function ClaimDetail({ member, claim, currency, navigate, reload }: { member: Me
       <InterventionField member={member} owners={['admin']} value={intervention} onChange={setIntervention} />
       <div className="yf-approval-buttons"><button className="button primary" disabled={busy} onClick={() => void decide()}><Check size={20} aria-hidden="true" />{t('Approve', 'منظور کریں')}</button><button className="button" disabled={busy} onClick={() => void decide('return')}><X size={20} aria-hidden="true" />{t('Reject', 'مسترد کریں')}</button></div>
     </>}
-    {error && <p role="alert" className="live-error">{t(error)}</p>}
+    {error && <p role="alert" className="live-error">{fromServer(error)}</p>}
   </article>;
 }

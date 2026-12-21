@@ -9,7 +9,7 @@ import { IDLE_LOCK_MINUTES } from './shared/idle-lock';
 
 /** Admin-only: asks the server whether the optional InvenTree link answers. */
 function InventreeCheck() {
-  const { t } = useLanguage();
+  const { t, fromServer } = useLanguage();
   const [busy, setBusy] = useState(false); const [result, setResult] = useState('');
   async function check() {
     setBusy(true);
@@ -20,7 +20,7 @@ function InventreeCheck() {
   }
   return <>
     <button className="pf-row" onClick={() => void check()} disabled={busy}><span className="pf-row-icon"><PlugZap size={22} aria-hidden="true" /></span><span><strong>{busy ? t('Checking…', 'جانچ ہو رہی ہے…') : t('Check InvenTree', 'InvenTree جانچیں')}</strong><small>{t('InvenTree connection', 'InvenTree کا رابطہ')}</small></span><ChevronRight size={20} aria-hidden="true" /></button>
-    {result && <p className="pf-result" role="status">{t(result)}</p>}
+    {result && <p className="pf-result" role="status">{fromServer(result)}</p>}
   </>;
 }
 

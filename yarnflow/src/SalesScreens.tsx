@@ -67,7 +67,7 @@ const termOptions = [
 const rfqStep = (state: string) => state === 'sold' ? 2 : state === 'quoted' || state === 'awaiting_buyer_approval' ? 1 : 0;
 
 export function SalesScreens({ member, section, tab, id, navigate }: Props) {
-  const { t, language } = useLanguage();
+  const { t, language, fromServer } = useLanguage();
   const [state, setState] = useState<SalesState | null>(null);
   const [dispatches, setDispatches] = useState<DispatchRecord[]>([]);
   const [queries, setQueries] = useState<StockQuery[]>([]);
@@ -137,7 +137,7 @@ export function SalesScreens({ member, section, tab, id, navigate }: Props) {
 
   if (!allowed) return <section className="live-panel" role="alert"><h2>{t('Sales access required', 'فروخت کی رسائی درکار ہے')}</h2><p>{t('Ask an admin to open this screen for your role.', 'ایڈمن سے اپنے کردار کے لیے یہ صفحہ کھولنے کو کہیں۔')}</p></section>;
   if (loading && !state) return <p role="status">{t('Loading sales records…', 'فروخت کا ریکارڈ لوڈ ہو رہا ہے…')}</p>;
-  if (!state && error) return <section className="live-panel"><p className="live-error" role="alert">{t(error, 'ریکارڈ لوڈ نہیں ہو سکا۔')}</p><button className="button" onClick={() => void load()}><RefreshCw size={18} aria-hidden="true" />{t('Retry', 'دوبارہ کوشش کریں')}</button></section>;
+  if (!state && error) return <section className="live-panel"><p className="live-error" role="alert">{fromServer(error)}</p><button className="button" onClick={() => void load()}><RefreshCw size={18} aria-hidden="true" />{t('Retry', 'دوبارہ کوشش کریں')}</button></section>;
   if (!state) return null;
   const s: SalesState = state;
 
@@ -461,7 +461,7 @@ export function SalesScreens({ member, section, tab, id, navigate }: Props) {
   const splitSection = ['buyers', 'buyer-rfqs', 'dispatch-requests'].includes(section) || section === 'invoices' && open !== 'new-invoice';
   return <div className="erp-workspace yf-sales-screens">
     {!online && <p role="status" className="live-warning">{t('Offline. Sales records cannot be changed until the connection returns.', 'آف لائن ہیں۔ رابطہ بحال ہونے تک فروخت کا ریکارڈ تبدیل نہیں ہو سکتا۔')}</p>}
-    {error && <p className="live-error" role="alert">{t(error, 'درخواست مکمل نہیں ہو سکی۔ رابطہ جانچ کر دوبارہ کوشش کریں۔')} <button className="live-text-button" onClick={() => void load()}>{t('Retry', 'دوبارہ کوشش کریں')}</button></p>}
+    {error && <p className="live-error" role="alert">{fromServer(error)} <button className="live-text-button" onClick={() => void load()}>{t('Retry', 'دوبارہ کوشش کریں')}</button></p>}
     {notice && <p role="status" className="live-success">{notice}</p>}
     {!splitSection && <div className="erp-toolbar"><span>{t('Sales records update from the shared factory records.', 'فروخت کا ریکارڈ فیکٹری کے مشترکہ ریکارڈ سے تازہ ہوتا ہے۔')}</span>
       <button className="button" onClick={() => void load()} disabled={loading}><RefreshCw size={18} aria-hidden="true" />{loading ? t('Loading…', 'لوڈ ہو رہا ہے…') : t('Refresh', 'تازہ کریں')}</button></div>}

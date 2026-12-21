@@ -152,7 +152,7 @@ const stepIcons: StageIconName[] = ['request', 'approve', 'dispatch', 'deliver']
 const stepWords: [string, string][] = [['Requested', 'درخواست'], ['Approved', 'منظور'], ['On the way', 'راستے میں'], ['Delivered', 'پہنچ گئی']];
 
 export function DispatchScreens({ member, section, tab, id, navigate, workspace, refreshWorkspace }: Props) {
-  const { t } = useLanguage();
+  const { t, fromServer } = useLanguage();
   const [rows, setRows] = useState<Dispatch[]>([]), [orders, setOrders] = useState<Order[]>([]), [ownStock, setStock] = useState<WorkspaceState | null>(null);
   const stock = workspace ?? ownStock;
   const sharedStock = useRef(!!workspace); sharedStock.current = !!workspace;
@@ -266,7 +266,7 @@ export function DispatchScreens({ member, section, tab, id, navigate, workspace,
   };
 
   return <div className="erp-workspace yf-dispatch-screens">
-    {error && <p className="live-error" role="alert">{t(error, 'درخواست مکمل نہیں ہوئی۔ دوبارہ کوشش کریں۔')} <button className="live-text-button" onClick={() => void load()}>{t('Retry', 'دوبارہ کوشش')}</button></p>}
+    {error && <p className="live-error" role="alert">{fromServer(error)} <button className="live-text-button" onClick={() => void load()}>{t('Retry', 'دوبارہ کوشش')}</button></p>}
     {notice && <p role="status" className="live-success">{notice}</p>}
     {section !== 'dispatches' && section !== 'history' && <div className="erp-toolbar"><span>{t('Dispatch changes are saved to the shared factory records.', 'ڈسپیچ کی تبدیلیاں مشترکہ فیکٹری ریکارڈ میں محفوظ ہوتی ہیں۔')}</span>
       <button className="button" onClick={() => void reload()} disabled={busy}><RefreshCw size={18} aria-hidden="true" />{t('Refresh', 'تازہ کریں')}</button></div>}

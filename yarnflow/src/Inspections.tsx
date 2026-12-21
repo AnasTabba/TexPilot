@@ -47,7 +47,7 @@ function PhotoButton({ label, onChange, primary = false }: { label: string; onCh
  * Lots to inspect, drafts and submitted inspections are three lists; the chosen one is its own page (#/lots/<lot or
  * inspection id>, the route a notice opens). On a phone the record replaces the list, with Back under the top bar. */
 export default function Inspections({ itemId = '' }: { itemId?: string }) {
-  const { t, language } = useLanguage();
+  const { t, language, fromServer } = useLanguage();
   const [lots, setLots] = useState<Lot[] | null>(null), [inspections, setInspections] = useState<Inspection[]>([]), [error, setError] = useState(''), [open, setOpen] = useKeptDraft(`inspect/open`, ''), [notice, setNotice] = useState('');
   const [view, setView] = useKeptDraft<View>(`inspect/view`, 'lots');
   const load = useCallback(async () => {
@@ -145,7 +145,7 @@ export default function Inspections({ itemId = '' }: { itemId?: string }) {
     { id: 'sent', label: t('Submitted', 'جمع شدہ') },
   ];
   return <section className="yf-inspect-screen" aria-label={t('Inspections', 'معائنے')}>
-    {error && <p className="live-error" role="alert"><TriangleAlert size={18} aria-hidden="true" />{t(error)}</p>}
+    {error && <p className="live-error" role="alert"><TriangleAlert size={18} aria-hidden="true" />{fromServer(error)}</p>}
     {notice && <p className="live-success" role="status"><CheckCheck size={18} aria-hidden="true" />{notice}</p>}
     {!lots && !error ? <LoadingCards label={t('Loading lots…', 'لاٹس لوڈ ہو رہی ہیں…')} /> : <SplitView label={t('Inspection lists', 'معائنے کی فہرستیں')} tabsLabel={t('Inspection lists', 'معائنے کی فہرستیں')}
       tabs={tabs} tab={view} onTab={id => { setView(id as View); if (itemId) select(''); }}
@@ -166,7 +166,7 @@ function NewInspection({ lot, onSaved, onCancel }: { lot: Lot; onSaved: (id: str
 }
 /** A draft as its own page: the counts, then what it still needs (the photo, the issues), then Submit. */
 function Draft({ inspection: i, open, setOpen, onChanged, onSubmitted, onDeleted }: { inspection: Inspection; open: string; setOpen: (value: string) => void; onChanged: () => Promise<void>; onSubmitted: () => Promise<void>; onDeleted: () => Promise<void> }) {
-  const { t, language } = useLanguage(); const [error, setError] = useState(''), [busy, setBusy] = useState(false);
+  const { t, language, fromServer } = useLanguage(); const [error, setError] = useState(''), [busy, setBusy] = useState(false);
   const run = async (action: () => Promise<void>) => { setBusy(true); setError(''); try { await action(); } catch (e) { setError(errorMessage(e, language)); } finally { setBusy(false); } };
   const attach = (target: Record<string, string>) => (e: ChangeEvent<HTMLInputElement>) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void run(async () => { await upload({ id: crypto.randomUUID(), ...target }, file); await onChanged(); }); };
   const shots = (issueId: string | null) => i.photos.filter(p => p.issue_id === issueId);
@@ -215,7 +215,7 @@ function Draft({ inspection: i, open, setOpen, onChanged, onSubmitted, onDeleted
           <button type="button" className="live-text-button" onClick={() => setOpen('delete:' + i.id)}><Trash2 size={16} aria-hidden="true" /> {t('Delete draft', 'مسودہ حذف کریں')}</button>
         </div>}
     </fieldset>
-    {error && <p className="live-error" role="alert"><TriangleAlert size={18} aria-hidden="true" />{t(error)}</p>}
+    {error && <p className="live-error" role="alert"><TriangleAlert size={18} aria-hidden="true" />{fromServer(error)}</p>}
   </article>;
 }
 function NewIssue({ inspectionId, onSaved, onCancel }: { inspectionId: string; onSaved: () => Promise<void>; onCancel: () => void }) {

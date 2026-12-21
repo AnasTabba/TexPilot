@@ -28,7 +28,7 @@ const amount = (milli: number, unit: string, t: Translate) => `${quantity(milli)
 type Tab = 'prices' | 'orders' | 'shipments';
 
 export default function SupplierPortal() {
-  const { t } = useLanguage();
+  const { t, fromServer } = useLanguage();
   const [identity, setIdentity] = useState<SupplierIdentity | null>(null), [loading, setLoading] = useState(true), [error, setError] = useState('');
   const [config, setConfig] = useState<{ categories: SupplierCategory[]; factory: string | null; registrationAvailable: boolean } | null>(null);
   const [mode, setMode] = useState<'login' | 'register' | 'sent'>('login'); const [state, setState] = useState<ProcurementState | null>(null);
@@ -59,7 +59,7 @@ export default function SupplierPortal() {
   return <div className="erp-portal yf-supplier">
     <PortalHeader kind="supplier" factory={factory} company={identity?.supplier.name} person={identity?.user.name} onSignOut={identity ? () => void signOut() : undefined} />
     <main className={`erp-portal-main${!identity ? ' is-auth' : ''}`}>
-      {error && <p className="live-error" role="alert"><CircleAlert aria-hidden="true" />{t(error)}<button className="live-text-button" onClick={() => void load()}>{t('Retry', 'دوبارہ کوشش کریں')}</button></p>}
+      {error && <p className="live-error" role="alert"><CircleAlert aria-hidden="true" />{fromServer(error)}<button className="live-text-button" onClick={() => void load()}>{t('Retry', 'دوبارہ کوشش کریں')}</button></p>}
       {notice && <p className="live-success" role="status">{t(notice)}</p>}
       {loading ? <p role="status">{t('Opening your portal…', 'آپ کا پورٹل کھل رہا ہے…')}</p> : !identity ? <PortalAuth kind="supplier" factory={factory} points={[
         ['See the factory’s price requests for your yarn types', 'اپنی دھاگے کی اقسام کے لیے فیکٹری کی قیمت کی درخواستیں دیکھیں'],

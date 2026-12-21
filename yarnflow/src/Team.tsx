@@ -95,7 +95,7 @@ function LimitFields({ draft, onChange, factory, disabled }: { draft: Draft; onC
 /** `openId` (from #/team/<id>) opens that person; `openPin` (#/team/<id>/pin, the Security view's unlock link) opens
  * their PIN form too, the same form an admin reaches with More actions. */
 export default function Team({ me, onChanged, openId = '', openPin = false }: { me: Member; onChanged: () => Promise<void>; openId?: string; openPin?: boolean }) {
-  const { t } = useLanguage();
+  const { t, fromServer } = useLanguage();
   const [people, setPeople] = useState<Person[] | null>(null);
   // The open sheet or form (a person, or "new") and what was typed in it survive an idle lock for the same admin.
   const [error, setError] = useState(''); const [open, setOpen] = useKeptDraft('team.open', '');
@@ -111,7 +111,7 @@ export default function Team({ me, onChanged, openId = '', openPin = false }: { 
   const waiting = people?.filter(p => p.status === 'pending') ?? [];
   const listed = people?.filter(p => p.status !== 'pending') ?? [];
   return <>
-    {error && <ErrorState reason={t(error)} onRetry={() => void load()} />}
+    {error && <ErrorState reason={fromServer(error)} onRetry={() => void load()} />}
     {factoryError && <p className="live-error" role="alert">{t(factoryError)}<button className="live-text-button" onClick={retryFactory}>{t('Retry', 'دوبارہ کوشش کریں')}</button></p>}
     {!people && !error && <LoadingLines lines={3} />}
     {waiting.length > 0 && <section className="live-panel" aria-labelledby="yf-waiting">
@@ -139,7 +139,7 @@ function RemovedPerson({ person, me, onDone }: { person: Person; me: Member; onD
 }
 
 function Request({ person, onDone }: { person: Person; onDone: () => Promise<void> }) {
-  const { language, t } = useLanguage();
+  const { language, t, fromServer } = useLanguage();
   const [role, setRole] = useKeptDraft<Role>(`team.request:${person.id}/role`, person.role ?? 'quality_inspector');
   const [busy, setBusy] = useState(false); const [error, setError] = useState('');
   async function act(path: string, body: object) {
@@ -150,7 +150,7 @@ function Request({ person, onDone }: { person: Person; onDone: () => Promise<voi
     <header><Avatar name={person.name} /><div><strong>{person.name}</strong><span>{t('Asked', 'درخواست دی')} {when.format(person.created_at, language)}</span></div></header>
     <p className="live-muted">{t(`Choose a role for ${person.name}, then approve.`, `${person.name} کا کردار چنیں، پھر منظوری دیں۔`)}</p>
     <RolePicker value={role} onChange={setRole} disabled={busy} />
-    {error && <p className="live-error" role="alert">{t(error)}</p>}
+    {error && <p className="live-error" role="alert">{fromServer(error)}</p>}
     <div className="live-actions">
       <button className="button primary" disabled={busy} onClick={() => void act('/erp/admin/users/update', { id: person.id, active: true, role })}><UserCheck size={18} aria-hidden="true" />{t(`Approve ${person.name}`, `${person.name} کو منظور کریں`)}</button>
     </div>
@@ -158,7 +158,7 @@ function Request({ person, onDone }: { person: Person; onDone: () => Promise<voi
 }
 
 function Member({ person, self, open, onToggle, onDone, canLimits, factory, pinFirst = false }: { person: Person; self: boolean; open: boolean; onToggle: () => void; onDone: () => Promise<void>; canLimits: boolean; factory: Factory | null; pinFirst?: boolean }) {
-  const { language, t } = useLanguage();
+  const { language, t, fromServer } = useLanguage();
   // Name, role and limits typed here are kept across an idle lock (kept-draft.ts). The PIN never is.
   const [role, setRole] = useKeptDraft<Role>(`team.person:${person.id}/role`, person.role ?? 'quality_inspector');
   const [pin, setPin] = useState(''); const [name, setName] = useKeptDraft(`team.person:${person.id}/name`, person.name), [busy, setBusy] = useState(false);
@@ -217,7 +217,7 @@ function Member({ person, self, open, onToggle, onDone, canLimits, factory, pinF
     finally { setBusy(false); }
   }
   const messages = <>
-    {error && <p className="live-error" role="alert">{t(error)}</p>}
+    {error && <p className="live-error" role="alert">{fromServer(error)}</p>}
     {notice && <p className="live-success" role="status"><span>{t(...notice)}</span></p>}
   </>;
   return <li className={`yf-member${open ? ' is-open' : ''}`}>
@@ -235,7 +235,7 @@ function Member({ person, self, open, onToggle, onDone, canLimits, factory, pinF
     <Sheet open={moreOpen} title={t('More actions', 'مزید کام')} onClose={() => setMoreOpen(false)} className="yf-person-sheet">
       {showLimits && <section className="yf-sheet-section" aria-label={t('Approval limits', 'منظوری کی حدیں')}>{limitsReady
         ? <><LimitFields draft={limits} onChange={setLimits} factory={factory} disabled={busy} /><div className="live-actions"><button className="button primary" disabled={busy || !factory} onClick={() => void saveLimitsNow()}>{t('Save approval limits', 'منظوری کی حدیں محفوظ کریں')}</button></div></>
-        : limitsError ? <p className="live-error" role="alert">{t(limitsError)}<button className="live-text-button" onClick={() => setLimitsAttempt(n => n + 1)}>{t('Retry', 'دوبارہ کوشش کریں')}</button></p>
+        : limitsError ? <p className="live-error" role="alert">{fromServer(limitsError)}<button className="live-text-button" onClick={() => setLimitsAttempt(n => n + 1)}>{t('Retry', 'دوبارہ کوشش کریں')}</button></p>
         : <LoadingCards cards={2} label={t('Loading approval limits…', 'منظوری کی حدیں لوڈ ہو رہی ہیں…')} />}</section>}
       <form className="yf-sheet-section" aria-labelledby={`yf-pin-${person.id}`} onSubmit={event => { event.preventDefault(); void act('/erp/admin/users/update', { id: person.id, pin }, [`New PIN set. ${self ? 'Sign in again with it.' : `Tell ${person.name} the new PIN.`}`, `نیا پن مقرر ہو گیا۔ ${self ? 'اس سے دوبارہ سائن اِن کریں۔' : `${person.name} کو نیا پن بتا دیں۔`}`]).then(saved => { if (saved) setPin(''); }); }}>
         <h3 id={`yf-pin-${person.id}`}>{t('PIN', 'پن')}</h3>
