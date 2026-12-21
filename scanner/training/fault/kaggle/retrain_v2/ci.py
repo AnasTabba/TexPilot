@@ -150,6 +150,8 @@ def output(**values) -> None:
     path = os.environ.get("GITHUB_OUTPUT")
     for key, value in values.items():
         value = "" if value is None else str(value)
+        # one line: a newline in a value (Kaggle's multi-line errors) breaks GITHUB_OUTPUT
+        value = " ".join(value.split("\n")).replace("\r", " ")
         print(f"{key}={value}")
         if path:
             with open(path, "a") as f:
@@ -253,8 +255,9 @@ def cmd_mode(a) -> None:
 
 
 def parse_quota(text: str):
-    """(used h, limit h, left h, reset) of the GPU line of `kaggle quota`, or None. The line reads
-    like ``GPU  0.00h  30.00h  30.00h  2026-12-26T00:00:00+00:00``."""
+    """(used h, limit h, left h, reset) of the GPU line of `kaggle quota`, or None. The columns
+    are used, remaining, limit: ``GPU  6.05h  23.95h  30.00h  2026-12-26T00:00:00+00:00`` (20 Dec,
+    after a 6 h run) means 23.95 h left of 30."""
     from datetime import datetime, timezone
 
     m = QUOTA_GPU.search(text or "")
@@ -263,7 +266,8 @@ def parse_quota(text: str):
     reset = datetime.fromisoformat(m.group(4).replace("Z", "+00:00"))
     if reset.tzinfo is None:
         reset = reset.replace(tzinfo=timezone.utc)
-    return float(m.group(1)), float(m.group(2)), float(m.group(3)), reset
+    used, left, limit = float(m.group(1)), float(m.group(2)), float(m.group(3))
+    return used, limit, left, reset
 
 
 def daily_budget(left: float, reset, now, agreed: float | None = None) -> float:
@@ -283,6 +287,12 @@ def cmd_daily(a) -> None:
     """Daily gate. Prints why it skips; never fails the job, so a busy day stays green."""
     from datetime import datetime, timezone
 
+    base = read_run_config(Path(a.base))
+    paused = str(base.get("paused_until") or "")
+    if paused and datetime.now(timezone.utc).isoformat() < paused:
+        summary(f"Daily retrain paused until {paused} (kaggle-daily.json).")
+        output(go="false", reason=f"paused until {paused}")
+        return
     state, _ = status(strict=False)
     if state in RUNNING:
         summary(f"Daily retrain skipped: `{KERNEL}` is still {state}; it is collected later.")
@@ -295,14 +305,15 @@ def cmd_daily(a) -> None:
         note = f"quota unreadable; {hours} h"
     else:
         used, limit, left, reset = quota
-        agreed = read_run_config(Path(a.base)).get("budget_hours")
+        agreed = base.get("budget_hours")
         hours = daily_budget(left, reset, datetime.now(timezone.utc), agreed)
         note = f"{left:.1f} of {limit:.0f} GPU h left until {reset:%a %d %b %H:%M} UTC"
     if hours < MIN_DAILY_HOURS:
         summary(f"Daily retrain skipped: {note}, {hours} h per day is under {MIN_DAILY_HOURS} h.")
         output(go="false", reason=note)
         return
-    cfg = read_run_config(Path(a.base))
+    cfg = dict(base)
+    cfg.pop("paused_until", None)
     cfg.update(mode="full", budget_hours=hours)
     cfg["note"] = f"{cfg.get('note') or 'daily retrain'} ({note}; budget {hours} h)"
     Path(a.out).write_text(json.dumps(cfg, indent=2) + "\n")

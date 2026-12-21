@@ -5,5 +5,7 @@
   "hard_negative_cap": 2500,
   "datasets": [],
   "accept_changed_downloads": true,
-  "budget_hours": 1.5
+  "budget_hours": 1.5,
+  "paused_until": "2026-12-26T00:00:00+00:00",
+  "pause_reason": "21 Dec: the 20-21 Dec run overran its 3.3 h by 4 h+, leaving 9.8 of the week's 30 GPU h, needed by the fabric fine-tune; daily fault runs resume at the weekly reset"
 }
