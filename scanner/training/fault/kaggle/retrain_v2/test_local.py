@@ -555,6 +555,9 @@ def test_daily_gate_reads_the_quota_and_shares_it_out():
     last = datetime(2026, 12, 25, 20, tzinfo=timezone.utc)
     assert ci.daily_budget(30.0, reset, last) == ci.MAX_SESSION_HOURS
     assert ci.daily_budget(1.2, reset, now) < ci.MIN_DAILY_HOURS
+    # an agreed weekly split (kaggle-daily.json budget_hours) wins while the week affords it
+    assert ci.daily_budget(30.0, reset, now, agreed=1.5) == 1.5
+    assert ci.daily_budget(4.0, reset, now, agreed=1.5) == pytest.approx(3 / 6, abs=0.01)
 
 
 def test_daily_cron_is_the_only_schedule_that_trains(monkeypatch, tmp_path):

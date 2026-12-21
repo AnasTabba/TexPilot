@@ -264,13 +264,16 @@ def parse_quota(text: str):
     return float(m.group(1)), float(m.group(2)), float(m.group(3)), reset
 
 
-def daily_budget(left: float, reset, now) -> float:
-    """GPU hours for today's run: what is left this week, less a reserve, shared evenly over the
-    days before the quota resets (today's included), less the fabric retrain's daily share,
-    capped at one Kaggle session."""
+def daily_budget(left: float, reset, now, agreed: float | None = None) -> float:
+    """GPU hours for today's run. With ``agreed`` (kaggle-daily.json budget_hours, the share
+    agreed with the fabric retrain for the week): that, or less when the week can't afford it.
+    Without: what is left this week, less a reserve, shared evenly over the days before the
+    quota resets (today's included), less the fabric retrain's daily share. Never more than one
+    Kaggle session."""
     seconds = max(0.0, (reset - now).total_seconds())
     runs_left = max(1, int(-(-seconds // 86400)))  # ceil: days until the reset, today included
-    share = max(0.0, left - RESERVE_HOURS) / runs_left - OTHER_DAILY_HOURS
+    even = max(0.0, left - RESERVE_HOURS) / runs_left
+    share = min(float(agreed), even) if agreed else even - OTHER_DAILY_HOURS
     return round(min(MAX_SESSION_HOURS, max(0.0, share)), 2)
 
 
@@ -290,7 +293,8 @@ def cmd_daily(a) -> None:
         note = f"quota unreadable; {hours} h"
     else:
         used, limit, left, reset = quota
-        hours = daily_budget(left, reset, datetime.now(timezone.utc))
+        agreed = read_run_config(Path(a.base)).get("budget_hours")
+        hours = daily_budget(left, reset, datetime.now(timezone.utc), agreed)
         note = f"{left:.1f} of {limit:.0f} GPU h left until {reset:%a %d %b %H:%M} UTC"
     if hours < MIN_DAILY_HOURS:
         summary(f"Daily retrain skipped: {note}, {hours} h per day is under {MIN_DAILY_HOURS} h.")

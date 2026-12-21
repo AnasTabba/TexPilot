@@ -1,8 +1,9 @@
 {
-  "note": "daily retrain (Anas, 20 Dec: train every day, use the weekly GPU hours; 15-20k fault photos)",
+  "note": "daily retrain (Anas, 20 Dec: train every day; 15-20k fault photos). Week to 26 Dec: 1.5 GPU h a day, the rest of the 30 h to the fabric model",
   "gpus": 2,
   "source_caps": false,
   "hard_negative_cap": 2500,
   "datasets": [],
-  "accept_changed_downloads": true
+  "accept_changed_downloads": true,
+  "budget_hours": 1.5
 }
