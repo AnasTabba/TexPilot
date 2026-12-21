@@ -50,7 +50,10 @@ env:
   BRANCH: main
   KERNEL: anastabba/texpilot-retrain-v2
   HELPER: scanner/training/fault/kaggle/retrain_v2/ci.py
-  RUN_CONFIG: .github/kaggle-run.json
+  # Scheduled jobs (the daily run and the 2-hourly collect) always use the daily kernel, so a
+  # one-off run on a sibling kernel named in kaggle-run.json never hides the daily results; a
+  # pushed run waits for its own kernel and collects it.
+  RUN_CONFIG: ${{ github.event_name == 'schedule' && '.github/kaggle-daily.json' || '.github/kaggle-run.json' }}
 
 jobs:
   kaggle:
