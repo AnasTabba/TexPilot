@@ -34,22 +34,24 @@ Per group F1: nylon 0.84, acrylic 0.82, cotton 0.82, linen 0.74, polyester 0.72,
 cotton/polyester 0.67, viscose 0.39. Evidence: `runs/kaggle/mix_groups/refit_linen/mix_groups_results.json`.
 Shop labels were not hand-checked, and these are catalogue photos, not phone photos.
 
-## Fabric type on Pakistani shop photos (candidate `local_fabric_pk`, 16 Dec 2026, not installed)
+## Fabric type on Pakistani shop photos (candidate `local_fabric_pk`, not installed)
 
-Catalogue photos from 5 Pakistani shops (32,109 photos, 41,329 shirt weave crops, 15 classes),
-labels from each listing's shirt fabric, split by product (70/15/15). Test: 895 products never
-seen in training, scored by averaging each product's crops. Same served v8 encoder; only the
-linear head changes.
+Catalogue photos from Pakistani shops, labels from each listing's shirt fabric, split by product
+(70/15/15). Each product's test crops are averaged. Same served v8 encoder; only the linear head
+changes. Shop labels were not hand-checked; catalogue photos, not phone photos.
 
-| Head | Test macro F1 | Test top-1 | Answers given | Right when answering |
-|---|---:|---:|---:|---:|
-| Installed `local_fabric` (17 classes), mapped to these classes | 0.258 | 32.3% | 6.9% | 27.4% |
-| New 15-class head | **0.567** | **61.8%** | 15.1% | 89.6% |
+| Run | Photos (used) | Classes | Test products | New head macro F1 | Top-1 | Installed head macro F1 / top-1 |
+|---|---:|---:|---:|---:|---:|---:|
+| 16 Dec, 5 shops | 32,109 | 15 | 895 | 0.567 | 61.8% | 0.258 / 32.3% |
+| 21 Dec, 16 shops | 105,492 (56,961, at most 3,000 per fabric) | 24 | 1,825 | **0.572** | **58.8%** | 0.205 / 27.6% |
 
-On test products whose fabric the installed head also knows: installed 0.421 / 43.5%, new 0.612 /
-62.7%. The installed head's own 0.625 came from an older shop split and is not on these photos.
-Weak classes: dobby 0.24, viscose 0.42, linen 0.42. Shop labels were not hand-checked; catalogue
-photos, not phone photos. Evidence: `scanner/docs/pk-fabric/20261216-171343-train-full/`.
+The two runs have different classes and test products, so compare each with the installed head on
+the same photos, not with each other. 21 Dec, on fabrics the installed head also knows: installed
+0.404 / 41.2%, new 0.653 / 61.5%. The new head answers 16.9% of products and is right 90.0% of the
+time when it does. Most mix-ups are between look-alike fabrics: organza, net and chiffon; khaddar
+and karandi; jacquard and dobby; cambric and lawn. Merging those four pairs or groups gives 65.9%
+top-1. Weakest (F1): marina 0.38, viscose 0.38, satin 0.39, georgette 0.35. Evidence:
+`scanner/docs/pk-fabric/20261220-224115-train-full/` (earlier run: `20261216-171343-train-full/`).
 
 ## Fault check (served `models/fault-wfdd-v1`)
 
