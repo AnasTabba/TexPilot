@@ -92,3 +92,5 @@
   .portal-record { padding: 16px; border-radius: var(--r-row); }
 }
 .portal-card .ui-action-bar { position: static; box-shadow: none; }
+/* No bottom bar in the portals: a form's sticky buttons sit at the screen's foot, not above a bar that is not there. */
+@media (max-width: 640px) { .erp-portal .ui-action-bar { inset-block-end: var(--safe-bottom); } }

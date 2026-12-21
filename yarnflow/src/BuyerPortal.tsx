@@ -215,6 +215,7 @@ function BuyerWorkspaceView({ state, identity, open, setOpen, saved, reload }: {
       <div><h2><bdi>{o.reference}</bdi></h2><p className="live-muted">{t(`Confirmed ${factoryDate(o.terms.approved_at)}`, `تصدیق ${factoryDate(o.terms.approved_at)}`)}{o.terms.po_reference ? <>, {t('your PO', 'آپ کا آرڈر')} <bdi>{o.terms.po_reference}</bdi></> : null}</p></div>
       {waiting.length ? <NextLine tone="warn" title={t('Confirm delivery when the goods arrive', 'مال پہنچنے پر ترسیل کی تصدیق کریں')} text={t('The factory has sent goods on this order. Confirm below once they reach you.', 'فیکٹری نے اس آرڈر کا مال بھیج دیا ہے۔ آپ تک پہنچنے پر نیچے تصدیق کریں۔')} />
         : delivered ? <NextLine tone="ok" title={t('Delivered. Nothing to do on this order.', 'پہنچ گیا۔ اس آرڈر پر کچھ کرنا باقی نہیں۔')} />
+        : dispatches.length ? <NextLine tone="info" title={t('Part delivered. The factory is preparing the rest.', 'کچھ پہنچ گیا۔ فیکٹری باقی تیار کر رہی ہے۔')} />
         : <NextLine tone="info" title={t('The factory is preparing this order', 'فیکٹری یہ آرڈر تیار کر رہی ہے')} text={t('You will see each delivery here when it leaves the factory.', 'ہر ترسیل فیکٹری سے نکلتے ہی یہاں نظر آئے گی۔')} />}
       <StepFlow label={t('Order progress', 'آرڈر کی پیش رفت')} current={delivered ? 3 : dispatches.length ? 2 : 1}
         steps={[{ icon: 'approve', label: t('Confirmed', 'تصدیق شدہ') }, { icon: 'dispatch', label: t('Sent', 'روانہ') }, { icon: 'deliver', label: t('Delivered', 'پہنچ گیا') }]} />

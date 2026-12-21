@@ -9,7 +9,7 @@ export const OTHER_BUYER = { company: 'Zeenat Garments', email: 'zeenat@example.
 export const SUPPLIER = { company: 'Al-Noor Spinning Mills', email: 'sales@alnoor.test', password: 'Spinning mills 2026' };
 const day = 86_400_000;
 
-export interface PortalSeed { alphaInvoice: string; zeenatInvoice: string; zeenatReference: string; quoteReference: string; sentBill: string }
+export interface PortalSeed { alphaInvoice: string; alphaInvoiceId: string; zeenatInvoice: string; zeenatReference: string; quoteReference: string; sentBill: string }
 
 export async function seedPortals(request: APIRequestContext, origin: string): Promise<PortalSeed> {
   const headers = { Origin: origin };
@@ -83,5 +83,5 @@ export async function seedPortals(request: APIRequestContext, origin: string): P
   await post('/portal/dispatches', { id: crypto.randomUUID(), orderId: orders[0].id, billOfLading: 'MSKU-BL-40211', carrier: 'TCS Cargo', containers: [], quantityMilli: won[0].quantity_milli, dispatchedAt: now - 2 * day, note: 'Two trucks' });
   await post('/portal/logout', {});
   await request.post('/api/auth/logout', { headers });
-  return { alphaInvoice: alpha.invoice.number, zeenatInvoice: zeenat.invoice.number, zeenatReference: zeenat.order.reference, quoteReference: 'AK-PO-77', sentBill: 'MSKU-BL-40211' };
+  return { alphaInvoice: alpha.invoice.number, alphaInvoiceId: alpha.invoice.id, zeenatInvoice: zeenat.invoice.number, zeenatReference: zeenat.order.reference, quoteReference: 'AK-PO-77', sentBill: 'MSKU-BL-40211' };
 }
