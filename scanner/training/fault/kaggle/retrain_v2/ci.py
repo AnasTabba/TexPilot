@@ -287,6 +287,12 @@ def cmd_daily(a) -> None:
     """Daily gate. Prints why it skips; never fails the job, so a busy day stays green."""
     from datetime import datetime, timezone
 
+    base = read_run_config(Path(a.base))
+    paused = str(base.get("paused_until") or "")
+    if paused and datetime.now(timezone.utc).isoformat() < paused:
+        summary(f"Daily retrain paused until {paused} (kaggle-daily.json).")
+        output(go="false", reason=f"paused until {paused}")
+        return
     state, _ = status(strict=False)
     if state in RUNNING:
         summary(f"Daily retrain skipped: `{KERNEL}` is still {state}; it is collected later.")
@@ -299,14 +305,15 @@ def cmd_daily(a) -> None:
         note = f"quota unreadable; {hours} h"
     else:
         used, limit, left, reset = quota
-        agreed = read_run_config(Path(a.base)).get("budget_hours")
+        agreed = base.get("budget_hours")
         hours = daily_budget(left, reset, datetime.now(timezone.utc), agreed)
         note = f"{left:.1f} of {limit:.0f} GPU h left until {reset:%a %d %b %H:%M} UTC"
     if hours < MIN_DAILY_HOURS:
         summary(f"Daily retrain skipped: {note}, {hours} h per day is under {MIN_DAILY_HOURS} h.")
         output(go="false", reason=note)
         return
-    cfg = read_run_config(Path(a.base))
+    cfg = dict(base)
+    cfg.pop("paused_until", None)
     cfg.update(mode="full", budget_hours=hours)
     cfg["note"] = f"{cfg.get('note') or 'daily retrain'} ({note}; budget {hours} h)"
     Path(a.out).write_text(json.dumps(cfg, indent=2) + "\n")

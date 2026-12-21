@@ -721,3 +721,14 @@ def test_outputs_stay_on_one_line(tmp_path, monkeypatch):
         "message=The resource was not found. Check the spelling.",
         "state=missing",
     ]
+
+
+def test_daily_gate_can_be_paused(monkeypatch, tmp_path):
+    ci = load("retrain_v2_ci_pause", HERE / "ci.py")
+    base = tmp_path / "daily.json"
+    base.write_text('{"paused_until": "2999-01-01T00:00:00+00:00"}')
+    gh = tmp_path / "gh.txt"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(gh))
+    monkeypatch.setattr(ci, "status", lambda strict=True: pytest.fail("no Kaggle call when paused"))
+    ci.main(["daily", "--base", str(base), "--out", str(tmp_path / "x.json")])
+    assert "go=false" in gh.read_text() and not (tmp_path / "x.json").exists()
