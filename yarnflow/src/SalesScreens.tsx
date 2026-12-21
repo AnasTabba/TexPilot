@@ -40,6 +40,8 @@ type Analytics = { period?: ReportingPeriod; byPeriod: { period: string; currenc
 export { SALES_SECTIONS } from './screen-sections';
 
 const owner = ['sales_manager'] as const;
+/** The outcome of a save that moved to another section, shown there once (SalesScreens remounts with the route). */
+let carriedNotice = '';
 const dateInput = (time: number) => new Date(time + 5 * 60 * 60_000).toISOString().slice(0, 10);
 const dateAtStart = (value: string) => Date.parse(value + 'T00:00:00+05:00');
 const amountInput = (minor: number) => (minor / 100).toFixed(2);
@@ -74,7 +76,7 @@ export function SalesScreens({ member, section, tab, id, navigate }: Props) {
   const [analytics, setAnalytics] = useState<Analytics | null>(null);
   const [summaries, setSummaries] = useState<BuyerSummary[]>([]);
   const [salesSettings, setSalesSettings] = useState<SalesSettings | null>(null);
-  const [loading, setLoading] = useState(true), [error, setError] = useState(''), [notice, setNotice] = useState('');
+  const [loading, setLoading] = useState(true), [error, setError] = useState(''), [notice, setNotice] = useState(() => { const carried = carriedNotice; carriedNotice = ''; return carried; });
   // The form that was open and what was typed in it are kept across an idle lock for the same person (kept-draft.ts).
   const [online, setOnline] = useState(navigator.onLine), [open, setOpen] = useKeptDraft('sales.open', '', value => !/^(more|more-dispatch|detail):/.test(value));
   const [intervention, setIntervention] = useKeptDraft('sales.intervention', ''), [running, setRunning] = useState('');
@@ -116,7 +118,12 @@ export function SalesScreens({ member, section, tab, id, navigate }: Props) {
 
   // On a phone an opened record starts at the top of the page (SplitView).
 
-  const saved = async (message: string, urdu: string, path?: string) => { setOpen(''); setRegenerateFrom(''); setNotice(t(message, urdu)); if (path) navigate(path); await load(); };
+  // A save that opens another section (an accepted quote's invoice) carries its message there: the page remounts.
+  const saved = async (message: string, urdu: string, path?: string) => {
+    setOpen(''); setRegenerateFrom(''); setNotice(t(message, urdu));
+    if (path) { if (path.split('/')[0] !== section) carriedNotice = t(message, urdu); navigate(path); }
+    await load();
+  };
   const act = async (message: string, urdu: string, run: () => Promise<unknown>, path?: string) => { setError(''); await run(); await saved(message, urdu, path); };
   // Button actions: show the failure and block repeat clicks while one is running.
   const quick = async (key: string, ...args: Parameters<typeof act>) => {
