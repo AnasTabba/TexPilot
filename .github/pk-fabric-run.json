@@ -1,1 +1,1 @@
-{"stage": "train", "mode": "full", "hours": 4.5, "max_images": 3000, "max_photos_per_class": 3000, "flip_aug": false, "finetune": {"blocks": 6, "epochs": 3, "hours": 3.2}, "note": "fine-tune the last 6 encoder blocks on the fabric crops, against the linear head on the same test products"}
+{"stage": "train", "mode": "collect", "hours": 4.5, "max_images": 3000, "max_photos_per_class": 3000, "flip_aug": false, "note": "daily settings: collect up to 3000 new photos per shop; retrain on at most 3000 per fabric, linear head only (the fine-tune is run by hand)"}

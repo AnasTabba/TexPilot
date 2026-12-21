@@ -44,13 +44,22 @@ changes. Shop labels were not hand-checked; catalogue photos, not phone photos.
 |---|---:|---:|---:|---:|---:|---:|
 | 16 Dec, 5 shops | 32,109 | 15 | 895 | 0.567 | 61.8% | 0.258 / 32.3% |
 | 21 Dec, 16 shops | 105,492 (56,961, at most 3,000 per fabric) | 24 | 1,825 | **0.572** | **58.8%** | 0.205 / 27.6% |
+| 21 Dec, same photos, encoder's last 6 blocks fine-tuned | 105,492 (56,961) | 24 | 1,825 | **0.594** | **61.6%** | 0.205 / 27.6% |
 
 The two runs have different classes and test products, so compare each with the installed head on
 the same photos, not with each other. 21 Dec, on fabrics the installed head also knows: installed
 0.404 / 41.2%, new 0.653 / 61.5%. The new head answers 16.9% of products and is right 90.0% of the
 time when it does. Most mix-ups are between look-alike fabrics: organza, net and chiffon; khaddar
 and karandi; jacquard and dobby; cambric and lawn. Merging those four pairs or groups gives 65.9%
-top-1. Weakest (F1): marina 0.38, viscose 0.38, satin 0.39, georgette 0.35. Evidence:
+top-1. Weakest (F1): marina 0.38, viscose 0.38, satin 0.39, georgette 0.35.
+
+Fine-tuning the last 6 of the encoder's blocks (3 epochs, 138 GPU minutes, epoch picked on
+validation) adds 0.03 macro F1 and 2.8 points of top-1 over a linear head on frozen features
+in the same run (0.562 / 58.7% there), and answers twice as many products (34.5% against 17.7%)
+at the same 89% right when answering. It helps satin, marina, net, velvet and linen most, and
+georgette loses (0.35 to 0.11, few test products). Validation stopped improving after epoch 2
+(0.621). Serving it needs the tuned blocks, not only a head, so the scanner does not use it yet.
+Evidence: `scanner/docs/pk-fabric/20261221-045357-train-full/`. Evidence:
 `scanner/docs/pk-fabric/20261220-224115-train-full/` (earlier run: `20261216-171343-train-full/`).
 
 Served when `make pk-fabric` has fetched `models/pk-fabric-v1` (`TEXPILOT_FABRIC_TYPE_HEAD`;
