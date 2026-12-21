@@ -1,84 +1,153 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useForgetKept, useKeptDraft, useKeptRequestId } from './shared/kept-draft';
-import { CheckCheck, CheckCircle2, Factory, LoaderCircle, TriangleAlert } from 'lucide-react';
+import { CheckCircle2, Factory, Layers, LoaderCircle, PackageCheck, RotateCcw, TriangleAlert, WifiOff } from 'lucide-react';
 import { Field, FormProblems, ProblemList, errorMessage } from './shared/forms';
-import { ActionBar, KeyFacts, NumberWithUnit } from './shared/ui';
+import { ChoiceTiles } from './shared/ui';
 import { useLanguage } from './shared/i18n';
+import { isolate } from './shared/bidi';
 import { ReasonField, portal } from './PortalCommon';
-import { gramsFromKg } from './inventory-client';
+import { gramsFromKg, weight, type StockMovement } from './inventory-client';
 import { productionProblems, textProblem } from './stock-validation';
 import './inspect-arrival.css';
+import './inspect-delivery.css';
 import './attention-widget.css';
 
 export type ProductionMode = 'start' | 'finish';
+/** The last time this step was recorded, for the same batch or else the same material: offered as "Same as last time". */
+export interface LastMove { grams: number; at: number; sameBatch: boolean }
 // rawGrams is the stock on hand for the mode: raw stock when starting production, work-in-progress stock when finishing it.
-export interface ProductionJob { lotId: string; batch: string; productName: string; rawGrams: number; mode?: ProductionMode }
+export interface ProductionJob { lotId: string; batch: string; productName: string; rawGrams: number; mode?: ProductionMode; last?: LastMove | null }
 interface Props extends ProductionJob { isAdmin: boolean; onClose: () => void; onDone: (message: string) => Promise<void> }
+type Amount = '' | 'all' | 'last' | 'half' | 'other';
 
 /** Whole grams as kg text: 1234 becomes "1.234". */
 export const kgText = (grams: number) => String(grams / 1000);
 
-/** Moves raw stock of one batch into production (start), or work-in-progress stock into finished stock (finish). Retrying with the same values replays the same request id. */
-export default function ToProduction({ lotId, batch, productName, rawGrams, mode = 'start', isAdmin, onClose, onDone }: Props) {
+/** The last raw-to-production (start) or production-to-finished (finish) move of this batch, or else of another batch of the
+ * same material, from the movements the app already holds. Reversed moves are left out. */
+export function lastMove(movements: readonly StockMovement[], lotId: string, sameMaterial: (lotId: string) => boolean, mode: ProductionMode): LastMove | null {
+  const [from, to] = mode === 'finish' ? ['wip', 'finished'] : ['raw', 'wip'];
+  const reversed = new Set(movements.flatMap(row => row.reverses ? [row.reverses] : []));
+  const moves = movements.filter(row => row.action === 'transfer' && row.from_stage === from && row.to_stage === to && !reversed.has(row.id) && row.grams > 0)
+    .sort((a, b) => b.created_at - a.created_at);
+  const own = moves.find(row => row.lot_id === lotId);
+  if (own) return { grams: own.grams, at: own.created_at, sameBatch: true };
+  const other = moves.find(row => sameMaterial(row.lot_id));
+  return other ? { grams: other.grams, at: other.created_at, sameBatch: false } : null;
+}
+const dayMonth = (time: number) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Karachi', day: 'numeric', month: 'short' }).format(time);
+
+/**
+ * Moves raw stock of one batch into production (start), or work-in-progress stock into finished stock (finish), on one
+ * screen (22 Dec): how much as big choices (all of it, the same as last time, half, or another amount on the number
+ * keypad), a "You are sending" summary, then one button. On a phone it fills the screen like a page.
+ * Nothing is lost: the amount, note and request id are kept for the same person across an idle lock, and sending again
+ * after a lost answer replays the same request id, so the stock moves once.
+ */
+export default function ToProduction({ lotId, batch, productName, rawGrams, mode = 'start', last = null, isAdmin, onClose, onDone }: Props) {
   const { t, language } = useLanguage();
   const dialog = useRef<HTMLDialogElement>(null);
   const finishing = mode === 'finish';
-  const [kg, setKg] = useKeptDraft(`production.${mode}:${lotId}/kg`, kgText(rawGrams)), [note, setNote] = useKeptDraft(`production.${mode}:${lotId}/note`, ''), [reason, setReason] = useKeptDraft(`production.${mode}:${lotId}/reason`, '');
-  const [busy, setBusy] = useState(false), [error, setError] = useState(''), [reviewing, setReviewing] = useState(false);
-  const forget = useForgetKept(), kept = `production.${mode}:${lotId}`;
+  const kept = `production.${mode}:${lotId}`;
+  const half = Math.floor(rawGrams / 2);
+  const lastFits = !!last && last.grams > 0 && last.grams < rawGrams;
+  // Starting production usually sends the whole batch; finishing usually records part of it, like last time.
+  const firstChoice: Amount = finishing ? (lastFits ? 'last' : '') : 'all';
+  const gramsFor = (choice: Amount) => choice === 'all' ? rawGrams : choice === 'half' ? half : choice === 'last' && last ? last.grams : null;
+  const [choice, setChoice] = useKeptDraft<Amount>(`${kept}/choice`, firstChoice);
+  const [kg, setKg] = useKeptDraft(`${kept}/kg`, () => { const g = gramsFor(firstChoice); return g === null ? '' : kgText(g); });
+  const [note, setNote] = useKeptDraft(`${kept}/note`, ''), [reason, setReason] = useKeptDraft(`${kept}/reason`, '');
+  const [busy, setBusy] = useState(false), [error, setError] = useState('');
+  const [online, setOnline] = useState(() => navigator.onLine), [wasOffline, setWasOffline] = useState(false);
+  const forget = useForgetKept();
   // Kept with the sheet's draft, so a send whose answer was lost, sent again after an idle lock, moves the stock once.
   const [id, renewId] = useKeptRequestId(`${kept}/requestId`);
   // Every problem at once, with the server's own rules (stock-validation.ts); shown after the first blocked attempt and kept up to date.
   const [checked, setChecked] = useState(false), [attempt, setAttempt] = useState(0);
   const problems = productionProblems({ kg, availableGrams: rawGrams, finishing, note, isAdmin, reason });
-  const review = () => { if (problems.length) { setChecked(true); setReviewing(false); setAttempt(value => value + 1); return; } setReviewing(true); setError(''); };
   useEffect(() => { const d = dialog.current; if (d && !d.open) d.showModal(); }, []);
+  useEffect(() => {
+    const change = () => { setOnline(navigator.onLine); if (!navigator.onLine) setWasOffline(true); };
+    window.addEventListener('online', change); window.addEventListener('offline', change);
+    return () => { window.removeEventListener('online', change); window.removeEventListener('offline', change); };
+  }, []);
   // Any change to the values makes a new request id, so an edited request is never mistaken for the old one.
   const edit = (change: () => void) => { renewId(); change(); };
-  const quick = (share: number) => kgText(share === 1 ? rawGrams : Math.floor(rawGrams * share));
-  const shares: [string, number][] = [['25%', 0.25], ['50%', 0.5], [t('All', 'سب'), 1]];
+  const choose = (next: string) => edit(() => {
+    const value = next as Amount; setChoice(value); setChecked(false);
+    const grams = gramsFor(value);
+    if (grams !== null) setKg(kgText(grams));
+  });
+  let grams: number | null = null;
+  try { grams = choice && kg.trim() ? gramsFromKg(kg) : null; } catch { grams = null; }
+  const ready = grams !== null && grams <= rawGrams;
+  const left = ready ? rawGrams - grams! : rawGrams;
+  const amount = (value: number) => <bdi dir="ltr">{weight(value)} kg</bdi>;
+  const kgWords = (value: number) => isolate(`${weight(value)} kg`);
 
   async function submit(event: FormEvent) {
     event.preventDefault(); if (busy) return;
     const why = reason.trim(), text = note.trim();
-    if (problems.length) { setChecked(true); setReviewing(false); setAttempt(value => value + 1); return; }
-    let grams: number;
-    try { grams = gramsFromKg(kg); } catch (caught) { setError(errorMessage(caught, language)); return; }
-    if (grams > rawGrams) { setError(finishing
-      ? t(`Only ${kgText(rawGrams)} kg of work in progress is on hand for this batch.`, `اس بیچ میں ${kgText(rawGrams)} کلوگرام زیرِ کار اسٹاک موجود ہے۔`)
-      : t(`Only ${kgText(rawGrams)} kg of raw stock is on hand for this batch.`, `اس بیچ میں ${kgText(rawGrams)} کلوگرام خام اسٹاک موجود ہے۔`)); return; }
-    if (isAdmin && why.length < 5) { setError(t('Give a reason of at least 5 characters for this admin action.', 'ایڈمن کارروائی کی کم از کم 5 حروف کی وجہ لکھیں۔')); return; }
+    if (!choice || problems.length) { setChecked(true); setAttempt(value => value + 1); return; }
+    let sent: number;
+    try { sent = gramsFromKg(kg); } catch (caught) { setError(errorMessage(caught, language)); return; }
+    if (isAdmin && textProblem(why, ['Reason', 'وجہ'], 5, 1000, 'multiline')) { setError(t('Give a reason of at least 5 characters for this admin action.', 'ایڈمن کارروائی کی کم از کم 5 حروف کی وجہ لکھیں۔')); return; }
+    if (!navigator.onLine) { setOnline(false); setWasOffline(true); setError(''); return; }
     setBusy(true); setError('');
     try {
-      await portal(finishing ? '/stock/finish' : '/stock/production', { id, lotId, grams, ...(text ? { note: text } : {}), ...(isAdmin ? { interventionReason: why } : {}) });
+      await portal(finishing ? '/stock/finish' : '/stock/production', { id, lotId, grams: sent, ...(text ? { note: text } : {}), ...(isAdmin ? { interventionReason: why } : {}) });
       forget(kept);
       await onDone(finishing
-        ? t(`${kgText(grams)} kg of batch ${batch} moved to finished stock.`, `بیچ ${batch} کے ${kgText(grams)} کلوگرام تیار اسٹاک میں منتقل ہو گئے۔`)
-        : t(`${kgText(grams)} kg of batch ${batch} sent to production.`, `بیچ ${batch} کے ${kgText(grams)} کلوگرام پیداوار کے لیے بھیج دیے گئے۔`));
+        ? t(`Recorded. ${weight(sent)} kg of batch ${batch} is now finished stock, ready to dispatch.`, `درج ہو گیا۔ بیچ ${isolate(batch)} کا ${kgWords(sent)} اب تیار اسٹاک ہے، ڈسپیچ کے لیے تیار۔`)
+        : t(`Sent. ${weight(sent)} kg of batch ${batch} is now in production.`, `بھیج دیا گیا۔ بیچ ${isolate(batch)} کا ${kgWords(sent)} اب پیداوار میں ہے۔`));
     } catch (caught) {
-      setError(errorMessage(caught, language));
+      setError(navigator.onLine ? errorMessage(caught, language) : '');
+      if (!navigator.onLine) { setOnline(false); setWasOffline(true); }
     } finally { setBusy(false); }
   }
 
+  const options = [
+    { value: 'all', title: t(`All ${weight(rawGrams)} kg`, `پورا ${kgWords(rawGrams)}`), hint: finishing ? t('Everything in production is done', 'پیداوار میں موجود سب تیار ہے') : t('The whole batch', 'پورا بیچ'), icon: <Layers aria-hidden="true" /> },
+    ...(lastFits && last ? [{ value: 'last', title: t(`${weight(last.grams)} kg`, kgWords(last.grams)), hint: last.sameBatch
+      ? t(`Same as last time for this batch (${dayMonth(last.at)})`, `اس بیچ کے لیے پچھلی بار جتنا (${isolate(dayMonth(last.at))})`)
+      : t(`Same as last time for ${productName} (${dayMonth(last.at)})`, `${isolate(productName)} کے لیے پچھلی بار جتنا (${isolate(dayMonth(last.at))})`), icon: <RotateCcw aria-hidden="true" /> }] : []),
+    ...(half > 0 && half !== rawGrams && !(lastFits && last?.grams === half) ? [{ value: 'half', title: t(`Half: ${weight(half)} kg`, `آدھا: ${kgWords(half)}`), hint: t('Half of what is on hand', 'موجود کا آدھا'), icon: <Factory aria-hidden="true" /> }] : []),
+  ];
+  const title = finishing ? t('Record finished yarn', 'تیار دھاگہ درج کریں') : t('Send to production', 'پیداوار کے لیے بھیجیں');
   return <dialog ref={dialog} className="inspect-arrival to-production" aria-labelledby="to-production-title" onClose={() => { forget(kept); onClose(); }}
     onCancel={e => { if (busy) e.preventDefault(); }} onClick={e => { if (e.target === e.currentTarget && !busy) dialog.current?.close(); }}>
-    <form className="inspect-arrival-form" onSubmit={submit} noValidate>
-      <header><h2 id="to-production-title">{finishing ? t('Finish production', 'پیداوار مکمل کریں') : t('Send to production', 'پیداوار کے لیے بھیجیں')}</h2>
-        {finishing && <p>{t('Move finished yarn out of work in progress.', 'تیار دھاگہ زیرِ کار اسٹاک سے نکال کر تیار اسٹاک میں ڈالیں۔')}</p>}
-        <p>{productName}, {t('Batch', 'بیچ')} {batch}</p>
-        <p>{finishing ? t('Work in progress available:', 'دستیاب زیرِ کار اسٹاک:') : t('Raw stock available:', 'دستیاب خام اسٹاک:')} <strong>{kgText(rawGrams)} kg</strong></p></header>
-      <fieldset disabled={busy} className="inspect-arrival-fields" hidden={reviewing}><FormProblems.Provider value={checked ? problems : []}>
-        <NumberWithUnit label={finishing ? t('Finished yarn', 'تیار دھاگہ') : t('Raw stock to send', 'بھیجا جانے والا خام اسٹاک')} unit="kg" name="kg" value={kg} onChange={value => edit(() => setKg(value))} min={0.001} max={rawGrams / 1000} step={0.001} required />
-        <div className="live-segments" role="group" aria-label={t('Quick amounts', 'فوری مقدار')}>
-          {shares.map(([label, share]) => <button key={label} type="button" aria-pressed={kg === quick(share)} onClick={() => edit(() => setKg(quick(share)))}>{label}</button>)}
+    <form className="inspect-arrival-form id-form" onSubmit={submit} noValidate>
+      <header><h2 id="to-production-title">{title}</h2>
+        <p><bdi>{productName}</bdi>{t(', ', '، ')}{t('Batch', 'بیچ')} <bdi className="split-code">{batch}</bdi></p>
+        <p>{finishing ? t('In production now:', 'اس وقت پیداوار میں:') : t('Raw stock on hand:', 'موجود خام اسٹاک:')} <strong>{amount(rawGrams)}</strong></p></header>
+      <fieldset disabled={busy} className="inspect-arrival-fields id-fields"><FormProblems.Provider value={checked ? problems : []}>
+        <div className="id-outcome tp-amount">
+          <ChoiceTiles name={`tp-amount-${lotId}`} label={finishing ? t('How much is finished?', 'کتنا تیار ہوا؟') : t('How much goes to production?', 'کتنا پیداوار میں جائے؟')} value={choice === 'other' ? '' : choice} onChange={choose} options={options} />
         </div>
-        <Field>{t('Note (optional)', 'نوٹ (اختیاری)')}<textarea name="note" rows={2} maxLength={1000} value={note} onChange={e => edit(() => setNote(e.target.value))} /></Field>
+        <div className="live-field id-count">
+          <label htmlFor={`tp-kg-${lotId}`}>{finishing ? t('Or type the finished kg', 'یا تیار کلوگرام لکھیں') : t('Or type the kg to send', 'یا بھیجے جانے والے کلوگرام لکھیں')}</label>
+          <input id={`tp-kg-${lotId}`} name="kg" inputMode="decimal" enterKeyHint="done" dir="ltr" autoComplete="off" value={kg} onChange={e => edit(() => { setChoice('other'); setKg(e.target.value); })} />
+          <small className="live-muted">{t(`Up to ${weight(rawGrams)} kg.`, `زیادہ سے زیادہ ${kgWords(rawGrams)}۔`)}</small>
+        </div>
+        <Field>{t('Note (optional)', 'نوٹ (اختیاری)')}<textarea name="note" rows={2} maxLength={1000} dir="auto" value={note} onChange={e => edit(() => setNote(e.target.value))} /></Field>
         {isAdmin && <ReasonField label={t('Reason for this admin action', 'ایڈمن کارروائی کی وجہ')} value={reason} onChange={value => edit(() => setReason(value))} />}
       </FormProblems.Provider></fieldset>
-      {reviewing && <section className="live-review" aria-label={t('Entry summary', 'اندراج کا خلاصہ')}><h3>{t('Check before sending', 'بھیجنے سے پہلے جانچیں')}</h3><KeyFacts items={[{label:t('Material and batch', 'میٹیریل اور بیچ'),value:`${productName}, ${batch}`},{label:t('Amount', 'مقدار'),value:`${kg} kg`},{label:t('Note', 'نوٹ'),value:note || t('None', 'کوئی نہیں')}]}/></section>}
-      {checked && !reviewing && <ProblemList problems={problems} attempt={attempt} />}
-      {error && <p className="live-error" role="alert"><TriangleAlert size={20} aria-hidden="true" />{error}</p>}
-      <ActionBar primary={{label:busy?t('Sending…','بھیجا جا رہا ہے…'):reviewing?finishing?t('Mark finished','تیار نشان زد کریں'):t('Send to production','پیداوار کے لیے بھیجیں'):t('Review amount','مقدار کا جائزہ لیں'),icon:busy?<LoaderCircle className="live-spinning" size={20} aria-hidden="true"/>:reviewing?finishing?<CheckCircle2 size={20} aria-hidden="true"/>:<Factory size={20} aria-hidden="true"/>:<CheckCheck size={20} aria-hidden="true"/>,onClick:reviewing?()=>{}:review,type:reviewing?'submit':'button',disabled:busy}} secondary={reviewing?{label:t('Edit amount','مقدار بدلیں'),onClick:()=>setReviewing(false),disabled:busy}:{label:t('Cancel','منسوخ کریں'),onClick:()=>dialog.current?.close(),disabled:busy}} />
+      {ready && <section className="id-summary" aria-labelledby={`tp-summary-${lotId}`}>
+        <h3 id={`tp-summary-${lotId}`}>{finishing ? t('You are recording', 'آپ درج کر رہے ہیں') : t('You are sending', 'آپ بھیج رہے ہیں')}</h3>
+        <dl>
+          <div><dt>{finishing ? <PackageCheck size={18} aria-hidden="true" /> : <Factory size={18} aria-hidden="true" />}{finishing ? t('Finished', 'تیار') : t('To production', 'پیداوار میں')}</dt><dd>{amount(grams!)}</dd></div>
+          <div><dt><Layers size={18} aria-hidden="true" />{finishing ? t('Still in production', 'ابھی پیداوار میں') : t('Left in raw stock', 'باقی خام اسٹاک')}</dt><dd>{amount(left)}</dd></div>
+        </dl>
+        <p>{finishing ? t('It moves to finished stock and can be dispatched.', 'یہ تیار اسٹاک میں جائے گا اور ڈسپیچ ہو سکے گا۔') : t('It moves from raw stock to work in progress.', 'یہ خام اسٹاک سے زیرِ کار میں جائے گا۔')}</p>
+      </section>}
+      {checked && (problems.length > 0 || !choice) && <ProblemList problems={choice ? problems : [[finishing ? 'Choose how much is finished.' : 'Choose how much to send.', finishing ? 'منتخب کریں کہ کتنا تیار ہوا۔' : 'منتخب کریں کہ کتنا بھیجنا ہے۔']]} attempt={attempt} />}
+      {!online && <p className="id-offline" role="status"><WifiOff size={20} aria-hidden="true" /><span>{t('No signal. Nothing is lost: the amount stays on this phone. Send when the signal is back.', 'سگنل نہیں ہے۔ کچھ ضائع نہیں ہوا: مقدار اسی فون پر محفوظ ہے۔ سگنل آنے پر بھیجیں۔')}</span></p>}
+      {online && wasOffline && !busy && !error && <p className="id-back" role="status"><CheckCircle2 size={20} aria-hidden="true" /><span>{t('Signal is back. You can send now.', 'سگنل واپس آ گیا۔ اب بھیج سکتے ہیں۔')}</span></p>}
+      {error && <p className="live-error" role="alert"><TriangleAlert size={20} aria-hidden="true" /><span>{error} {t('The amount is kept; press the button again. The stock moves only once.', 'مقدار محفوظ ہے؛ بٹن دوبارہ دبائیں۔ اسٹاک صرف ایک بار منتقل ہوگا۔')}</span></p>}
+      <div className="live-actions">
+        <button type="submit" className="button primary id-send" disabled={busy}>{busy ? <LoaderCircle className="live-spinning" size={20} aria-hidden="true" /> : finishing ? <PackageCheck size={20} aria-hidden="true" /> : <Factory size={20} aria-hidden="true" />}{busy ? t('Sending…', 'بھیجا جا رہا ہے…') : title}</button>
+        <button type="button" className="button" disabled={busy} onClick={() => dialog.current?.close()}>{t('Cancel', 'منسوخ کریں')}</button>
+      </div>
     </form>
   </dialog>;
 }

@@ -9,7 +9,8 @@ import { useLanguage } from './shared/i18n';
 import { eventTitle, INSTALLED_MODULES, objectRoute } from './roles';
 import { NO_ROUTE, needsAction } from './routes.ts';
 import { inventoryRequest, type Member, type StockMovement, type WorkspaceState } from './inventory-client';
-import { AttentionWidget, useAttentionQueue } from './AttentionWidget';
+import { AttentionWidget, inProduction, useAttentionQueue } from './AttentionWidget';
+import type { ProductionJob } from './ToProduction';
 import { MoneyFigures, StockMix, WeekChart } from './home-figures';
 import { HomeGauge, HomeStats } from './home-gauge';
 import { HomeRecent } from './home-recent';
@@ -175,7 +176,7 @@ const COVERED_BY_ATTENTION = new Set(['qc.report_waiting', 'stock.ready_for_prod
 
 /** Home: figures first, then the work waiting for this person, then their main jobs. Routine updates live in the
  * notification centre, one tap away. */
-export function Dashboard({ member, inbox, reload, state, onChanged }: { member: Member; inbox: Inbox; reload: () => Promise<void>; state: WorkspaceState; onChanged?: () => Promise<void> }) {
+export function Dashboard({ member, inbox, reload, state, onChanged, onProduce }: { member: Member; inbox: Inbox; reload: () => Promise<void>; state: WorkspaceState; onChanged?: () => Promise<void>; onProduce?: (job: ProductionJob) => void }) {
   const { t } = useLanguage();
   const queue = useAttentionQueue(member);
   const isAdmin = member.role === 'admin';
@@ -183,6 +184,11 @@ export function Dashboard({ member, inbox, reload, state, onChanged }: { member:
   const { open, blocked, failed, markRead } = useOpen(member, reload, state.movements);
   useFreshInbox(reload);
   const attentionLive = queue.canAct && !queue.hidden;
+  // Stock moved (a batch sent to production or finished from the app's own sheet): read the queue again at once, so
+  // a row that is done does not wait for the next 30 s poll.
+  const stockKey = state.balances.map(b => `${b.lot_id}:${b.stage}:${b.grams}`).join('|');
+  const lastKey = useRef(stockKey);
+  useEffect(() => { if (lastKey.current === stockKey) return; lastKey.current = stockKey; if (queue.canAct) void queue.load(); }, [stockKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const actionable = inbox.notifications.filter(notice => waitsOnYou(notice)
     && !(approvals !== null && notice.object_type === 'approval' && (COVERED_BY_APPROVALS.has(notice.event) || notice.event === 'reminder'))
     && !(attentionLive && queue.data && COVERED_BY_ATTENTION.has(notice.event))
@@ -232,7 +238,7 @@ export function Dashboard({ member, inbox, reload, state, onChanged }: { member:
     {setupNeeded(member, state) && <HomeSetup member={member} state={state} />}
     <HomeBatches state={state} />
     {/* Kept out of view while the first check runs, so the cards below do not jump up when it finds nothing; the line under the counts says it is checking. */}
-    <section className="home-action" data-empty={nothing || (checking && waitingCount === 0) || undefined} aria-labelledby="home-action-title">
+    <section className="home-action" data-empty={((nothing || (checking && waitingCount === 0)) && !(attentionLive && member.role === 'supervisor' && inProduction(state).length)) || undefined} aria-labelledby="home-action-title">
       <div className="home-head"><h2 id="home-action-title">{t('Action needed', 'کارروائی درکار')}</h2>{waitingCount > 0 && <span className="home-count"><span aria-hidden="true">{waitingCount}</span><span className="ui-sr-only">{t(`${waitingCount} items`, `${waitingCount} اشیا`)}</span></span>}</div>
       {targetGone && <p className="nt-blocked" role="status">{t('That QC report is no longer waiting for a decision.', 'وہ QC رپورٹ اب فیصلے کی منتظر نہیں۔')}</p>}
       {(approvals || joinRequests > 0 || actionable.length > 0) ? <ul className="wd-do-list wh-act-list">
@@ -240,7 +246,7 @@ export function Dashboard({ member, inbox, reload, state, onChanged }: { member:
         {joinRequests > 0 && actCard('join', <UserPlus size={20} />, t(`${joinRequests} ${joinRequests === 1 ? 'person asks' : 'people ask'} to join`, `${joinRequests} افراد شامل ہونا چاہتے ہیں`), t('Choose a role and approve them in Team', 'ٹیم میں کردار چن کر منظوری دیں'), '#/team')}
         {actionable.map(notice => <ItemBoundary key={notice.id} name="notification" listItem><NoticeRow notice={notice} blocked={blocked === notice.id} failed={failed === notice.id} onOpen={notice => void open(notice)} onMarkRead={notice => void markRead(notice)} /></ItemBoundary>)}
       </ul> : null}
-      <AttentionWidget member={member} onChanged={onChanged} queue={queue} />
+      <AttentionWidget member={member} onChanged={onChanged} queue={queue} state={state} onProduce={onProduce} />
       {nothing && <div className="home-clear"><CheckCircle2 size={24} aria-hidden="true" /><p>{t('Nothing needs you right now.', 'اس وقت آپ کے لیے کوئی کام منتظر نہیں۔')}</p></div>}
     </section>
     <HomeRolls />
