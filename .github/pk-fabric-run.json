@@ -1,1 +1,1 @@
-{"stage": "train", "mode": "smoke", "hours": 4.5, "max_images": 3000, "max_photos_per_class": 3000, "flip_aug": false, "finetune": {"blocks": 6, "epochs": 1, "hours": 0.3}, "note": "smoke: check the fine-tune code path on 800 photos"}
+{"stage": "train", "mode": "full", "hours": 4.5, "max_images": 3000, "max_photos_per_class": 3000, "flip_aug": false, "finetune": {"blocks": 6, "epochs": 3, "hours": 3.2}, "note": "fine-tune the last 6 encoder blocks on the fabric crops, against the linear head on the same test products"}

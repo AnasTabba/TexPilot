@@ -47,7 +47,9 @@ def run(
     classes: list[str],
     settings: dict,
     out: Path,
+    init: tuple[np.ndarray, np.ndarray] | None = None,
 ) -> dict:
+    """``init`` is the linear head (W, b) on the frozen features: the tuned head starts there."""
     import torch
     from PIL import Image
     from torch.utils.data import DataLoader, Dataset
@@ -89,6 +91,10 @@ def run(
             return self.fc(pool_features(self.enc, x))
 
     net = Net(model).cuda()
+    if init is not None:  # start from the linear head, so tuning only has to improve on it
+        with torch.no_grad():
+            net.fc.weight.copy_(torch.as_tensor(init[0], dtype=torch.float32))
+            net.fc.bias.copy_(torch.as_tensor(np.maximum(init[1], -30.0), dtype=torch.float32))
     run_net = torch.nn.DataParallel(net) if torch.cuda.device_count() > 1 else net
 
     class Crops(Dataset):

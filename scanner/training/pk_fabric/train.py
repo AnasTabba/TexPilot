@@ -535,6 +535,7 @@ def run(settings: dict, out: Path = Path("/kaggle/working")) -> dict:
             classes,
             settings,
             out,
+            init=(W, b),
         )
         print("fine-tuned:", json.dumps({k: tuned[k] for k in ("epoch", "product")}), flush=True)
 
