@@ -49,9 +49,9 @@ MAX_SESSION_HOURS = 11.0
 MIN_DAILY_HOURS = 1.5
 #: Hours kept back each week for a manual run or another notebook on the same account.
 RESERVE_HOURS = 1.0
-#: GPU hours a day left to the fabric-type retrain (kaggle-pk-fabric.yml, 21:30 UTC, about 1 to
-#: 2 h), which draws on the same weekly quota.
-OTHER_DAILY_HOURS = 1.5
+#: GPU hours a day left to the fabric-type retrain (kaggle-pk-fabric.yml, 21:30 UTC, about 2.7
+#: h since 21 Dec), which draws on the same weekly quota.
+OTHER_DAILY_HOURS = 2.7
 QUOTA_GPU = re.compile(
     r"^\s*GPU\s+([\d.]+)h\s+([\d.]+)h\s+([\d.]+)h\s+(\d{4}-\d\d-\d\dT[\d:]+(?:[+-]\d\d:\d\d|Z)?)",
     re.M,
