@@ -198,7 +198,7 @@ function BuyerWorkspaceView({ state, identity, open, setOpen, saved, reload }: {
         { label: t('Delivery by', 'ترسیل کی تاریخ'), value: factoryDate(r.requested_delivery_at) },
         { label: t('Payment terms', 'ادائیگی کی شرائط'), value: <bdi>{r.payment_terms}</bdi> },
       ]} />
-      <p className="erp-multiline"><bdi>{r.specifications}</bdi></p>
+      <p className="erp-multiline" dir="auto">{r.specifications}</p>
       {r.note && <p className="live-muted">{t('Note from the factory:', 'فیکٹری کا نوٹ:')} <bdi>{r.note}</bdi></p>}
       {open === 'approve:' + r.id ? <ApproveForm revision={r} onSaved={async message => { setTab('orders'); setPicked(''); await saved(message); }} onCancel={() => setOpen('')} />
         : <div className="live-actions"><button className="button primary" onClick={() => setOpen('approve:' + r.id)}><CheckCircle2 size={18} aria-hidden="true" />{t('Review and approve', 'جائزہ لیں اور منظور کریں')}</button></div>}
@@ -253,7 +253,7 @@ function BuyerWorkspaceView({ state, identity, open, setOpen, saved, reload }: {
       {p.status !== 'cancelled' && <StepFlow label={t('Purchase order steps', 'پرچیز آرڈر کے مراحل')} current={stage[p.status] ?? 0}
         steps={[{ icon: 'po', label: t('Sent', 'بھیجا') }, { icon: 'rfq', label: t('Quoted', 'کوٹیشن') }, { icon: 'deliver', label: t('Confirmed', 'تصدیق شدہ') }]} />}
       <KeyFacts items={[{ label: t('Quantity', 'مقدار'), value: amount(p.quantity_milli, p.unit, t) }, { label: t('Wanted by', 'مطلوبہ تاریخ'), value: factoryDate(p.requested_delivery_at) }, { label: t('Your payment terms', 'آپ کی ادائیگی کی شرائط'), value: <bdi>{p.payment_terms}</bdi> }]} />
-      <p className="erp-multiline"><bdi>{p.specifications}</bdi></p>
+      <p className="erp-multiline" dir="auto">{p.specifications}</p>
       {(quote || order) && <div className="live-actions">
         {quote && <button type="button" className="button primary" onClick={() => { setTab('approve'); setPicked(quote.id); }}>{t('Open the quote', 'کوٹیشن کھولیں')}</button>}
         {order && <button type="button" className="button" onClick={() => { setTab('orders'); setPicked(order.id); }}>{t('Open the order', 'آرڈر کھولیں')}</button>}

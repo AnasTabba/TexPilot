@@ -156,7 +156,7 @@ function SupplierWork({ state, supplier, factory, saved, reload }: { state: Proc
         { label: t('Reply by', 'جواب کی آخری تاریخ'), value: factoryDate(rfq.deadline_at) },
         ...(bid ? [{ label: t('Your price', 'آپ کی قیمت'), value: <b>{rate(bid.price_minor, bid.currency)} / {unitWord(rfq.unit, t)}</b> }, { label: t('Your delivery date', 'آپ کی ترسیل کی تاریخ'), value: factoryDate(bid.delivery_at) }] : []),
       ]} />
-      <p className="erp-multiline"><bdi>{rfq.specifications}</bdi></p>
+      <p className="erp-multiline" dir="auto">{rfq.specifications}</p>
       {canBid && (open === 'bid:' + rfq.id ? <SupplierPriceForm key={rfq.id} rfq={rfq} previous={bid} onSaved={() => done(t('Price sent to the factory.', 'قیمت فیکٹری کو بھیج دی گئی۔'))} onCancel={() => setOpen('')} />
         : <div className="live-actions"><button className="button primary" onClick={() => setOpen('bid:' + rfq.id)}><Send size={18} aria-hidden="true" />{bid ? t('Change price', 'قیمت بدلیں') : t('Give price', 'قیمت دیں')}</button></div>)}
       {order && <div className="live-actions"><button type="button" className="button" onClick={() => { setTab('orders'); setPicked(order.id); }}>{t('Open the order', 'آرڈر کھولیں')}</button></div>}
@@ -185,7 +185,7 @@ function SupplierWork({ state, supplier, factory, saved, reload }: { state: Proc
         { label: t('Payment terms', 'ادائیگی کی شرائط'), value: <bdi>{o.terms.payment_terms}</bdi> },
         ...(rfq?.delivery_location ? [{ label: t('Deliver to', 'ترسیل کا پتہ'), value: <bdi>{rfq.delivery_location}</bdi> }] : []),
       ]} />
-      <p className="erp-multiline"><bdi>{o.terms.specifications}</bdi></p>
+      <p className="erp-multiline" dir="auto">{o.terms.specifications}</p>
       {open === 'dispatch:' + o.id ? <DispatchNotice order={o} shipments={state.shipments} onSaved={() => done(t('Shipment recorded. The factory can see it now.', 'کھیپ درج ہو گئی۔ فیکٹری اب اسے دیکھ سکتی ہے۔'))} onCancel={() => setOpen('')} />
         : <div className="live-actions">
           {sendable && <button className="button primary" onClick={() => setOpen('dispatch:' + o.id)}><Send size={18} aria-hidden="true" />{t('Send goods', 'مال بھیجیں')}</button>}
@@ -210,7 +210,7 @@ function SupplierWork({ state, supplier, factory, saved, reload }: { state: Proc
         { label: t('Sent', 'روانہ'), value: factoryDate(s.dispatched_at) },
         ...(containers.length ? [{ label: t('Containers', 'کنٹینر'), value: <bdi dir="ltr">{containers.join(', ')}</bdi> }] : []),
       ]} />
-      {s.note && <p className="erp-multiline"><bdi>{s.note}</bdi></p>}
+      {s.note && <p className="erp-multiline" dir="auto">{s.note}</p>}
       {o && <div className="live-actions"><button type="button" className="button" onClick={() => { setTab('orders'); setPicked(o.id); }}>{t('Open the order', 'آرڈر کھولیں')}</button></div>}
     </article>;
   };
