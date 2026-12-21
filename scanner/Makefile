@@ -59,14 +59,15 @@ fault-v2: $(VENV) ## Download the retrained fault model v2 (~550 MB) into models
 	rm -rf models/.fault-v2
 	$(PY) -m training.fault.export --check models/fault-texpilot-v2
 
-# Retrained fabric-type head (khaddar, lawn, karandi ... 15 classes; Kaggle run
-# 20261216-171343-train-full, report in docs/pk-fabric/20261216-171343-train-full). A linear head
+# Retrained fabric-type head (khaddar, lawn, karandi ... 24 classes; Kaggle run
+# 20261220-224115-train-full, report in docs/pk-fabric/20261220-224115-train-full: 0.572 macro F1,
+# 58.8% top-1 on 1,825 test products, against 0.205 / 27.6% for local_fabric). A linear head
 # on the served scanner-v8 Head A encoder, so it needs no other weights. The
 # publish-pk-fabric workflow (.github/workflows/publish-pk-fabric.yml) copies it from its Actions
 # artifact to this release asset and prints the SHA-256 in its log and summary.
-PK_FABRIC_URL ?= https://github.com/AnasTabba/TexPilot/releases/download/pk-fabric-2026-12-16-full/pk-fabric-v1-20261216-171343-train-full.tar.gz
+PK_FABRIC_URL ?= https://github.com/AnasTabba/TexPilot/releases/download/pk-fabric-2026-12-20-full/pk-fabric-v1-20261220-224115-train-full.tar.gz
 # From the publish-pk-fabric workflow's log (the pack is byte-for-byte the same on every run).
-PK_FABRIC_SHA256 ?= e1c29eb0955a38386bbbb8e9f1adff5343bebb3fc9e7613df3ab2e3794eddee9
+PK_FABRIC_SHA256 ?= 07002fa24913dc82523ba91793acb9f661dd1edf6d4a18287bb62a1be135438b
 # Served when the folder is there (api-scanner and the Modal recipe); otherwise local_fabric.
 PK_FABRIC_DIR := models/pk-fabric-v1
 

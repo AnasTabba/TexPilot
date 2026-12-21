@@ -44,6 +44,7 @@ import gc
 import json
 import os
 import random
+import re
 import shutil
 import subprocess
 import sys
@@ -76,6 +77,16 @@ KEEP_DATASET_BELOW = 12 * GIB
 # 104 s per 1872 evaluation tiles. Rounded up for the estimates printed before each stage.
 SECONDS_PER_ITER = 1.3
 SECONDS_PER_EVAL_TILE = 0.06
+#: The fault model the scanner serves (scanner/Makefile FAULT_V2_URL / FAULT_V2_SHA256; a test keeps
+#: them equal). Each run scores it on the same real photos as the new model, so a switch can be
+#: judged like for like.
+SERVED_URL = (
+    "https://github.com/AnasTabba/TexPilot/releases/download/retrain-v2-2026-12-16-full-2/"
+    "fault-texpilot-v2-20261216-101238-full.tar.gz"
+)
+SERVED_SHA256 = "7b62b6f367e66ba241c494af967f666a9fad65ab79b958d71b7f4186175dd690"
+SERVED_NAME = "served_v2"
+CANDIDATE_NAME = "candidate"
 SECONDS_PER_MEMORY_TILE = 0.05
 MAX_SERVED_TILES = 6  # services/vision/fault.py MAX_TILES: the scanner scores at most 6 tiles
 WEIGHT_SHA256 = "73182a088cf94833c94b1666d1c99e02fe87e2007bff57b564fb6206e25dba71"
@@ -149,6 +160,25 @@ MODE_DEFAULTS = {
         "clean_eval_max": 0,
         "sources": "fabrid,aitex,fabricspot",
     },
+    # Two exported models on the same real photos, no training: the served model (SERVED_URL)
+    # and a candidate release (candidate_url + candidate_sha256), every photo like the daily run,
+    # held-out sources included. About 2 GPU hours.
+    "compare": {
+        "iters": 0,
+        "synth_per_category": 0,
+        "phone_copies": 0,
+        "max_side": 1024,
+        "image_format": "jpg",
+        "limit_per_source": 0,
+        "hard_negative_cap": 2500,
+        "download_max_mb": 0,
+        "memory_shots": "",
+        "baseline": "off",
+        "max_train_tiles": 0,
+        "budget_hours": 3.0,
+        "gpus": 1,
+        "clean_eval_max": 0,
+    },
 }
 
 
@@ -169,6 +199,9 @@ class Config:
     limit_per_source: int
     hard_negative_cap: int
     source_caps: bool
+    accept_changed_downloads: bool
+    candidate_url: str
+    candidate_sha256: str
     download_max_mb: int
     holdout_sources: list[str]
     memory_shots: list[int]
@@ -195,7 +228,7 @@ def load_config(env=None, baked=None) -> Config:
 
     mode = str(get("mode", "smoke")).lower()
     if mode not in MODE_DEFAULTS:
-        raise ValueError(f"MODE must be smoke, full or memory, got {mode!r}")
+        raise ValueError(f"MODE must be smoke, full, memory or compare, got {mode!r}")
     d = MODE_DEFAULTS[mode]
 
     def ints(text):
@@ -221,6 +254,11 @@ def load_config(env=None, baked=None) -> Config:
         hard_negative_cap=int(get("hard_negative_cap", d["hard_negative_cap"])),
         # per-source good/defect caps (Source.good_cap/defect_cap); off keeps every photo
         source_caps=str(get("source_caps", "1")).lower() not in ("0", "false", "no"),
+        # keep a pinned download that changed upstream when it is still a valid zip
+        accept_changed_downloads=str(get("accept_changed_downloads", "0")).lower()
+        in ("1", "true", "yes"),
+        candidate_url=str(get("candidate_url", "")),
+        candidate_sha256=str(get("candidate_sha256", "")).lower(),
         download_max_mb=int(get("download_max_mb", d["download_max_mb"])),
         holdout_sources=words(get("holdout_sources", "factory,fabrid")),
         memory_shots=ints(get("memory_shots", d["memory_shots"])),
@@ -872,6 +910,9 @@ class Pipeline:
             args += ["--hard-negative-cap", cfg.hard_negative_cap]
             if not cfg.source_caps:
                 args.append("--no-source-caps")
+            if cfg.accept_changed_downloads:
+                # sources.ACCEPT_CHANGED_ENV; the build subprocess inherits it
+                os.environ["TEXPILOT_ACCEPT_CHANGED_DOWNLOADS"] = "1"
             free = {str(p): round(shutil.disk_usage(p).free / GIB, 1) for p in (BUILD, WORK)}
             self.metrics["disk_free_gb_before_build"] = free
             print("disk free (GB) before build:", free, flush=True)
@@ -1219,6 +1260,91 @@ class Pipeline:
                     del method
                     free_gpu()
 
+    def fetch_model(self, url: str, sha256: str, name: str) -> Path:
+        """An exported model folder from a release archive, checked against ``sha256``."""
+        import hashlib
+        import tarfile
+        import urllib.request
+
+        root = WORK / "tmp" / "models" / name
+        tar = root / "model.tar.gz"
+        root.mkdir(parents=True, exist_ok=True)
+        urllib.request.urlretrieve(url, tar)
+        h = hashlib.sha256()
+        with tar.open("rb") as f:
+            for chunk in iter(lambda: f.read(1 << 20), b""):
+                h.update(chunk)
+        if h.hexdigest() != sha256:
+            raise RuntimeError(f"{name}: sha256 {h.hexdigest()} is not {sha256}")
+        with tarfile.open(tar) as t:
+            t.extractall(root, filter="data")
+        tar.unlink()
+        folders = [p.parent for p in root.glob("*/config.json")]
+        if len(folders) != 1:
+            raise RuntimeError(f"{name}: archive holds {len(folders)} model folders, not 1")
+        return folders[0]
+
+    def reference_views(self):
+        """(seen, unseen) real-defect views: fabrics of the training sources, and the rest."""
+        trained = {s.category for s in self.training_samples()}
+        seen = eval_view([s for s in self.samples if s.category in trained], is_real)
+        unseen = eval_view([s for s in self.samples if s.category not in trained], is_real)
+        return seen, unseen
+
+    def score_exported(self, name: str, url: str, sha256: str, seen, unseen) -> bool:
+        """Bench an exported model folder on ``seen`` (and ``unseen``) as ``<name>__real`` and
+        ``<name>__held_out_real``; False when there is too little time left."""
+        est = (self.eval_tiles(seen) + self.eval_tiles(unseen)) * SECONDS_PER_EVAL_TILE
+        if est > self.remaining() - 600:
+            self.skip(name, f"needs ~{est / 60:.0f} min, {self.remaining() / 60:.0f} min left")
+            return False
+        import torch
+
+        from services.vision.fault import FaultDetector
+
+        folder = self.fetch_model(url, sha256, name)
+        device = "cuda" if torch.cuda.is_available() else "cpu"
+        method = ServedModel(FaultDetector(folder, device), name)
+        self.bench(method, seen, f"{name}__real", "unified")
+        if unseen:
+            self.bench(method, unseen, f"{name}__held_out_real", "unified")
+        del method
+        shutil.rmtree(folder.parent, ignore_errors=True)
+        free_gpu()
+        return True
+
+    def pair_results(self, a: str, b: str) -> None:
+        """metrics results 'served_vs_new': the 'all' group of both models, real and held out."""
+        results = self.metrics["results"]
+        results["served_vs_new"] = {
+            kind: {
+                who: ((results.get(f"{prefix}{suffix}") or {}).get("groups") or {}).get("all")
+                for who, prefix in (("served", a), ("new", b))
+            }
+            for kind, suffix in (("real", "__real"), ("held_out", "__held_out_real"))
+        }
+
+    def evaluate_served_reference(self) -> None:
+        """The model the scanner serves today, scored on the same real photos (and held-out
+        fabrics) as the new model, at each fabric's calibrated threshold."""
+        with self.stage("served_reference"):
+            seen, unseen = self.reference_views()
+            if self.score_exported(SERVED_NAME, SERVED_URL, SERVED_SHA256, seen, unseen):
+                self.pair_results(SERVED_NAME, "dinomaly_v2")
+
+    def compare_models(self) -> None:
+        """MODE=compare: the served model and a candidate release on the same real photos."""
+        with self.stage("compare"):
+            cfg = self.cfg
+            if not cfg.candidate_url or not re.fullmatch(r"[0-9a-f]{64}", cfg.candidate_sha256):
+                raise ValueError("compare needs candidate_url and a 64-hex candidate_sha256")
+            seen, unseen = self.reference_views()
+            self.score_exported(SERVED_NAME, SERVED_URL, SERVED_SHA256, seen, unseen)
+            self.score_exported(
+                CANDIDATE_NAME, cfg.candidate_url, cfg.candidate_sha256, seen, unseen
+            )
+            self.pair_results(SERVED_NAME, CANDIDATE_NAME)
+
     def evaluate_baseline(self) -> None:
         """The served recipe (Dinomaly ViT-B unified, AMP, same iterations) on WFDD only, scored on
         the same rebuilt WFDD test photos as v2, so the comparison is like for like."""
@@ -1472,10 +1598,14 @@ class Pipeline:
             if self.cfg.mode == "memory":  # few-shot memory alone: nothing to train or export
                 self.evaluate_memory()
                 return
+            if self.cfg.mode == "compare":  # two exported models, same photos, no training
+                self.compare_models()
+                return
             self.train()
             steps = (
                 self.evaluate,
                 self.export,
+                self.evaluate_served_reference,
                 self.export_memory,
                 self.evaluate_memory,
                 self.evaluate_baseline,
@@ -1494,6 +1624,22 @@ class Pipeline:
                 self.cleanup()
         if failed is not None:
             raise failed
+
+
+class ServedModel:
+    """A served model folder (FaultDetector) as a bench method: scores tiles, fits nothing."""
+
+    transductive = False
+
+    def __init__(self, detector, name: str):
+        self.detector = detector
+        self.name = name
+
+    def fit(self, train) -> None:
+        return None
+
+    def score_tiles(self, tiles):
+        return self.detector._score_tiles(tiles)
 
 
 class Frozen:
@@ -1598,6 +1744,20 @@ def headline(m: dict) -> list[dict]:
         "held-out sources", served("dinomaly_v2", "held_out"))  # fmt: skip
     add("v2", "real, WFDD", scores("dinomaly_v2__real", "source:wfdd"),
         "WFDD", served("dinomaly_v2", "source:wfdd"))  # fmt: skip
+    # the model the scanner serves, on the same photos (served_reference stage); clean-photo
+    # rates come from bench here, so those columns stay empty
+    add("served v2 (same photos)", "real, all trained fabrics", scores("served_v2__real", "all"),
+        "-", {})  # fmt: skip
+    add("served v2 (same photos)", "real, held-out sources",
+        scores("served_v2__held_out_real", "all"), "-", {})  # fmt: skip
+    add("served v2 (same photos)", "real, WFDD", scores("served_v2__real", "source:wfdd"),
+        "-", {})  # fmt: skip
+    add("candidate (same photos)", "real, all trained fabrics", scores("candidate__real", "all"),
+        "-", {})  # fmt: skip
+    add("candidate (same photos)", "real, held-out sources",
+        scores("candidate__held_out_real", "all"), "-", {})  # fmt: skip
+    add("candidate (same photos)", "real, WFDD", scores("candidate__real", "source:wfdd"),
+        "-", {})  # fmt: skip
     add("WFDD-only baseline", "real, WFDD", scores("dinomaly_wfdd_only__real", "all"),
         "WFDD", served("dinomaly_wfdd_only", "source:wfdd"))  # fmt: skip
     add("WFDD-only baseline", "-", {}, "all fabrics", served("dinomaly_wfdd_only", "all"))

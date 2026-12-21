@@ -131,3 +131,177 @@ def test_folded_head_matches_standardised_regression():
     p = softmax(X @ W.T + b)
     assert (p.argmax(1) == y).mean() > 0.95 and f1 > 0.9
     assert p[:, 2].max() < 1e-6  # a class without training rows is never answered
+    W2, b2, C2, _ = fit_head(X, y, X[:10], y[:10], None, 3, C=C)  # the refit keeps C
+    assert C2 == C and (softmax(X @ W2.T + b2).argmax(1) == y).mean() > 0.95
+
+
+def test_rarest_fabric_goes_first():
+    from collections import Counter
+
+    from training.pk_fabric.scrape import by_rarity
+
+    cands = [({"id": i}, {"fabric": f}) for i, f in enumerate("LLLLNNV")]
+    have = Counter({"L": 100, "N": 5, "V": 0})
+    order = []
+    for _p, lab in by_rarity(cands, have):
+        order.append(lab["fabric"])
+        have[lab["fabric"]] += 5  # each product brings photos
+    assert order[0] == "V" and order[1] == "N" and order.count("L") == 4
+    assert order[-4:] == ["L"] * 4
+
+
+def test_collector_builds_on_the_last_run(tmp_path, monkeypatch):
+    import csv
+    import io
+    import json
+    import tarfile
+
+    PIL = pytest.importorskip("PIL.Image")
+    from training.pk_fabric import scrape
+
+    buf = io.BytesIO()
+    PIL.new("RGB", (40, 30), "red").save(buf, "JPEG")
+    jpg = buf.getvalue()
+
+    def product(i, fabric):
+        return {"id": i, "title": f"{fabric.title()} 3 piece suit", "handle": f"p{i}",
+                "body_html": "", "product_type": "Unstitched",
+                "images": [{"src": f"https://cdn.example/{i}.jpg"}]}  # fmt: skip
+
+    catalogue = [product(1, "lawn"), product(2, "lawn"), product(3, "velvet")]
+
+    class FakeHTTP:
+        def __init__(self, gap):
+            pass
+
+        def get(self, url, key="", accept=""):
+            if "products.json" in url:
+                return json.dumps({"products": catalogue if "page=1" in url else []}).encode()
+            return jpg
+
+    monkeypatch.setattr(scrape, "Polite", FakeHTTP)
+    store = next(iter(scrape.USABLE))
+    prev = tmp_path / "prev"
+    prev.mkdir()
+    with open(prev / "manifest.csv", "w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=scrape.FIELDS)
+        w.writeheader()
+        w.writerow({"path": f"{store}/img/1_0.jpg", "store": store, "product_id": 1,
+                    "fabric": "lawn", "piece": "top", "uniform": 1})  # fmt: skip
+    (prev / f"{store}.tar").write_bytes(b"")
+    out = tmp_path / "out"
+    scrape.main(["--stores", store, "--out", str(out), "--prev", str(prev), "--gap", "0", "--copy"])
+    with open(out / "manifest.csv", newline="") as f:
+        rows = list(csv.DictReader(f))
+    assert [r["product_id"] for r in rows] == ["1", "3", "2"]  # kept, then velvet before lawn
+    assert (out / f"{store}.tar").exists()  # carried over
+    new_tar = [t for t in out.glob("*.tar") if "__" in t.name]
+    assert len(new_tar) == 1
+    with tarfile.open(new_tar[0]) as tar:
+        assert len(tar.getnames()) >= 2
+    totals = json.loads((out / "totals.json").read_text())
+    assert totals["photos_new"] == 2 and totals["photos_carried_over"] == 1
+    assert totals["self_contained"]
+    out2 = tmp_path / "out2"  # the next run keeps no copy: it lists the photos, holds the new
+    catalogue.append(product(4, "chiffon"))
+    scrape.main(["--stores", store, "--out", str(out2), "--prev", str(prev), str(out)])
+    with open(out2 / "manifest.csv", newline="") as f:
+        assert [r["product_id"] for r in csv.DictReader(f)] == ["1", "3", "2", "4"]
+    assert not (out2 / f"{store}.tar").exists()
+    assert not json.loads((out2 / "totals.json").read_text())["self_contained"]
+
+
+def test_each_collection_builds_on_the_chain_before_it(tmp_path):
+    import json
+
+    from training.pk_fabric.ci import SCRAPE_PAIR, SCRAPE_PREFIX, kernels_for
+
+    a, b = SCRAPE_PAIR
+    assert kernels_for("scrape", tmp_path) == (a, [])
+
+    def run(name, **metrics):
+        d = tmp_path / name
+        d.mkdir()
+        (d / "metrics.json").write_text(json.dumps(metrics))
+        return d
+
+    run("20261216-093320-scrape-full", photos=32109)  # older runs name no kernel
+    run("20261220-175236-scrape-full", kernel=b, photos_total=86515, photos_carried_over=32109)
+    assert kernels_for("scrape", tmp_path, "202612210000") == (f"{SCRAPE_PREFIX}-202612210000", [b])
+    c = f"{SCRAPE_PREFIX}-202612210000"
+    run("20261221-000000-scrape-full", kernel=c, photos_total=90000, self_contained=False)
+    d2 = run("20261221-150000-scrape-full", kernel="k-d", photos_total=95000, self_contained=False)
+    assert kernels_for("train", tmp_path) == ("anastabba/texpilot-pk-fabric-train", [b, c, "k-d"])
+    (d2 / "ERROR.md").write_text("failed")  # a failed run is never built on
+    assert kernels_for("train", tmp_path)[1] == [b, c]
+
+
+def test_mixups_count_wrong_answers():
+    from training.pk_fabric.train import confusion, top_mixups
+
+    probs = np.eye(3)[[0, 1, 1, 2, 1]]
+    m = confusion(probs, np.array([0, 0, 1, 2, 0]), 3)
+    assert m.tolist() == [[1, 2, 0], [0, 1, 0], [0, 0, 1]]
+    top = top_mixups(m, ["lawn", "cambric", "silk"])
+    assert top == [{"true": "lawn", "predicted": "cambric", "count": 2, "share_of_true": 0.667}]
+
+
+def test_cotton_is_the_fibre_and_old_rows_get_todays_labels():
+    from training.pk_fabric.scrape import relabel
+
+    p = {"title": "2 Piece Suit", "body_html": "Shirt: Cotton Cambric. Trouser: Cotton"}
+    assert label(p)["fabric"] == "cambric"
+    assert label({"title": "Pure Cotton Khaddar Suit", "body_html": ""})["fabric"] == "khaddar"
+    assert label({"title": "Printed Cotton Shirt", "body_html": ""})["fabric"] == "cotton"
+    rows = [
+        {"product_id": "1", "fabric": "cotton"},
+        {"product_id": "2", "fabric": "lawn"},
+        {"product_id": "3", "fabric": "silk"},
+    ]
+    today = {"1": {"fabric": "cambric", "uniform": False, "source": "shirt", "piece": "top"},
+             "2": None}  # fmt: skip
+    kept, changes = relabel(rows, today)
+    assert [(r["product_id"], r["fabric"]) for r in kept] == [("1", "cambric"), ("3", "silk")]
+    assert changes == {"cotton -> cambric": 1, "lawn -> dropped": 1}
+
+
+def test_cap_keeps_whole_products_and_rare_classes():
+    from training.pk_fabric.train import cap_per_class
+
+    rows = [{"fabric": "lawn", "store": "s", "product_id": str(i)} for i in range(50) for _ in "ab"]
+    rows += [{"fabric": "net", "store": "s", "product_id": "n1"}]
+    kept = cap_per_class(rows, 10)
+    lawn = [r for r in kept if r["fabric"] == "lawn"]
+    assert len(lawn) == 10 and len({r["product_id"] for r in lawn}) == 5
+    assert any(r["fabric"] == "net" for r in kept)
+
+
+def test_training_unpacks_only_the_kept_photos(tmp_path):
+    import csv
+    import io
+    import json
+    import tarfile
+
+    from training.pk_fabric.scrape import FIELDS
+    from training.pk_fabric.train import load_photos
+
+    old, new = tmp_path / "a" / "pk_shops", tmp_path / "b" / "pk_shops"
+    for d, ids in ((old, [1, 2]), (new, [3])):
+        d.mkdir(parents=True)
+        with tarfile.open(d / "s.tar", "w") as tar:
+            for i in ids:
+                info = tarfile.TarInfo(f"s/img/{i}_0.jpg")
+                info.size = 3
+                tar.addfile(info, io.BytesIO(b"jpg"))
+    (new / "totals.json").write_text(json.dumps({"run_tag": "20261221-0000"}))
+    for d, ids in ((old, [1, 2]), (new, [1, 2, 3])):
+        with open(d / "manifest.csv", "w", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=FIELDS)
+            w.writeheader()
+            for i in ids:
+                fab = "lawn" if i < 3 else "net"
+                path = f"s/img/{i}_0.jpg"
+                w.writerow({"path": path, "store": "s", "product_id": i, "fabric": fab})
+    rows = load_photos([old, new], tmp_path / "work", 0, cap=1)
+    assert sorted(r["fabric"] for r in rows) == ["lawn", "net"]
+    assert len(list((tmp_path / "work" / "s" / "img").iterdir())) == 2

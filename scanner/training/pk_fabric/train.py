@@ -68,13 +68,15 @@ def by_product(probs: np.ndarray, keys: list[str]) -> tuple[np.ndarray, list[str
 # ---- data -----------------------------------------------------------------------------------
 
 
-def load_photos(src: Path, work: Path, limit: int) -> list[dict]:
-    work.mkdir(parents=True, exist_ok=True)
-    for t in sorted(src.glob("*.tar")):
-        with tarfile.open(t) as tar:
-            tar.extractall(work, filter="data")
+def load_photos(srcs: list[Path], work: Path, limit: int, cap: int = 0) -> list[dict]:
+    """Photos of every attached collection; labels from the newest manifest, which lists all.
+    Only the photos kept (``limit`` in all, ``cap`` per fabric) are unpacked."""
+    from training.pk_fabric.scrape import newest
+
+    src = newest(srcs)
+    print("labels from", src, flush=True)
     with open(src / "manifest.csv") as f:
-        rows = [r for r in csv.DictReader(f) if (work / r["path"]).is_file()]
+        rows = list(csv.DictReader(f))
     for r in rows:
         r["split"] = split_of(r["store"], r["product_id"])
         r["uniform"] = r.get("uniform") in ("1", "True", "true")
@@ -82,7 +84,36 @@ def load_photos(src: Path, work: Path, limit: int) -> list[dict]:
     if limit:
         rng = np.random.default_rng(0)
         rows = [rows[i] for i in sorted(rng.choice(len(rows), min(limit, len(rows)), False))]
-    return rows
+    if cap:
+        before = len(rows)
+        rows = cap_per_class(rows, cap)
+        print(f"capped at {cap} photos per fabric: {len(rows)} of {before}", flush=True)
+    wanted = {r["path"] for r in rows}
+    work.mkdir(parents=True, exist_ok=True)
+    for d in srcs:
+        for t in sorted(d.glob("*.tar")):
+            with tarfile.open(t) as tar:
+                members = [m for m in tar.getmembers() if m.name in wanted]
+                tar.extractall(work, members=members, filter="data")
+    return [r for r in rows if (work / r["path"]).is_file()]
+
+
+def cap_per_class(rows: list[dict], cap: int) -> list[dict]:
+    """At most about ``cap`` photos per fabric, taken whole product by whole product in a fixed
+    pseudo-random order, so the big classes don't spend the GPU time the rare ones need."""
+    if not cap:
+        return rows
+    by_product: dict[tuple, list[dict]] = defaultdict(list)
+    for r in rows:
+        by_product[(r["fabric"], r["store"], str(r["product_id"]))].append(r)
+    order = sorted(by_product, key=lambda k: hashlib.md5(f"cap:{k[1]}:{k[2]}".encode()).hexdigest())
+    taken: Counter = Counter()
+    keep = []
+    for k in order:
+        if taken[k[0]] < cap:
+            keep += by_product[k]
+            taken[k[0]] += len(by_product[k])
+    return keep
 
 
 def make_crops(rows: list[dict], work: Path, crop_dir: Path, size: int, k: int, batch: int):
@@ -214,7 +245,8 @@ def load_encoder(models: Path | None):
     return model, meta, FALLBACK_ENCODER, None
 
 
-def features(model, meta: dict, paths: list[Path], batch: int) -> np.ndarray:
+def features(model, meta: dict, paths: list[Path], batch: int, flip: bool = False) -> np.ndarray:
+    """Pooled encoder features of each crop (mirrored left to right with ``flip``)."""
     import torch
     from PIL import Image
     from torch.utils.data import DataLoader, Dataset
@@ -239,6 +271,8 @@ def features(model, meta: dict, paths: list[Path], batch: int) -> np.ndarray:
 
         def __getitem__(self, i):
             arr = np.asarray(Image.open(paths[i]).convert("RGB"))
+            if flip:
+                arr = np.ascontiguousarray(arr[:, ::-1])
             x = preprocess(arr, meta["mean"], meta["std"], meta["img_size"], meta["crop_pct"])
             return torch.from_numpy(x)
 
@@ -263,10 +297,27 @@ def features(model, meta: dict, paths: list[Path], batch: int) -> np.ndarray:
 # ---- heads --------------------------------------------------------------------------------------
 
 
-def fit_head(X: np.ndarray, y: np.ndarray, Xv: np.ndarray, yv: np.ndarray, keys_v, n: int):  # noqa: N803
-    """Balanced logistic regression on standardised features; C by validation product macro F1."""
+def fit_head(  # noqa: N803
+    X: np.ndarray,
+    y: np.ndarray,
+    Xv: np.ndarray,
+    yv: np.ndarray,
+    keys_v,
+    n: int,
+    C: float | None = None,
+):
+    """Balanced logistic regression on standardised features; C by validation product macro F1.
+
+    With ``C`` given, fits once with it (the refit on train + validation)."""
     from sklearn.linear_model import LogisticRegression
 
+    if C is not None:
+        Xa = X if Xv is None else np.concatenate([X, Xv])
+        ya = y if yv is None else np.concatenate([y, yv])
+        mu, sd = Xa.mean(0), Xa.std(0) + 1e-6
+        clf = LogisticRegression(C=C, max_iter=3000, class_weight="balanced")
+        clf.fit((Xa - mu) / sd, ya)
+        return (*fold(clf, mu, sd, n, Xa.shape[1]), C, float("nan"))
     mu, sd = X.mean(0), X.std(0) + 1e-6
     Z, Zv = (X - mu) / sd, (Xv - mu) / sd
     best = None
@@ -281,15 +332,43 @@ def fit_head(X: np.ndarray, y: np.ndarray, Xv: np.ndarray, yv: np.ndarray, keys_
         if best is None or f1 > best[0]:
             best = (f1, C, clf)
     f1, C, clf = best
+    return (*fold(clf, mu, sd, n, X.shape[1]), C, f1)
+
+
+def fold(clf, mu: np.ndarray, sd: np.ndarray, n: int, d: int) -> tuple[np.ndarray, np.ndarray]:
+    """(W, b) on raw features: the standardisation folded in, absent classes never chosen."""
     coef, icpt = clf.coef_, clf.intercept_
     if coef.shape[0] == 1:  # two classes: sklearn keeps one row; softmax([0, z]) is the same
         coef, icpt = np.vstack([np.zeros_like(coef), coef]), np.array([0.0, icpt[0]])
-    W = np.zeros((n, X.shape[1]), np.float32)
+    W = np.zeros((n, d), np.float32)
     b = np.zeros(n, np.float32)
-    W[clf.classes_] = coef / sd  # fold the standardisation into the weights
+    W[clf.classes_] = coef / sd
     b[clf.classes_] = icpt - (coef * (mu / sd)).sum(1)
     b[[c for c in range(n) if c not in clf.classes_]] = -1e4
-    return W, b, C, f1
+    return W, b
+
+
+def confusion(probs: np.ndarray, y: np.ndarray, n: int) -> np.ndarray:
+    m = np.zeros((n, n), int)
+    np.add.at(m, (y, probs.argmax(1)), 1)
+    return m
+
+
+def top_mixups(m: np.ndarray, classes: list[str], k: int = 10) -> list[dict]:
+    """The most frequent wrong answers: true class, answer, count, share of the true class."""
+    pairs = []
+    for i in range(len(classes)):
+        for j in range(len(classes)):
+            if i != j and m[i, j]:
+                pairs.append(
+                    {
+                        "true": classes[i],
+                        "predicted": classes[j],
+                        "count": int(m[i, j]),
+                        "share_of_true": round(float(m[i, j] / max(m[i].sum(), 1)), 3),
+                    }
+                )
+    return sorted(pairs, key=lambda p: -p["count"])[:k]
 
 
 def softmax(z: np.ndarray) -> np.ndarray:
@@ -328,12 +407,13 @@ def run(settings: dict, out: Path = Path("/kaggle/working")) -> dict:
     run_id = settings.get("run_id") or time.strftime("%Y%m%d-%H%M%S") + "-train"
     print("RUN_ID", run_id, flush=True)
     t0 = time.time()
-    src = Path(
-        sorted(glob.glob("/kaggle/input/**/pk_shops/manifest.csv", recursive=True))[0]
-    ).parent
+    srcs = [
+        Path(m).parent
+        for m in sorted(glob.glob("/kaggle/input/**/pk_shops/manifest.csv", recursive=True))
+    ]
     work, crop_dir = Path("/kaggle/temp/pk"), Path("/kaggle/temp/crops")
     limit = int(settings.get("limit_photos", 800 if settings.get("mode") == "smoke" else 0))
-    rows = load_photos(src, work, limit)
+    rows = load_photos(srcs, work, limit, int(settings.get("max_photos_per_class", 0)))
     print(len(rows), "photos", flush=True)
     crops = make_crops(
         rows,
@@ -372,13 +452,45 @@ def run(settings: dict, out: Path = Path("/kaggle/working")) -> dict:
     label_of = {k: int(c) for k, c in zip(key, y, strict=True)}
 
     W, b, C, val_f1 = fit_head(X[tr], y[tr], X[va], y[va], sel(va, key), n)
+    Xtr, ytr, use_flip = X[tr], y[tr], False
+    if settings.get("flip_aug", True):  # mirrored training crops: a weave reads the same mirrored
+        fit_idx = np.flatnonzero(tr | va)
+        Xflip = features(
+            model,
+            meta,
+            [crop_dir / crops[i]["crop"] for i in fit_idx],
+            int(settings.get("feat_batch", 128)),
+            flip=True,
+        )
+        flipped = dict(zip(fit_idx.tolist(), Xflip, strict=True))
+        Xtr = np.concatenate([Xtr, np.stack([flipped[i] for i in np.flatnonzero(tr)])])
+        ytr = np.concatenate([ytr, y[tr]])
+        Wf, bf, Cf, f1f = fit_head(Xtr, ytr, X[va], y[va], sel(va, key), n)
+        print(f"mirrored crops: val product macro F1 {f1f:.4f} vs {val_f1:.4f} without", flush=True)
+        if f1f > val_f1:  # kept only if it helps on validation
+            W, b, C, val_f1, use_flip = Wf, bf, Cf, f1f, True
+        else:
+            Xtr, ytr = X[tr], y[tr]
     pv, ov = by_product(softmax(X[va] @ W.T + b), sel(va, key))
     yv = np.array([label_of[k] for k in ov])
-    thr = threshold_for(pv, yv)
+    thr = threshold_for(pv, yv)  # set before the refit, on products the head hasn't seen
+    if settings.get("refit_trainval", True):  # same C, 15% more photos to learn from
+        Xva, yva = X[va], y[va]
+        if use_flip:
+            Xva = np.concatenate([Xva, np.stack([flipped[i] for i in np.flatnonzero(va)])])
+            yva = np.concatenate([yva, y[va]])
+        W, b, _, _ = fit_head(Xtr, ytr, Xva, yva, None, n, C=C)
     p_crop = softmax(X[te] @ W.T + b)
     p_prod, ot = by_product(p_crop, sel(te, key))
     yt = np.array([label_of[k] for k in ot])
     new = {"crop": scores(p_crop, y[te], n), "product": scores(p_prod, yt, n, thr)}
+    cm = confusion(p_prod, yt, n)
+    new["mixups"] = top_mixups(cm, classes)
+    with open(out / "confusion.csv", "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["true \\ predicted", *classes])
+        for i, c in enumerate(classes):
+            w.writerow([c, *cm[i].tolist()])
 
     base = None
     if installed is not None:
@@ -420,6 +532,7 @@ def run(settings: dict, out: Path = Path("/kaggle/working")) -> dict:
         "encoder": encoder_id,
         "C": C,
         "val_product_macro_f1": val_f1,
+        "mirrored_crops": use_flip,
         "threshold": thr,
         "test_products": int(len(yt)),
     }
@@ -498,7 +611,7 @@ def card(rows, crops, classes, dropped, counts) -> str:
         "",
     ]
     lines += [f"- Used: {s} ({why})" for s, why in stores.USABLE.items()]
-    lines += [f"- Not yet read: {s} ({why})" for s, why in stores.DEFERRED.items()]
+    lines += [f"- Not used yet: {s} ({why})" for s, why in stores.DEFERRED.items()]
     lines += [f"- Skipped: {s} ({why})" for s, why in stores.SKIPPED.items()]
     return "\n".join(lines) + "\n"
 
@@ -564,6 +677,18 @@ def write_report(m: dict) -> str:
         if base:
             row += f" {base['product']['per_class_f1'][i]:.3f} |"
         lines.append(row)
+    if new.get("mixups"):
+        lines += [
+            "",
+            "Most common mix-ups (new head, test products):",
+            "",
+            "| True fabric | Answered as | Products | Share of the true fabric |",
+            "|---|---|---:|---:|",
+        ]
+        lines += [
+            f"| {x['true']} | {x['predicted']} | {x['count']} | {pct(x['share_of_true'])} |"
+            for x in new["mixups"]
+        ]
     lines += [
         "",
         f"Dropped (too few products): {m['dropped_classes']}.",

@@ -1,1 +1,1 @@
-{"stage": "train", "mode": "full", "note": "retrain on the full collection (32,109 photos); the push now waits up to 150 min for a free GPU"}
+{"stage": "train", "mode": "full", "hours": 4.5, "max_images": 3000, "max_photos_per_class": 3000, "note": "retrain on 105,492 photos (relabelled), at most 3000 per fabric, 16 shops"}

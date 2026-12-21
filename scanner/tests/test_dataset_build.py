@@ -1195,3 +1195,59 @@ def test_phone_copies_are_cut_to_fit_the_disk(tmp_path, monkeypatch) -> None:
     rows = read_manifest(out)
     assert sum("_ph" in Path(r["path"]).stem for r in rows) == 3
     assert not any(r["category"].endswith("__phone") for r in rows)
+
+
+def test_changed_zip_is_kept_only_when_allowed_and_html_is_retried(tmp_path, monkeypatch):
+    import zipfile
+
+    z = tmp_path / "data.zip"
+    with zipfile.ZipFile(z, "w") as f:
+        f.writestr("good/a.png", b"x")
+    pin = "0" * 64
+    monkeypatch.delenv(S.ACCEPT_CHANGED_ENV, raising=False)
+    with pytest.raises(S.DownloadError, match=r"sha256 mismatch .*\(\d+ bytes, zip\)"):
+        S.fetch(z.as_uri(), tmp_path / "dl" / "a.zip", pin)
+    assert not (tmp_path / "dl" / "a.zip").exists()
+
+    monkeypatch.setenv(S.ACCEPT_CHANGED_ENV, "1")
+    assert S.fetch(z.as_uri(), tmp_path / "dl" / "a.zip", pin).is_file()
+
+    page = tmp_path / "page.zip"  # a sign-in page served under the file's name
+    page.write_bytes(b"<!DOCTYPE html><html><body>Sign in</body></html>")
+    assert S.payload_kind(page) == "html"
+    with pytest.raises(S.DownloadError, match="html"):
+        S.fetch(page.as_uri(), tmp_path / "dl" / "p.zip", pin, retry_wait=0)
+    assert not (tmp_path / "dl" / "p.zip").exists()
+
+
+def test_html_in_place_of_a_file_is_retried_over_http(tmp_path, monkeypatch):
+    calls = []
+
+    class Resp:
+        headers: dict = {}
+
+        def __init__(self, body):
+            self.body = [body, b""]
+
+        def read(self, n):
+            return self.body.pop(0)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    import hashlib
+
+    good = b"PK-not-really-but-pinned"
+    pin = hashlib.sha256(good).hexdigest()
+
+    def fake_open(req, timeout):
+        calls.append(1)
+        return Resp(b"<html>busy</html>" if len(calls) == 1 else good)
+
+    monkeypatch.setattr(S.urllib.request, "urlopen", fake_open)
+    monkeypatch.setattr(S.time, "sleep", lambda s: None)
+    out = S.fetch("https://example.org/f.zip", tmp_path / "f.zip", pin)
+    assert out.read_bytes() == good and len(calls) == 2

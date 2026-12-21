@@ -1,9 +1,9 @@
 # Publish the retrained fabric-type head as a release asset, so `make pk-fabric` can fetch it.
-# The head (scanner/training/pk_fabric/train.py, Kaggle run 20261216-171343-train-full) exists
-# only as the Actions artifact pk-fabric-20261216-171343-train-full of the Kaggle fabric type
+# The head (scanner/training/pk_fabric/train.py, Kaggle run 20261220-224115-train-full, 24 classes)
+# exists only as the Actions artifact pk-fabric-20261220-224115-train-full of the Kaggle fabric type
 # workflow, kept 30 days. This copies it from that run, packs pk-fabric-v1/ (the head plus its
 # report, metrics and dataset card; no crops.csv, manifest or log, which name the shop pages),
-# checks it, and attaches it to the release pk-fabric-2026-12-16-full with its SHA-256.
+# checks it, and attaches it to the release pk-fabric-2026-12-20-full with its SHA-256.
 # Runs when this file is pushed, or from the Actions tab. Safe to rerun: the pack is
 # byte-for-byte the same, so the hash does not change.
 name: Publish the fabric-type head
@@ -22,10 +22,10 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  ARTIFACT_ID: "17044430596"
-  ARTIFACT_NAME: pk-fabric-20261216-171343-train-full
-  TAG: pk-fabric-2026-12-16-full
-  ASSET: pk-fabric-v1-20261216-171343-train-full.tar.gz
+  ARTIFACT_ID: "17398709377"
+  ARTIFACT_NAME: pk-fabric-20261220-224115-train-full
+  TAG: pk-fabric-2026-12-20-full
+  ASSET: pk-fabric-v1-20261220-224115-train-full.tar.gz
 
 jobs:
   publish:
@@ -96,9 +96,9 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$ASSET" "$ASSET.sha256" --clobber
           else
-            notes="Retrained fabric-type head local_fabric_pk (15 classes) from Kaggle run
-          20261216-171343-train-full, artifact $ARTIFACT_NAME. Report:
-          scanner/docs/pk-fabric/20261216-171343-train-full/report.md.
+            notes="Retrained fabric-type head local_fabric_pk (24 classes) from Kaggle run
+          20261220-224115-train-full, artifact $ARTIFACT_NAME. Report:
+          scanner/docs/pk-fabric/20261220-224115-train-full/report.md.
 
           SHA-256 of $ASSET: $SHA256
           Fetch with: cd scanner && make pk-fabric PK_FABRIC_SHA256=$SHA256"

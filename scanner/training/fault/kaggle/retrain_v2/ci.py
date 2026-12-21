@@ -40,6 +40,8 @@ MODEL_DIR = "model/fault-texpilot-v2"
 RELEASE_LIMIT = 2 * 1024**3
 RUNNING = ("queued", "running", "new_script", "cancel_requested")
 FINISHED = ("complete", "error", "cancel_acknowledged")
+#: Kaggle's answer when both of the account's GPU sessions are busy.
+SESSIONS_FULL = "maximum batch gpu session count"
 #: The workflow's daily schedule (Anas, 20 Dec: train every day and use the weekly GPU hours).
 #: Keep it equal to the second cron line of .github/workflows/kaggle-retrain.yml.
 DAILY_CRON = "40 20 * * *"
@@ -49,9 +51,9 @@ MAX_SESSION_HOURS = 11.0
 MIN_DAILY_HOURS = 1.5
 #: Hours kept back each week for a manual run or another notebook on the same account.
 RESERVE_HOURS = 1.0
-#: GPU hours a day left to the fabric-type retrain (kaggle-pk-fabric.yml, 21:30 UTC, about 1 to
-#: 2 h), which draws on the same weekly quota.
-OTHER_DAILY_HOURS = 1.5
+#: GPU hours a day left to the fabric-type retrain (kaggle-pk-fabric.yml, 21:30 UTC, about 2.7
+#: h since 21 Dec), which draws on the same weekly quota.
+OTHER_DAILY_HOURS = 2.7
 QUOTA_GPU = re.compile(
     r"^\s*GPU\s+([\d.]+)h\s+([\d.]+)h\s+([\d.]+)h\s+(\d{4}-\d\d-\d\dT[\d:]+(?:[+-]\d\d:\d\d|Z)?)",
     re.M,
@@ -66,6 +68,9 @@ SETTINGS = (
     "limit_per_source",
     "hard_negative_cap",
     "source_caps",
+    "accept_changed_downloads",
+    "candidate_url",
+    "candidate_sha256",
     "download_max_mb",
     "holdout_sources",
     "memory_shots",
@@ -239,9 +244,9 @@ def cmd_mode(a) -> None:
     else:
         mode = str(cfg.get("mode", "smoke"))
     mode = mode.strip().lower()
-    if mode not in ("smoke", "full", "memory", "daily", "collect", "check"):
+    if mode not in ("smoke", "full", "memory", "compare", "daily", "collect", "check"):
         fail(
-            f"mode must be smoke, full, memory, daily, collect or check, got {mode!r} "
+            f"mode must be smoke, full, memory, compare, daily, collect or check, got {mode!r} "
             f"(from {a.config})"
         )
     output(mode=mode)
@@ -261,13 +266,16 @@ def parse_quota(text: str):
     return float(m.group(1)), float(m.group(2)), float(m.group(3)), reset
 
 
-def daily_budget(left: float, reset, now) -> float:
-    """GPU hours for today's run: what is left this week, less a reserve, shared evenly over the
-    days before the quota resets (today's included), less the fabric retrain's daily share,
-    capped at one Kaggle session."""
+def daily_budget(left: float, reset, now, agreed: float | None = None) -> float:
+    """GPU hours for today's run. With ``agreed`` (kaggle-daily.json budget_hours, the share
+    agreed with the fabric retrain for the week): that, or less when the week can't afford it.
+    Without: what is left this week, less a reserve, shared evenly over the days before the
+    quota resets (today's included), less the fabric retrain's daily share. Never more than one
+    Kaggle session."""
     seconds = max(0.0, (reset - now).total_seconds())
     runs_left = max(1, int(-(-seconds // 86400)))  # ceil: days until the reset, today included
-    share = max(0.0, left - RESERVE_HOURS) / runs_left - OTHER_DAILY_HOURS
+    even = max(0.0, left - RESERVE_HOURS) / runs_left
+    share = min(float(agreed), even) if agreed else even - OTHER_DAILY_HOURS
     return round(min(MAX_SESSION_HOURS, max(0.0, share)), 2)
 
 
@@ -287,7 +295,8 @@ def cmd_daily(a) -> None:
         note = f"quota unreadable; {hours} h"
     else:
         used, limit, left, reset = quota
-        hours = daily_budget(left, reset, datetime.now(timezone.utc))
+        agreed = read_run_config(Path(a.base)).get("budget_hours")
+        hours = daily_budget(left, reset, datetime.now(timezone.utc), agreed)
         note = f"{left:.1f} of {limit:.0f} GPU h left until {reset:%a %d %b %H:%M} UTC"
     if hours < MIN_DAILY_HOURS:
         summary(f"Daily retrain skipped: {note}, {hours} h per day is under {MIN_DAILY_HOURS} h.")
@@ -379,8 +388,16 @@ def cmd_push(a) -> None:
             f"{KERNEL} is still {state}. A new push would start a second GPU session; wait for "
             'it, or set "mode": "collect" in .github/kaggle-run.json to fetch its results.'
         )
-    proc = kaggle("kernels", "push", "-p", a.dir)
-    text = (proc.stdout or "") + (proc.stderr or "")
+    deadline = time.time() + a.slot_minutes * 60
+    while True:
+        proc = kaggle("kernels", "push", "-p", a.dir)
+        text = (proc.stdout or "") + (proc.stderr or "")
+        # Kaggle runs two GPU sessions at once (the daily fault run and the fabric job share
+        # them): wait for a free one rather than fail.
+        if SESSIONS_FULL not in text.lower() or time.time() + 300 > deadline:
+            break
+        print("both Kaggle GPU sessions are in use; trying again in 5 min", flush=True)
+        time.sleep(300)
     if proc.returncode or "push error" in text.lower() or "successfully" not in text.lower():
         fail(explain(text) or f"kaggle kernels push failed: {text.strip()[-600:]}")
     if "not valid dataset sources" in text:
@@ -579,11 +596,14 @@ def main(argv=None) -> None:
     p = sub.add_parser("bake")
     p.add_argument("--dst", required=True)
     p.add_argument("--config", default=".github/kaggle-run.json")
-    p.add_argument("--mode", required=True, choices=("smoke", "full", "memory"))
+    p.add_argument("--mode", required=True, choices=("smoke", "full", "memory", "compare"))
     p.add_argument("--branch", required=True)
     p.add_argument("--commit", default="")
     p = sub.add_parser("push")
     p.add_argument("--dir", required=True)
+    p.add_argument(
+        "--slot-minutes", type=float, default=0, help="wait this long for a free GPU session"
+    )
     sub.add_parser("status")
     p = sub.add_parser("daily")
     p.add_argument("--base", default=".github/kaggle-daily.json")

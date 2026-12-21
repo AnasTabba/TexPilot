@@ -16,6 +16,7 @@ import re
 import shutil
 import subprocess
 import tarfile
+import time
 import urllib.request
 import zipfile
 from collections.abc import Callable, Iterable
@@ -1134,28 +1135,47 @@ def _copy_limited(r, f, url: str, max_bytes: int | None) -> None:
         f.write(chunk)
 
 
+#: Set to 1 to keep a download whose sha256 no longer matches its pin when it is still a valid zip
+#: (a repository re-packed the same dataset). The daily retrain sets it: on 20 Dec four Mendeley
+#: files stopped matching and their 3,000+ photos dropped out of the run.
+ACCEPT_CHANGED_ENV = "TEXPILOT_ACCEPT_CHANGED_DOWNLOADS"
+
+
+def payload_kind(path: Path) -> str:
+    """'zip', 'html' (an error or sign-in page served in place of the file) or 'other'."""
+    with path.open("rb") as f:
+        head = f.read(512).lstrip().lower()
+    if head.startswith(b"<!doctype html") or head.startswith(b"<html") or b"<html" in head:
+        return "html"
+    if head.startswith(b"pk") and zipfile.is_zipfile(path):
+        return "zip"
+    return "other"
+
+
 def fetch(
     url: str,
     dest: Path,
     sha256: str | None = None,
     timeout: float = 120.0,
     max_bytes: int | None = None,
+    retry_wait: float = 30.0,
 ) -> Path:
     """Download url (http(s) or file://) to dest atomically; verify sha256 when given.
     An existing dest with the right hash (or any existing dest when no hash) is kept.
-    max_bytes: refuse (TooLarge) a file bigger than this, from Content-Length or while reading."""
+    max_bytes: refuse (TooLarge) a file bigger than this, from Content-Length or while reading.
+    A page served in place of the file (HTML) is retried after a pause; a hash mismatch names
+    the size and kind of what arrived, and a still-valid zip is kept when ACCEPT_CHANGED_ENV
+    is 1."""
     dest.parent.mkdir(parents=True, exist_ok=True)
     if dest.is_file() and (sha256 is None or sha256_file(dest) == sha256):
         return dest
     tmp = dest.with_name(dest.name + ".part")
     req = urllib.request.Request(url, headers={"User-Agent": "dataset-builder/1.0"})
     last: Exception | None = None
-    for _attempt in range(3):
+    for attempt in range(3):
         try:
             with urllib.request.urlopen(req, timeout=timeout) as r, tmp.open("wb") as f:
                 _copy_limited(r, f, url, max_bytes)
-            last = None
-            break
         except TooLarge:
             tmp.unlink(missing_ok=True)
             raise
@@ -1164,13 +1184,32 @@ def fetch(
             tmp.unlink(missing_ok=True)
             if url.startswith("file:"):
                 break
-    if last is not None:
-        raise DownloadError(f"download failed: {url}: {last}") from last
-    if sha256 is not None:
+            continue
+        last = None
+        if sha256 is None:
+            break
         got = sha256_file(tmp)
-        if got != sha256:
-            tmp.unlink(missing_ok=True)
-            raise DownloadError(f"sha256 mismatch for {url}: expected {sha256}, got {got}")
+        if got == sha256:
+            break
+        kind, size = payload_kind(tmp), tmp.stat().st_size
+        if kind == "zip" and os.environ.get(ACCEPT_CHANGED_ENV) == "1":
+            print(
+                f"WARNING: {url} no longer matches its pinned sha256 ({sha256[:12]}...); kept "
+                f"as a valid zip of {size} bytes, sha256 {got}",
+                flush=True,
+            )
+            break
+        tmp.unlink(missing_ok=True)
+        last = DownloadError(
+            f"sha256 mismatch for {url}: expected {sha256}, got {got} ({size} bytes, {kind})"
+        )
+        if kind != "html" or url.startswith("file:") or attempt == 2:
+            raise last
+        time.sleep(retry_wait * (attempt + 1))  # a rate-limit or sign-in page: wait, retry
+    if last is not None:
+        if isinstance(last, DownloadError):
+            raise last
+        raise DownloadError(f"download failed: {url}: {last}") from last
     os.replace(tmp, dest)
     return dest
 
