@@ -76,6 +76,7 @@ SETTINGS = (
     "memory_shots",
     "baseline",
     "max_train_tiles",
+    "max_tiles_per_photo",
     "budget_hours",
     "gpus",
     "download",

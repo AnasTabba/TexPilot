@@ -236,6 +236,70 @@ def test_amp_overflow_retries_same_batch_without_counting_optimizer_step(monkeyp
     assert method.training_provenance["skipped_updates"] == 1
 
 
+def test_amp_nonfinite_loss_drops_the_batch_without_a_step(monkeypatch, tmp_path):
+    """A NaN forward under AMP is dropped (no backward, no step) instead of ending the fit."""
+    from contextlib import nullcontext
+
+    import numpy as np
+    from test_fault_dinomaly import _fake_optimizers, _fake_utils, _stub_build
+
+    from training.fault.methods._upstream import _MODULES
+
+    utils = _fake_utils()
+    real_loss = utils.global_cosine_hm_percent
+    seen = []
+
+    def loss(a, b, p=0.9, factor=0.0):
+        seen.append(1)
+        value = real_loss(a, b, p=p, factor=factor)
+        return value * float("nan") if len(seen) == 1 else value
+
+    utils.global_cosine_hm_percent = loss
+    monkeypatch.setitem(_MODULES, str(tmp_path), {"utils": utils, "optimizers": _fake_optimizers()})
+    monkeypatch.setattr(Dinomaly, "_build", _stub_build)
+    monkeypatch.setattr(Dinomaly, "_autocast", lambda self: nullcontext())
+    monkeypatch.setattr(torch.cuda, "synchronize", lambda *_: None)
+    original_tensor = torch.tensor
+    monkeypatch.setattr(
+        torch,
+        "tensor",
+        lambda *a, **kw: original_tensor(
+            *a, **dict(kw, device="cpu") if str(kw.get("device", "")).startswith("cuda") else kw
+        ),
+    )
+
+    class Scaler:
+        def __init__(self, *args, **kwargs):
+            self.steps = 0
+
+        def scale(self, loss):
+            return loss
+
+        def unscale_(self, opt):
+            pass
+
+        def get_scale(self):
+            return 1.0
+
+        def step(self, opt):
+            opt.step()
+
+        def update(self, new_scale=None):
+            pass
+
+    monkeypatch.setattr(torch.amp, "GradScaler", Scaler)
+    monkeypatch.setattr(
+        Dinomaly,
+        "_to_tensor",
+        lambda self, batch: torch.from_numpy(np.stack(batch)).float().permute(0, 3, 1, 2) / 255,
+    )
+    method = Dinomaly(str(tmp_path), iters=2, batch_size=2, device="cuda:0", amp=True)
+    method.fit([np.full((392, 392, 3), v, np.uint8) for v in (30, 70, 120)])
+    assert method.training_provenance["optimizer_steps"] == 2
+    assert method.training_provenance["attempts"] == 3
+    assert method.training_provenance["dropped_nonfinite_losses"] == 1
+
+
 def test_ddp_checks_the_actual_temporary_filesystem_before_allocating(monkeypatch):
     import shutil
     import types

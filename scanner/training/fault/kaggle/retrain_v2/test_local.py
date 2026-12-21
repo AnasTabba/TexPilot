@@ -673,7 +673,7 @@ def test_compare_mode_scores_two_exported_models_without_training(monkeypatch):
     for name in ("setup", "build", "train", "evaluate", "export", "report", "cleanup"):
         monkeypatch.setattr(pipe, name, lambda n=name: calls.append(n))
     monkeypatch.setattr(run, "torch_available", lambda: True)
-    monkeypatch.setattr(pipe, "reference_views", lambda: (["s"], ["u"]))
+    monkeypatch.setattr(pipe, "reference_views", lambda models=1: (["s"], ["u"]))
     scored = []
     monkeypatch.setattr(
         pipe, "score_exported", lambda name, u, h, seen, unseen: scored.append((name, u, h))
@@ -687,7 +687,7 @@ def test_compare_mode_scores_two_exported_models_without_training(monkeypatch):
     assert set(pipe.metrics["results"]["served_vs_new"]) == {"real", "held_out"}
 
     bad = run.Pipeline(run.load_config(env={}, baked={"mode": "compare"}))
-    monkeypatch.setattr(bad, "reference_views", lambda: ([], []))
+    monkeypatch.setattr(bad, "reference_views", lambda models=1: ([], []))
     with pytest.raises(ValueError, match="candidate"):
         bad.compare_models()
     ci = load("retrain_v2_ci_compare", HERE / "ci.py")
@@ -732,3 +732,78 @@ def test_daily_gate_can_be_paused(monkeypatch, tmp_path):
     monkeypatch.setattr(ci, "status", lambda strict=True: pytest.fail("no Kaggle call when paused"))
     ci.main(["daily", "--base", str(base), "--out", str(tmp_path / "x.json")])
     assert "go=false" in gh.read_text() and not (tmp_path / "x.json").exists()
+
+
+def test_training_length_and_tiles_per_photo_fit_the_budget():
+    run = load("retrain_v2_budget", HERE / "run.py")
+    # 1.5 h daily on two T4s, 35 min left after the build: a short fit, not the full 10,000
+    assert run.plan_iters(10 * 60, 2, 10000) == run.MIN_FIT_ITERS
+    assert run.plan_iters(60 * 60, 2, 10000) == 5500
+    assert run.plan_iters(10 * 3600, 2, 10000) == 10000
+    assert run.plan_iters(0, 1, 200) == 200  # smoke runs keep their own small count
+    picks = run.tile_pick(8, 3, "/d/a.jpg")
+    assert len(picks) == 3 and picks == sorted(set(picks)) and max(picks) < 8
+    assert picks == run.tile_pick(8, 3, "/d/a.jpg")  # seeded: the same tiles every run
+    assert run.tile_pick(2, 3, "/d/a.jpg") == [0, 1] and run.tile_pick(5, 0, "x") == list(range(5))
+    cfg = run.load_config(env={}, baked={"mode": "full"})
+    assert cfg.max_tiles_per_photo == 3
+    assert run.load_config(env={}, baked={"mode": "smoke"}).max_tiles_per_photo == 0
+    ci = load("retrain_v2_ci_tiles", HERE / "ci.py")
+    assert "max_tiles_per_photo" in ci.SETTINGS
+
+
+def _view(n_good_test, n_good_calib, cats=("wfdd__a", "wfdd__b")):
+    from training.fault.data import Sample
+
+    out = []
+    for c in cats:
+        out.append(Sample(f"/d/{c}/train/good/t.png", 0, None, c, "x", "train"))
+        out += [Sample(f"/d/{c}/c{i}.png", 0, None, c, "x", "calib") for i in range(n_good_calib)]
+        out += [Sample(f"/d/{c}/g{i}.png", 0, None, c, "x", "test") for i in range(n_good_test)]
+        out += [Sample(f"/d/{c}/d{i}.png", 1, "m", c, "x", "test") for i in range(5)]
+    return out
+
+
+def test_trim_view_cuts_clean_photos_first_and_keeps_every_defect():
+    run = load("retrain_v2_trim", HERE / "run.py")
+    view = _view(400, 60)
+    counts = {s.path: 2 for s in view}
+    total = run.view_tiles(view, counts)
+    assert run.trim_view(view, total, counts, "t") == (view, None)
+    kept, cap = run.trim_view(view, 500, counts, "t")
+    assert cap == (50, None) and run.view_tiles(kept, counts) <= 500
+    assert sum(s.label == 1 for s in kept) == 10  # defects all stay
+    assert sum(s.split == "calib" for s in kept) == 120
+    assert sum(s.split == "train" for s in kept) == 2
+    assert [s.path for s in kept] == [s.path for s in view if s in kept]  # order kept
+    kept, cap = run.trim_view(view, 150, counts, "t")
+    assert cap == (10, 20)
+    assert run.trim_view(view, 30, counts, "t") == (None, None)
+
+
+def test_evaluation_is_trimmed_to_the_time_left_and_reused_for_the_served_model(monkeypatch):
+    run = load("retrain_v2_evaltime", HERE / "run.py")
+    pipe = run.Pipeline(run.load_config(env={}, baked={"mode": "full", "budget_hours": 1.0}))
+    seen = _view(400, 60)
+    unseen = _view(100, 20, cats=("factory__x",))
+    pipe.samples = seen + unseen
+    monkeypatch.setattr(run, "tile_count", lambda path: 2)
+    monkeypatch.setattr(run, "Frozen", lambda model: model)
+    monkeypatch.setattr(pipe, "training_samples", lambda: [s for s in seen if s.split == "train"])
+    monkeypatch.setattr(pipe, "remaining", lambda: run.EXPORT_RESERVE + 600)  # 10 min to spend
+    pipe.eval_rate = 1.0  # one second a tile: 270 s for the new model's views
+    benched = []
+    monkeypatch.setattr(
+        pipe, "bench", lambda method, view, tag, mode: benched.append((tag, len(view)))
+    )
+    pipe.evaluate_dinomaly(object(), pipe.samples, "dinomaly_v2")
+    tags = [t for t, _ in benched]
+    assert tags[0] == "dinomaly_v2__real"  # real first; synthetic has no defects here
+    assert all(run.view_tiles(pipe.eval_views[v], {s.path: 2 for s in pipe.samples}) <= 162
+               for v in pipe.eval_views)  # fmt: skip
+    assert any("(part)" in s["what"] for s in pipe.metrics["skipped"])
+    # the served model is scored on exactly those photos
+    assert pipe.reference_views() == (
+        pipe.eval_views["real"],
+        pipe.eval_views.get("held_out_real", []),
+    )
