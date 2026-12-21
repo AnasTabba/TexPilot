@@ -3,18 +3,42 @@
 Read this first. The original author is not available; you are continuing the project on a
 teammate's machine. Work on `main` only. Do not create branches.
 
-## Upgrade branch `claude/fyp-upgrades` (15 to 31 Dec 2026)
+## One branch: `main` (from 16 Dec 2026)
 
-From 15 Dec the product upgrade happens on the branch `claude/fyp-upgrades`, by Anas's choice,
-until he merges it into `main`. On this branch, commit to `claude/fyp-upgrades`, not `main`.
+All work goes to `main`; Anas asked on 16 Dec for one branch and automatic deploys. The upgrade
+branches (`claude/fyp-upgrades` and the others) were merged into `main` and deleted. Do not
+create branches; commit small, tested changes straight to `main`.
+
+Exception: while `claude/fyp-upgrades` is ahead of `main`, it holds tested work that waits for
+Anas's yes to go live. `main` went live on 19 Dec (version 2b6e061c); since then the branch adds
+(20 Dec): a fix for the Approvals page going blank on an escalated QC rejection, crash containment
+(one bad record shows a message instead of blanking the app), approvals naming who asked, the
+laptop and monitor layout with Recent activity on Home, a "Set up your factory" card for a new
+factory, and printing (the invoice Print button no longer prints a blank page; new gate pass,
+delivery challan and purchase order prints; 70 x 40 mm labels). To try it,
+`git fetch origin claude/fyp-upgrades && git checkout claude/fyp-upgrades`.
+Don't push to it; it is folded into `main` when Anas says yes.
+
+Where each version runs:
+
+| Link | Serves | Updates when |
+|---|---|---|
+| https://yarnflow.yarnflow-workspace.workers.dev (and `/scan`) | `main` | by itself after CI passes on a push to `main` (workflow `deploy.yml`); a red CI never deploys |
+| https://fyp-yarnflow.yarnflow-workspace.workers.dev (and `/scan`) | any branch | only when someone runs `preview.yml` by hand |
+
+So a push to `main` goes live a few minutes later: run the tests before you push. Both links
+share the live D1 database, so the same names and PINs sign in. Deploys write PIN hashes the
+older app can read (`PIN_HASH_UPGRADE=off`) so a rollback never locks anyone out. To undo a live
+deploy: run the "Roll back live app" workflow (`rollback.yml`) with the version id that the
+deploy log lists as live before, or `npx wrangler rollback <id>` inside `yarnflow/`.
+The scanner itself (Modal) is not deployed by CI; see `scanner/deployment/README.md`.
 The aim: a scanner that works on a factory's own cloth, a much better UI, and a use case a
 factory would pay for. Plan and status: [.orca/FYP_UPGRADE_PLAN.md](.orca/FYP_UPGRADE_PLAN.md).
 
 Get it (teammates and their coding agents):
 
 ```bash
-git fetch origin
-git checkout claude/fyp-upgrades
+git checkout main
 git pull
 ```
 
@@ -28,7 +52,7 @@ Then follow "First run" below. Three things that trip up a fresh machine:
 - The new fault-model tests need torch (`make setup-ml`, or `pip install torch timm` in
   `scanner/.venv`). Without torch they are skipped, not failed.
 
-New on this branch:
+New since 15 Dec:
 
 | What | Where |
 |---|---|
@@ -39,6 +63,34 @@ New on this branch:
 | Scan screen: photo stays in view while analysing, with a tile sweep | `yarnflow/src/scanner/Scanner.tsx`, `scan.css` |
 | Scan result: faults first, boxed and numbered on the photo, Photo / Heat map switch | `yarnflow/src/scanner/FaultView.tsx`, `fault-view.css` |
 | Cut layout drawn on the photo, with a switch to the plan with sizes (print uses the plan) | `yarnflow/src/scanner/CutPlanner.tsx`, `cut-planner.css` |
+| Roll inspection: 4-point grade, coverage strip, machine findings, PDF report (`/scan#rolls`) | `yarnflow/src/scanner/roll/` |
+| Roll extras: QR roll label, "Scan roll label", spoken summary (Listen) | `RollLabel.tsx`, `RollListen.tsx` in `scanner/roll/` |
+| Link a roll to a stock batch; the batch page lists its rolls (this phone's, plus those saved to the factory) | `scanner/roll/LotPicker.tsx`, `src/lot-rolls.tsx` |
+| Home "Caught before cutting" card (whole factory when rolls are saved there, else this phone) | `yarnflow/src/home-rolls.tsx` |
+| Finished rolls upload to the factory (`POST /api/rolls`, idempotent by roll id, no delete); read-only report on another device; table `roll_inspections` (migration 0035, **not applied to the live D1 yet**: until then routes answer 503 `ROLLS_NOT_READY` and rolls wait on the phone) | `yarnflow/server/rolls.mjs`, `drizzle/0035_roll_inspections.sql`, `src/scanner/roll/roll-sync*.ts`, `roll-factory.ts`, `tests/rolls.test.mjs`, `tests/roll-sync.test.ts`, `e2e/roll-sync.spec.ts`, plan `.orca/plans/roll-sync.md` |
+| Roll grading service (server side) | `POST /api/v1/roll/grade`, `/roll/calibrate` in `scanner/` |
+| Security: PBKDF2 PIN hashes, forced change of starting/admin-set/weak PINs, lockout, maker-checker, headers. Read before touching sign-in | `yarnflow/SECURITY.md`, `server/auth.mjs`, `tests/security.test.mjs` |
+| Change PIN for anyone signed in (profile, and the /scan menu); idle lock after 15 min without use (`IDLE_LOCK_MINUTES`); after the lock the same person gets back the open form and what they typed (never a PIN; another person's sign-in deletes it) | `yarnflow/src/shared/SignIn.tsx`, `src/shared/idle-lock.ts`, `IdleLock.tsx`, `src/shared/kept-draft.ts` (`useKeptDraft`), `tests/idle-lock.test.ts`, `tests/kept-draft.test.ts` |
+| Pick the fault fabric per scan (`fault_fabric` on POST /api/v1/scan, GET /api/v1/fabrics) | `scanner/services/api/`, `yarnflow/src/scanner/` |
+| Rough photo width (cm) for thread-count scale on rolls | `yarnflow/src/scanner/roll/` |
+| PIN asked again before a decision (inspection, rejection, claim, approval, dispatch, stock issue); wrong PINs count toward lockout, admins are told when an account locks | `yarnflow/server/pin-check.mjs`, `e2e/dispatch-pin.spec.ts`, `SECURITY.md` |
+| Security view for admins (`#/security`, `GET /api/erp/admin/security`): sign-ins (coarse device hint, never IP or full user agent), wrong PINs, locks (expiry worked out on read), PIN changes (forced or chosen), other devices signed out, team changes, refused own-work decisions and undone approvals; all in the existing audit table, admin only, own factory, paged | `yarnflow/server/security-log.mjs`, `server/security-events.mjs`, `src/SecurityView.tsx`, `src/security-text.ts`, `tests/security-log.test.mjs`, `tests/security-events.test.mjs`, `e2e/security-view.spec.ts`, `SECURITY.md` 3.12 |
+| List-and-record screens (sales, dispatch, purchasing, supervisor requests, review, inspections, security): one shared component. On a phone an opened record is a page with Back under the top bar; filters wrap; Refresh under the list; focus moves to the record heading and back to the row. New list screens: use it, don't copy it | `yarnflow/src/SplitView.tsx`, `src/sales-ui.css`, `e2e/lists-consistent.spec.ts`, `e2e/sales-phone.spec.ts`, `e2e/purchasing-phone.spec.ts` |
+| Ids, numbers and English names inside Urdu sentences: wrap them with the bidi helper so they don't jump around | `yarnflow/src/shared/bidi.ts` |
+| Top and bottom bars: solid top bar with a hairline once scrolled; tab names at least 14 px, with short tab-only names where needed (`dockLabel`) | `yarnflow/src/shared/scrolled-flag.ts`, `src/stock-nav.ts`, `e2e/app-chrome.spec.ts`, `DESIGN.md` |
+| Safe retries: creates (dispatch, stock issue, quotation, stock question, person, material, portal sign-up) carry a request id, so a resend after a lost answer returns the first record; another person reusing an id gets 409 | `yarnflow/src/shared/kept-draft.ts` (`useKeptRequestId`), `tests/safe-retries.test.mjs`, `SECURITY.md` 3.11 |
+| Scanner flow on phones: analysing sweep uses transform/opacity only; a failed, offline or slow check keeps the photo and offers Try again | `yarnflow/src/scanner/`, `e2e/scanner-phone.spec.ts` |
+| Crash containment: a page or a single record that fails to render shows a short message, the rest keeps working. Render server values through the named-field helpers, never raw objects | `yarnflow/src/shared/render-boundary.tsx`, `src/approval-text.ts`, `e2e/crash-containment.spec.ts` |
+| Laptop and monitor layout (1240 px page width, filters across list and record, arrow keys move rows, Recent activity on Home) | `yarnflow/src/desktop.css`, `src/home-recent.tsx`, `e2e/desktop-sweep.spec.ts` |
+| New factory: "Set up your factory" card on Home (team, materials, first delivery, buyer, scanner); dismissed per user. Test server `POST /__test/reset?fresh=1` starts an empty factory | `yarnflow/src/home-setup.tsx`, `e2e/first-run.spec.ts` |
+| Printing: every document prints from its own sheet (no app chrome, factory name, number, date, page x of y). Invoice, gate pass, delivery challan, purchase order, cut plan, 70 x 40 mm batch and roll labels | `yarnflow/src/shared/print-sheet.tsx`, `src/print.css`, `src/dispatch-print.tsx`, `src/purchase-order-print.tsx`, `e2e/print.spec.ts` |
+| Sweeps that open every page for every role: phones at 360 px and laptops at 1366 px, English and Urdu. Run them after any layout change | `yarnflow/e2e/phone-sweep.spec.ts`, `e2e/desktop-sweep.spec.ts`, `src/roles.ts` (`pagesFor`) |
+| Access audit: a second factory's records are refused on every route; buyers never see draft quotes | `yarnflow/tests/idor.test.mjs`, `server/buyer-portal.mjs`, `SECURITY.md` 3.10 |
+| Roll saves always build on the latest roll, so a late grade can't drop a photo | `yarnflow/src/scanner/roll/roll-keeper.ts`, `tests/roll-keeper.test.ts` |
+| Fabric names for people ("Denim 3/1"), chosen per scan | `yarnflow/src/scanner/fault-fabric.ts`, `FabricChoice.tsx` |
+| Screens load on first use (smaller first download). New screens: import them lazily like the others, with `import './X?styles'` where the import stood; a screen's first read can start with its code (`lazyScreen(() => { startEarlyReads([...]); return import('./X'); })`). Libraries for a later step (QR, PDF, camera) load with import() where used. `npm test` fails if the first-load JS or CSS (gzip) of `/` or `/scan` grows over 10% (`tests/first-load-budget.test.mjs`); measure with `node scripts/slow-phone-timings.mjs` | `yarnflow/src/LiveApp.tsx` (`lazyScreen`), `src/shared/lazy-screen.tsx`, `vite-screen-styles.ts`, `src/shared/session.ts` (`startEarlyReads`), `src/home-reads.ts`, `e2e/lazy-screens.spec.ts` |
+| Urdu dictionary (`translations.ts`, `ui-copy.ts` pairs) loads only for Urdu; keep passing Urdu inline as `t('English', 'اردو')` | `yarnflow/src/shared/i18n.tsx`, `src/shared/urdu-dictionary.ts` |
+| Offline copy: the service worker saves first-load files first, reuses unchanged `/assets/` files after an update, answers them without the network, and skips the scanner's result pictures | `yarnflow/public/sw.js`, `scripts/prepare-offline.mjs`, `tests/offline-shell.test.mjs` |
 | Daily UI log and before/after screens | `.orca/FYP_UPGRADE_PLAN.md` (UI log), `.orca/ui/<date>/` |
 
 Enrol a fabric (needs the DINOv2 ViT-B/14 reg4 encoder file that a `selfref` fault folder uses):
@@ -91,6 +143,17 @@ Quick check:
 curl -s -F "surface_image=@any.jpg" -F "label_text=60% COTTON 40% POLYESTER" \
      http://127.0.0.1:8000/api/v1/scan | python3 -m json.tool
 ```
+
+Browser tests (Playwright) for the app, run inside `yarnflow/`:
+
+```bash
+npx vite build && node scripts/prepare-offline.mjs && node scripts/build-worker.mjs   # some specs need the production Worker bundle
+npx playwright install chromium                                                       # once
+npx playwright test --project=desktop-chromium --workers=1 e2e/<spec>.ts             # tests share one in-memory database
+```
+
+If two of you run tests at once on one machine, give each run its own port with `YARNFLOW_TEST_PORT=<port>`.
+The phone specs (`*-phone.spec.ts`, `lists-consistent`, `app-chrome`) set a phone-sized window themselves.
 
 ## Layout
 

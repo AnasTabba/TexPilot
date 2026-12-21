@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { portalFixture } from './portal-fixture.mjs';
+import { portalFixture, PIN } from './portal-fixture.mjs';
 
 const uuid = () => crypto.randomUUID();
 const one = (f, sql, ...args) => f.sql.prepare(sql).get(...args);
@@ -15,7 +15,7 @@ const attention = (f, as = 'Saima') => f.call('/erp/stock/attention', undefined,
 async function accepted() {
   const f = await portalFixture();
   const { lotId, inspectionId } = await f.submitted({ acceptedMilli: 100000 });
-  const decided = await f.call('/erp/qc/reports/decide', { inspectionId, decision: 'accept' }, 'Saima');
+  const decided = await f.call('/erp/qc/reports/decide', { pin: PIN, inspectionId, decision: 'accept' }, 'Saima');
   assert.equal(decided.status, 200, decided.text);
   return { f, lotId, inspectionId };
 }

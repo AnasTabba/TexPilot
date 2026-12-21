@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState, type CSSProperties } from 'react';
-import { AlertCircle, ArrowRight, BellRing, Check, CheckCircle2, ClipboardCheck, Factory, LoaderCircle, RotateCcw } from 'lucide-react';
+import { useKeptDraft } from './shared/kept-draft';
+import { AlertCircle, BellRing, Check, CheckCircle2, ClipboardCheck, Factory, LoaderCircle, RotateCcw } from 'lucide-react';
 import { errorMessage } from './shared/forms';
 import { useLanguage } from './shared/i18n';
 import { portal } from './PortalCommon';
 import { InventoryError, weight, type Member } from './inventory-client';
 import ToProduction, { type ProductionJob } from './ToProduction';
 import { when } from './WorkspaceDashboard';
+import { joinParts } from './shared/bidi';
 import { INSTALLED_MODULES, objectRoute } from './roles';
 import './attention-widget.css';
 
@@ -52,12 +54,12 @@ export function AttentionWidget({ member, onChanged, queue }: { member: Member; 
   const { canAct, hidden, data, loadError, load, total } = queue;
   const isAdmin = member.role === 'admin';
   const [error, setError] = useState(''), [notice, setNotice] = useState('');
-  const [reason, setReason] = useState('');
+  const [reason, setReason] = useKeptDraft(`attention/reason`, '');
   const [busyId, setBusyId] = useState('');
-  const [rejecting, setRejecting] = useState<{ id: string; text: string } | null>(null);
+  const [rejecting, setRejecting] = useKeptDraft<{ id: string; text: string } | null>(`attention/rejecting`, null);
   const [producing, setProducing] = useState<ProductionJob | null>(null);
   // The decision made here can be undone from this card until another decision replaces it.
-  const [last, setLast] = useState<{ inspectionId: string; decision: 'accept' | 'reject' } | null>(null), [undoing, setUndoing] = useState(false), [undoText, setUndoText] = useState('');
+  const [last, setLast] = useKeptDraft<{ inspectionId: string; decision: 'accept' | 'reject' } | null>(`attention/last`, null), [undoing, setUndoing] = useKeptDraft(`attention/undoing`, false), [undoText, setUndoText] = useKeptDraft(`attention/undoText`, '');
 
   // The workspace (stock, balances) refreshes first, then this card reads the new queue.
   async function changed(message: string) {
@@ -101,7 +103,7 @@ export function AttentionWidget({ member, onChanged, queue }: { member: Member; 
   const openRoute = (type: string, id: string) => objectRoute(type, id, { role: member.role, installedModules: INSTALLED_MODULES });
   // No link when there is no screen for it, or when that screen is Home itself (admins decide QC reports here).
   const openLink = (href: string, label: string) => href === '#/notifications' || href.startsWith('#/dashboard') ? null
-    : <a className="button att-open" href={href} aria-label={`${t('Open', 'کھولیں')}: ${label}`}>{t('Open', 'کھولیں')}<ArrowRight size={18} aria-hidden="true" /></a>;
+    : <a className="button att-open" href={href} aria-label={`${t('Open', 'کھولیں')}: ${label}`}>{t('Open', 'کھولیں')}</a>;
 
   return <section className="att-card" aria-labelledby="att-title">
     <div className="att-head">
@@ -124,7 +126,7 @@ export function AttentionWidget({ member, onChanged, queue }: { member: Member; 
           <small className="att-muted">{t('Accepted stock goes back out of raw material. Refused if it has already moved or been used.', 'قبول شدہ اسٹاک خام مال سے واپس ہوگا۔ اگر یہ حرکت یا استعمال ہو چکا ہو تو منظور نہیں ہوگا۔')}</small>
           <div className="att-row-actions">
             <button type="submit" className="button primary" disabled={undoText.trim().length < 3 || !!busyId}>{t('Undo decision', 'فیصلہ واپس لیں')}</button>
-            <button type="button" className="button" disabled={!!busyId} onClick={() => setUndoing(false)}>{t('Cancel', 'منسوخ کریں')}</button>
+            <button type="button" className="button" disabled={!!busyId} onClick={() => { setUndoing(false); setUndoText(''); }}>{t('Cancel', 'منسوخ کریں')}</button>
           </div>
         </form>}
     </div>}
@@ -138,7 +140,7 @@ export function AttentionWidget({ member, onChanged, queue }: { member: Member; 
           <span className="att-tile" aria-hidden="true"><ClipboardCheck size={20} /></span>
           <div className="att-row-main">
             <strong>{report.lotReference}</strong>
-            <span>{report.supplierName} · {when.format(report.submittedAt, language)}</span>
+            <span>{joinParts([report.supplierName, when.format(report.submittedAt, language)], language)}</span>
           </div>
           <div className="att-row-val"><b dir="ltr">{kgOf(report.acceptedMilli, report.unit)}<small>kg</small></b><em>{t('Waiting for you', 'آپ کا منتظر')}</em></div>
         </div>

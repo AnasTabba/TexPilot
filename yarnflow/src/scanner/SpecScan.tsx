@@ -4,6 +4,7 @@ import yarnPhoto from "./assets/yarn-hero.webp";
 import { analyzeSpec, ScanError, type SpecResult } from "./scanner-client";
 import { translate, useLanguage } from "../shared/i18n";
 import { ScanProgress, useSlowScanner } from "./scan-status";
+import { structureText } from "./scan-fault-text";
 import "./scan.css";
 import "./spec-scan.css";
 
@@ -118,7 +119,7 @@ export default function SpecScan() {
       {result && (
         <section className="sc-result spec-result" aria-live="polite">
           <header className="sc-result-head">
-            <p className="sc-meta">{[knit ? t('Knit', 'نِٹ') : t('Woven', 'وون'), result.weave && t(result.weave)].filter(Boolean).join(' · ')}</p>
+            <p className="sc-meta">{[knit ? t('Knit', 'نِٹ') : t('Woven', 'وون'), result.weave && t(result.weave)].filter(Boolean).join(', ')}</p>
             {result.yarn ? (
               <h2>{knit ? t('Yarn', 'دھاگا') : t('Warp', 'تانا')} <em><bdi dir="ltr">{ne(result.yarn.warp_ne)}</bdi></em>
                 {result.yarn.weft_ne && <>{t(', weft ', '، بانا ')}<em><bdi dir="ltr">{ne(result.yarn.weft_ne)}</bdi></em></>}.</h2>
@@ -225,9 +226,7 @@ export default function SpecScan() {
           {scanUrl && <span className="sc-corners" aria-hidden="true"><i /><i /><i /><i /></span>}
         </div>
         <div className="sc-copy">
-          <span className="sc-dots" role="img" aria-label={t(`Step ${step} of 3`, `مرحلہ ${step} از 3`)}>
-            {[1, 2, 3].map((i) => <i key={i} data-on={i === step || undefined} />)}
-          </span>
+          <span className="ui-sr-only">{t(`Step ${step} of 3`, `مرحلہ ${step} از 3`)}</span>
           <h2>{heads[step - 1][0]}</h2>
           <p>{heads[step - 1][1]}</p>
         </div>
@@ -268,8 +267,8 @@ export default function SpecScan() {
               {(["woven", "knit"] as const).map((c) => (
                 <label key={c} className="sc-row">
                   <span className="sc-row-text">
-                    <strong>{c === "woven" ? t('Woven', 'وون') : t('Knit', 'نِٹ')}</strong>
-                    <small>{c === "woven" ? t('Denim, twill, poplin', 'ڈینم، ٹوئل، پاپلن') : t('Jersey, pique', 'جرسی، پیکے')}</small>
+                    <strong>{t(structureText(c)!.name.en, structureText(c)!.name.ur)}</strong>
+                    <small>{c === "woven" ? t('Threads cross over and under. Denim, twill, poplin.', 'دھاگے اوپر نیچے سے گزرتے ہیں۔ ڈینم، ٹوئل، پاپلن۔') : t('Made of loops, so it stretches. Jersey, pique.', 'پھندوں سے بنتا ہے، اس لیے کھنچتا ہے۔ جرسی، پیکے۔')}</small>
                   </span>
                   <input type="radio" name="construction" className="spec-radio" checked={construction === c} onChange={() => setConstruction(c)} />
                 </label>
@@ -286,7 +285,7 @@ export default function SpecScan() {
                 </span>
                 <span className="sc-card-side">
                   <strong dir="ltr">{weight ? `${weight}` : '—'}</strong>
-                  <small>{unit === "gsm" ? 'g/m²' : 'oz/yd²'} · {construction === "woven" ? t('Woven', 'وون') : t('Knit', 'نِٹ')}</small>
+                  <small>{unit === "gsm" ? 'g/m²' : 'oz/yd²'}, {construction === "woven" ? t('Woven', 'وون') : t('Knit', 'نِٹ')}</small>
                 </span>
               </div>
             </div>

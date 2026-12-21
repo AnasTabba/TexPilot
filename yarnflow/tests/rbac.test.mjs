@@ -70,11 +70,19 @@ test('PIN resets revoke sessions; pending activation and every account change ar
   const old = await f.login('Saima');
   assert.equal((await f.call(update,{id,pin:'1357'})).status,200);
   assert.equal((await f.call('/workspace',undefined,null,{Cookie:old.cookie})).status,401);
-  assert.equal((await f.login('Saima','1357')).status,200);
+  const reset = await f.login('Saima','1357');
+  assert.equal(reset.status,200);
+  assert.equal(reset.data.mustChangePin,true,'a PIN set by an admin must be replaced at the next sign-in');
   assert.equal((await f.call(update,{id,role:'quality_inspector'})).status,200);
   assert.equal((await f.call(update,{id,active:false})).status,200);
   assert.equal((await f.call(update,{id,active:true})).status,200);
-  const logs = f.sql.prepare('SELECT action,actor_id,detail_json FROM erp_audit_events WHERE record_id=? ORDER BY rowid').all(id);
+  // The security rows (security-events.mjs) are the system's, not the admin's: checked on their own below.
+  const security = f.sql.prepare("SELECT action,actor_id,detail_json FROM erp_audit_events WHERE record_id=? AND action IN ('user.signed_in','user.signed_out_elsewhere') ORDER BY rowid").all(id);
+  assert.deepEqual(security.map(r => [r.action, JSON.parse(r.detail_json).cause ?? null]),
+    [['user.signed_in',null],['user.signed_out_elsewhere','pin-reset'],['user.signed_in',null],['user.signed_out_elsewhere','deactivated']]);
+  assert.ok(security.every(r => r.actor_id.startsWith('system:')));
+  assert.ok(security.filter(r => r.action === 'user.signed_out_elsewhere').every(r => JSON.parse(r.detail_json).devices === 1));
+  const logs = f.sql.prepare("SELECT action,actor_id,detail_json FROM erp_audit_events WHERE record_id=? AND action NOT IN ('user.signed_in','user.signed_out_elsewhere') ORDER BY rowid").all(id);
   assert.deepEqual(logs.map(r => r.action),['user.created','user.pin_reset','user.role_changed','user.deactivated','user.reactivated']);
   assert.ok(logs.every(r => r.actor_id===f.adminId)); assert.ok(!JSON.stringify(logs).includes('1357'));
   const pending = await userRow({workspaceId:f.workspaceId,name:'Waiting',pin:'2468',status:'pending'}); f.sql.prepare(pending.sql).run(...pending.args);
@@ -82,6 +90,7 @@ test('PIN resets revoke sessions; pending activation and every account change ar
   assert.equal((await f.login('Waiting')).status,200);
   // If the audit write fails, neither account mutation nor session deletion may commit.
   const session = await f.login('Saima','1357');
+  assert.equal((await f.call('/auth/pin',{currentPin:'1357',newPin:'8642'},null,{Cookie:session.cookie})).status,200);
   f.sql.exec("CREATE TRIGGER reject_test_audit BEFORE INSERT ON erp_audit_events BEGIN SELECT RAISE(ABORT,'test audit unavailable'); END");
   const { adminApi } = await import('../server/admin.mjs');
   await assert.rejects(adminApi(new Request('https://yarnflow.test/api/erp/admin/users/update',{method:'POST'}),f.env,await f.member('Anas'),'/api/erp/admin/users/update',{id,active:false}), /test audit unavailable/);

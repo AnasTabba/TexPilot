@@ -1,7 +1,8 @@
 // Roll sessions kept on this phone: IndexedDB first (room for the photo thumbnails), localStorage as a fallback.
 // Nothing here goes to the server, so a roll works offline and survives a reload.
 import type { RollReportWire } from '../scanner-client';
-import { DEFAULT_LIMITS, type DefectType, type GradeLimits, type Points } from './roll-score';
+import { cleanFabric } from '../fault-fabric.ts';
+import { DEFAULT_LIMITS, type DefectType, type GradeLimits, type Points } from './roll-score.ts';
 
 export type Box = [number, number, number, number];
 export type Stop = {
@@ -29,7 +30,8 @@ export type Stop = {
 /** How photos get their size on the cloth: the printed card, the spec sheet's thread counts, or an estimate. */
 export type RollScale =
   | { mode: 'card'; frameMm: [number, number]; relUncertainty: number; calibratedAt: number }
-  | { mode: 'weave'; endsPerInch?: number; picksPerInch?: number }
+  /** approxWidthMm: how wide one photo is on the cloth, roughly. The scanner needs it to tell threads from a beat pattern. */
+  | { mode: 'weave'; endsPerInch?: number; picksPerInch?: number; approxWidthMm?: number }
   | { mode: 'estimate' };
 
 /** A roller, cylinder or drum whose circumference the factory knows, so a repeating fault can be named. */
@@ -57,6 +59,10 @@ export type Defect = {
   source: 'ai' | 'hand';
   status: 'open' | 'confirmed' | 'dismissed';
 };
+/** The factory stock batch (lot) a roll belongs to. `id` is the stock lot's id when it was picked from the factory's
+ * list; null when the batch number was typed by hand (no signal, or a batch not in the list). */
+export type RollLot = { id: string | null; code: string; product?: string };
+
 export type Roll = {
   id: string;
   /** A sample roll from the bundled photos. Never a real inspection. */
@@ -82,6 +88,10 @@ export type Roll = {
   scale?: RollScale;
   machines?: Machine[];
   graded?: ServerGrade;
+  /** Absent on rolls made before stock batches could be linked, and on rolls with no batch. */
+  lot?: RollLot;
+  /** The fabric the fault check compares each photo with (fault_fabric), picked at setup. Absent: Auto. */
+  faultFabric?: string;
 };
 
 const DB = 'texpilot-rolls';
@@ -93,21 +103,32 @@ const MACHINES_KEY = 'tp-roll-machines';
 export const newId = () =>
   (globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`);
 
-let opening: Promise<IDBDatabase | null> | null = null;
-function db(): Promise<IDBDatabase | null> {
-  if (!opening) {
-    opening = new Promise(resolve => {
-      try {
-        if (!('indexedDB' in globalThis)) return resolve(null);
-        const req = indexedDB.open(DB, 1);
-        req.onupgradeneeded = () => { req.result.createObjectStore(STORE, { keyPath: 'id' }); };
-        req.onsuccess = () => resolve(req.result);
-        req.onerror = () => resolve(null);
-        req.onblocked = () => resolve(null);
-      } catch { resolve(null); }
-    });
-  }
-  return opening;
+// Reading never creates the database: Home's roll card and a batch page read rolls on every phone, including phones
+// that never inspect a roll, and those must not get an empty texpilot-rolls store (e2e/incoming-qc.spec.ts checks a
+// QC phone keeps nothing on disk). Only saving a roll creates it; a read on a phone without it finds no rolls.
+let opened: Promise<IDBDatabase | null> | null = null;
+function open(create: boolean): Promise<IDBDatabase | null> {
+  return new Promise(resolve => {
+    try {
+      if (!('indexedDB' in globalThis)) return resolve(null);
+      const req = indexedDB.open(DB, 1);
+      req.onupgradeneeded = event => {
+        // A brand-new database on a read: abort the upgrade, which deletes the database again (IndexedDB spec).
+        if (!create && event.oldVersion === 0) { req.transaction?.abort(); return; }
+        req.result.createObjectStore(STORE, { keyPath: 'id' });
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+      req.onblocked = () => resolve(null);
+    } catch { resolve(null); }
+  });
+}
+function db(create = false): Promise<IDBDatabase | null> {
+  if (opened) return opened;
+  const attempt = open(create);
+  if (create) { opened = attempt; return attempt; }
+  // A read that found no database is not remembered, so the first save still creates it.
+  return attempt.then(base => { if (base && !opened) opened = Promise.resolve(base); return opened ?? base; });
 }
 
 function tx<T>(base: IDBDatabase, mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
@@ -118,8 +139,39 @@ function tx<T>(base: IDBDatabase, mode: IDBTransactionMode, run: (store: IDBObje
   });
 }
 
+/** A stored batch link, or undefined when it is missing or not the expected shape. */
+export function cleanLot(value: unknown): RollLot | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  const v = value as Record<string, unknown>;
+  const code = typeof v.code === 'string' ? v.code.trim().slice(0, 80) : '';
+  if (!code) return undefined;
+  const id = typeof v.id === 'string' && v.id ? v.id : null;
+  const product = typeof v.product === 'string' && v.product.trim() ? v.product.trim().slice(0, 120) : undefined;
+  return product ? { id, code, product } : { id, code };
+}
+
+/** Rolls saved by older versions read as they were; a malformed batch link or fabric name is dropped rather than
+ * used. No IndexedDB version change is needed: the new fields are optional and written only when set. */
+export function normalize(roll: Roll): Roll {
+  let out = roll;
+  if ('lot' in out) {
+    const lot = cleanLot(out.lot);
+    const { lot: _drop, ...rest } = out;
+    out = lot ? { ...rest, lot } : rest;
+  }
+  if ('faultFabric' in out) {
+    const name = cleanFabric(out.faultFabric);
+    const { faultFabric: _drop, ...rest } = out;
+    out = name ? { ...rest, faultFabric: name } : rest;
+  }
+  return out;
+}
+
 function localAll(): Roll[] {
-  try { return JSON.parse(localStorage.getItem(LOCAL) || '[]') as Roll[]; } catch { return []; }
+  try {
+    const v = JSON.parse(localStorage.getItem(LOCAL) || '[]') as Roll[];
+    return Array.isArray(v) ? v.map(normalize) : [];
+  } catch { return []; }
 }
 function localPut(rolls: Roll[]) {
   try { localStorage.setItem(LOCAL, JSON.stringify(rolls)); } catch { /* Full: the roll stays open on screen for this visit. */ }
@@ -128,19 +180,24 @@ function localPut(rolls: Roll[]) {
 export async function listRolls(): Promise<Roll[]> {
   const base = await db();
   let rolls: Roll[] = [];
-  if (base) { try { rolls = await tx<Roll[]>(base, 'readonly', s => s.getAll() as IDBRequest<Roll[]>); } catch { rolls = localAll(); } }
+  if (base) { try { rolls = (await tx<Roll[]>(base, 'readonly', s => s.getAll() as IDBRequest<Roll[]>)).map(normalize); } catch { rolls = localAll(); } }
   else rolls = localAll();
   return rolls.sort((a, b) => b.updatedAt - a.updatedAt);
 }
 
 export async function getRoll(id: string): Promise<Roll | null> {
   const base = await db();
-  if (base) { try { return (await tx<Roll | undefined>(base, 'readonly', s => s.get(id) as IDBRequest<Roll | undefined>)) ?? null; } catch { /* fall through */ } }
+  if (base) {
+    try {
+      const roll = await tx<Roll | undefined>(base, 'readonly', s => s.get(id) as IDBRequest<Roll | undefined>);
+      return roll ? normalize(roll) : null;
+    } catch { /* fall through */ }
+  }
   return localAll().find(r => r.id === id) ?? null;
 }
 
 export async function saveRoll(roll: Roll): Promise<void> {
-  const base = await db();
+  const base = await db(true);
   if (base) { try { await tx(base, 'readwrite', s => s.put(roll)); return; } catch { /* fall through */ } }
   localPut([roll, ...localAll().filter(r => r.id !== roll.id)]);
 }

@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { ArrowLeft, ArrowRight, BarChart3, Check, ChevronDown, ChevronRight, ClipboardCheck, Cog, FileText, Filter as FilterIcon, History, RotateCw, Save, UsersRound, X } from 'lucide-react';
-import { AdminAnalytics } from './AnalyticsKit';
+import { useForgetKept, useKeptDraft, usePeekKept } from './shared/kept-draft';
+import { ArrowLeft, BarChart3, Check, ChevronDown, ChevronRight, ClipboardCheck, Cog, FileText, Filter as FilterIcon, History, RotateCw, Save, UsersRound, X } from 'lucide-react';
+import { AdminAnalytics } from './AdminAnalytics';
+import SecurityView from './SecurityView';
 import { Field, errorMessage } from './shared/forms';
 import { useLanguage } from './shared/i18n';
 import { inventoryRequest as api, type Member, type WorkspaceState } from './inventory-client';
@@ -20,7 +22,13 @@ type Threshold = { type: string; value: number; currency: string | null; updated
 type ThresholdHistory = { type: string; old_value: number | null; new_value: number; old_currency: string | null; new_currency: string | null; changed_by_name: string; changed_at: number };
 
 /** Sections this screen serves. User management lives in Team; role modules are not ported. */
-export const ADMIN_SECTIONS = ['approvals', 'thresholds', 'claims', 'admin-activity', 'reports', 'analytics', 'settings'];
+import { ADMIN_SECTIONS } from './screen-sections';
+import { factoryClock } from './shared/clock';
+import { joinParts } from './shared/bidi';
+import { approvalFacts, approvalRequester, approvalSentence } from './approval-text';
+import { displayText } from './shared/display-text';
+import { ItemBoundary } from './shared/render-boundary';
+export { ADMIN_SECTIONS };
 
 const types = ['purchase', 'inventory_adjustment', 'claim', 'dispatch_stock_issue'];
 const thresholdName: Record<string, [string, string]> = { purchase: ['Purchase threshold', 'خریداری کی حد'], inventory_adjustment: ['Inventory adjustment', 'اسٹاک کی تبدیلی'], claim: ['Claim threshold', 'دعوے کی حد'], dispatch_stock_issue: ['Dispatch stock issue', 'ڈسپیچ اسٹاک مسئلہ'] };
@@ -33,8 +41,6 @@ const named = (type: string): [string, string] => words[type] || [type, type];
 const outcomes: [string, string, string][] = [['return', 'Return', 'واپسی'], ['replacement', 'Replacement', 'تبدیلی'], ['claim', 'Claim', 'دعویٰ']];
 const amountOf = (row: any, value: number, currency: string) => (row.unit === 'minor' ? money(value, row.currency || currency) : kg(value));
 const dateOnly = (value: number) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Karachi', dateStyle: 'medium' }).format(value);
-const factRows = (value: unknown): [string, unknown][] =>
-  value && typeof value === 'object' && !Array.isArray(value) ? Object.entries(value) : [];
 
 // The audit log filtered to one record: the place every record without its own admin screen opens.
 const recordHistory = (recordId: string) => auditFilterToHash({ ...NO_AUDIT_FILTER, record: recordId });
@@ -80,6 +86,7 @@ export default function AdminScreens({ member, section, tab, id, navigate }: Pro
       <SectionTabs tabs={[{ id: 'monitor', en: 'Monitor', ur: 'نگرانی' }, { id: 'audit', en: 'Audit log', ur: 'آڈٹ لاگ' }]} value={activeTab} onChange={v => navigate('admin-activity', v)} />
       {activeTab === 'monitor' ? <AuditMonitor navigate={navigate} /> : <AuditLog filterHash={tab === 'audit' ? id : ''} navigate={navigate} />}
     </>}
+    {section === 'security' && <SecurityView tab={tab} id={id} navigate={navigate} />}
     {section === 'reports' && <Reports id={id} navigate={navigate} />}
     {section === 'analytics' && <AdminAnalytics member={member} />}
     {section === 'settings' && <InvoiceSettings settings={settings.value?.settings ?? null} loadError={settings.error} reload={settings.reload} />}
@@ -90,6 +97,8 @@ export default function AdminScreens({ member, section, tab, id, navigate }: Pro
 function Approvals({ member, currency, id }: { member: Member; currency: string; id: string }) {
   const { t } = useLanguage();
   const list = useLoad<{ approvals: any[] }>('/erp/approvals');
+  // Who asked: the list sends the requester's id only, so the name comes from the team list (removed people included).
+  const { names } = useTeamNames();
   const [group, setGroup] = useState('all');
   // A link to one request (from a notification) shows every kind, so that request is in the list to scroll to.
   useEffect(() => { if (id) setGroup('all'); }, [id]);
@@ -101,7 +110,7 @@ function Approvals({ member, currency, id }: { member: Member; currency: string;
     return <section className="yf-approval-queue">
       {gone && <GoneNotice text={t('This request is no longer waiting: it was decided or withdrawn.', 'یہ درخواست اب منتظر نہیں: اس کا فیصلہ ہو چکا یا واپس لی گئی۔')} recordId={id} />}
       <Tabs items={tabs} value={group} onChange={setGroup} label={t('Request kind', 'درخواست کی قسم')} className="yf-kind-tabs" />
-      {visible.length ? visible.map((row: any) => <ApprovalDetail key={row.id} member={member} row={row} currency={currency} reload={list.reload} target={row.id === id} />) : <EmptyState emptyIso="inbox" message={t('Nothing to approve', 'منظوری کے لیے کچھ نہیں')} action={<button className="button" type="button" onClick={list.reload}><RotateCw size={18} aria-hidden="true" />{t('Refresh', 'تازہ کریں')}</button>} />}
+      {visible.length ? visible.map((row: any) => <ItemBoundary key={row.id} name="approval card"><ApprovalDetail member={member} row={row} names={names} currency={currency} reload={list.reload} target={row.id === id} /></ItemBoundary>) : <EmptyState emptyIso="inbox" message={t('Nothing to approve', 'منظوری کے لیے کچھ نہیں')} action={<button className="button" type="button" onClick={list.reload}><RotateCw size={18} aria-hidden="true" />{t('Refresh', 'تازہ کریں')}</button>} />}
     </section>;
   }}</Loaded>;
 }
@@ -109,7 +118,7 @@ function Approvals({ member, currency, id }: { member: Member; currency: string;
 /** A linked record that is no longer in this list: say so plainly, and offer its history instead of a dead end. */
 function GoneNotice({ text, recordId }: { text: string; recordId: string }) {
   const { t } = useLanguage();
-  return <p className="yf-gone" role="status"><span>{text}</span><a className="live-text-button" href={`#/admin-activity/audit/${recordHistory(recordId)}`}>{t('See its history', 'اس کی تاریخ دیکھیں')}<ArrowRight size={16} aria-hidden="true" /></a></p>;
+  return <p className="yf-gone" role="status"><span>{text}</span><a className="live-text-button" href={`#/admin-activity/audit/${recordHistory(recordId)}`}>{t('See its history', 'اس کی تاریخ دیکھیں')}</a></p>;
 }
 
 /** The card a link points at scrolls into view and takes focus once. */
@@ -123,25 +132,27 @@ function useTarget<T extends HTMLElement>(target: boolean) {
   return ref;
 }
 
-function ApprovalDetail({ member, row, currency, reload, target = false }: { member: Member; row: any; currency: string; reload: () => void; target?: boolean }) {
+function ApprovalDetail({ member, row, names, currency, reload, target = false }: { member: Member; row: any; names: Record<string, string>; currency: string; reload: () => void; target?: boolean }) {
   const { t, language } = useLanguage();
   const ref = useTarget<HTMLElement>(target);
   const detail = useLoad<any>(`/erp/approvals/${row.id}`);
-  const [reason, setReason] = useState(''), [showReject, setShowReject] = useState(false), [intervention, setIntervention] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false);
+  const [reason, setReason] = useKeptDraft(`admin.approval:${row.id}/reason`, ''), [showReject, setShowReject] = useKeptDraft(`admin.approval:${row.id}/showReject`, false), [intervention, setIntervention] = useKeptDraft(`admin.approval:${row.id}/intervention`, ''), [error, setError] = useState(''), [busy, setBusy] = useState(false);
+  const forget = useForgetKept();
   async function decide(decision: 'approve' | 'reject') {
     setError(''); setBusy(true);
-    try { await portal('/approvals/decide', { id: row.id, decision, ...(decision === 'reject' ? { reason } : {}), ...(member.role === 'admin' ? { interventionReason: intervention } : {}) }); reload(); }
+    try { await portal('/approvals/decide', { id: row.id, decision, ...(decision === 'reject' ? { reason } : {}), ...(member.role === 'admin' ? { interventionReason: intervention } : {}) }); forget(`admin.approval:${row.id}`); reload(); }
     catch (e) { setError(errorMessage(e)); setBusy(false); }
   }
   return <article className={`yf-approval-card${target ? ' is-target' : ''}`} ref={ref} tabIndex={target ? -1 : undefined}>
     <div className="yf-request-head"><span className="yf-icon-chip" aria-hidden="true"><ClipboardCheck /></span>
-      <div className="yf-request-copy"><p className="yf-request-sentence">{row.requested_by_name} {t('asks to approve', 'منظوری کی درخواست کرتے ہیں')} {t(...named(row.type))} {t('for', 'کے لیے')} {amountOf(row, row.amount, currency)}.</p>
+      <div className="yf-request-copy"><p className="yf-request-sentence">{approvalSentence(approvalRequester(row.requested_by, names), t(...named(row.type)), amountOf(row, row.amount, currency), language)}</p>
       <p className="yf-request-meta">{when.format(row.created_at, language)}</p></div></div>
     <Loaded res={detail}>{data => data.object ? <KeyFacts items={[
-      { label: t('Item', 'آئٹم'), value: data.object.label },
-      { label: t('Request limit', 'درخواست کی حد'), value: amountOf(row, row.threshold, currency) },
-      ...factRows(data.object.evidence).map(([label, value]) => ({ label: label || t('Evidence', 'ثبوت'), value })),
-      ...factRows(data.object.proposed).map(([label, value]) => ({ label: label || t('Proposed change', 'مجوزہ تبدیلی'), value })),
+      { label: t('Item', 'آئٹم'), value: displayText(data.object.label) },
+      // An escalation has no limit of its own (threshold null): it reaches the admin whatever the amount.
+      ...(row.threshold == null ? [] : [{ label: t('Request limit', 'درخواست کی حد'), value: amountOf(row, row.threshold, currency) }]),
+      ...approvalFacts(data.object.evidence, t, data.object.currency || currency),
+      ...approvalFacts(data.object.proposed, t, data.object.currency || currency),
     ]} /> : <p className="live-empty">{t('Request details are unavailable.', 'درخواست کی تفصیل دستیاب نہیں۔')}</p>}</Loaded>
     <InterventionField member={member} owners={['purchase_manager', 'supervisor', 'dispatch']} value={intervention} onChange={setIntervention} />
     {showReject && <ReasonField label={t('Reason for rejection', 'مسترد کرنے کی وجہ')} value={reason} onChange={setReason} required />}
@@ -158,18 +169,22 @@ function ApprovalDetail({ member, row, currency, reload, target = false }: { mem
 function UndoApproval({ member, row, reload }: { member: Member; row: any; reload: () => void }) {
   const { t } = useLanguage();
   if (!row.undo.available) return <p className="live-muted" role="status">{row.undo.message}</p>;
-  return <Correction member={member} label={t('Undo this approval', 'یہ منظوری واپس لیں')} title={t('Undo this approval', 'یہ منظوری واپس لیں')} effect={t('The purchase order this approval created is cancelled and the RFQ reopens for awarding. Only possible before dispatch, arrival or a bill of lading.', 'اس منظوری سے بنا خریداری آرڈر منسوخ ہوگا اور درخواست دوبارہ منظوری کے لیے کھل جائے گی۔ صرف روانگی، آمد یا بل آف لیڈنگ سے پہلے ممکن ہے۔')} submit={t('Undo approval', 'منظوری واپس لیں')} owners={['admin']} path="/erp/approvals/undo" requestField="requestId" payload={() => ({ id: row.id })} onSaved={async () => reload()} />;
+  return <Correction member={member} keepAs={`admin.undo:${row.id}`} label={t('Undo this approval', 'یہ منظوری واپس لیں')} title={t('Undo this approval', 'یہ منظوری واپس لیں')} effect={t('The purchase order this approval created is cancelled and the RFQ reopens for awarding. Only possible before dispatch, arrival or a bill of lading.', 'اس منظوری سے بنا خریداری آرڈر منسوخ ہوگا اور درخواست دوبارہ منظوری کے لیے کھل جائے گی۔ صرف روانگی، آمد یا بل آف لیڈنگ سے پہلے ممکن ہے۔')} submit={t('Undo approval', 'منظوری واپس لیں')} owners={['admin']} path="/erp/approvals/undo" requestField="requestId" payload={() => ({ id: row.id })} onSaved={async () => reload()} />;
 }
 
 export function Thresholds({ currency }: { currency: string }) {
   const { t, language } = useLanguage();
   const data = useLoad<{ thresholds: Threshold[]; history: ThresholdHistory[] }>('/erp/admin/thresholds');
-  const [values, setValues] = useState<Record<string, string>>({}), [error, setError] = useState('');
+  // Typed limits are kept across an idle lock; once the saved ones load, kept ones replace them (only those still unsaved differ).
+  const [saved, setSaved] = useState<Record<string, string> | null>(null), [error, setError] = useState('');
+  const [values, setValues] = useKeptDraft<Record<string, string>>(saved ? 'admin.thresholds/values' : null, saved ?? {});
+  const keptValues = usePeekKept<Record<string, string> | null>('admin.thresholds/values', null);
   useEffect(() => {
     if (!data.value) return;
     const next: Record<string, string> = {};
     for (const type of types) { const row = (data.value.thresholds || []).find(x => x.type === type); next[type] = row ? String(row.value / scaleOf(type)) : ''; }
-    setValues(next);
+    setValues(saved || !keptValues ? next : { ...next, ...keptValues }); setSaved(next);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data.value]);
   async function save(type: string) {
     setError('');
@@ -192,8 +207,8 @@ export function Thresholds({ currency }: { currency: string }) {
           <Field>{t(...thresholdName[type])}{isAmount(type) ? '' : ' (kg)'}<input aria-label={t(...thresholdName[type])} inputMode="decimal" value={values[type] ?? ''} onChange={e => setValues(v => ({ ...v, [type]: e.target.value }))} placeholder={t('Not configured', 'ترتیب نہیں دی گئی')} /></Field>
           <button className="button primary ad-save" onClick={() => void save(type)}><Save size={18} aria-hidden="true" />{t('Save', 'محفوظ کریں')}</button>
         </div>
-        {row ? <p className="live-muted">{t('Last changed by', 'آخری تبدیلی')}: {row.updated_by_name} · {when.format(row.updated_at, language)}</p> : <p className="live-muted">{t('Not set', 'مقرر نہیں')}</p>}
-        {history.length > 0 && <details className="ad-history"><summary>{t('Change history', 'تبدیلی کی تاریخ')} · {history.length}</summary><ul className="yf-facts">{history.map((h, i) => <li key={`${h.changed_at}-${i}`}><span>{h.changed_by_name} · {when.format(h.changed_at, language)}</span><strong>{h.old_value === null ? '—' : show(h.old_value, h.old_currency)} → {show(h.new_value, h.new_currency)}</strong></li>)}</ul></details>}
+        {row ? <p className="live-muted">{t('Last changed by', 'آخری تبدیلی')}: {joinParts([row.updated_by_name, when.format(row.updated_at, language)], language)}</p> : <p className="live-muted">{t('Not set', 'مقرر نہیں')}</p>}
+        {history.length > 0 && <details className="ad-history"><summary>{t('Change history', 'تبدیلی کی تاریخ')}, {history.length}</summary><ul className="yf-facts">{history.map((h, i) => <li key={`${h.changed_at}-${i}`}><span>{h.changed_by_name}, {when.format(h.changed_at, language)}</span><strong>{h.old_value === null ? '—' : show(h.old_value, h.old_currency)} → {show(h.new_value, h.new_currency)}</strong></li>)}</ul></details>}
       </section>;
     })}</>}</Loaded>
     {error && <p role="alert" className="live-error">{t(error)}</p>}
@@ -202,8 +217,14 @@ export function Thresholds({ currency }: { currency: string }) {
 
 export function InvoiceSettings({ settings, loadError, reload }: { settings: Settings | null; loadError: string; reload: () => void }) {
   const { t } = useLanguage();
-  const [draft, setDraft] = useState<Settings | null>(null), [creditText, setCreditText] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false), [step, setStep] = useState(1);
-  useEffect(() => { if (settings) { setDraft({ ...settings }); setCreditText(settings.credit_alert_days.join(', ')); } }, [settings]);
+  // Kept across an idle lock for the same person: once the saved settings load, a kept draft replaces them.
+  const [ready, setReady] = useState(false);
+  const [draft, setDraft] = useKeptDraft<Settings | null>(ready ? 'admin.invoice-settings/draft' : null, settings ? { ...settings } : null), [creditText, setCreditText] = useKeptDraft(ready ? 'admin.invoice-settings/creditText' : null, settings ? settings.credit_alert_days.join(', ') : ''), [error, setError] = useState(''), [busy, setBusy] = useState(false), [step, setStep] = useKeptDraft('admin.invoice-settings/step', 1);
+  const keptDraft = usePeekKept<Settings | null>('admin.invoice-settings/draft', null), keptCredit = usePeekKept<string | null>('admin.invoice-settings/creditText', null), forget = useForgetKept();
+  useEffect(() => {
+    if (!settings) return;
+    setDraft(ready || !keptDraft ? { ...settings } : { ...settings, ...keptDraft }); setCreditText(ready || keptCredit === null ? settings.credit_alert_days.join(', ') : keptCredit); setReady(true);
+  }, [settings]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!draft) return loadError ? <RetryError error={loadError} reload={reload} /> : <LoadingCards cards={2} label={t('Loading settings…', 'ترتیبات لوڈ ہو رہی ہیں…')} />;
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -211,7 +232,7 @@ export function InvoiceSettings({ settings, loadError, reload }: { settings: Set
     const credit = creditText.split(',').map(s => s.trim()).filter(Boolean).map(Number).filter(Number.isFinite);
     const entries = [['currency', draft!.currency], ['tax_rate_bp', draft!.tax_rate_bp], ['invoice_format', draft!.invoice_format], ['reminder_hours', draft!.reminder_hours], ['credit_alert_days', credit]] as const;
     setError(''); setBusy(true);
-    try { for (const [key, value] of entries) await portal('/admin/settings', { key, value }); reload(); }
+    try { for (const [key, value] of entries) await portal('/admin/settings', { key, value }); forget('admin.invoice-settings'); reload(); }
     catch (e) { setError(errorMessage(e)); }
     finally { setBusy(false); }
   }
@@ -229,7 +250,7 @@ export function InvoiceSettings({ settings, loadError, reload }: { settings: Set
   </section>;
 }
 
-const timeOnly = (value: number, language: 'en' | 'ur') => new Intl.DateTimeFormat(language === 'ur' ? 'ur-PK-u-nu-latn' : 'en-GB', { timeZone: 'Asia/Karachi', hour: '2-digit', minute: '2-digit' }).format(value);
+const timeOnly = (value: number, language: 'en' | 'ur') => factoryClock(value, language);
 const isoTime = (value: number) => new Date(value).toISOString();
 
 /** The stored reasons on an audit row, quoted exactly as stored; blank ones are left out, never shown as a placeholder. */
@@ -237,8 +258,8 @@ function AuditReasons({ event }: { event: AuditEvent }) {
   const { t } = useLanguage();
   const reason = auditReason(event.reason), stepIn = auditReason(event.intervention_reason);
   return <>
-    {reason && <small className="yf-audit-reason">{t('Reason', 'وجہ')}: <q>{reason}</q></small>}
-    {stepIn && stepIn !== reason && <small className="yf-audit-reason">{t('Why an admin stepped in', 'ایڈمن نے مداخلت کیوں کی')}: <q>{stepIn}</q></small>}
+    {reason && <small className="yf-audit-reason">{t('Reason', 'وجہ')}: <q dir="auto">{reason}</q></small>}
+    {stepIn && stepIn !== reason && <small className="yf-audit-reason">{t('Why an admin stepped in', 'ایڈمن نے مداخلت کیوں کی')}: <q dir="auto">{stepIn}</q></small>}
   </>;
 }
 
@@ -271,10 +292,7 @@ function AuditMonitor({ navigate }: { navigate: Navigate }) {
         days.set(label, [...(days.get(label) || []), event]);
       }
       // The day heads each group, so a row shows its time once and nothing else.
-      return [...days].map(([day, rows]) => <section key={day}><h3>{day}</h3><ul className="yf-admin-list">{rows.map(event => <li key={event.id}><button onClick={() => open(event)}>
-        <span className="yf-icon-chip" aria-hidden="true">{isSystemActor(event) ? <Cog /> : <History />}</span>
-        <span className="yf-row-copy"><strong>{auditSentence(event, language, names)}</strong><small><time dateTime={isoTime(event.created_at)}>{timeOnly(event.created_at, language)}</time></small><AuditReasons event={event} /></span>
-        <ChevronRight aria-hidden="true" /></button></li>)}</ul></section>);
+      return [...days].map(([day, rows]) => <section key={day}><h3>{day}</h3><ul className="yf-admin-list">{rows.map(event => <li key={event.id}><ItemBoundary name="activity row"><MonitorRow event={event} names={names} onOpen={open} /></ItemBoundary></li>)}</ul></section>);
     }}</Loaded>
   </section>;
 }
@@ -334,22 +352,40 @@ function AuditLog({ filterHash, navigate }: { filterHash: string; navigate: Navi
     {error && <RetryError error={error} reload={retry} />}
     {!error && rows === null && <LoadingRows />}
     {rows && !rows.length && !error && <EmptyState emptyIso="inbox" message={chips.length ? t('No activity matches these filters.', 'ان فلٹرز سے کوئی سرگرمی نہیں ملی۔') : t('No activity recorded yet.', 'ابھی کوئی سرگرمی درج نہیں ہوئی۔')} action={chips.length ? <button className="button" onClick={() => apply(NO_AUDIT_FILTER)}>{t('Clear filters', 'فلٹر ہٹائیں')}</button> : undefined} />}
-    {rows && rows.length > 0 && <ul className="yf-admin-list">{rows.map(event => {
-      const to = auditDestination(event);
-      return <li key={event.id}><div className="yf-activity-row">
-        <span className="yf-icon-chip" aria-hidden="true">{isSystemActor(event) ? <Cog /> : <History />}</span>
-        <span className="yf-row-copy"><strong>{auditSentence(event, language, names)}</strong>
-          <small><time dateTime={isoTime(event.created_at)}>{when.format(event.created_at, language)}</time></small>
-          <AuditReasons event={event} />
-          {(to || (event.record_id && !filter.record)) && <span className="yf-audit-links">
-            {to && <a className="live-text-button" href={`#/${to}`}>{t('Open', 'کھولیں')}<ArrowRight size={16} aria-hidden="true" /></a>}
-            {event.record_id && !filter.record && <button type="button" className="live-text-button" onClick={() => apply({ ...filter, record: event.record_id! })}>{t('This record’s history', 'اس ریکارڈ کی تاریخ')}</button>}
-          </span>}
-        </span>
-      </div></li>;
-    })}</ul>}
+    {rows && rows.length > 0 && <ul className="yf-admin-list">{rows.map(event => <li key={event.id}><ItemBoundary name="audit row">
+      <AuditRow event={event} names={names} onRecord={!filter.record && event.record_id ? () => apply({ ...filter, record: event.record_id! }) : undefined} />
+    </ItemBoundary></li>)}</ul>}
     {rows && next && <button className="button" disabled={busy} onClick={() => void loadOlder()}><ChevronDown size={18} aria-hidden="true" />{t('Load older', 'پرانے ریکارڈ')}</button>}
   </section>;
+}
+
+/** A supervisor report's flag notes, one line; anything that is not a note is left out. */
+const flaggedNotes = (flagged: unknown) => (Array.isArray(flagged) ? flagged.map(item => displayText(item?.note).trim()).filter(Boolean).join(', ') : '');
+
+/** One Monitor row; its own component so a row that cannot be drawn says so alone (ItemBoundary). */
+function MonitorRow({ event, names, onOpen }: { event: AuditEvent; names: Record<string, string>; onOpen: (event: AuditEvent) => void }) {
+  const { language } = useLanguage();
+  return <button onClick={() => onOpen(event)}>
+    <span className="yf-icon-chip" aria-hidden="true">{isSystemActor(event) ? <Cog /> : <History />}</span>
+    <span className="yf-row-copy"><strong>{auditSentence(event, language, names)}</strong><small><time dateTime={isoTime(event.created_at)}>{timeOnly(event.created_at, language)}</time></small><AuditReasons event={event} /></span>
+    <ChevronRight aria-hidden="true" /></button>;
+}
+
+/** One audit log row; `onRecord` filters the log to its record. */
+function AuditRow({ event, names, onRecord }: { event: AuditEvent; names: Record<string, string>; onRecord?: () => void }) {
+  const { t, language } = useLanguage();
+  const to = auditDestination(event);
+  return <div className="yf-activity-row">
+    <span className="yf-icon-chip" aria-hidden="true">{isSystemActor(event) ? <Cog /> : <History />}</span>
+    <span className="yf-row-copy"><strong>{auditSentence(event, language, names)}</strong>
+      <small><time dateTime={isoTime(event.created_at)}>{when.format(event.created_at, language)}</time></small>
+      <AuditReasons event={event} />
+      {(to || onRecord) && <span className="yf-audit-links">
+        {to && <a className="live-text-button" href={`#/${to}`}>{t('Open', 'کھولیں')}</a>}
+        {onRecord && <button type="button" className="live-text-button" onClick={onRecord}>{t('This record’s history', 'اس ریکارڈ کی تاریخ')}</button>}
+      </span>}
+    </span>
+  </div>;
 }
 
 /** Loading: calm rows in the shape of the list, replaced as soon as it loads. */
@@ -369,17 +405,17 @@ function Reports({ id, navigate }: { id: string; navigate: Navigate }) {
     if (report) return <div className="yf-report-detail"><button className="live-text-button" onClick={() => navigate('reports')}><ArrowLeft size={18} aria-hidden="true" />{t('All reports', 'تمام رپورٹیں')}</button>
       <h3>{dateOnly(report.period_from)} – {dateOnly(report.period_to)}</h3>
       <KeyFacts items={[
-        { label: t('Created by', 'تیار کردہ'), value: report.created_by_name },
+        { label: t('Created by', 'تیار کردہ'), value: displayText(report.created_by_name) },
         { label: t('Created', 'تاریخ'), value: when.format(report.created_at, language) },
         { label: t('Confirmed rejections', 'تصدیق شدہ مسترد مقداریں'), value: report.content?.confirmedRejections?.length ?? 0 },
         { label: t('Escalations', 'ایڈمن کو بھیجی گئی'), value: report.content?.escalations?.length ?? 0 },
         { label: t('Adjustments', 'درستگیاں'), value: report.content?.adjustments?.length ?? 0 },
-        { label: t('Flagged items', 'نشان زد آئٹمز'), value: (report.flagged || []).length ? (report.flagged as any[]).map((item: any) => item.note).join(' · ') : t('None', 'کوئی نہیں') },
+        { label: t('Flagged items', 'نشان زد آئٹمز'), value: flaggedNotes(report.flagged) || t('None', 'کوئی نہیں') },
       ]} />
     </div>;
     const missing = id ? <GoneNotice text={t('This report is not in the list. It may have been voided and replaced.', 'یہ رپورٹ فہرست میں نہیں۔ ممکن ہے منسوخ کر کے بدل دی گئی ہو۔')} recordId={id} /> : null;
     if (!rows.length) return <>{missing}<ReportsEmpty /></>;
-    return <>{missing}<div className="yf-admin-rows">{rows.map((r: any) => <RowCard key={r.id} title={`${dateOnly(r.period_from)} – ${dateOnly(r.period_to)}`} detail={`${r.created_by_name} · ${when.format(r.created_at, language)}`} leading={<FileText aria-hidden="true" />} onClick={() => navigate('reports', r.id)} />)}</div></>;
+    return <>{missing}<div className="yf-admin-rows">{rows.map((r: any) => <RowCard key={r.id} title={`${dateOnly(r.period_from)} – ${dateOnly(r.period_to)}`} detail={joinParts([r.created_by_name, when.format(r.created_at, language)], language)} leading={<FileText aria-hidden="true" />} onClick={() => navigate('reports', r.id)} />)}</div></>;
   }}</Loaded></section>;
 }
 
@@ -408,21 +444,23 @@ function ReportsEmpty() {
 function Claims({ member, id, currency, navigate }: { member: Member; id: string; currency: string; navigate: Navigate }) {
   const { t } = useLanguage();
   const list = useLoad<{ claims: any[] }>('/erp/qc/claims');
-  return <section className="yf-section"><h2>{t('Claims', 'دعوے')}</h2>
+  // The page title already says Claims; the section keeps its name for screen readers only.
+  return <section className="yf-section" aria-labelledby="claims-title"><h2 id="claims-title" className="ui-sr-only">{t('Claims', 'دعوے')}</h2>
     <Loaded res={list}>{data => {
       const rows = data.claims || [];
       const claim = id ? rows.find(c => c.id === id) : undefined;
       const missing = id && !claim ? <GoneNotice text={t('This claim is not in the list any more.', 'یہ دعویٰ اب فہرست میں نہیں۔')} recordId={id} /> : null;
-      if (!rows.length) return <>{missing}<EmptyState emptyIso="inbox" message={t('Nothing to approve', 'منظوری کے لیے کچھ نہیں')} /></>;
+      if (!rows.length) return <>{missing}<EmptyState emptyIso="inbox" message={t('No claims yet. When an inspection rejects part of a delivery, the claim against the supplier waits here for your decision.', 'ابھی کوئی دعویٰ نہیں۔ جب معائنے میں کسی آمد کا کچھ حصہ مسترد ہو تو سپلائر کے خلاف دعویٰ یہاں آپ کے فیصلے کا منتظر ہوتا ہے۔')} /></>;
       const visible = claim ? [claim] : rows;
-      return <>{missing}<div className="yf-claim-queue">{visible.map((c: any) => <ClaimDetail key={c.id} member={member} claim={c} currency={currency} navigate={id ? navigate : undefined} reload={list.reload} />)}</div></>;
+      return <>{missing}<div className="yf-claim-queue">{visible.map((c: any) => <ItemBoundary key={c.id} name="claim card"><ClaimDetail member={member} claim={c} currency={currency} navigate={id ? navigate : undefined} reload={list.reload} /></ItemBoundary>)}</div></>;
     }}</Loaded>
   </section>;
 }
 
 function ClaimDetail({ member, claim, currency, navigate, reload }: { member: Member; claim: any; currency: string; navigate?: Navigate; reload: () => void }) {
   const { t } = useLanguage();
-  const [outcome, setOutcome] = useState('claim'), [amount, setAmount] = useState(''), [reason, setReason] = useState(''), [intervention, setIntervention] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false);
+  const [outcome, setOutcome] = useKeptDraft(`admin.claim:${claim.id}/outcome`, 'claim'), [amount, setAmount] = useKeptDraft(`admin.claim:${claim.id}/amount`, ''), [reason, setReason] = useKeptDraft(`admin.claim:${claim.id}/reason`, ''), [intervention, setIntervention] = useKeptDraft(`admin.claim:${claim.id}/intervention`, ''), [error, setError] = useState(''), [busy, setBusy] = useState(false);
+  const forget = useForgetKept();
   const facts: [string, string, ReactNode][] = [
     ['Supplier', 'سپلائر', claim.supplier_name], ['Product', 'پروڈکٹ', claim.product_name], ['Rejected', 'رد شدہ', kg(claim.rejected_milli)],
     ['Rate', 'ریٹ', money(claim.po_rate_minor, currency)], ['Calculated', 'حسابی رقم', money(claim.calculated_minor, currency)], ['Status', 'حالت', <StatusTag status={claim.status} />],
@@ -435,7 +473,7 @@ function ClaimDetail({ member, claim, currency, navigate, reload }: { member: Me
     setBusy(true);
     try {
       await portal('/qc/claims/decide', { id: claim.id, outcome: nextOutcome, ...(adjusted ? { adjustedMinor: Math.round(Number(adjusted) * 100), reason } : {}), ...(member.role === 'admin' ? { interventionReason: intervention } : {}) });
-      reload();
+      forget(`admin.claim:${claim.id}`); reload();
     } catch (e) { setError(errorMessage(e)); }
     finally { setBusy(false); }
   }

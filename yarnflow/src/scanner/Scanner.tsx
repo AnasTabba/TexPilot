@@ -1,5 +1,5 @@
 import { copy } from "../shared/ui-copy";
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Fragment, startTransition, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import {
   Camera,
   Upload,
@@ -22,11 +22,17 @@ import {
   ScanLine,
   Layers,
   History,
-  Sparkles,
+  Images,
+  ShieldCheck,
+  Info,
+  Hand,
+  type LucideIcon,
 } from "lucide-react";
 import {
   analyzeMaterial,
   connectModel,
+  listFabrics,
+  fabricRefused,
   normalizeEndpoint,
   validateImage,
   resultFilename,
@@ -36,9 +42,20 @@ import {
   type ScanResult,
   type ModelInfo,
   type HeadPrediction,
+  type FaultFabrics,
 } from "./scanner-client";
-import { faultHeadline } from "./scan-fault-text";
+import {
+  FABRIC_TYPE_UNSURE,
+  HINT_LINE,
+  HINT_TITLE,
+  fabricTypeName,
+  faultHeadline,
+  faultVerdict,
+  structureText,
+} from "./scan-fault-text";
 import ScannerArtwork from "./ScannerArtwork";
+import FabricChoice from "./FabricChoice";
+import { chosenFabric as offered, fabricChoices as choicesOf, rememberFabric, savedFabric } from "./fault-fabric";
 import CutPlanner from "./CutPlanner";
 import FaultView from "./FaultView";
 import { useLanguage } from "../shared/i18n";
@@ -58,14 +75,26 @@ function rich(text: string, value: string): ReactNode {
   return <>{before}<em><bdi>{value}</bdi></em>{after}</>;
 }
 
-/** Share of the photo outside every marked box, sampled on a 100 × 100 grid so overlaps count once. */
+/** Share of the photo outside every marked box, on a 100 × 100 grid so overlaps count once. Each box marks only
+ * the cells whose centres it holds: a nested loop with a closure per cell took ~60 ms on a slow phone. */
 function clearShare(boxes: Box[]): number {
   if (!boxes.length) return 1;
+  const grid = new Uint8Array(10000);
+  // Cell i has its centre at (i + 0.5) / 100; a box [a, b) holds the centres from from(a) up to from(b) - 1.
+  // The first cell whose centre is at or past v, by the same test as a cell-by-cell check (no rounding drift).
+  const from = (v: number) => {
+    let c = Math.min(100, Math.max(0, Math.ceil(v * 100 - 0.5)));
+    while (c > 0 && (c - 0.5) / 100 >= v) c--;
+    while (c < 100 && (c + 0.5) / 100 < v) c++;
+    return c;
+  };
   let marked = 0;
-  for (let i = 0; i < 100; i++) {
-    for (let j = 0; j < 100; j++) {
-      const x = (i + 0.5) / 100, y = (j + 0.5) / 100;
-      if (boxes.some(b => x >= b[0] && x < b[2] && y >= b[1] && y < b[3])) marked++;
+  for (const b of boxes) {
+    const i1 = from(b[2]), j1 = from(b[3]);
+    for (let i = from(b[0]); i < i1; i++) {
+      for (let j = from(b[1]); j < j1; j++) {
+        if (!grid[i * 100 + j]) { grid[i * 100 + j] = 1; marked++; }
+      }
     }
   }
   return 1 - marked / 10000;
@@ -83,7 +112,7 @@ function whereOnPhoto(box: Box, t: T): string {
   ];
   const place = t(...names[row][col]);
   const edge = Math.min(box[0], box[1], 1 - box[2], 1 - box[3]) < 0.06;
-  return edge ? `${place} · ${t("near the edge", "کنارے کے قریب")}` : place;
+  return edge ? `${place}${t(", ", "، ")}${t("near the edge", "کنارے کے قریب")}` : place;
 }
 
 /** A round crop of the photo around one box, square in real pixels (ratio is the photo's width / height). */
@@ -102,7 +131,7 @@ function cropStyle(url: string, box: Box, ratio: number): CSSProperties {
 /** What the scanner does, drawn on a denim close-up: a hole, a thick yarn and a stain, each pinned. */
 function IdleArt({ t }: { t: T }) {
   const pins = [
-    { x: 67.6, y: 28.8, top: 10, name: t("Hole", "سوراخ"), value: "4 mm" },
+    { x: 67.6, y: 28.8, top: 10, name: t("Hole", "سوراخ") },
     { x: 45, y: 70.8, top: 52, name: t("Thick yarn", "موٹا دھاگا") },
     { x: 24.4, y: 89.6, top: 79, name: t("Stain", "داغ") },
   ];
@@ -113,7 +142,7 @@ function IdleArt({ t }: { t: T }) {
       {pins.map((p, i) => (
         <span key={i} className="sc-pin" aria-hidden="true"
           style={{ "--x": `${p.x}%`, "--y": `${p.y}%`, "--t": `${p.top}%`, "--i": i } as CSSProperties}>
-          <b dir="auto">{p.name}{p.value && <small> · <bdi dir="ltr">{p.value}</bdi></small>}</b>
+          <b dir="auto">{p.name}</b>
         </span>
       ))}
     </div>
@@ -122,6 +151,7 @@ function IdleArt({ t }: { t: T }) {
 
 export default function Scanner({
   t,
+  factory = '',
   onMeasure,
   serverRequest = 0,
   onRoll,
@@ -129,6 +159,8 @@ export default function Scanner({
   onSample,
 }: {
   t: T;
+  /** The factory's name, printed on the cut plan. */
+  factory?: string;
   /** Opens the Yarn spec scan (printed card + weight), which measures the exact count. */
   onMeasure?: () => void;
   /** Increments when the top bar's menu asks for the scanner server card. */
@@ -168,9 +200,14 @@ export default function Scanner({
   const [scanning, setScanning] = useState(false);
   const slowConnection = useSlowScanner(connecting);
   const slowScan = useSlowScanner(scanning);
+  const verySlowScan = useSlowScanner(scanning, 20000);
+  // Why the last check of this photo did not give an answer; the photo stays, and the main button tries again.
+  const [failure, setFailure] = useState<ScanError["code"] | null>(null);
   const [result, setResult] = useState<ScanResult | null>(null);
   const [planning, setPlanning] = useState(false);
   const [flatFabric, setFlatFabric] = useState(false);
+  const [fabrics, setFabrics] = useState<FaultFabrics | null>(null);
+  const [faultFabric, setFaultFabric] = useState<string | null>(savedFabric);
   const planButton = useRef<HTMLButtonElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const stream = useRef<MediaStream | null>(null);
@@ -182,6 +219,9 @@ export default function Scanner({
   const nativeCamera = useRef<HTMLInputElement>(null);
   const resultHeading = useRef<HTMLHeadingElement>(null);
   const activePhoto = slot === "surface" ? surface : label;
+  // Offered only when the scanner has two or more; a remembered name it no longer has is ignored.
+  const fabricChoices = choicesOf(fabrics);
+  const chosenFabric = offered(fabricChoices, faultFabric);
   // Fabric scanning has three visible stages: photo, analysis, and result.
   const step = scanning ? 1 : result ? 2 : 0;
   const msg = (e: unknown) => {
@@ -257,6 +297,7 @@ export default function Scanner({
     setConnecting(true);
     setConnectionError("");
     setInfo(null);
+    setFabrics(null);
     try {
       if (!navigator.onLine) throw new ScanError("offline");
       const clean = normalizeEndpoint(value, location.protocol === "https:");
@@ -269,6 +310,7 @@ export default function Scanner({
       }
       setInfo(data);
       setConfigOpen(false);
+      void loadFabrics(clean, controller.signal);
     } catch (e) {
       if (!mounted.current || controller.signal.aborted) return;
       // A saved address goes stale when the host changes wifi. This page's own server is
@@ -282,6 +324,19 @@ export default function Scanner({
       if (mounted.current && connectionRequest.current === controller)
         setConnecting(false);
     }
+  }
+  /** The scanner's fabric list. Any failure (an older scanner has none) hides the choice. */
+  async function loadFabrics(clean: string, signal?: AbortSignal) {
+    try {
+      const list = await listFabrics(clean, signal);
+      if (mounted.current && !signal?.aborted) setFabrics(list);
+    } catch {
+      if (mounted.current && !signal?.aborted) setFabrics(null);
+    }
+  }
+  function pickFabric(name: string | null) {
+    setFaultFabric(name);
+    rememberFabric(name);
   }
   async function openCamera() {
     setCameraError("");
@@ -328,6 +383,7 @@ export default function Scanner({
     try {
       validateImage(file);
       setError("");
+      setFailure(null);
       setCameraError("");
       setResult(null);
       const next = { file, url: URL.createObjectURL(file) };
@@ -380,20 +436,24 @@ export default function Scanner({
     else setLabel(null);
     setResult(null);
     setError("");
+    setFailure(null);
   }
   async function analyze() {
     if (!surface || !endpoint || scanning) return;
     if (!online) {
-      setError(msg(new ScanError("offline")));
+      setFailure("offline");
       return;
     }
     stopCamera();
     setSlot("surface");
     setError("");
+    setFailure(null);
     setResult(null);
     setScanning(true);
     const controller = new AbortController();
     scanRequest.current = controller;
+    // True once the answer is handed to the transition, which ends the analysing screen itself.
+    let answered = false;
     try {
       const response = await analyzeMaterial(
         normalizeEndpoint(endpoint, location.protocol === "https:"),
@@ -402,25 +462,38 @@ export default function Scanner({
         labelText,
         controller.signal,
         flatFabric,
+        chosenFabric,
       );
       if (mounted.current && !controller.signal.aborted) {
-        setResult(response);
-        setInfo({
-          ready: true,
-          model_version: response.model_version,
-          mode: "scanner",
-          verified: true,
+        // The answer replaces the analysing screen in one step, drawn as a transition: React renders it in short
+        // slices instead of one long task, and the sweep keeps running until the result is ready to show.
+        startTransition(() => {
+          setResult(response);
+          setScanning(false);
+          setInfo({
+            ready: true,
+            model_version: response.model_version,
+            mode: "scanner",
+            verified: true,
+          });
         });
-        // The heading's own panel header is hidden, so scroll to the results block itself.
-        setTimeout(() => {
-          resultHeading.current?.focus();
-          resultHeading.current?.closest(".scan-results")?.scrollIntoView({ block: "start" });
-        }, 0);
+        answered = true;
       }
     } catch (e) {
-      if (mounted.current) setError(msg(e));
+      if (!mounted.current) return;
+      if (fabricRefused(e)) {
+        // The scanner's fabrics changed since this phone listed them: back to automatic.
+        pickFabric(null);
+        void loadFabrics(normalizeEndpoint(endpoint, location.protocol === "https:"));
+        setError(t("That fabric is no longer on the scanner, so the choice is back to Auto. Check the photo again.", "یہ کپڑا اب اسکینر میں نہیں ہے، اس لیے انتخاب واپس خودکار پر ہے۔ تصویر دوبارہ جانچیں۔"));
+      } else {
+        const code = e instanceof ScanError ? e.code : "server";
+        // Cancel is the worker's own choice: a quiet note. Anything else is a failed check with its own screen.
+        if (code === "aborted") setError(msg(e));
+        else setFailure(!navigator.onLine && (code === "unreachable" || code === "timeout") ? "offline" : code);
+      }
     } finally {
-      if (mounted.current) setScanning(false);
+      if (mounted.current && !answered) setScanning(false);
     }
   }
   function download() {
@@ -481,7 +554,7 @@ export default function Scanner({
   };
   const mixText = (key: string) => key.includes(":") ? mixParts(key) : mixGroup[key] ?? key.replaceAll("_", " ");
   const mixParts = (key: string) =>
-    key.split(",").map((part) => { const [fibre, pct] = part.split(":"); return `${pct}% ${taughtLabel("fibre", fibre)}`; }).join(" · ");
+    key.split(",").map((part) => { const [fibre, pct] = part.split(":"); return `${pct}% ${taughtLabel("fibre", fibre)}`; }).join(", ");
   const taughtLabel = (name: string, label: string) =>
     name === "blend"
       ? ({
@@ -505,6 +578,26 @@ export default function Scanner({
       : connecting || !info
         ? t("Analysis is available when the scanner connects.", "اسکینر منسلک ہونے پر تجزیہ دستیاب ہوگا۔")
         : null;
+  // A failed check, said plainly: what happened, that the photo is kept, and what to do.
+  // Offline wins: a check that failed earlier cannot be tried again until the phone is back online.
+  const failed = failure && slot === "surface" && surface && !camera && !scanning ? (online ? failure : "offline") : null;
+  const failureText: { title: string; line: string } | null = !failed ? null
+    : failed === "offline"
+      ? online
+        ? { title: t("Back online", "انٹرنیٹ واپس آ گیا"), line: t("Your photo is kept. Check it now.", "آپ کی تصویر محفوظ ہے۔ اب جانچیں۔") }
+        : { title: t("No internet, so the photo was not checked", "انٹرنیٹ نہیں، اس لیے تصویر نہیں جانچی گئی"),
+            line: t("Your photo is kept on this phone. Try again when you are back online.", "آپ کی تصویر اس فون پر محفوظ ہے۔ انٹرنیٹ واپس آئے تو دوبارہ کوشش کریں۔") }
+      : failed === "timeout"
+        ? { title: t("The scanner took too long", "اسکینر نے بہت دیر لگائی"),
+            line: t("Your photo is kept. Try again; the scanner may have been starting up.", "آپ کی تصویر محفوظ ہے۔ دوبارہ کوشش کریں؛ ہو سکتا ہے اسکینر شروع ہو رہا تھا۔") }
+        : failed === "unreachable"
+          ? { title: t("Could not reach the scanner", "اسکینر سے رابطہ نہیں ہوا"),
+              line: t("Check the internet, then try again. Your photo is kept.", "انٹرنیٹ چیک کریں، پھر دوبارہ کوشش کریں۔ آپ کی تصویر محفوظ ہے۔") }
+          : failed === "invalid-image" || failed === "too-large" || failed === "unsupported"
+            ? { title: t("This photo could not be checked", "یہ تصویر نہیں جانچی جا سکی"), line: msg(new ScanError(failed)) }
+            : { title: t("The scanner could not finish", "اسکینر جانچ مکمل نہیں کر سکا"),
+                line: t("Your photo is kept. Try again in a moment.", "آپ کی تصویر محفوظ ہے۔ تھوڑی دیر میں دوبارہ کوشش کریں۔") };
+  const photoProblem = failed === "invalid-image" || failed === "too-large" || failed === "unsupported";
   const noFabric = result && noFabricFound(result);
   const fullCheck = flatFabric && result?.flat_fabric && result.fault && !result.fault.skipped_reason && !noFabric
     ? result.fault : null;
@@ -520,13 +613,36 @@ export default function Scanner({
   // The fault row that is lit on the photo, and the photo's shape for the round crops.
   const [activeMark, setActiveMark] = useState<number | null>(null);
   const [photoRatio, setPhotoRatio] = useState(1);
+  // The ratio belongs to this photo once read; until then the result's photo takes its shape from its own load.
+  const [ratioOf, setRatioOf] = useState<string | null>(null);
+  const photoKnown = !!surface && ratioOf === surface.url;
   useEffect(() => {
     if (!surface) return;
     const image = new Image();
-    image.onload = () => { if (mounted.current) setPhotoRatio(image.naturalWidth / Math.max(1, image.naturalHeight)); };
+    image.onload = () => {
+      if (!mounted.current) return;
+      setPhotoRatio(image.naturalWidth / Math.max(1, image.naturalHeight));
+      setRatioOf(surface.url);
+    };
     image.src = surface.url;
   }, [surface]);
-  useEffect(() => { setActiveMark(null); }, [result]);
+  useEffect(() => {
+    setActiveMark(null);
+    // A new answer starts at the top of the page, its sentence first; focus goes to that sentence without a
+    // second scroll.
+    if (!result) return;
+    window.scrollTo({ top: 0, behavior: "instant" });
+    resultHeading.current?.focus({ preventScroll: true });
+  }, [result]);
+  // The lower half of a result is drawn after the first paint of the headline and photo (see resultView).
+  const [settled, setSettled] = useState(false);
+  useEffect(() => {
+    setSettled(false);
+    if (!result) return;
+    let timer = 0;
+    const frame = requestAnimationFrame(() => { timer = window.setTimeout(() => setSettled(true), 0); });
+    return () => { cancelAnimationFrame(frame); clearTimeout(timer); };
+  }, [result]);
   useEffect(() => {
     if (serverRequest) setConfigOpen(true);
   }, [serverRequest]);
@@ -578,6 +694,7 @@ export default function Scanner({
         className={`sc-hero${activePhoto && !camera ? " has-photo" : ""}${camera ? " has-camera" : ""}`}
         data-full-frame={flatFabric && slot === "surface"}
         aria-busy={scanning}
+        data-idle-hold={scanning ? "" : undefined}
       >
         {camera ? (
           <video ref={video} autoPlay playsInline muted aria-label={t(copy.liveCameraPreview, copy.urdu451)} />
@@ -602,9 +719,12 @@ export default function Scanner({
           <span className="sc-corners" aria-hidden="true"><i /><i /><i /><i /></span>
         )}
         {(camera || activePhoto) && !scanning && (
-          <span className="sc-hero-chip">
+          <span className="sc-hero-chip" data-tone={failed || (!online && !camera && slot === "surface") ? "wait" : undefined}>
             <i aria-hidden="true" />
-            {camera ? t(copy.cameraLive, copy.urdu459) : t(copy.readyToAnalyze, copy.urdu460)}
+            {camera ? t(copy.cameraLive, copy.urdu459)
+              : failed ? t("Not checked yet", "ابھی نہیں جانچی گئی")
+              : !online && slot === "surface" ? t("Waiting for internet", "انٹرنیٹ کا انتظار")
+              : t(copy.readyToAnalyze, copy.urdu460)}
           </span>
         )}
         {activePhoto && !camera && !scanning && (
@@ -630,11 +750,11 @@ export default function Scanner({
       </div>
 
       <div className="sc-copy">
-        <span className="sc-dots" role="img" aria-label={stepLabel}>
-          {[0, 1, 2].map((i) => <i key={i} data-on={i === step || undefined} />)}
-        </span>
+        <span className="ui-sr-only">{stepLabel}</span>
         <h2>
-          {scanning
+          {failureText ? failureText.title
+            : !online && activePhoto && !camera && !scanning && slot === "surface" ? t("No internet", "انٹرنیٹ نہیں")
+            : scanning
             ? t("Taking a closer look…", "قریب سے دیکھا جا رہا ہے…")
             : camera
               ? t("Fill the frame with cloth", "فریم کو کپڑے سے بھر دیں")
@@ -644,11 +764,16 @@ export default function Scanner({
                   : t("Ready to check", "جانچ کے لیے تیار")
                 : slot === "label"
                   ? t("Add the care label", "کیئر لیبل شامل کریں")
-                  : t("Every roll, checked by AI", "ہر تھان، اے آئی سے جانچا ہوا")}
+                  : t("Take a photo of the cloth", "کپڑے کی تصویر لیں")}
         </h2>
-        <p>
+        {failureText ? <p role="alert">{failureText.line}</p>
+          : !online && activePhoto && !camera && !scanning && slot === "surface"
+            ? <p>{t("Your photo is kept on this phone. Check it when you are back online.", "آپ کی تصویر اس فون پر محفوظ ہے۔ انٹرنیٹ واپس آئے تو جانچیں۔")}</p>
+          : <p>
           {scanning
-            ? slowScan
+            ? verySlowScan
+              ? t("Still waiting for the scanner. Keep waiting, or cancel and try again; your photo stays.", "ابھی اسکینر کا انتظار ہے۔ انتظار کریں، یا روک کر دوبارہ کوشش کریں؛ آپ کی تصویر محفوظ رہے گی۔")
+              : slowScan
               ? t("Analysis is still running. Keep this page open.", "تجزیہ ابھی جاری ہے۔ یہ صفحہ کھلا رکھیں۔")
               : t(copy.detectingFabricStructureAndCheckingTheLabel, copy.urdu462)
             : camera
@@ -661,8 +786,8 @@ export default function Scanner({
                     : t("TexPilot marks holes, stains and loose yarn, and names the fabric.", "ٹیکس پائلٹ سوراخ، داغ اور ڈھیلے دھاگے نشان زد کرتا ہے اور کپڑا پہچانتا ہے۔")
                 : slot === "label"
                   ? t("A clear label photo lets TexPilot check the fabric against it.", "لیبل کی صاف تصویر سے ٹیکس پائلٹ کپڑے کو اس سے ملا کر جانچتا ہے۔")
-                  : t("Point the camera at the cloth. TexPilot marks every hole, stain and loose yarn.", "کیمرا کپڑے پر رکھیں۔ ٹیکس پائلٹ ہر سوراخ، داغ اور ڈھیلا دھاگا نشان زد کرتا ہے۔")}
-        </p>
+                  : t("Hold the phone flat over the cloth, in good light.", "فون کو کپڑے کے اوپر سیدھا رکھیں، اچھی روشنی میں۔")}
+        </p>}
       </div>
 
       <div className="sc-actions">
@@ -687,11 +812,15 @@ export default function Scanner({
           </>
         ) : activePhoto ? (
           <>
-            <button type="button" className="sc-pill is-ink" onClick={analyze} disabled={!canAnalyze}>
-              <ScanLine size={19} aria-hidden="true" />{t("Check fabric", "کپڑا جانچیں")}
-            </button>
+            {failed && !photoProblem && slot === "surface"
+              ? <button type="button" className="sc-pill is-ink" onClick={analyze} disabled={!canAnalyze}>
+                  <RefreshCw size={19} aria-hidden="true" />{t("Try again", "دوبارہ کوشش کریں")}
+                </button>
+              : <button type="button" className="sc-pill is-ink" onClick={analyze} disabled={!canAnalyze || photoProblem}>
+                  <ScanLine size={19} aria-hidden="true" />{t("Check fabric", "کپڑا جانچیں")}
+                </button>}
             <button type="button" className="sc-pill is-pale" onClick={openCamera} disabled={openingCamera}>
-              {openingCamera ? <LoaderCircle className="spin" size={18} aria-hidden="true" /> : <RefreshCw size={18} aria-hidden="true" />}
+              {openingCamera ? <LoaderCircle className="spin" size={18} aria-hidden="true" /> : <Camera size={18} aria-hidden="true" />}
               {openingCamera ? t(copy.openingCamera, copy.urdu465) : t("Retake", "دوبارہ تصویر لیں")}
             </button>
           </>
@@ -717,7 +846,7 @@ export default function Scanner({
           }}
         />
       </div>
-      {activePhoto && !camera && !scanning && analyzeHint && <p className="sc-hint">{analyzeHint}</p>}
+      {activePhoto && !camera && !scanning && analyzeHint && online && !failed && <p className="sc-hint">{analyzeHint}</p>}
       {cameraError && notice(cameraError)}
       {error && notice(error, surface && (
         <small>{t("Your photo is still here. Check it again when you are ready.", "آپ کی تصویر موجود ہے۔ تیار ہوں تو دوبارہ جانچیں۔")}</small>
@@ -759,6 +888,10 @@ export default function Scanner({
                 aria-labelledby="sc-flat-name" aria-describedby="sc-flat-note"
                 onChange={(e) => setFlatFabric(e.target.checked)} />
             </label>
+          )}
+          {slot === "surface" && fabricChoices.length > 0 && (
+            <FabricChoice t={t} id="sc-fabric" choices={fabricChoices} chosen={chosenFabric}
+              onPick={(name) => { pickFabric(name); setResult(null); }} />
           )}
           <details className="sc-row-details">
             <summary className="sc-row">
@@ -807,7 +940,8 @@ export default function Scanner({
     })();
     const fabricGuess = topGuess(result.structure, result.candidates.structure);
     const fabricName = fabricGuess ? taughtLabel("structure", fabricGuess[0]) : null;
-    const meta = [t(`Scanned ${time}`, `اسکین ${time}`), fabricName].filter(Boolean).join(" · ");
+    // The time is its own left-to-right run, so an Urdu line keeps "10:21 PM" in order.
+    const meta = <>{t("Scanned", "اسکین")} <bdi dir="ltr">{time}</bdi>{fabricName && <>{t(", ", "، ")}{fabricName}</>}</>;
 
     if (noFabric) {
       return (
@@ -835,34 +969,81 @@ export default function Scanner({
     // Composition from the photo only when the taught "mix" head clears its own threshold. Below it the
     // head's top guess is not shown: a photo alone made polyester tees read "100% cotton, 96%".
     const mix = result.custom.mix ? [result.custom.mix.label, result.custom.mix.confidence] as [string, number] : null;
-    const rows = [
+    type Row = {
+      key: string; title: string; guess: [string, number] | null; art?: "structure"; icon?: LucideIcon;
+      name?: (l: string) => string; text?: string; line?: string; unsure?: boolean;
+    };
+    const rows: Row[] = [
       { key: "fabric", title: t("Fabric", "کپڑا"), art: "structure" as const, guess: fabricGuess, name: (l: string) => taughtLabel("structure", l) },
       stated.length
         ? { key: "composition", title: t("Composition (from the label)", "بناوٹ (لیبل سے)"), icon: Blend, guess: result.stated_composition.ocr_confidence === null ? null : ["label", result.stated_composition.ocr_confidence] as [string, number],
-            text: stated.map((f) => `${f.pct}% ${labelFor(f.name)}`).join(" · ") }
+            text: stated.map((f) => `${f.pct}% ${labelFor(f.name)}`).join(", ") }
         : mix
           ? { key: "composition", title: t("Composition", "بناوٹ"), icon: Blend, guess: mix, name: mixText }
-          : { key: "composition", title: t("Composition", "بناوٹ"), icon: Blend, guess: null,
-              text: t("Can't tell from the photo. Scan the care label.", "تصویر سے معلوم نہیں ہو سکتا۔ کیئر لیبل اسکین کریں۔") },
+          // Said plainly, with what to do, and without a "No answer" beside it: the line already says so.
+          : { key: "composition", title: t("Composition", "بناوٹ"), icon: Blend, guess: null, unsure: true,
+              text: t("Can't tell from the photo", "تصویر سے معلوم نہیں ہو سکتا"),
+              line: t("Add the care label to read it.", "اسے جاننے کے لیے کیئر لیبل شامل کریں۔") },
       { key: "finish", title: t("Finish", "فنش"), icon: Paintbrush, guess: topGuess(result.custom.finish, result.candidates.finish), name: (l: string) => taughtLabel("finish", l) },
     ];
+    // The fabric type (khaddar, lawn ...) when the scanner sends one: its answer, or an honest "Not sure" when it
+    // declined. Older scanners send none, and the result is as before.
+    const ft = result.fabric_type;
+    if (ft) {
+      const named = (l: string) => { const n = fabricTypeName(l); return t(n.en, n.ur); };
+      rows.splice(1, 0, ft.answered && ft.label && ft.confidence !== null
+        ? { key: "fabric_type", title: t("Fabric type", "کپڑے کی قسم"), icon: Layers, guess: [ft.label, ft.confidence] as [string, number], name: named }
+        : { key: "fabric_type", title: t("Fabric type", "کپڑے کی قسم"), icon: Layers, guess: null, unsure: true,
+            text: t(FABRIC_TYPE_UNSURE.name.en, FABRIC_TYPE_UNSURE.name.ur), line: t(FABRIC_TYPE_UNSURE.line.en, FABRIC_TYPE_UNSURE.line.ur) });
+    }
     const sure = (p: number | null) => p === null
       ? <span className="sc-card-side"><small>{t("No answer", "جواب نہیں")}</small></span>
       : <span className="sc-card-side" data-level={p >= 0.8 ? "high" : p >= 0.5 ? "mid" : "low"}>
           <strong dir="ltr">{pct(p)}</strong><small>{t("sure", "یقین")}</small>
         </span>;
 
-    // Fault first: on the factory floor it is the news. A skipped check (garment too small) shows nothing.
-    const h = faultHeadline(result.fault);
-    const fault = h && result.fault && !(flatFabric && !fullCheck) ? result.fault : null;
+    // Fault first: on the factory floor it is the news. A scanner that sends a plain verdict leads with it; an
+    // older one keeps the headline worked out here, and a skipped check (garment too small) shows nothing there.
+    const v = faultVerdict(result.fault);
+    const h = v ? null : faultHeadline(result.fault);
+    // Retake and not-checked have nothing to draw on the photo: they lead the result without the fault view.
+    const answered = v && (v.code === "retake" || v.code === "not_checked") ? v : null;
+    const fault = (v ? !answered : h) && result.fault && !(flatFabric && !fullCheck) ? result.fault : null;
     const marks = fault ? [...(fault.regions ?? [])].sort((a, b) => b.score - a.score) : [];
-    const tone = fault ? (fullCheck || h?.tone === "check" ? "check" : h!.tone) : null;
+    // Pattern-check hints: worth a look, never faults, so they are not numbered or counted in faults or clear %.
+    const looks = fault ? [...(fault.hints ?? [])].sort((a, b) => b.score - a.score) : [];
+    const tone = fault
+      ? fullCheck || h?.tone === "check" ? "check" : v ? (v.code === "possible_fault" ? "flag" : "pass") : h!.tone
+      : null;
     const clear = Math.round(clearShare(marks.map((m) => m.box)) * 100);
     const n = marks.length;
+    const unusual = !v && fault?.reference === "self_relative";
 
     let headline: ReactNode;
     let sub: string | null = null;
-    if (fault && h) {
+    // What to do next, when the answer is that something may be wrong.
+    let next: string | null = null;
+    const nextStep = n === 1
+      ? t("Find area 1 on the cloth and check it by hand before cutting.", "کپڑے پر حصہ 1 ڈھونڈیں اور کٹائی سے پہلے ہاتھ سے جانچیں۔")
+      : t("Find each numbered area on the cloth and check it by hand before cutting.", "کپڑے پر ہر نمبر والا حصہ ڈھونڈیں اور کٹائی سے پہلے ہاتھ سے جانچیں۔");
+    if (answered) {
+      headline = t(answered.headline.en, answered.headline.ur);
+      if (answered.detail) sub = t(answered.detail.en, answered.detail.ur);
+    } else if (fault && v) {
+      if (v.code === "possible_fault") {
+        headline = n
+          ? <>{t(n === 1 ? `1 possible fault.` : `${n} possible faults.`, n === 1 ? `1 ممکنہ خرابی۔` : `${n} ممکنہ خرابیاں۔`)}{" "}
+              {fullCheck
+                ? rich(t(n === 1 ? "Cut around it, keep {n}." : "Cut around them, keep {n}.", "ان سے بچ کر کاٹیں، {n} بچائیں۔"), `${clear}%`)
+                : rich(t("{n} of the cloth is clear.", "کپڑے کا {n} حصہ صاف ہے۔"), `${clear}%`)}</>
+          : t(v.headline.en, v.headline.ur);
+      } else {
+        headline = rich(t("No faults found. {n} clear.", "کوئی خرابی نہیں ملی۔ {n} صاف۔"), "100%");
+        if (fullCheck) sub = t("No areas marked. Check the whole piece for missed faults.", "کوئی نشان نہیں ملا۔ رہ جانے والی خرابیوں کے لیے پورا کپڑا جانچیں۔");
+      }
+      if (v.detail) sub = [t(v.detail.en, v.detail.ur), sub].filter(Boolean).join(" ");
+      if (v.code === "possible_fault" && n && !fullCheck) next = nextStep;
+    } else if (fault && h) {
       if (h.tone === "check") {
         headline = n
           ? rich(t(n === 1 ? "{n} unusual area. Check it by eye." : "{n} unusual areas. Check them by eye.", "{n} غیر معمولی حصے۔ آنکھ سے جانچیں۔"), String(n))
@@ -870,11 +1051,12 @@ export default function Scanner({
         sub = t(h.en, h.ur);
       } else if (fault.is_fault) {
         headline = n
-          ? <>{t(n === 1 ? `1 possible fault.` : `${n} possible faults.`, `${n} ممکنہ خرابیاں۔`)}{" "}
+          ? <>{t(n === 1 ? `1 possible fault.` : `${n} possible faults.`, n === 1 ? `1 ممکنہ خرابی۔` : `${n} ممکنہ خرابیاں۔`)}{" "}
               {fullCheck
                 ? rich(t(n === 1 ? "Cut around it, keep {n}." : "Cut around them, keep {n}.", "ان سے بچ کر کاٹیں، {n} بچائیں۔"), `${clear}%`)
                 : rich(t("{n} of the cloth is clear.", "کپڑے کا {n} حصہ صاف ہے۔"), `${clear}%`)}</>
           : rich(t("{n}. Look at the marked area.", "{n}۔ نشان زد حصہ دیکھیں۔"), t("Possible fault", "ممکنہ خرابی"));
+        if (n && !fullCheck) next = nextStep;
       } else {
         headline = rich(t("No faults found. {n} clear.", "کوئی خرابی نہیں ملی۔ {n} صاف۔"), "100%");
         if (fullCheck) sub = t("No areas marked. Check the whole piece for missed faults.", "کوئی نشان نہیں ملا۔ رہ جانے والی خرابیوں کے لیے پورا کپڑا جانچیں۔");
@@ -885,14 +1067,20 @@ export default function Scanner({
       headline = t("The scan is done.", "اسکین مکمل ہو گیا۔");
     }
 
-    const markName = (i: number) => fault?.reference === "self_relative"
+    const markName = (i: number) => unusual
       ? t(`Unusual area ${i + 1}`, `غیر معمولی حصہ ${i + 1}`)
       : t(`Possible fault ${i + 1}`, `ممکنہ خرابی ${i + 1}`);
+    // "Check by eye" only on older scanners that give no verdict; a verdict is the answer itself.
+    // What to do with each mark, in the worker's words. Which check found it is in Details, not on the card.
     const advice = fullCheck
-      ? t("Cut around", "بچ کر کاٹیں")
-      : fault?.reference === "self_relative"
-        ? t("Check by eye", "آنکھ سے جانچیں")
-        : t("Look closely", "غور سے دیکھیں");
+      ? t("Cut around it", "اس سے بچ کر کاٹیں")
+      : unusual
+        ? t("Check it by eye", "آنکھ سے جانچیں")
+        : t("Check it by hand", "ہاتھ سے جانچیں");
+    // The plain verdict's extras: how sure, what to fix in the photo, and what the check can miss.
+    const confidence = v?.confidence && (v.code === "no_fault" || v.code === "possible_fault") ? v.confidence : null;
+    const reasons = v?.reasons ?? [];
+    const verdictNote = v?.note ?? null;
     const areaShare = (b: Box) => {
       const p = (b[2] - b[0]) * (b[3] - b[1]) * 100;
       return p < 1 ? "<1%" : `${Math.round(p)}%`;
@@ -916,14 +1104,29 @@ export default function Scanner({
 
     return (
       <div className="sc-result">
-        <header className="sc-result-head">
+        <header className="sc-result-head" data-verdict={v?.code}>
           <p className="sc-meta">{meta}</p>
           <h2 ref={resultHeading} tabIndex={-1}>{headline}</h2>
+          {confidence && (
+            <p className="sc-sure" data-level={result.fault?.confidence ?? undefined}>
+              <ShieldCheck size={16} aria-hidden="true" />{t(confidence.en, confidence.ur)}
+            </p>
+          )}
           {sub && <p>{sub}</p>}
+          {next && <p className="sc-next"><Hand size={18} aria-hidden="true" /><span>{next}</span></p>}
+          {reasons.length > 0 && (
+            <div className="sc-fixes">
+              <p>{answered ? t("Fix this, then scan again:", "یہ ٹھیک کریں، پھر دوبارہ اسکین کریں:") : t("The photo could be better:", "تصویر بہتر ہو سکتی ہے:")}</p>
+              <ul>
+                {reasons.map((r, i) => <li key={i}>{t(r.en, r.ur)}</li>)}
+              </ul>
+            </div>
+          )}
+          {verdictNote && <p className="sc-verdict-note"><Info size={16} aria-hidden="true" /><span>{t(verdictNote.en, verdictNote.ur)}</span></p>}
         </header>
 
         <div className="sc-result-media">
-          {flatFabric && !fullCheck &&
+          {flatFabric && !fullCheck && !answered &&
             notice(t("Full fabric check unavailable. Check the cloth by hand.", "پورے کپڑے کی جانچ دستیاب نہیں۔ خود کپڑا جانچیں۔"))}
           {fault && tone ? (
             <FaultView
@@ -931,9 +1134,11 @@ export default function Scanner({
               photoUrl={surface?.url}
               heatmapB64={fault.heatmap_png_b64}
               regions={fault.regions}
+              hints={looks}
               tone={tone}
               active={activeMark}
               onActive={setActiveMark}
+              photoRatio={photoKnown ? photoRatio : null}
             />
           ) : seen}
         </div>
@@ -941,7 +1146,7 @@ export default function Scanner({
         <div className="sc-result-body">
           {fault && (
             <dl className="sc-tiles">
-              <div><dt>{fault.reference === "self_relative" ? t("Unusual", "غیر معمولی") : t("Faults", "خرابیاں")}</dt><dd>{n}</dd></div>
+              <div><dt>{unusual ? t("Unusual", "غیر معمولی") : t("Faults", "خرابیاں")}</dt><dd>{n}</dd></div>
               <div><dt>{t("Clear", "صاف")}</dt><dd dir="ltr">{clear}%</dd></div>
               {fabricName
                 ? <div><dt>{t("Fabric", "کپڑا")}</dt><dd className="is-word">{fabricName}</dd></div>
@@ -949,7 +1154,7 @@ export default function Scanner({
             </dl>
           )}
 
-          {n > 0 && surface && (
+          {(n > 0 || looks.length > 0) && surface && (
             <ul className="sc-cards" aria-label={t("Marked areas", "نشان زد حصے")}>
               {marks.map((m, i) => (
                 <li key={i}>
@@ -959,10 +1164,24 @@ export default function Scanner({
                     <span className="sc-card-text">
                       <strong>{markName(i)}</strong>
                       <small>{whereOnPhoto(m.box, t)}</small>
+                      <span className="sc-card-line is-peach">{advice}</span>
                     </span>
                     <span className="sc-card-side">
                       <strong dir="ltr">{areaShare(m.box)}</strong>
-                      <small className="is-peach">{advice}</small>
+                      <small>{t("of the photo", "تصویر کا")}</small>
+                    </span>
+                  </button>
+                </li>
+              ))}
+              {looks.map((m, j) => (
+                <li key={`hint-${j}`}>
+                  <button type="button" className="sc-card is-hint" aria-pressed={activeMark === n + j}
+                    onClick={() => setActiveMark(activeMark === n + j ? null : n + j)}>
+                    <span className="sc-thumb is-hint" style={cropStyle(surface.url, m.box, photoRatio)} aria-hidden="true" />
+                    <span className="sc-card-text">
+                      <strong>{t(HINT_TITLE.en, HINT_TITLE.ur)}</strong>
+                      <span className="sc-card-line">{t(HINT_LINE.en, HINT_LINE.ur)}</span>
+                      <small>{whereOnPhoto(m.box, t)}</small>
                     </span>
                   </button>
                 </li>
@@ -970,9 +1189,13 @@ export default function Scanner({
             </ul>
           )}
 
+          {/* The rest of the answer (what the fabric is, the buttons, details) is drawn a frame later, so the
+              news above shows without one long task on a slow phone. Nothing above it moves when it comes. */}
+          {settled && <>
           {!flatFabric && (
             <ul className="sc-cards" aria-label={t("What the fabric is", "کپڑا کیا ہے")}>
-              <li>
+              {/* A close-up of cloth has no garment: the row shows only when the scanner named one. */}
+              {garment && <li>
                 <div className="sc-card">
                   <span className="sc-thumb is-art" aria-hidden="true"><ScannerArtwork kind="garment" label={garment?.[0]} /></span>
                   <span className="sc-card-text">
@@ -981,8 +1204,11 @@ export default function Scanner({
                   </span>
                   {sure(garment?.[1] ?? null)}
                 </div>
-              </li>
-              {rows.map((r) => (
+              </li>}
+              {rows.map((r) => {
+                // Knit and woven are said the way a worker knows them, with what each means for the check.
+                const st = r.key === "fabric" && r.guess ? structureText(r.guess[0]) : null;
+                return (
                 <li key={r.key}>
                   <div className="sc-card">
                     <span className="sc-thumb is-art" aria-hidden="true">
@@ -990,12 +1216,15 @@ export default function Scanner({
                     </span>
                     <span className="sc-card-text">
                       <small>{r.title}</small>
-                      <strong>{r.guess && r.name ? r.name(r.guess[0]) : r.text || t("No answer returned", "جواب نہیں ملا")}</strong>
+                      <strong>{st ? t(st.name.en, st.name.ur) : r.guess && r.name ? r.name(r.guess[0]) : r.text || t("No answer returned", "جواب نہیں ملا")}</strong>
+                      {st && <span className="sc-card-line">{t(st.line.en, st.line.ur)}</span>}
+                      {r.line && <span className="sc-card-line">{r.line}</span>}
                     </span>
-                    {sure(r.guess ? r.guess[1] : null)}
+                    {!r.unsure && sure(r.guess ? r.guess[1] : null)}
                   </div>
                 </li>
-              ))}
+                );
+              })}
               <li>
                 <div className={`sc-card sc-verdict is-${result.verdict.toLowerCase()}`}>
                   <span className="sc-thumb is-art" aria-hidden="true"><ScannerArtwork kind="verdict" label={result.verdict} /></span>
@@ -1065,7 +1294,7 @@ export default function Scanner({
                 <dl>
                   <div>
                     <dt>{t("Model version", "ماڈل ورژن")}</dt>
-                    <dd>{result.model_version} · {t("Reference set", "حوالہ سیٹ")} {result.kb_version}</dd>
+                    <dd>{result.model_version}, {t("Reference set", "حوالہ سیٹ")} {result.kb_version}</dd>
                   </div>
                   {[
                     ["structure", t("Fabric", "کپڑا"), result.structure, labelFor],
@@ -1076,7 +1305,7 @@ export default function Scanner({
                     return options.length ? (
                       <div key={name as string}>
                         <dt>{title as string}</dt>
-                        <dd>{options.slice(0, 3).map(([l, p]) => `${(nameOf as (l: string) => string)(l)} ${pct(p)}`).join(" · ")}</dd>
+                        <dd>{options.slice(0, 3).map(([l, p]) => `${(nameOf as (l: string) => string)(l)} ${pct(p)}`).join(", ")}</dd>
                       </div>
                     ) : null;
                   })}
@@ -1085,7 +1314,7 @@ export default function Scanner({
                       <dt>{t("Fault model", "خرابی کا ماڈل")}</dt>
                       <dd>{result.fault.model_version}</dd>
                       <dt>{t("Fault score", "خرابی کا اسکور")}</dt>
-                      <dd>{result.fault.score.toFixed(3)} · {t("limit", "حد")} {result.fault.threshold.toFixed(3)}</dd>
+                      <dd>{result.fault.score.toFixed(3)}, {t("limit", "حد")} {result.fault.threshold.toFixed(3)}</dd>
                       {result.fault.reference && (
                         <>
                           <dt>{t("Fault rule", "جانچ کا طریقہ")}</dt>
@@ -1107,21 +1336,22 @@ export default function Scanner({
                   <div>
                     <dt>{t(copy.captureQuality, copy.urdu494)}</dt>
                     <dd>
-                      {t(copy.exposure, copy.urdu495)} {result.capture_quality.exposure || "—"} · {t(copy.framing, copy.urdu496)}{" "}
-                      {result.capture_quality.framing || "—"} · {t(copy.sharpnessScore, copy.urdu497)}{" "}
+                      {t(copy.exposure, copy.urdu495)} {result.capture_quality.exposure || "—"}, {t(copy.framing, copy.urdu496)}{" "}
+                      {result.capture_quality.framing || "—"}, {t(copy.sharpnessScore, copy.urdu497)}{" "}
                       {result.capture_quality.blur === null ? "—" : result.capture_quality.blur.toFixed(1)}
                     </dd>
                   </div>
                   {!!result.flags.length && (
                     <div>
                       <dt>{t("Model notes", "ماڈل کے نوٹس")}</dt>
-                      <dd>{result.flags.filter((flag) => flag.code !== "FAULT_DETECTED").map((flag) => flagText(flag.code, flag.message)).join(" · ") || t("No other notes.", "کوئی اور نوٹس نہیں۔")}</dd>
+                      <dd>{result.flags.filter((flag) => flag.code !== "FAULT_DETECTED").map((flag) => flagText(flag.code, flag.message)).join(", ") || t("No other notes.", "کوئی اور نوٹس نہیں۔")}</dd>
                     </div>
                   )}
                 </dl>
               </div>
             </details>
           </div>
+          </>}
         </div>
       </div>
     );
@@ -1130,7 +1360,7 @@ export default function Scanner({
   return (
     <>
     {surface && result && fullCheck &&
-      <CutPlanner key={result.scan_id} open={planning} photo={surface} scanId={result.scan_id}
+      <CutPlanner key={result.scan_id} open={planning} photo={surface} scanId={result.scan_id} factory={factory}
         fault={fullCheck} onClose={() => {
           setPlanning(false);
           requestAnimationFrame(() => planButton.current?.focus());
@@ -1138,7 +1368,7 @@ export default function Scanner({
     <div hidden={planning} className={`sc-scanner sc-stage-${stage}`}>
       {/* Calm status: only when the scanner is not ready. */}
       {connecting && <div className="sc-status"><ScanProgress slow={slowConnection} opening /></div>}
-      {!online && (
+      {!online && !(stage === "photo" && surface && slot === "surface") && (
         <p className="sc-status" role="status">
           <WifiOff size={17} aria-hidden="true" />{msg(new ScanError("offline"))}
         </p>
@@ -1153,7 +1383,7 @@ export default function Scanner({
             </button>
             {onSample && (
               <button type="button" className="sc-pill is-pale is-small" onClick={onSample}>
-                <Sparkles size={15} aria-hidden="true" />{t("Try a sample roll", "نمونے کا رول آزمائیں")}
+                <Images size={15} aria-hidden="true" />{t("Try a sample roll", "نمونے کا رول آزمائیں")}
               </button>
             )}
           </span>
@@ -1194,7 +1424,9 @@ export default function Scanner({
           {connectionError && notice(connectionError)}
         </section>
       )}
-      {stage === "result" ? resultView : captureView}
+      {/* Keyed apart so the result gets its own elements: reusing the photo's elements for the result made the
+          browser count the whole page as moving (a 0.17 layout shift) when the answer came in. */}
+      {stage === "result" ? <Fragment key="result">{resultView}</Fragment> : <Fragment key="capture">{captureView}</Fragment>}
     </div>
     </>
   );

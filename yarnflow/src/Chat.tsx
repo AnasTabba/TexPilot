@@ -3,6 +3,7 @@ import { Camera, ChevronRight, Factory, FileText, Package, Send, Truck, UserRoun
 import { errorMessage } from './shared/forms';
 import { portal } from './PortalCommon';
 import { useLanguage } from './shared/i18n';
+import { displayText } from './shared/display-text';
 import { type Member, type Role, type WorkspaceState } from './inventory-client';
 import { downloadInvoicePdf, invoiceDocData, type BuyerSource, type InvoiceSource, type SaleLineSource } from './invoice-pdf';
 import './chat.css';
@@ -98,7 +99,7 @@ function refDetails(type: RefType, detail: unknown, t: T, language: string) {
     if (value('inventoryType')) values.push(status(value('inventoryType')));
     if (value('quality')) values.push(status(value('quality')));
   }
-  return values.filter(Boolean).join(' · ');
+  return values.filter(Boolean).join(', ');
 }
 function typeLabel(type: RefType, t: T) {
   const item = shareTypes.find(option => option.id === type);
@@ -178,7 +179,7 @@ function SharePicker({ available, onShare, onRetry, retryAvailable, onClose, err
         : !failure && (filtered.length ? <ul className="yf-people">{filtered.map(item => <li key={item.id}>
           <button className="yf-person" disabled={busy} onClick={() => onShare({ type: item.type, id: item.id })}>
             <span className="yf-chat-lot-icon"><Package size={20} aria-hidden="true" /></span>
-            <span><strong>{item.label}</strong>{refDetails(type, item.detail, t, language) && <small>{refDetails(type, item.detail, t, language)}</small>}</span>
+            <span><strong>{displayText(item.label)}</strong>{refDetails(type, item.detail, t, language) && <small>{refDetails(type, item.detail, t, language)}</small>}</span>
             <ChevronRight size={20} aria-hidden="true" />
           </button></li>)}</ul> : <p className="yf-chat-note">{t('No matching records to share.', 'شیئر کرنے کے لیے کوئی ریکارڈ نہیں ملا۔')}</p>)}
     </div>
@@ -358,13 +359,13 @@ function Thread({ member, state, threadId, title }: ThreadProps) {
         const newDay = index === 0 || dayOf.format(messages[index - 1].created_at) !== dayOf.format(message.created_at);
         const invoiceDocument = message.ref ? sharedInvoiceDocument(message.ref) : null;
         return <Fragment key={message.id}>{newDay && <div className="yf-chat-day">{dayLabel(message.created_at)}</div>}<div className={`yf-chat-msg${mine ? ' is-mine' : ''}`}>
-          <span className="yf-chat-sender">{message.sender_name}{mine ? ` · ${t('You', 'آپ')}` : ''}</span>
+          <span className="yf-chat-sender">{message.sender_name}{mine ? `, ${t('You', 'آپ')}` : ''}</span>
           <div className="yf-chat-bubble">
             {message.photo && <button className="yf-chat-photo" onClick={() => setViewing(message)} aria-label={t('Open photo', 'تصویر کھولیں')}><img src={photoUrl(message.id)} alt="" loading="lazy" /></button>}
             {message.body && <p className="yf-chat-text">{message.body}</p>}
             {message.ref && <div className="yf-chat-shared-record">
               <span className="yf-chat-lot-icon"><Package size={19} aria-hidden="true" /></span>
-              <span><small>{typeLabel(message.ref.type, t)}{message.ref.capturedAt ? ` · ${t('Shared snapshot', 'شیئر کیا گیا خلاصہ')} ${stamp(message.ref.capturedAt)}` : ''}</small><strong>{message.ref.label}</strong>
+              <span><small>{typeLabel(message.ref.type, t)}{message.ref.capturedAt ? `, ${t('Shared snapshot', 'شیئر کیا گیا خلاصہ')} ${stamp(message.ref.capturedAt)}` : ''}</small><strong>{displayText(message.ref.label)}</strong>
                 {refDetails(message.ref.type, message.ref.detail, t, language) && <small>{refDetails(message.ref.type, message.ref.detail, t, language)}</small>}
                 {invoiceDocument && <SharedInvoicePdf document={invoiceDocument} t={t} />}</span>
             </div>}

@@ -20,7 +20,7 @@
 .sc-pill:focus-visible, .sc-file:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
 @media (hover: hover) and (pointer: fine) {
   .sc-pill.is-ink:hover:not(:disabled) { background: #000; }
-  .sc-pill.is-pale:hover:not(:disabled):not(.is-disabled) { background: #DDD7CF; }
+  .sc-pill.is-pale:hover:not(:disabled):not(.is-disabled) { background: #DCDCE0; }
 }
 .sc-file input[type="file"] { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
 .sc-file.is-disabled input { cursor: not-allowed; }
@@ -40,7 +40,7 @@ html[dir="rtl"] .sc-flip { transform: scaleX(-1); }
   background: var(--panel); box-shadow: var(--shadow-card); color: var(--ink); font-size: 15px; line-height: 1.45;
 }
 .sc-note > svg { flex: none; margin-top: 2px; color: var(--peach-ink); }
-.sc-note small { display: block; margin-top: 2px; color: var(--ink-2); font-size: 13.5px; }
+.sc-note small { display: block; margin-top: 2px; color: var(--ink-2); font-size: 14px; }
 
 /* Status line under the top bar: shown only while the scanner is not ready. */
 .sc-status {
@@ -54,16 +54,23 @@ html[dir="rtl"] .sc-status { padding: 8px 16px 8px 8px; }
 .sc-status > span { display: grid; min-width: 0; }
 .sc-status strong { color: var(--ink); font-size: 14px; font-weight: 600; }
 .sc-status small {
-  display: -webkit-box; overflow: hidden; color: var(--ink-3); font-size: 12.5px;
+  display: -webkit-box; overflow: hidden; color: var(--ink-3); font-size: 14px;
   -webkit-box-orient: vertical; -webkit-line-clamp: 2;
 }
 .sc-status.is-off { border-radius: 24px; }
 .sc-status .texpilot-progress { margin: 0; }
-.sc-ready { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 18px 0 0; color: var(--ink-3); font-size: 13px; }
+.sc-ready { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 18px 0 0; color: var(--ink-3); font-size: 14px; }
 .sc-ready i { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
 
 /* Rows: white cards with a round icon, words, and a switch or chevron. */
-.sc-options { display: grid; gap: 10px; margin-top: 22px; }
+.sc-options { display: grid; margin-top: 22px; }
+/* Rows that follow each other join into one white list split by hairlines, rather than each sitting in its own card. */
+.sc-options > * + * { margin-top: 10px; }
+.sc-options > :is(.sc-row, .sc-row-details) { border-radius: 0; box-shadow: none; }
+.sc-options > :is(.sc-row, .sc-row-details) + :is(.sc-row, .sc-row-details) { margin-top: 0; border-top: 1px solid var(--line); }
+.sc-options > :is(.sc-row, .sc-row-details):not(:is(.sc-row, .sc-row-details) + *) { border-start-start-radius: 22px; border-start-end-radius: 22px; }
+.sc-options > :is(.sc-row, .sc-row-details):not(:has(+ :is(.sc-row, .sc-row-details))) { border-end-start-radius: 22px; border-end-end-radius: 22px; }
+.sc-options > .sc-row-details { overflow: hidden; }
 .sc-row {
   display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 14px;
   width: 100%; min-height: 66px; padding: 12px 16px; border: 0; border-radius: 22px;
@@ -75,7 +82,7 @@ html[dir="rtl"] .sc-status { padding: 8px 16px 8px 8px; }
 .sc-row-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--ground); color: var(--ink); }
 .sc-row-text { display: grid; gap: 2px; min-width: 0; }
 .sc-row-text strong { font-size: 16px; font-weight: 600; line-height: 1.3; }
-.sc-row-text small { color: var(--ink-3); font-size: 13.5px; line-height: 1.4; }
+.sc-row-text small { color: var(--ink-3); font-size: 14px; line-height: 1.4; }
 .sc-row-chevron { color: var(--ink-3); transition: transform 180ms var(--ease-out); }
 .sc-row-details { border-radius: 22px; background: var(--panel); box-shadow: var(--shadow-card); }
 .sc-row-details > .sc-row { box-shadow: none; background: none; }
@@ -98,7 +105,7 @@ html[dir="rtl"] .sc-status { padding: 8px 16px 8px 8px; }
 }
 .sc-switch::before {
   content: ""; position: absolute; inset-block-start: 3px; inset-inline-start: 3px; width: 26px; height: 26px;
-  border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(40, 28, 18, 0.25);
+  border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(17, 17, 20, 0.25);
   transition: transform 180ms var(--ease-out);
 }
 .sc-row input.sc-switch:checked { background: var(--peach); }
@@ -117,7 +124,7 @@ html[dir="rtl"] .sc-switch:checked::before { transform: translateX(-20px); }
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 12px;
   border: 0; border-radius: var(--r-pill); background: none; color: var(--ink-2); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
 }
-.sc-slots button[aria-pressed="true"] { background: var(--panel); color: var(--ink); box-shadow: 0 1px 3px rgba(40, 28, 18, 0.12); }
+.sc-slots button[aria-pressed="true"] { background: var(--panel); color: var(--ink); box-shadow: 0 1px 3px rgba(17, 17, 20, 0.12); }
 
 .sc-hero {
   position: relative; overflow: hidden; width: 100%; aspect-ratio: 780 / 880; border-radius: 30px;
@@ -141,7 +148,6 @@ html[dir="rtl"] .sc-switch:checked::before { transform: translateX(-20px); }
 }
 .sc-pin {
   position: absolute; z-index: 1; left: var(--x); top: var(--t); width: 0; height: calc(var(--y) - var(--t));
-  animation: sc-pin-in 420ms var(--ease-out) both; animation-delay: calc(var(--i) * 120ms + 150ms);
 }
 .sc-pin::before { content: ""; position: absolute; inset-block: 0; left: -0.75px; width: 1.5px; background: rgba(255, 255, 255, 0.92); }
 .sc-pin::after {
@@ -151,10 +157,9 @@ html[dir="rtl"] .sc-switch:checked::before { transform: translateX(-20px); }
 .sc-pin b {
   position: absolute; top: 0; left: 0; transform: translate(-50%, -50%); padding: 8px 14px; border-radius: var(--r-pill);
   background: rgba(255, 255, 255, 0.94); box-shadow: 0 6px 16px -6px rgba(0, 0, 0, 0.4); color: var(--ink);
-  font-size: 14px; font-weight: 500; white-space: nowrap; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  font-size: 14px; font-weight: 500; white-space: nowrap; 
 }
 .sc-pin small { color: var(--ink-3); font-size: 14px; font-weight: 400; }
-@keyframes sc-pin-in { from { opacity: 0; transform: translateY(6px); } }
 
 /* Viewfinder marks, the ready chip and the remove button sit on a real photo. */
 .sc-corners i { position: absolute; z-index: 2; width: 30px; height: 30px; border: 0 solid rgba(255, 255, 255, 0.9); pointer-events: none; }
@@ -169,12 +174,13 @@ html[dir="rtl"] .sc-switch:checked::before { transform: translateX(-20px); }
 .sc-hero-chip {
   position: absolute; z-index: 3; inset-inline-start: 50%; bottom: 22px; transform: translateX(-50%);
   display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px; border-radius: var(--r-pill);
-  background: rgba(255, 255, 255, 0.94); color: var(--ink); font-size: 13.5px; font-weight: 600; white-space: nowrap;
+  background: rgba(255, 255, 255, 0.94); color: var(--ink); font-size: 14px; font-weight: 600; white-space: nowrap;
 }
 html[dir="rtl"] .sc-hero-chip { transform: translateX(50%); }
 .sc-hero-chip i { width: 8px; height: 8px; border-radius: 50%; background: var(--peach); }
-.has-camera .sc-hero-chip i { background: #D8483B; animation: sc-blink 1.4s ease-in-out infinite; }
-@keyframes sc-blink { 50% { opacity: 0.3; } }
+.has-camera .sc-hero-chip i { background: #D8483B; }
+/* Not checked yet / waiting for internet: an amber dot, the word says which. */
+.sc-hero-chip[data-tone="wait"] i { background: var(--warn); }
 .sc-hero-x {
   position: absolute; z-index: 3; top: 14px; inset-inline-end: 14px; display: grid; place-items: center;
   width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%;
@@ -188,14 +194,25 @@ html[dir="rtl"] .sc-hero-chip { transform: translateX(50%); }
   position: absolute; inset: 0; z-index: 2; display: grid; grid-template-columns: repeat(6, 1fr); grid-template-rows: repeat(4, 1fr);
   background: color-mix(in srgb, var(--ground) 30%, transparent); pointer-events: none;
 }
-.sc-sweep i { border: 0.5px solid rgba(255, 255, 255, 0.22); animation: sc-tile 2.4s linear infinite; animation-delay: calc(var(--row) * 0.6s - 0.3s); }
+/* Only transform and opacity move, so the sweep runs on the compositor: no layout or paint per frame.
+   Each tile's glow is a pseudo-element whose opacity pulses; the line is a full-height layer whose bottom edge
+   carries the line and its trail, slid down by translateY. */
+.sc-sweep i { position: relative; border: 0.5px solid rgba(255, 255, 255, 0.22); }
+.sc-sweep i::before {
+  content: ""; position: absolute; inset: 0; background: rgba(248, 205, 177, 0.38); opacity: 0;
+  animation: sc-tile 2.4s linear infinite; animation-delay: calc(var(--row) * 0.6s - 0.3s); will-change: opacity;
+}
 .sc-sweep b {
-  position: absolute; inset-inline: 0; top: 0; height: 3px; border-radius: 2px; background: var(--peach);
-  box-shadow: 0 0 18px 2px rgba(242, 162, 115, 0.8); animation: sc-sweep 2.4s linear infinite;
+  position: absolute; inset: 0; pointer-events: none; transform: translateY(-100%);
+  animation: sc-sweep 2.4s linear infinite; will-change: transform;
+}
+.sc-sweep b::before {
+  content: ""; position: absolute; inset-inline: 0; bottom: 0; height: 3px; border-radius: 2px; background: var(--peach);
+  box-shadow: 0 0 18px 2px rgba(242, 162, 115, 0.8);
 }
 .sc-sweep b::after { content: ""; position: absolute; inset-inline: 0; bottom: 3px; height: 60px; background: linear-gradient(0deg, rgba(248, 205, 177, 0.45), rgba(248, 205, 177, 0)); }
-@keyframes sc-sweep { from { top: 0; } to { top: 100%; } }
-@keyframes sc-tile { 0%, 30%, 100% { background: rgba(248, 205, 177, 0); } 10% { background: rgba(248, 205, 177, 0.38); } }
+@keyframes sc-sweep { from { transform: translateY(-100%); } to { transform: translateY(0); } }
+@keyframes sc-tile { 0%, 30%, 100% { opacity: 0; } 10% { opacity: 1; } }
 .sc-scanning {
   position: absolute; z-index: 4; left: 50%; bottom: 20px; transform: translateX(-50%);
   display: inline-flex; align-items: center; gap: 12px; padding: 10px 18px 10px 12px; border-radius: var(--r-pill);
@@ -205,16 +222,15 @@ html[dir="rtl"] .sc-hero-chip { transform: translateX(50%); }
 .sc-loom { position: relative; display: flex; justify-content: space-between; width: 40px; height: 26px; padding-inline: 2px; }
 .sc-loom i { position: relative; z-index: 1; width: 3.5px; border-radius: 2px; background: var(--peach); animation: sc-warp 1.6s var(--ease-out) infinite; }
 .sc-loom i:nth-child(even) { z-index: 3; background: var(--ink); animation-delay: 0.8s; }
-.sc-loom b { position: absolute; left: 0; top: 50%; z-index: 2; width: 100%; height: 4px; margin-top: -2px; border-radius: 2px; background: var(--peach-ink); animation: sc-weft 1.6s var(--ease-out) infinite alternate; }
+.sc-loom b { position: absolute; left: 0; top: 50%; z-index: 2; width: 100%; height: 4px; margin-top: -2px; border-radius: 2px; background: var(--peach-ink); transform-origin: left; animation: sc-weft 1.6s var(--ease-out) infinite alternate; }
 @keyframes sc-warp { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
-@keyframes sc-weft { from { transform: scaleX(0.25); transform-origin: left; } to { transform: scaleX(1); transform-origin: left; } }
+@keyframes sc-weft { from { transform: scaleX(0.25); } to { transform: scaleX(1); } }
 
 .sc-copy { margin-top: 22px; text-align: center; }
-.sc-dots { display: inline-flex; gap: 6px; margin-bottom: 12px; }
-.sc-dots i { width: 6px; height: 6px; border-radius: 3px; background: var(--line); transition: width 220ms var(--ease-out), background-color 220ms; }
-.sc-dots i[data-on] { width: 18px; background: var(--peach); }
 .sc-copy h2 { font-size: 30px; font-weight: 600; line-height: 1.12; letter-spacing: -0.025em; }
 .sc-copy p { max-width: 34ch; margin: 10px auto 0; color: var(--ink-2); font-size: 16px; line-height: 1.5; }
+/* The line under the heading changes after 5 s ("still running"); two lines are kept so Cancel never moves. */
+.sc-stage-scanning .sc-copy p { min-height: 3em; }
 .sc-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
 .sc-actions > .sc-pill { flex: 1 1 0; min-width: 0; }
 .sc-actions > .sc-pill.is-ink { flex-grow: 1.2; }
@@ -237,47 +253,73 @@ html[dir="rtl"] .sc-hero-chip { transform: translateX(50%); }
 .sc-meta { color: var(--ink-3); font-size: 14px; }
 .sc-result-head h2 { font-size: 31px; font-weight: 600; line-height: 1.12; letter-spacing: -0.025em; }
 .sc-result-head h2:focus { outline: none; }
-.sc-result-head h2 em, .sc-result-head h2 em bdi { color: var(--peach-ink); font-style: normal; }
-@supports (color: color-mix(in srgb, red, blue)) {
-  .sc-result-head h2 em { color: color-mix(in srgb, var(--peach) 70%, var(--peach-ink)); }
-}
+.sc-result-head h2 em, .sc-result-head h2 em bdi { color: inherit; font-style: normal; }
 .sc-result-head p { color: var(--ink-2); font-size: 15px; line-height: 1.45; }
+/* The plain verdict's extras: how sure, what to fix in the photo, what the check can miss. */
+.sc-result-head .sc-sure {
+  display: inline-flex; align-items: center; gap: 6px; justify-self: start; min-height: 32px; padding: 4px 14px;
+  border-radius: var(--r-pill); background: var(--panel); box-shadow: var(--shadow-card); color: var(--ink); font-size: 14px; font-weight: 600;
+}
+.sc-result-head .sc-sure svg { color: var(--peach-ink); flex: none; }
+.sc-fixes { display: grid; gap: 8px; padding: 16px 18px; border-radius: 22px; background: var(--panel); box-shadow: var(--shadow-card); }
+.sc-result-head .sc-fixes p { color: var(--ink); font-size: 14px; font-weight: 600; }
+.sc-fixes ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.sc-fixes li { position: relative; padding-inline-start: 20px; color: var(--ink); font-size: 16px; line-height: 1.4; }
+.sc-fixes li::before {
+  content: ""; position: absolute; top: 0.5em; inset-inline-start: 2px; width: 9px; height: 9px; border-radius: 50%; background: var(--peach);
+}
+.sc-result-head .sc-verdict-note { display: flex; align-items: flex-start; gap: 8px; color: var(--ink-3); font-size: 14px; line-height: 1.45; }
+.sc-verdict-note svg { flex: none; margin-top: 2px; }
+.sc-card-text .sc-card-line { color: var(--ink-2); font-size: 14px; line-height: 1.4; }
+.sc-card-text .sc-card-line.is-peach { color: var(--peach-ink); font-weight: 600; }
+/* The next step after a possible fault: one line with a hand, in ink, so it reads as the thing to do. */
+.sc-result-head .sc-next { display: flex; align-items: flex-start; gap: 8px; color: var(--ink); font-size: 16px; font-weight: 500; line-height: 1.45; }
+.sc-next svg { flex: none; margin-top: 2px; color: var(--peach-ink); }
 .sc-result-media { display: grid; gap: 12px; min-width: 0; }
 .sc-result-body { display: grid; gap: 12px; min-width: 0; }
 
-.sc-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0; }
-.sc-tiles > div { display: grid; gap: 4px; min-width: 0; padding: 12px 14px 14px; border-radius: 20px; background: var(--panel); box-shadow: var(--shadow-card); }
-.sc-tiles dt { color: var(--ink-3); font-size: 13px; }
+/* The headline figures sit on the page as one plain row, not as three cards. */
+.sc-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; padding: 14px 0; border-block: 1px solid var(--line); }
+.sc-tiles > div { display: grid; gap: 4px; min-width: 0; padding: 0 14px; }
+.sc-tiles > div:first-child { padding-inline-start: 0; }
+.sc-tiles > div + div { border-inline-start: 1px solid var(--line); }
+.sc-tiles dt { color: var(--ink-3); font-size: 14px; }
 .sc-tiles dd { margin: 0; overflow: hidden; font-size: 26px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; text-overflow: ellipsis; white-space: nowrap; }
 .sc-tiles dd.is-word { font-size: 20px; line-height: 1.5; }
 
-.sc-cards { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+/* One white panel holds the list; the rows inside it are split by hairlines, not each boxed. */
+.sc-cards { display: grid; margin: 0; padding: 0; list-style: none; border-radius: 24px; background: var(--panel); box-shadow: var(--shadow-card); overflow: hidden; }
+.sc-cards > li + li { border-top: 1px solid var(--line); }
 .sc-card {
   display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; align-items: center; gap: 14px;
-  width: 100%; min-height: 72px; padding: 10px 16px 10px 10px; border: 0; border-radius: 24px;
-  background: var(--panel); box-shadow: var(--shadow-card); color: var(--ink); font: inherit; text-align: start;
+  width: 100%; min-height: 72px; padding: 10px 16px 10px 10px; border: 0; border-radius: 0;
+  background: none; color: var(--ink); font: inherit; text-align: start;
 }
 html[dir="rtl"] .sc-card { padding: 10px 10px 10px 16px; }
-button.sc-card { cursor: pointer; transition: box-shadow 160ms var(--ease-out), transform var(--motion-fast) var(--ease-out); }
-button.sc-card:active { transform: scale(0.985); }
-button.sc-card[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--peach), var(--shadow-card); }
-.sc-card:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+button.sc-card { cursor: pointer; transition: background-color 160ms var(--ease-out); }
+button.sc-card:active { background: var(--ground); }
+button.sc-card[aria-pressed="true"] { background: #FBE6D8; }
+.sc-card:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
 .sc-thumb {
   position: relative; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%;
   background-color: var(--rail); background-repeat: no-repeat; box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.0), 0 6px 12px -8px rgba(30, 30, 50, 0.6);
 }
 .sc-thumb > b {
-  position: absolute; top: -4px; inset-inline-end: -4px; display: grid; place-items: center; min-width: 20px; height: 20px;
-  padding: 0 5px; border: 2px solid #fff; border-radius: var(--r-pill); background: var(--peach); color: var(--ink); font-size: 11px; font-weight: 700;
+  position: absolute; top: -6px; inset-inline-end: -6px; display: grid; place-items: center; min-width: 24px; height: 24px;
+  padding: 0 6px; border: 2px solid #fff; border-radius: var(--r-pill); background: var(--peach); color: var(--ink); font-size: 14px; font-weight: 700;
 }
 .sc-thumb.is-art { background: var(--ground); box-shadow: none; color: var(--ink-2); overflow: hidden; }
+/* A pattern-check hint: worth a look, not a fault. Softer than a fault card: no fill, a dashed edge, no number. */
+.sc-card.is-hint { grid-template-columns: 52px minmax(0, 1fr); background: transparent; box-shadow: none; border: 1.5px dashed var(--line); }
+button.sc-card.is-hint[aria-pressed="true"] { box-shadow: none; border-color: var(--peach); }
+.sc-thumb.is-hint { outline: 2px dashed var(--ink-3); outline-offset: 2px; box-shadow: none; }
 .sc-thumb.is-art .scanner-artwork { flex-basis: 52px; width: 52px; height: 52px; background: none; }
 .sc-card-text { display: grid; gap: 2px; min-width: 0; }
 .sc-card-text strong { font-size: 16px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
-.sc-card-text small { color: var(--ink-3); font-size: 13px; line-height: 1.35; }
+.sc-card-text small { color: var(--ink-3); font-size: 14px; line-height: 1.35; }
 .sc-card-side { display: grid; justify-items: end; gap: 2px; text-align: end; }
 .sc-card-side strong { font-size: 20px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; }
-.sc-card-side small { color: var(--ink-3); font-size: 12.5px; }
+.sc-card-side small { color: var(--ink-3); font-size: 14px; }
 .sc-card-side small.is-peach { color: var(--peach-ink); font-weight: 500; }
 .sc-card-side[data-level="low"] strong { color: var(--ink-3); }
 .sc-verdict { grid-template-columns: 52px minmax(0, 1fr); }
@@ -289,7 +331,7 @@ button.sc-card[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--peach), var(--
 
 /* Details: the analysed photo with the garment box, then the model's numbers. */
 .sc-details dl { display: grid; gap: 12px; margin: 0; color: var(--ink-2); font-size: 14px; }
-.sc-details dt { color: var(--ink); font-size: 13.5px; font-weight: 600; }
+.sc-details dt { color: var(--ink); font-size: 14px; font-weight: 600; }
 .sc-details dd { margin: 0; overflow-wrap: anywhere; }
 .sc-seen { position: relative; overflow: hidden; margin: 0; border-radius: 24px; background: var(--rail); }
 .sc-seen img { width: 100%; }
@@ -297,16 +339,8 @@ button.sc-card[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--peach), var(--
 .sc-seen-box { position: absolute; border: 2px solid var(--peach); border-radius: 10px; }
 .sc-seen-box b {
   position: absolute; top: 6px; inset-inline-start: 6px; padding: 3px 10px; border-radius: var(--r-pill);
-  background: rgba(255, 255, 255, 0.94); color: var(--ink); font-size: 12px; font-weight: 600; white-space: nowrap;
+  background: rgba(255, 255, 255, 0.94); color: var(--ink); font-size: 14px; font-weight: 600; white-space: nowrap;
 }
-
-/* Enter: the sentence, then the photo, then the cards, one after another. */
-.sc-result > *, .sc-result-body > * { animation: sc-rise 360ms var(--ease-out) both; }
-.sc-result > :nth-child(2) { animation-delay: 60ms; }
-.sc-result-body > :nth-child(2) { animation-delay: 120ms; }
-.sc-result-body > :nth-child(3) { animation-delay: 180ms; }
-.sc-result-body > :nth-child(n+4) { animation-delay: 240ms; }
-@keyframes sc-rise { from { opacity: 0; transform: translateY(8px); } }
 
 /* ---------- Desktop and tablet ---------- */
 @media (min-width: 980px) {
@@ -355,9 +389,23 @@ button.sc-card[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--peach), var(--
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sc-pin, .sc-result > *, .sc-result-body > * { animation: none; }
-  .sc-sweep i, .sc-sweep b, .sc-loom i, .sc-loom b, .has-camera .sc-hero-chip i { animation: none; }
-  .sc-sweep b { top: 50%; }
-  .sc-pill, .sc-switch, .sc-switch::before, .sc-row-chevron, .sc-dots i { transition: none; }
+  .sc-sweep i::before, .sc-sweep b, .sc-loom i, .sc-loom b, .has-camera .sc-hero-chip i { animation: none; }
+  /* Still: the line rests half way down, the tiles above it lit, so the photo still reads as being checked. */
+  .sc-sweep b { transform: translateY(-50%); }
+  .sc-sweep i:nth-child(-n+12)::before { opacity: 0.5; }
+  .sc-pill, .sc-switch, .sc-switch::before, .sc-row-chevron { transition: none; }
 }
 .sc-options > .sc-note { margin-top: 0; }
+
+/* Fabric type for the fault check: shown only when the scanner has two or more. */
+.sc-row.sc-fabric { grid-template-columns: 40px minmax(0, 1fr); row-gap: 12px; cursor: default; }
+.sc-fabric-pills { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
+.sc-fabric-pills button {
+  flex: none; min-height: 44px; padding: 0 18px; border: 0; border-radius: var(--r-pill);
+  background: var(--ground); color: var(--ink-2); font: inherit; font-size: 14.5px; font-weight: 600;
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out);
+}
+.sc-fabric-pills button:hover { color: var(--ink); }
+.sc-fabric-pills button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+.sc-fabric-pills button:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .sc-fabric-pills button { transition: none; } }

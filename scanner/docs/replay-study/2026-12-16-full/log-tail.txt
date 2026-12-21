@@ -1,0 +1,79 @@
+[{"stream_name":"stdout","time":1.162764894,"data":"$ git clone -q --depth 1 -b claude/research-core https://github.com/AnasTabba/TexPilot.git /kaggle/working/code\n"}
+,{"stream_name":"stdout","time":4.573964718,"data":"$ git -C /kaggle/working/code fetch -q --depth 1 origin bf5d6430001ddbfe0ec4c831e225d205074b64b0\n"}
+,{"stream_name":"stdout","time":4.981586865,"data":"$ git -C /kaggle/working/code checkout -q bf5d6430001ddbfe0ec4c831e225d205074b64b0\n"}
+,{"stream_name":"stdout","time":5.359436102,"data":"$ /usr/bin/python3 -m pip install -q timm==1.0.30\n"}
+,{"stream_name":"stdout","time":49.025369484,"data":"datasets: {'wfdd': 4101, 'mvtec': 1781}\n"}
+,{"stream_name":"stdout","time":571.507561252,"data":"CATEGORY wfdd/grey_cloth: 50 photos, 501 s\n"}
+,{"stream_name":"stdout","time":1437.285323337,"data":"CATEGORY wfdd/grid_cloth: 50 photos, 866 s\n"}
+,{"stream_name":"stdout","time":2075.264993682,"data":"CATEGORY wfdd/pink_flower: 50 photos, 638 s\n"}
+,{"stream_name":"stdout","time":2604.101246139,"data":"CATEGORY wfdd/yellow_cloth: 50 photos, 529 s\n"}
+,{"stream_name":"stdout","time":3578.864942767,"data":"CATEGORY mvtec/carpet: 50 photos, 975 s\n"}
+,{"stream_name":"stdout","time":4416.298019606,"data":"CATEGORY mvtec/grid: 50 photos, 837 s\n"}
+,{"stream_name":"stdout","time":5105.80359202,"data":"CATEGORY mvtec/leather: 50 photos, 690 s\n"}
+,{"stream_name":"stdout","time":5679.27530194,"data":"CATEGORY mvtec/tile: 50 photos, 573 s\n"}
+,{"stream_name":"stdout","time":6391.025267052,"data":"CATEGORY mvtec/wood: 50 photos, 712 s\n"}
+,{"stream_name":"stdout","time":6391.297322281,"data":"# Replay study: reused fabric photos\n"}
+,{"stream_name":"stdout","time":6391.297675376,"data":"\n"}
+,{"stream_name":"stdout","time":6391.297712946,"data":"Run 2026-12-16T16:15:01+00:00, commit `bf5d6430001ddbfe0ec4c831e225d205074b64b0`, 50 photos per category, full; 106.5 min.\n"}
+,{"stream_name":"stdout","time":6391.297718321,"data":"\n"}
+,{"stream_name":"stdout","time":6391.297721769,"data":"Weave cut-off chosen on MVTec AD textures: 265 agreeing features (at most 0.1% of honest pairs flagged there).\n"}
+,{"stream_name":"stdout","time":6391.297725666,"data":"\n"}
+,{"stream_name":"stdout","time":6391.297728802,"data":"## MVTEC (development, cut-off chosen here), mean over categories\n"}
+,{"stream_name":"stdout","time":6391.297732308,"data":"\n"}
+,{"stream_name":"stdout","time":6391.297735529,"data":"| Alteration | Method | AUROC | Caught at 0.1 % false flags | Top-1 source | Caught at the fixed cut-off | Honest flagged at the cut-off |\n"}
+,{"stream_name":"stdout","time":6391.297739118,"data":"|---|---|---|---|---|---|---|\n"}
+,{"stream_name":"stdout","time":6391.297742332,"data":"| crop | phash | 0.623 | 0.8 % | 6.0 % | – | – |\n"}
+,{"stream_name":"stdout","time":6391.29774631,"data":"| crop | dinov2 | 0.741 | 8.8 % | 32.4 % | – | – |\n"}
+,{"stream_name":"stdout","time":6391.297749698,"data":"| crop | weave | 0.999 | 84.8 % | 99.6 % | 64.4 % | 0.1 % |\n"}
+,{"stream_name":"stdout","time":6391.297753095,"data":"| turn_zoom | phash | 0.738 | 10.8 % | 26.8 % | – | – |\n"}
+,{"stream_name":"stdout","time":6391.297756829,"data":"| turn_zoom | dinov2 | 0.643 | 3.6 % | 22.4 % | – | – |\n"}
+,{"stream_name":"stdout","time":6391.297760277,"data":"| turn_zoom | weave | 0.999 | 94.0 % | 98.8 % | 83.2 % | 0.1 % |\n"}
+,{"stream_name":"stdout","time":6391.297763552,"data":"| tilt | phash | 0.952 | 40.4 % | 70.0 % | – | – |\n"}
+,{"stream_name":"stdout","time":6391.297766784,"data":"| tilt | dinov2 | 0.699 | 4.8 % | 26.0 % | – | – |\n"}
+,{"stream_name":"stdout","time":6391.297770072,"data":"| tilt | weave | 1.000 | 94.4 % | 98.8 % | 81.6 % | 0.1 % |\n"}
+,{"stream_name":"stdout","time":6391.297773503,"data":"| light | phash | 1.000 | 100.0 % | 100.0 % | – | – |\n"}
+,{"stream_name":"stdout","time":6391.29779512,"data":"| light | dinov2 | 0.979 | 69.6 % | 97.6 % | – | – |\n"}
+,{"stream_name":"stdout","time":6391.297798195,"data":"| light | weave | 1.000 | 99.6 % | 100.0 % | 99.6 % | 0.2 % |\n"}
+,{"stream_name":"stdout","time":6391.29780082,"data":"| jpeg_blur | phash | 1.000 | 100.0 % | 100.0 % | – | – |\n"}
+,{"stream_name":"stdout","time":6391.297803493,"data":"| jpeg_blur | dinov2 | 0.995 | 80.4 % | 99.2 % | – | – |\n"}
+,{"stream_name":"stdout","time":6391.297806141,"data":"| jpeg_blur | weave | 1.000 | 100.0 % | 100.0 % | 94.8 % | 0.1 % |\n"}
+,{"stream_name":"stdout","time":6391.297808794,"data":"| screen | phash | 0.913 | 28.0 % | 58.8 % | – | – |\n"}
+,{"stream_name":"stdout","time":6391.297811403,"data":"| screen | dinov2 | 0.661 | 2.4 % | 19.2 % | – | – |\n"}
+,{"stream_name":"stdout","time":6391.297814061,"data":"| screen | weave | 0.993 | 80.8 % | 86.4 % | 62.4 % | 0.0 % |\n"}
+,{"stream_name":"stdout","time":6391.297816671,"data":"| all | phash | 0.576 | 0.0 % | 4.0 % | – | – |\n"}
+,{"stream_name":"stdout","time":6391.297819264,"data":"| all | dinov2 | 0.570 | 0.8 % | 5.6 % | – | – |\n"}
+,{"stream_name":"stdout","time":6391.297821904,"data":"| all | weave | 0.980 | 56.8 % | 84.8 % | 9.6 % | 0.0 % |\n"}
+,{"stream_name":"stdout","time":6391.297824617,"data":"\n"}
+,{"stream_name":"stdout","time":6391.297827085,"data":"## WFDD (held-out test), mean over categories\n"}
+,{"stream_name":"stdout","time":6391.297831105,"data":"\n"}
+,{"stream_name":"stdout","time":6391.297833607,"data":"| Alteration | Method | AUROC | Caught at 0.1 % false flags | Top-1 source | Caught at the fixed cut-off | Honest flagged at the cut-off |\n"}
+,{"stream_name":"stdout","time":6391.297836512,"data":"|---|---|---|---|---|---|---|\n"}
+,{"stream_name":"stdout","time":6391.297839058,"data":"| crop | phash | 0.674 | 2.0 % | 9.5 % | – | – |\n"}
+,{"stream_name":"stdout","time":6391.297844664,"data":"| crop | dinov2 | 0.776 | 8.5 % | 40.0 % | – | – |\n"}
+,{"stream_name":"stdout","time":6391.297847449,"data":"| crop | weave | 1.000 | 96.0 % | 99.5 % | 70.5 % | 0.0 % |\n"}
+,{"stream_name":"stdout","time":6391.297850179,"data":"| turn_zoom | phash | 0.820 | 18.0 % | 37.0 % | – | – |\n"}
+,{"stream_name":"stdout","time":6391.297852793,"data":"| turn_zoom | dinov2 | 0.671 | 4.5 % | 23.5 % | – | – |\n"}
+,{"stream_name":"stdout","time":6391.297855437,"data":"| turn_zoom | weave | 0.993 | 95.5 % | 97.0 % | 85.0 % | 0.0 % |\n"}
+,{"stream_name":"stdout","time":6391.297858046,"data":"| tilt | phash | 0.985 | 51.0 % | 81.0 % | – | – |\n"}
+,{"stream_name":"stdout","time":6391.297860776,"data":"| tilt | dinov2 | 0.718 | 3.5 % | 33.5 % | – | – |\n"}
+,{"stream_name":"stdout","time":6391.297863372,"data":"| tilt | weave | 1.000 | 98.5 % | 99.0 % | 91.5 % | 0.0 % |\n"}
+,{"stream_name":"stdout","time":6391.297865964,"data":"| light | phash | 1.000 | 99.0 % | 99.5 % | – | – |\n"}
+,{"stream_name":"stdout","time":6391.297868572,"data":"| light | dinov2 | 0.970 | 68.0 % | 93.5 % | – | – |\n"}
+,{"stream_name":"stdout","time":6391.297871259,"data":"| light | weave | 0.986 | 94.5 % | 98.5 % | 88.0 % | 0.0 % |\n"}
+,{"stream_name":"stdout","time":6391.297873862,"data":"| jpeg_blur | phash | 1.000 | 100.0 % | 100.0 % | – | – |\n"}
+,{"stream_name":"stdout","time":6391.297876577,"data":"| jpeg_blur | dinov2 | 0.914 | 46.5 % | 77.5 % | – | – |\n"}
+,{"stream_name":"stdout","time":6391.297879209,"data":"| jpeg_blur | weave | 0.983 | 98.0 % | 98.0 % | 68.5 % | 0.0 % |\n"}
+,{"stream_name":"stdout","time":6391.297881828,"data":"| screen | phash | 0.957 | 29.0 % | 66.5 % | – | – |\n"}
+,{"stream_name":"stdout","time":6391.297888159,"data":"| screen | dinov2 | 0.633 | 1.5 % | 14.5 % | – | – |\n"}
+,{"stream_name":"stdout","time":6391.297890989,"data":"| screen | weave | 0.887 | 65.5 % | 73.5 % | 9.0 % | 0.0 % |\n"}
+,{"stream_name":"stdout","time":6391.297893685,"data":"| all | phash | 0.605 | 0.5 % | 4.5 % | – | – |\n"}
+,{"stream_name":"stdout","time":6391.297896401,"data":"| all | dinov2 | 0.552 | 1.5 % | 8.0 % | – | – |\n"}
+,{"stream_name":"stdout","time":6391.297899061,"data":"| all | weave | 0.881 | 59.5 % | 80.5 % | 0.5 % | 0.0 % |\n"}
+,{"stream_name":"stdout","time":6391.297901688,"data":"\n"}
+,{"stream_name":"stderr","time":6396.561037335,"data":"/usr/local/lib/python3.13/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\\|'\n"}
+,{"stream_name":"stderr","time":6396.561082618,"data":"  cells[i][c] = re.sub('\\\\\\\\\\|', '|', cell)\n"}
+,{"stream_name":"stderr","time":6397.032962761,"data":"/usr/local/lib/python3.13/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\\_'\n"}
+,{"stream_name":"stderr","time":6397.033003055,"data":"  text = re.sub(r'_', '\\_', text) # Escape underscores in display text\n"}
+,{"stream_name":"stderr","time":6398.195475838,"data":"[NbConvertApp] Converting notebook __script__.ipynb to html\n"}
+,{"stream_name":"stderr","time":6399.990467345,"data":"[NbConvertApp] Writing 330595 bytes to __results__.html\n"}
+]

@@ -47,7 +47,8 @@ def test_no_fault_model_gives_the_old_response_plus_a_null_fault(state):
     assert body["fault"] is None
     assert "FAULT_DETECTED" not in {f["code"] for f in body["flags"]}
     assert body["flat_fabric"] is False
-    assert set(body) == PRE_CHANGE_KEYS | {"fault", "flat_fabric"}
+    assert set(body) == PRE_CHANGE_KEYS | {"fault", "flat_fabric", "fabric_type"}
+    assert body["fabric_type"] is None  # additive: null where no fabric-type head ran
 
 
 def test_a_stub_predictor_fault_is_reported_with_a_medium_flag(state):
@@ -98,7 +99,7 @@ def test_reference_round_trips_and_defaults_to_none(state):
     assert _scan().json()["fault"]["reference"] is None
 
 
-def test_self_relative_fault_flag_says_check_by_eye(state):
+def test_self_relative_fault_flag_names_a_spot_unlike_the_rest(state):
     fault = FaultOutput(
         0.7, True, 0.5, (FaultRegion((0, 0, 1, 1), 0.7),), None, "fault-1", None, "self_relative"
     )
@@ -106,7 +107,7 @@ def test_self_relative_fault_flag_says_check_by_eye(state):
     [flag] = [f for f in _scan().json()["flags"] if f["code"] == "FAULT_DETECTED"]
     assert flag == {
         "code": "FAULT_DETECTED",
-        "message": "Unusual area: check by eye (score 0.70)",
+        "message": "Possible fabric fault: a spot unlike the rest of the cloth (score 0.70)",
         "severity": "medium",
     }
 
@@ -172,3 +173,54 @@ def test_the_fault_version_is_named_only_when_loaded(scanner_env, monkeypatch, t
 def test_an_empty_fault_model_variable_means_no_fault_stage():
     assert Settings.from_env({"TEXPILOT_FAULT_MODEL": ""}).fault_model is None
     assert Settings.from_env({}).fault_model is None
+
+
+def test_a_clean_unfamiliar_fabric_is_answered_no_faults_found(state):
+    # Anas's clean cotton t-shirt: judged within its own photo, nothing stood out.
+    fault = FaultOutput(0.3, False, 0.5, (), None, "fault-1", None, "self_relative", 0.4, 1.9)
+    quality = {"blur": 900.0, "exposure": "ok", "framing": "ok"}
+    out = VisionOutput(None, None, None, fault=fault, quality=quality)
+    state["predictor"] = FakePredictor(out)
+    body = _scan().json()["fault"]
+    assert body["verdict"] == "no_fault" and body["confidence"] == "medium"
+    assert body["verdict_text"].startswith("No faults found.")
+    assert "eye" not in body["verdict_text"] and body["retake_reasons"] == []
+    assert body["pattern_score"] == 0.4 and len(body["checked_by"]) == 2
+
+
+def test_a_dark_photo_is_sent_back_with_what_to_fix(state):
+    fault = FaultOutput(0.3, False, 0.5, (), None, "fault-1", None, "trained")
+    out = VisionOutput(None, None, None, fault=fault, quality={"blur": 900.0, "exposure": "under"})
+    state["predictor"] = FakePredictor(out)
+    body = _scan().json()["fault"]
+    assert body["verdict"] == "retake"
+    assert body["retake_reasons"] == ["The photo is too dark. Take it in brighter light."]
+
+
+def test_model_regions_say_who_found_them(state):
+    regions = (FaultRegion((0.1, 0.1, 0.2, 0.2), 3.1, found_by="model"),)
+    fault = FaultOutput(0.3, True, 0.5, regions, None, "fault-1", None, "self_relative", 3.1, 1.9)
+    state["predictor"] = FakePredictor(VisionOutput(None, None, None, fault=fault))
+    body = _scan().json()["fault"]
+    assert body["verdict"] == "possible_fault"
+    assert body["regions"][0]["found_by"] == "model" and body["hints"] == []
+
+
+def test_pattern_only_spots_are_hints_and_the_verdict_stays_no_fault(state):
+    hint = FaultRegion((0.1, 0.1, 0.2, 0.2), 3.1, found_by="pattern")
+    fault = FaultOutput(
+        0.3, False, 0.5, (), None, "fault-1", None, "self_relative", 3.1, 1.9, (hint,)
+    )
+    quality = {"blur": 900.0, "exposure": "ok", "framing": "ok"}
+    state["predictor"] = FakePredictor(VisionOutput(None, None, None, fault=fault, quality=quality))
+    res = _scan().json()
+    body = res["fault"]
+    assert body["verdict"] == "no_fault" and body["is_fault"] is False and body["regions"] == []
+    assert body["hints"] == [
+        {"box": [0.1, 0.1, 0.2, 0.2], "score": 3.1, "type": None, "type_confidence": None,
+         "found_by": "pattern", "hint": True}
+    ]  # fmt: skip
+    assert body["verdict_text"] == (
+        "No faults found. Worth a quick look: the weave changes in one spot, marked on the photo."
+    )
+    assert not any(f["code"] == "FAULT_DETECTED" for f in res["flags"])

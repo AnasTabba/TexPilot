@@ -7,7 +7,11 @@ a 30-second scaledown window. One scan can run at a time. The Yarnflow client al
 120 seconds per request.
 
 The deployment packages scanner-v8, six taught heads in `models/custom`, and the
-Dinomaly fault bundle in `models/fault-wfdd-v1`. The image build caches OWLv2 and DINO
+Dinomaly fault bundle in `models/fault-texpilot-v2` (fetch it with `make fault-v2`). When
+`models/pk-fabric-v1` is there (fetch it with `make pk-fabric`), the retrained fabric-type head
+is packaged too and answers the fabric type (`TEXPILOT_FABRIC_TYPE_HEAD`); without the folder,
+or with `TEXPILOT_PK_FABRIC=off` at deploy time, the image is as before and the installed
+`local_fabric` head answers. The image build caches OWLv2 and DINO
 weights and the PaddleOCR assets. PaddleOCR runs in its own Linux virtual environment
 with oneDNN disabled to avoid a Paddle inference error on this CPU image.
 Scan records and photos are stored in the private `texpilot-scanner-scans` Modal Volume.
@@ -57,6 +61,26 @@ uvx --python 3.12 --from modal==1.6.4 modal deploy deployment/modal_scanner.py \
 `modal deploy` publishes a persistent HTTPS endpoint. Redeploying under the same app
 and function names retains the URL, proxy authentication and Volume. Keep the URL
 and token in the Worker secrets.
+
+## Preview scanner (try a branch without touching the live one)
+
+Set `TEXPILOT_MODAL_APP` to deploy a second, separate app. It gets its own URL (label
+`<app>-scanner`) and its own scan Volume (`<app>-scans`); the live `texpilot-scanner` app is
+not touched. It runs on the same Modal account, so it costs the same as the live scanner while
+it is warm, and nothing while idle (scale to zero).
+
+```sh
+cd scanner
+TEXPILOT_MODAL_APP=texpilot-scanner-preview \
+  uvx --python 3.12 --from modal==1.6.4 modal deploy deployment/modal_scanner.py \
+  --profile anastabba --env main
+```
+
+Then set the GitHub repository variable `PREVIEW_SCANNER_URL` (Settings > Secrets and
+variables > Actions > Variables) to the https address `modal deploy` prints, and rerun the
+"Preview (fyp branch)" workflow. Only the preview link then scans with it; the live app keeps
+the live scanner. The proxy-auth token is per Modal workspace, so the Worker's existing token
+works for both. Delete the variable to point the preview back at the live scanner.
 
 ## Cold start (memory snapshot)
 

@@ -11,18 +11,27 @@
 .yf-report-flow .erp-record > h3 { margin: 0 0 8px; font-size: 18px; line-height: 1.4; overflow-wrap: anywhere; }
 .yf-report-flow .erp-record > h4 { margin: 0 0 8px; }
 .yf-report-flow .ui-choice-group { margin-block: 16px; }
-.yf-request-flow { display: grid; gap: 20px; min-width: 0; padding-bottom: 24px; }
-.yf-request-list { display: grid; gap: 8px; min-width: 0; }
-.yf-request-selected { display: grid; gap: 8px; }
-.yf-request-detail { min-width: 0; padding: 16px; border: 1px solid var(--line); border-radius: var(--r-row); background: var(--paper); }
-.yf-request-detail .erp-record { border: 0; padding: 0; }
-.yf-request-detail form { display: grid; gap: 12px; }
-.yf-request-detail .live-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+/* Requests: the shared list-and-record view (SplitView). A record is a header card with the key figure, the question
+   or description as a plain note, then one card with the form; no card inside a card. */
+.yf-requests { display: grid; gap: 16px; min-width: 0; }
+.yf-request-record .yf-request-form { display: grid; gap: 12px; margin: 0; }
+.yf-request-record .yf-request-form .live-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.yf-request-record .live-muted p { margin: 0 0 4px; }
 .yf-report-history { display: grid; gap: 8px; list-style: none; padding: 0; }
 .yf-report-history li { padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r-row); background: var(--paper); line-height: 1.5; }
 .yf-supervisor-screen .button { min-height: 48px; }
 @media (max-width: 640px) {
   .yf-report-flow { gap: 16px; padding-bottom: 96px; }
   .yf-report-flow form > .button { width: 100%; justify-content: center; }
-  .yf-request-detail .live-actions { grid-template-columns: 1fr; }
+  /* From and To each take the width of the card, and Check items sits under them, full width (it was squeezed
+     beside To). */
+  .yf-report-flow .live-fields { grid-template-columns: minmax(0, 1fr); }
+  .yf-report-flow .live-fields > .button { width: 100%; justify-content: center; }
+  .yf-request-record .yf-request-form .live-actions { grid-template-columns: 1fr; }
+  .yf-request-record .yf-request-form .button { width: 100%; justify-content: center; min-height: 52px; }
+  /* The record's Save answer, or Accept and Reject, stay above the bottom bar while the form is filled in. */
+  #live-main .yf-request-record .yf-request-form > .button.primary, #live-main .yf-request-record .yf-request-form > .live-actions {
+    position: sticky; inset-block-end: calc(96px + var(--safe-bottom)); z-index: 1;
+  }
+  #live-main .yf-request-record .yf-request-form > .live-actions { margin-inline: -8px; padding: 8px; border-radius: 24px; background: var(--panel); box-shadow: var(--shadow-card); }
 }

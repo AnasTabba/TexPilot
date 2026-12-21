@@ -1,0 +1,117 @@
+# Publish the retrained fabric-type head as a release asset, so `make pk-fabric` can fetch it.
+# The head (scanner/training/pk_fabric/train.py, Kaggle run 20261216-171343-train-full) exists
+# only as the Actions artifact pk-fabric-20261216-171343-train-full of the Kaggle fabric type
+# workflow, kept 30 days. This copies it from that run, packs pk-fabric-v1/ (the head plus its
+# report, metrics and dataset card; no crops.csv, manifest or log, which name the shop pages),
+# checks it, and attaches it to the release pk-fabric-2026-12-16-full with its SHA-256.
+# Runs when this file is pushed, or from the Actions tab. Safe to rerun: the pack is
+# byte-for-byte the same, so the hash does not change.
+name: Publish the fabric-type head
+
+on:
+  push:
+    paths: [.github/workflows/publish-pk-fabric.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: publish-pk-fabric
+  cancel-in-progress: false
+
+env:
+  ARTIFACT_ID: "17044430596"
+  ARTIFACT_NAME: pk-fabric-20261216-171343-train-full
+  TAG: pk-fabric-2026-12-16-full
+  ASSET: pk-fabric-v1-20261216-171343-train-full.tar.gz
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Find the run that made the artifact
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          info=$(gh api "repos/${{ github.repository }}/actions/artifacts/$ARTIFACT_ID")
+          name=$(jq -r .name <<<"$info")
+          expired=$(jq -r .expired <<<"$info")
+          run_id=$(jq -r .workflow_run.id <<<"$info")
+          if [ "$name" != "$ARTIFACT_NAME" ]; then
+            echo "::error::artifact $ARTIFACT_ID is '$name', expected '$ARTIFACT_NAME'"; exit 1
+          fi
+          if [ "$expired" = "true" ]; then
+            echo "::error::artifact $ARTIFACT_NAME has expired (30-day retention)"; exit 1
+          fi
+          echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
+          echo "artifact $ARTIFACT_NAME from run $run_id"
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ env.ARTIFACT_NAME }}
+          run-id: ${{ steps.find.outputs.run_id }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/artifact
+
+      - name: Pack pk-fabric-v1
+        id: pack
+        run: |
+          art="$RUNNER_TEMP/artifact"
+          ls -R "$art" | head -40
+          out="$RUNNER_TEMP/pack/pk-fabric-v1"
+          mkdir -p "$out"
+          test -f "$art/model/local_fabric_pk/head.json"
+          test -f "$art/model/local_fabric_pk/head.safetensors"
+          cp -r "$art/model/local_fabric_pk" "$out/"
+          for f in report.md metrics.json DATASET_CARD.md; do
+            [ -f "$art/$f" ] && cp "$art/$f" "$out/"
+          done
+          # Stdlib only: classes, threshold, encoder and the weight shapes.
+          (cd scanner && python3 -m services.vision.fabric_type --check "$out")
+          # Same bytes on every run: sorted names, fixed times and owners, no gzip timestamp.
+          (cd "$RUNNER_TEMP/pack" && tar --sort=name --mtime='2026-12-16 00:00Z' \
+            --owner=0 --group=0 --numeric-owner --mode='a+rX,u+w,go-w' -cf - pk-fabric-v1) \
+            | gzip -n -9 > "$RUNNER_TEMP/$ASSET"
+          (cd "$RUNNER_TEMP" && sha256sum "$ASSET" | tee "$ASSET.sha256")
+          sha=$(cut -d' ' -f1 "$RUNNER_TEMP/$ASSET.sha256")
+          echo "sha256=$sha" >> "$GITHUB_OUTPUT"
+          echo "::notice title=PK_FABRIC_SHA256::$sha"
+
+      - name: Release it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # gh runs outside the checkout here, so name the repository.
+          GH_REPO: ${{ github.repository }}
+          SHA256: ${{ steps.pack.outputs.sha256 }}
+        run: |
+          cd "$RUNNER_TEMP"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$ASSET" "$ASSET.sha256" --clobber
+          else
+            notes="Retrained fabric-type head local_fabric_pk (15 classes) from Kaggle run
+          20261216-171343-train-full, artifact $ARTIFACT_NAME. Report:
+          scanner/docs/pk-fabric/20261216-171343-train-full/report.md.
+
+          SHA-256 of $ASSET: $SHA256
+          Fetch with: cd scanner && make pk-fabric PK_FABRIC_SHA256=$SHA256"
+            gh release create "$TAG" "$ASSET" "$ASSET.sha256" --target "$GITHUB_SHA" \
+              --prerelease --title "Fabric-type head ($TAG)" --notes "$notes"
+          fi
+          url="https://github.com/${{ github.repository }}/releases/download/$TAG/$ASSET"
+          {
+            echo "### Fabric-type head published"
+            echo
+            echo "- Asset: $url"
+            echo "- SHA-256: \`$SHA256\`"
+            echo
+            echo "Put it in scanner/Makefile: \`PK_FABRIC_SHA256 ?= $SHA256\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "SHA-256 $SHA256"

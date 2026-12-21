@@ -1,22 +1,23 @@
-/* Home hero: a segmented arc dial in the TexPilot Warm style, and the three-count card under it. */
-.hg { display: grid; justify-items: center; gap: 0; margin: 0; padding: 0; text-align: center; min-width: 0; }
-.hg-hello { margin: 0; color: var(--ink-2); font-size: 14px; font-weight: 500; }
-.hg-dial { position: relative; width: min(100%, 320px); aspect-ratio: 320 / 216; margin-top: 6px; }
-.hg-dial > svg { display: block; width: 100%; height: auto; overflow: visible; }
-.hg-seg { fill: var(--seg); transform-box: fill-box; transform-origin: center; animation: hg-pop 520ms var(--ease-out) backwards; }
-.hg-seg.on { fill: var(--peach); }
-@keyframes hg-pop { from { opacity: 0; transform: scale(0.6); } }
-.hg-read { position: absolute; inset: 34% 0 auto; display: grid; justify-items: center; gap: 0; }
-.hg-bolt { color: var(--peach); fill: var(--peach); margin-bottom: 4px; }
-.hg-date { color: var(--ink-2); font-size: 13.5px; }
-.hg-big { margin: 2px 0 0; font-size: clamp(36px, 10vw, 44px); line-height: 1.05; font-weight: 600; letter-spacing: -0.035em; font-variant-numeric: tabular-nums; }
-.hg-big small { margin-inline-start: 3px; font-size: 0.48em; font-weight: 500; letter-spacing: 0; color: var(--ink-2); }
-.hg-sub { margin-top: 4px; color: var(--peach-ink); font-size: 14px; font-weight: 600; }
+/* Home's opening lines: greeting and date, then stock on the floor as one large figure and how much passed QC.
+   No dial and no entrance animation: the figure is right from the first paint. Logical alignment, so Urdu mirrors. */
+.hg { display: grid; justify-items: start; gap: 2px; margin: 0; padding: 0 2px; text-align: start; min-width: 0; }
+.hg-hello { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin: 0 0 14px; color: var(--ink-2); font-size: 14px; font-weight: 500; }
+.hg-date { color: var(--ink-3); }
+.hg .hg-label { margin: 0; color: var(--ink-2); font-size: 14px; font-weight: 500; letter-spacing: 0; line-height: 1.4; }
+.hg-big { margin: 0; font-size: clamp(40px, 11vw, 48px); line-height: 1.05; font-weight: 600; letter-spacing: -0.035em; font-variant-numeric: tabular-nums; }
+.hg-big small { margin-inline-start: 4px; font-size: 0.42em; font-weight: 500; letter-spacing: 0; color: var(--ink-2); }
+.hg-sub { display: inline-flex; align-items: center; gap: 6px; margin: 6px 0 0; color: var(--ink-2); font-size: 14.5px; font-weight: 500; line-height: 1.4; }
+.hg-sub svg { flex: none; color: var(--ok); }
+.hg-sub bdi { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+.hg-pct { color: var(--ink-3); font-variant-numeric: tabular-nums; }
 /* The draft's "+ New roll" pill: full width, sunken fill, ink text, no border. */
-.hg-scan { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 50px; margin-top: 4px; border-radius: var(--r-pill); background: #EAE5DE; color: var(--ink); font-size: 15.5px; font-weight: 500; text-decoration: none; transition: transform 160ms var(--ease-out), background-color 150ms ease; }
+.hg-scan { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 50px; margin-top: 4px; border-radius: var(--r-pill); background: #E8E8EB; color: var(--ink); font-size: 15.5px; font-weight: 500; text-decoration: none; transition: transform 160ms var(--ease-out), background-color 150ms ease; }
 .hg-scan:active { transform: scale(0.98); }
 .hg-scan:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
-@media (hover: hover) and (pointer: fine) { .hg-scan:hover { background: #E2DCD3; } }
+@media (hover: hover) and (pointer: fine) { .hg-scan:hover { background: #E1E1E5; } }
+/* Phones have Scan in the bottom bar; this button is for desktop. */
+@media (max-width: 900px) { .hg .hg-scan { display: none; } }
+@media (min-width: 901px) { .hg .hg-scan { margin-top: 20px; } }
 
 /* Three counts: one white card, quiet labels above big numbers, hairlines between. Each count is a link. */
 .hs { display: grid; gap: 10px; min-width: 0; }
@@ -28,14 +29,14 @@
 .hs-stats a:active { transform: scale(0.97); }
 .hs-stats a:focus-visible { outline: 3px solid var(--focus); outline-offset: -2px; }
 @media (hover: hover) and (pointer: fine) { .hs-stats a:hover { background: var(--ground); } }
-.hs-label { color: var(--ink-3); font-size: 12.5px; font-weight: 500; white-space: nowrap; }
+.hs-label { color: var(--ink-3); font-size: 14px; font-weight: 500; white-space: nowrap; }
 .hs-value { font-size: 24px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; font-variant-numeric: tabular-nums; }
 .hs-value[data-tone="peach"] { color: var(--peach-ink); }
 .hs-value[data-tone="bad"] { color: var(--bad); }
-.hs-waiting { display: inline-flex; align-items: center; justify-content: center; justify-self: center; gap: 8px; min-height: 36px; margin: 0; padding: 0 12px; border: 0; border-radius: var(--r-pill); background: none; color: var(--ink-2); font: 500 13.5px/1.3 var(--font); }
+.hs-waiting { display: inline-flex; align-items: center; justify-content: center; justify-self: center; gap: 8px; min-height: 36px; margin: 0; padding: 0 12px; border: 0; border-radius: var(--r-pill); background: none; color: var(--ink-2); font: 500 14px/1.3 var(--font); }
 .hs-waiting svg { color: var(--ok); flex: none; }
 .hs-waiting.is-busy { min-height: 44px; padding: 0 14px 0 12px; background: var(--panel); box-shadow: var(--shadow-card); color: var(--ink); cursor: pointer; }
 .hs-waiting.is-busy svg { color: var(--ink-3); }
 .hs-waiting.is-busy:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .hs-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--peach); box-shadow: 0 0 0 4px color-mix(in srgb, var(--peach) 25%, transparent); }
-@media (prefers-reduced-motion: reduce) { .hg-seg { animation: none; } .hg-scan, .hs-stats a { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .hg-scan, .hs-stats a { transition: none; } }

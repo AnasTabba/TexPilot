@@ -1,5 +1,5 @@
 /* Needs attention: an open section with clear, reachable row actions. */
-.att-card { display: grid; gap: 14px; align-content: start; min-width: 0; color: var(--ink); animation: att-in 200ms var(--ease-out) backwards; }
+.att-card { display: grid; gap: 14px; align-content: start; min-width: 0; color: var(--ink); }
 .att-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .att-head h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 19px; font-weight: 700; line-height: 1.4; }
 .att-head h2 svg { color: var(--peach-ink); }
@@ -19,19 +19,19 @@
    an icon tile, the reference with a quiet line, the weight in big type with a short status, then the actions. */
 .att-section { display: grid; gap: 10px; }
 .att-section h3 { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--ink-2); font-size: 14px; line-height: 1.4; font-weight: 600; }
-.att-tally { min-width: 24px; padding: 1px 8px; border-radius: var(--r-pill); background: var(--peach-soft); color: var(--ink); font-size: 12.5px; font-weight: 600; text-align: center; }
+.att-tally { min-width: 24px; padding: 1px 8px; border-radius: var(--r-pill); background: var(--peach-soft); color: var(--ink); font-size: 14px; font-weight: 600; text-align: center; }
 .att-section ul { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
-.att-row { display: grid; gap: 14px; padding: 14px; border-radius: 24px; background: var(--panel); box-shadow: var(--shadow-card); animation: att-in 200ms var(--ease-out) backwards; animation-delay: var(--d, 0ms); }
+.att-row { display: grid; gap: 14px; padding: 14px; border-radius: 24px; background: var(--panel); box-shadow: var(--shadow-card); animation-delay: var(--d, 0ms); }
 .att-row-top { display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; align-items: center; gap: 12px; }
 .att-tile { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 16px; background: #FBE6D8; color: var(--peach-ink); }
 .att-tile.is-go { background: var(--ground); color: var(--ink); }
 .att-row-main { display: grid; gap: 3px; min-width: 0; }
 .att-row-main strong { font-size: 15.5px; font-weight: 600; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.att-row-main span { color: var(--ink-2); font-size: 13px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.att-row-main span { color: var(--ink-2); font-size: 14px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .att-row-val { display: grid; justify-items: end; gap: 5px; }
 .att-row-val b { font-size: 22px; font-weight: 600; letter-spacing: -.025em; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.att-row-val b small { margin-inline-start: 2px; font-size: 13px; font-weight: 500; letter-spacing: 0; color: var(--ink-2); }
-.att-row-val em { font-style: normal; color: var(--peach-ink); font-size: 12.5px; font-weight: 500; white-space: nowrap; }
+.att-row-val b small { margin-inline-start: 2px; font-size: 14px; font-weight: 500; letter-spacing: 0; color: var(--ink-2); }
+.att-row-val em { font-style: normal; color: var(--peach-ink); font-size: 14px; font-weight: 500; white-space: nowrap; }
 .att-row-val em[data-tone="go"] { color: var(--ink-3); }
 .att-row-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .att-row-actions .button { min-height: 46px; padding-inline: 18px; border: 0; border-radius: var(--r-pill); background: var(--sunken); color: var(--ink); font-weight: 500; transition: transform 160ms var(--ease-out); }

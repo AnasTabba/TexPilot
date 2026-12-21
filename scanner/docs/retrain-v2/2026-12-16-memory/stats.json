@@ -1,0 +1,357 @@
+{
+  "categories": {
+    "aitex__00": {
+      "classes": {
+        "test/broken_yarn": 9,
+        "test/good": 17,
+        "train/good": 41
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "aitex",
+      "splits": {
+        "test": 26,
+        "train": 41
+      }
+    },
+    "aitex__01": {
+      "classes": {
+        "test/broken_yarn": 6,
+        "test/contamination": 1,
+        "test/fold_crease": 2,
+        "test/good": 17,
+        "test/misweave": 15,
+        "test/slub_knot": 3,
+        "train/good": 40
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "aitex",
+      "splits": {
+        "test": 44,
+        "train": 40
+      }
+    },
+    "aitex__02": {
+      "classes": {
+        "test/broken_yarn": 8,
+        "test/contamination": 11,
+        "test/fold_crease": 3,
+        "test/good": 17,
+        "test/slub_knot": 4,
+        "train/good": 40
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "aitex",
+      "splits": {
+        "test": 43,
+        "train": 40
+      }
+    },
+    "aitex__03": {
+      "classes": {
+        "test/broken_yarn": 66,
+        "test/contamination": 5,
+        "test/good": 17,
+        "test/misweave": 6,
+        "test/slub_knot": 8,
+        "train/good": 40
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "aitex",
+      "splits": {
+        "test": 102,
+        "train": 40
+      }
+    },
+    "aitex__04": {
+      "classes": {
+        "test/broken_yarn": 2,
+        "test/contamination": 8,
+        "test/good": 17,
+        "test/slub_knot": 2,
+        "train/good": 40
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "aitex",
+      "splits": {
+        "test": 29,
+        "train": 40
+      }
+    },
+    "aitex__05": {
+      "classes": {
+        "test/good": 17,
+        "test/slub_knot": 1,
+        "train/good": 40
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "aitex",
+      "splits": {
+        "test": 18,
+        "train": 40
+      }
+    },
+    "aitex__06": {
+      "classes": {
+        "test/broken_yarn": 2,
+        "test/contamination": 5,
+        "test/good": 17,
+        "train/good": 40
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "aitex",
+      "splits": {
+        "test": 24,
+        "train": 40
+      }
+    },
+    "fabricspot__all": {
+      "classes": {
+        "test/good": 11,
+        "test/stain": 500,
+        "train/good": 25
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "fabricspot",
+      "splits": {
+        "test": 511,
+        "train": 25
+      }
+    },
+    "fabrid__all": {
+      "classes": {
+        "test/broken_yarn": 168,
+        "test/good": 221,
+        "test/hole": 575,
+        "train/good": 517
+      },
+      "eval_only": false,
+      "phone": false,
+      "source": "fabrid",
+      "splits": {
+        "test": 964,
+        "train": 517
+      }
+    }
+  },
+  "config": {
+    "dedupe": {
+      "max_hamming": 4,
+      "min_corr": 0.9
+    },
+    "hard_negative_cap": 750,
+    "limit_per_source": 1500,
+    "max_side": 1024,
+    "min_good": 8,
+    "phone_category": true,
+    "phone_copies": 0,
+    "seed": 2026,
+    "source_caps": true,
+    "sources": "aitex,fabrid,fabricspot",
+    "synth_base_max": 5,
+    "synthetic_per_category": 0,
+    "test_fraction": 0.3
+  },
+  "duplicates": {
+    "by_source_pair": {
+      "aitex->aitex": 26,
+      "fabricspot->fabricspot": 30,
+      "fabrid->fabrid": 19
+    },
+    "exact": 1,
+    "label_conflicts": 5,
+    "near": 40,
+    "removed": 75
+  },
+  "eval_only": [],
+  "label_fallbacks": {},
+  "label_mapping": {
+    "aitex": {
+      "002": "broken_yarn",
+      "006": "broken_yarn",
+      "010": "broken_yarn",
+      "016": "misweave",
+      "019": "contamination",
+      "022": "broken_yarn",
+      "023": "fold_crease",
+      "025": "slub_knot",
+      "027": "slub_knot",
+      "029": "contamination",
+      "030": "slub_knot",
+      "036": "misweave"
+    },
+    "fabricspot": {
+      "spot": "stain"
+    },
+    "fabrid": {
+      "Hole Defect": "hole",
+      "Missing Yarn Defect": "broken_yarn"
+    }
+  },
+  "per_source": {
+    "aitex": {
+      "test": {
+        "broken_yarn": 93,
+        "contamination": 30,
+        "fold_crease": 5,
+        "good": 119,
+        "misweave": 21,
+        "slub_knot": 18
+      },
+      "train": {
+        "good": 281
+      }
+    },
+    "fabricspot": {
+      "test": {
+        "good": 11,
+        "stain": 500
+      },
+      "train": {
+        "good": 25
+      }
+    },
+    "fabrid": {
+      "test": {
+        "broken_yarn": 168,
+        "good": 221,
+        "hole": 575
+      },
+      "train": {
+        "good": 517
+      }
+    }
+  },
+  "phone": {
+    "images": 0,
+    "skipped_reason": "disabled"
+  },
+  "skipped": {
+    "blank": 105
+  },
+  "sources": {
+    "aitex": {
+      "academic_ok": true,
+      "after_dedupe": 1369,
+      "capped_good": 802,
+      "citation": "Silvestre-Blanes J., Albero-Albero T., Miralles I., Perez-Llorens R., Moreno J. A Public Fabric Database for Defect Detection Methods and Results. AUTEX Research Journal 19(4), 2019. doi:10.2478/aut-2019-0035",
+      "commercial_ok": false,
+      "defect_cap": null,
+      "downloads": [],
+      "good_cap": 400,
+      "homepage": "https://www.aitex.es/afid/",
+      "id": "aitex",
+      "in_default": true,
+      "kaggle_slug": "nexuswho/aitex-fabric-image-database",
+      "kept": 567,
+      "kind": "defect",
+      "layout": "NODefect_images/<sub>/nnnn_000_ff.png, Defect_images/nnnn_ddd_ff.png, Mask_images/nnnn_ddd_ff_mask.png (+_mask1/_mask2); 4096x256 strips cut into 256x256",
+      "licence": "CC BY-NC-ND 4.0 per Kaggle mirror (CC0 per Dataset Ninja); academic use only",
+      "licence_url": "https://riunet.upv.es/handle/10251/154810",
+      "limited_to": 1500,
+      "loaded": 1395,
+      "mendeley": null,
+      "name": "AITEX Fabric Image Database (AFID)",
+      "notes": "",
+      "priority": 78,
+      "raw_items": 2423,
+      "root": "/tmp/texpilot-raw/aitex",
+      "size_note": "",
+      "status": "indexed",
+      "verified": "defect codes from Table 1 of the AUTEX paper; Defect_images/ and Mask_images/ on the Kaggle file list; folders as already read by training/fault/data.py"
+    },
+    "fabricspot": {
+      "academic_ok": true,
+      "after_dedupe": 984,
+      "capped_defect": 448,
+      "citation": "FabricSpotDefect: An annotated dataset for identifying spot defects in different fabric types. Mendeley Data 6574nhzm8x, v1 (Data in Brief, 2024).",
+      "commercial_ok": true,
+      "defect_cap": 500,
+      "downloads": [],
+      "good_cap": null,
+      "homepage": "https://data.mendeley.com/datasets/6574nhzm8x/1",
+      "id": "fabricspot",
+      "in_default": true,
+      "kaggle_slug": null,
+      "kept": 536,
+      "kind": "defect",
+      "layout": "FabricSpotDefect/Orginal/{train,valid,test}/ Roboflow COCO (416x416); the Augmented/ folder is skipped (augmented copies would leak)",
+      "licence": "CC BY 4.0",
+      "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+      "limited_to": 1014,
+      "loaded": 1014,
+      "mendeley": [
+        "6574nhzm8x",
+        1
+      ],
+      "name": "FabricSpotDefect",
+      "notes": "Spot/stain boxes only, no defect-free images (eval-only categories). Capped to 500 defects: one class, 416 px Roboflow resizes.",
+      "priority": 56,
+      "raw_items": 1014,
+      "root": "/tmp/texpilot-raw/fabricspot",
+      "size_note": "",
+      "status": "indexed",
+      "verified": "Mendeley public API (folders/<version> + files?folder_id=) listed by the research worker; file GETs not testable from the build container"
+    },
+    "fabrid": {
+      "academic_ok": true,
+      "after_dedupe": 1481,
+      "citation": "Rahman H., Ahmed S., Islam T., Sardar M.S., Mahzabin N., Arifin K.N., Hasan M. FabriD: Fabric Defect Detection Dataset, v5. Mendeley Data, 2026. doi:10.17632/vncdwps24r.5",
+      "commercial_ok": true,
+      "defect_cap": 1200,
+      "downloads": [],
+      "good_cap": null,
+      "homepage": "https://data.mendeley.com/datasets/vncdwps24r",
+      "id": "fabrid",
+      "in_default": true,
+      "kaggle_slug": null,
+      "kept": 1481,
+      "kind": "defect",
+      "layout": "'Fabric Defect Detection & Segmentation (Original Data)'/{Defect Free, Hole Defect, Missing Yarn Defect, Needle Mark Defect, Stain Defect}/*.jpg and a Roboflow YOLO-seg export {train,valid,test}/{images,labels} + data.yaml",
+      "licence": "CC BY 4.0",
+      "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+      "limited_to": 1500,
+      "loaded": 1500,
+      "mendeley": [
+        "vncdwps24r",
+        5
+      ],
+      "name": "FabriD: Fabric Defect Detection Dataset",
+      "notes": "The same photos appear in both folders; dedupe keeps the annotated copy (mask). Defects capped to 1,200 (of about 2,364), spread over classes.",
+      "priority": 60,
+      "raw_items": 5116,
+      "root": "/tmp/texpilot-raw/fabrid",
+      "size_note": "",
+      "status": "indexed",
+      "verified": "Mendeley public API (folders/<version> + files?folder_id=) listed by the research worker; file GETs not testable from the build container; classes, counts and licence from the dataset page"
+    }
+  },
+  "synthetic": {
+    "categories_without_bases": [],
+    "failed": 0,
+    "per_class": {},
+    "skipped_reason": "disabled",
+    "total": 0
+  },
+  "totals": {
+    "categories": 9,
+    "images": 2584,
+    "masks": 667,
+    "phone": 0,
+    "real": 2584,
+    "real_defect": 1410,
+    "real_good": 1174,
+    "synth_base": 0,
+    "synthetic": 0,
+    "test": 1761,
+    "train": 823
+  },
+  "version": 1
+}

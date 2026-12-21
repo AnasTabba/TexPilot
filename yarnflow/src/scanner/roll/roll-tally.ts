@@ -1,7 +1,8 @@
-// What the rolls on this phone add up to, for Home's "Caught before cutting" card. Real rolls only: a sample roll is
-// never counted. Read-only: nothing here writes a roll.
-import { listRolls, type Roll } from './roll-store';
-import { summarize } from './roll-summary';
+// What the rolls add up to, for Home's "Caught before cutting" card: this phone's, and those saved to the factory from
+// any phone (roll-factory.ts). Real rolls only: a sample roll is never counted. Read-only: nothing here writes a roll.
+import { listRolls, type Roll } from './roll-store.ts';
+import { summarize } from './roll-summary.ts';
+import { mergeTally, readFactoryRolls } from './roll-factory.ts';
 
 /** Cloth cut out around one confirmed fault when its size is not known (or is shorter): a quarter metre. */
 export const CUT_PER_FAULT_M = 0.25;
@@ -48,7 +49,9 @@ export function tallyRolls(rolls: Roll[]): RollTally {
   };
 }
 
-/** The tally of the rolls kept on this phone (IndexedDB, or localStorage where it is missing). */
-export async function readRollTally(): Promise<RollTally> {
-  return tallyRolls(await listRolls());
+/** The tally of the rolls kept on this phone (IndexedDB, or localStorage where it is missing) and saved to the factory.
+ * `factory` is false when the factory could not answer, so the tally is this phone's only. */
+export async function readRollTally(): Promise<{ tally: RollTally; factory: boolean }> {
+  const [local, saved] = await Promise.all([listRolls(), readFactoryRolls('')]);
+  return { tally: mergeTally(tallyRolls(local), local, saved), factory: saved !== null };
 }

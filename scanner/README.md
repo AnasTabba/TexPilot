@@ -13,7 +13,7 @@ One photo of a garment or fabric, and optionally its care label, goes in. Out co
 | Garment type, finish, blend, local fabric name | linear heads on the same encoder (`models/custom/`) | one encoder pass for all heads |
 | Composition group (cotton, polyester, nylon, cotton/polyester, viscose, linen, wool, acrylic) | `models/custom/mix` | answers only above its threshold; otherwise the app asks for the care label |
 | Stated composition | OCR of the care label + strict parser (`services/ocr/`) | the label always wins over the photo |
-| Fabric fault | Dinomaly on DINOv2 (`models/fault-wfdd-v1`) | heat map plus fault regions |
+| Fabric fault | Dinomaly on DINOv2 (`models/fault-texpilot-v2` from `make fault-v2`; `models/fault-wfdd-v1` before it) | heat map plus fault regions |
 | Verdict | consistency rules (`services/consistency/`) | PASS, FLAG(reason) or INSUFFICIENT_EVIDENCE |
 
 ```

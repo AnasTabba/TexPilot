@@ -21,7 +21,11 @@ export function scannerRequest(request, env) {
 export async function forwardToScanner(request, env, send = fetch) {
   const response = await send(scannerRequest(request, env));
   if (response.status >= 300 && response.status < 400) throw new Error('The scanner answered with a redirect');
-  return response;
+  // Only the payload headers come back: the scanner cannot set cookies, caching or security headers on this site.
+  const headers = new Headers();
+  for (const name of ['Content-Type', 'Content-Length', 'Cache-Control']) if (response.headers.has(name)) headers.set(name, response.headers.get(name));
+  headers.set('X-Content-Type-Options', 'nosniff');
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
 
 /** QC has a fixed private endpoint and its own signed identity. No incoming headers are forwarded. */

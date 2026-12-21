@@ -36,12 +36,14 @@ test("model responses choose illustrations; abstentions ignore candidates and la
   const fabricArt = rows.locator('[data-artwork-kind="structure"]');
   await expect(fabricArt).toHaveAttribute("data-artwork-id", "velvet");
   // Composition: the taught mix head's exact mix.
-  await expect(rows).toContainText("98% Cotton · 2% Elastane (spandex)");
+  await expect(rows).toContainText("98% Cotton, 2% Elastane (spandex)");
   await expect(garment.locator(".sc-card-side strong")).toHaveText("91%");
   await expect(page.locator('[data-artwork-kind="verdict"]')).toHaveAttribute("data-artwork-id", "pass");
   await fabricArt.scrollIntoViewIfNeeded();
   await expect.poll(() => fabricArt.locator("img").evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
-  await expect(fabricArt.locator("img")).toHaveCSS("animation-name", "scanner-art-float");
+  // The result is still: looping motion on the answer pictures was taken out on 16 Dec (DESIGN.md, Motion),
+  // with or without reduced motion.
+  await expect(fabricArt.locator("img")).toHaveCSS("animation-name", "none");
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect(fabricArt.locator("img")).toHaveCSS("animation-name", "none");
   await page.screenshot({ path: testInfo.outputPath("scanner-artwork.png"), fullPage: true });
@@ -74,7 +76,9 @@ test("model responses choose illustrations; abstentions ignore candidates and la
   result = { ...result, scan_id: "artwork-fixture-4", stated_composition: { source: null, fibers: [], ocr_confidence: null, section: null },
     candidates: { ...result.candidates, mix: [["cotton:100", 0.96]] }, custom: { mix: null } };
   await analyzeAgain(page);
-  await expect(rows).toContainText("Can't tell from the photo. Scan the care label.");
+  // Wording since 08db460: the answer, then what to do, on its own line.
+  await expect(rows).toContainText("Can't tell from the photo");
+  await expect(rows).toContainText("Add the care label to read it.");
   await expect(rows).not.toContainText("100% Cotton");
 
   // A grouped composition head answers with a group name.

@@ -1,6 +1,8 @@
 /** Plain sentences for audit events, in English and Urdu. Pure: no React, so it is unit tested directly.
  * Display only: the stored audit row (action code, reason, detail) is never changed; this module only words it. */
 
+import { isolate } from './shared/bidi.ts';
+
 export type AuditLanguage = 'en' | 'ur';
 export interface AuditEvent {
   id: string; action: string; created_at: number;
@@ -15,7 +17,7 @@ const ROLE: Record<string, [string, string]> = {
   admin: ['Admin', 'ایڈمن'], purchase_manager: ['Purchase Manager', 'خریداری مینیجر'], quality_inspector: ['Quality Inspector', 'کوالٹی انسپکٹر'],
   supervisor: ['Supervisor', 'سپروائزر'], sales_manager: ['Sales Manager', 'سیلز مینیجر'], dispatch: ['Dispatch', 'ڈسپیچ'],
 };
-const REQUEST_KIND: Record<string, [string, string]> = {
+export const REQUEST_KIND: Record<string, [string, string]> = {
   purchase_award: ['purchase award', 'خریداری ایوارڈ'], po_change: ['purchase order change', 'خریداری آرڈر میں تبدیلی'],
   inventory_adjustment: ['stock adjustment', 'اسٹاک کی تبدیلی'], claim: ['claim', 'دعویٰ'],
   dispatch_stock_issue: ['dispatch stock issue', 'ڈسپیچ اسٹاک مسئلہ'], escalation: ['escalation', 'اضافہ شدہ معاملہ'],
@@ -37,6 +39,9 @@ const PHRASES: Record<string, [string, string]> = {
   'buyer.rated': ['{actor} rated a buyer', '{actor} نے خریدار کی درجہ بندی کی'],
   'buyer.rating_voided': ['{actor} voided a buyer rating', '{actor} نے خریدار کی درجہ بندی منسوخ کی'],
   'buyer.reopened': ['{actor} reopened a buyer for review', '{actor} نے خریدار کو دوبارہ جانچ کے لیے کھولا'],
+  'buyer.approved': ['{actor} approved a buyer', '{actor} نے خریدار کو منظور کیا'],
+  'buyer.rejected': ['{actor} turned down a buyer', '{actor} نے خریدار کو مسترد کیا'],
+  'buyer.suspended': ['{actor} suspended a buyer', '{actor} نے خریدار کو معطل کیا'],
   'buyer_rfq.entered': ['{actor} entered a buyer request', '{actor} نے خریدار کی درخواست درج کی'],
   'claim.decided': ['{actor} decided a claim', '{actor} نے دعوے کا فیصلہ کیا'],
   'claim.adjusted': ['{actor} adjusted a claim amount', '{actor} نے دعوے کی رقم بدلی'],
@@ -75,9 +80,12 @@ const PHRASES: Record<string, [string, string]> = {
   'po.cancelled': ['{actor} cancelled a purchase order', '{actor} نے خریداری آرڈر منسوخ کیا'],
   'po.quantity_changed': ['{actor} changed a purchase order’s quantity', '{actor} نے خریداری آرڈر کی مقدار بدلی'],
   'po.bl_attached': ['{actor} attached bill of lading{ref} to a purchase order', '{actor} نے خریداری آرڈر کے ساتھ بل آف لیڈنگ{ref} لگایا'],
+  'product.created': ['{actor} added the material {name}', '{actor} نے مٹیریل {name} شامل کیا'],
   'product.type_changed': ['{actor} changed a material’s type', '{actor} نے مٹیریل کی قسم بدلی'],
   'quotation.accepted': ['{actor} accepted a quotation', '{actor} نے قیمت قبول کی'],
   'receipt.reversed': ['{actor} reversed a stock receipt', '{actor} نے اسٹاک کی وصولی واپس لی'],
+  'roll.saved': ['{actor} saved roll{ref} to the factory', '{actor} نے رول{ref} فیکٹری میں محفوظ کیا'],
+  'roll.corrected': ['{actor} saved a corrected copy of roll{ref}', '{actor} نے رول{ref} کی درست شدہ کاپی محفوظ کی'],
   'rfq.created': ['{actor} created a price request', '{actor} نے قیمت کی درخواست بنائی'],
   'rfq.opened': ['{actor} published a price request', '{actor} نے قیمت کی درخواست شائع کی'],
   'rfq.closed': ['{actor} closed bidding on a price request', '{actor} نے قیمت کی درخواست پر بولی بند کی'],
@@ -109,6 +117,10 @@ const PHRASES: Record<string, [string, string]> = {
   'supplier.profile_updated': ['{actor} updated a supplier’s profile', '{actor} نے سپلائر کا پروفائل بدلا'],
   'supplier.rated': ['{actor} rated a supplier', '{actor} نے سپلائر کی درجہ بندی کی'],
   'supplier.rating_voided': ['{actor} voided a supplier rating', '{actor} نے سپلائر کی درجہ بندی منسوخ کی'],
+  'supplier.approved': ['{actor} approved a supplier', '{actor} نے سپلائر کو منظور کیا'],
+  'supplier.rejected': ['{actor} turned down a supplier', '{actor} نے سپلائر کو مسترد کیا'],
+  'supplier.suspended': ['{actor} suspended a supplier', '{actor} نے سپلائر کو معطل کیا'],
+  'supplier.reopened': ['{actor} reopened a supplier for review', '{actor} نے سپلائر کو دوبارہ جانچ کے لیے کھولا'],
   'tracking.settings_changed': ['{actor} changed shipment tracking settings', '{actor} نے کھیپ کی ٹریکنگ کی ترتیبات بدلیں'],
   'user.created': ['{actor} added {name} to the team', '{actor} نے {name} کو ٹیم میں شامل کیا'],
   'user.removed': ['{actor} removed {name} from the team', '{actor} نے {name} کو ٹیم سے ہٹایا'],
@@ -116,6 +128,12 @@ const PHRASES: Record<string, [string, string]> = {
   'user.deactivated': ['{actor} deactivated {name}', '{actor} نے {name} کو غیر فعال کیا'],
   'user.reactivated': ['{actor} reactivated {name}', '{actor} نے {name} کو دوبارہ فعال کیا'],
   'user.pin_reset': ['{actor} set a new PIN for {name}', '{actor} نے {name} کا نیا پن مقرر کیا'],
+  'user.pin_changed': ['{actor} chose a new PIN', '{actor} نے اپنا نیا پن منتخب کیا'],
+  'user.pin_failed': ['A wrong PIN was typed for {name}', '{name} کے لیے غلط پن درج کیا گیا'],
+  'user.signed_in': ['{name} signed in', '{name} نے سائن اِن کیا'],
+  'user.signed_out_elsewhere': ['{name} was signed out on other phones or computers', '{name} دوسرے فون یا کمپیوٹر سے سائن آؤٹ ہوئے'],
+  'approval.own_work_refused': ['{name} tried to decide their own work and was refused', '{name} نے اپنا ہی کام طے کرنے کی کوشش کی، منع کر دیا گیا'],
+  'user.locked': ['{name}’s account was locked after too many wrong PINs', 'بہت زیادہ غلط پن کی وجہ سے {name} کا اکاؤنٹ بند ہو گیا'],
   'user.renamed': ['{actor} renamed {from} to {to}', '{actor} نے {from} کا نام بدل کر {to} رکھا'],
   'user.role_changed': ['{actor} changed {name}’s role from {from} to {to}', '{actor} نے {name} کا کردار {from} سے {to} کیا'],
   'user_threshold.changed': ['{actor} changed {name}’s approval limit', '{actor} نے {name} کی منظوری کی حد بدلی'],
@@ -156,7 +174,7 @@ export function auditSentence(event: AuditEvent, language: AuditLanguage, names:
   const actor = auditActor(event, language);
   const detail = auditDetail(event);
   const phrase = PHRASES[event.action];
-  if (!phrase) return pick(language, `${actor}: ${humanize(event.action)}`, `${actor}: ${humanize(event.action)}`);
+  if (!phrase) return pick(language, `${actor}: ${humanize(event.action)}`, `${isolate(actor)}: ${isolate(humanize(event.action))}`);
   const ref = referenceOf(detail);
   const kindCode = textOf(detail.type);
   const kind = REQUEST_KIND[kindCode] ? pick(language, ...REQUEST_KIND[kindCode]) : pick(language, '', 'منظوری');
@@ -167,7 +185,10 @@ export function auditSentence(event: AuditEvent, language: AuditLanguage, names:
   const role = (value: unknown) => (typeof value === 'string' && ROLE[value] ? pick(language, ...ROLE[value]) : textOf(value) || pick(language, 'none', 'کوئی نہیں'));
   const [from, to] = event.action === 'user.role_changed' ? [role(detail.from), role(detail.to)] : [textOf(detail.from) || someone, textOf(detail.to) || someone];
   // Function replacers: a `$&` or `$'` in a stored name or reference is text, not a replacement pattern.
-  const values: Record<string, string> = { actor, ref: ref ? ` ${ref}` : '', kind, name, from, to };
+  // In Urdu each inserted name or reference is isolated (shared/bidi.ts), so "RFQ-2026-DD09" or "Combed cotton Ne 30/1"
+  // keeps its own order inside the right-to-left sentence; the Urdu words around it are untouched.
+  const own = (value: string) => (language === 'ur' && value ? isolate(value) : value);
+  const values: Record<string, string> = { actor: own(actor), ref: ref ? ` ${own(ref)}` : '', kind, name: own(name), from: own(from), to: own(to) };
   return template.replace(/\{(actor|ref|kind|name|from|to)\}/g, (_, key: string) => values[key]);
 }
 
@@ -213,6 +234,7 @@ export const AUDIT_KINDS: [string, string, string, string[]][] = [
   ['lot', 'Arrivals and receipts', 'آمد اور وصولی', ['lot', 'receipt']],
   ['inspection', 'Inspections, issues and photos', 'معائنے، مسائل اور تصاویر', ['inspection', 'issue', 'photo']],
   ['claim', 'Claims', 'دعوے', ['claim']],
+  ['roll', 'Roll inspections', 'رول کی جانچ', ['roll']],
   ['inventory', 'Stock movements', 'اسٹاک کی نقل و حرکت', ['inventory']],
   ['product', 'Materials', 'مٹیریل', ['product']],
   ['stock_query', 'Stock queries', 'اسٹاک کی دریافتیں', ['stock_query']],

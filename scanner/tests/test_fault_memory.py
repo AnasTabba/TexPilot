@@ -137,6 +137,29 @@ def test_enroll_writes_a_folder_the_scanner_can_load(memory, tmp_path):
     assert x0 < 0.6 and x1 > 0.5 and y0 < 0.6 and y1 > 0.5
 
 
+def test_enroll_audit_holds_back_a_stained_photo(memory, tmp_path):
+    """A photo of faulty cloth among the enrolment photos is held back, so the stain stays a
+    fault; without the audit the same stain is learned as normal cloth."""
+    enc = tmp_path / "encoder.pt"
+    enc.write_bytes(b"x")
+    photos = [_cloth(i, size=600) for i in range(8)]
+    photos[1] = _with_stain(photos[1], y=300, x=300, s=60)  # lands in the memory
+    cfg = enroll_mod.enroll(photos, tmp_path / "a", "audited", str(enc), method=memory)
+    info = cfg["enrolment"]
+    assert info["audit"]["held_back"] == [1]
+    assert info["photos"] == 8 and info["photos_used"] == 7
+
+    from services.vision.fault import FaultDetector
+
+    stained = _with_stain(_cloth(42, size=600), y=300, x=300, s=60)
+    audited = FaultDetector(tmp_path / "a", "cpu").detect(stained, None)
+    assert audited.is_fault
+    cfg = enroll_mod.enroll(photos, tmp_path / "b", "open", str(enc), method=memory, audit=False)
+    assert cfg["enrolment"]["audit"] is None
+    learned = FaultDetector(tmp_path / "b", "cpu").detect(stained, None)
+    assert learned.score < audited.score / 10  # the stain was learned as cloth
+
+
 def test_memory_config_needs_its_files(tmp_path):
     from services.vision.fault import FaultDetector
 

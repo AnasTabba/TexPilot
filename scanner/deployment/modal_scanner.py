@@ -5,13 +5,23 @@ Run from scanner/: modal deploy deployment/modal_scanner.py
 Only serving source and the selected model bundles are uploaded, never the ledger.
 """
 
+import os
 from pathlib import Path
 
 import modal
 
 ROOT = Path(__file__).resolve().parents[1]
-app = modal.App("texpilot-scanner")
-scan_store = modal.Volume.from_name("texpilot-scanner-scans", create_if_missing=True)
+# TEXPILOT_MODAL_APP=texpilot-scanner-preview deploys a separate app (own URL, own scan volume),
+# so a branch can be tried without replacing the live scanner.
+APP_NAME = os.environ.get("TEXPILOT_MODAL_APP", "texpilot-scanner")
+app = modal.App(APP_NAME)
+scan_store = modal.Volume.from_name(f"{APP_NAME}-scans", create_if_missing=True)
+# The retrained fabric-type head (`make pk-fabric` fetches models/pk-fabric-v1). Served when the
+# folder is there; without it, or with TEXPILOT_PK_FABRIC=off, the image is built as before and
+# the installed local_fabric head in models/custom answers the fabric type.
+PK_FABRIC = (ROOT / "models/pk-fabric-v1").is_dir() and os.environ.get(
+    "TEXPILOT_PK_FABRIC", "on"
+).lower() not in ("off", "0", "no")
 
 
 def warm_models():
@@ -24,6 +34,9 @@ def warm_models():
     assert predictor.heads.version == 8 and "stub" not in version
     # Misconfiguration must be loud: a build without the fault model fails here.
     assert getattr(predictor, "fault", None) is not None and "+fault=" in version
+    # A shipped fabric-type folder must load (taught on the served Head A encoder), not be skipped.
+    if os.environ.get("TEXPILOT_FABRIC_TYPE_HEAD"):
+        assert predictor.heads.fabric_type_source is not None, "fabric-type head did not load"
     if hasattr(ocr, "close"):
         ocr.close()
 
@@ -46,7 +59,7 @@ image = (
             "TEXPILOT_VISION": "scanner",
             "TEXPILOT_MODEL_BUNDLE": "/app/models/scanner-v8",
             "TEXPILOT_CUSTOM_HEADS": "/app/models/custom",
-            "TEXPILOT_FAULT_MODEL": "/app/models/fault-wfdd-v1",
+            "TEXPILOT_FAULT_MODEL": "/app/models/fault-texpilot-v2",
             "TEXPILOT_GARMENT_DETECTOR": "owlv2",
             "TEXPILOT_OCR_BACKEND": "paddle",
             "TEXPILOT_DEVICE": "cpu",
@@ -62,8 +75,8 @@ image = (
     .add_local_dir(ROOT / "models/custom", "/app/models/custom", copy=True)
     # Whole folder: weights.pt plus Dinomaly/backbones/weights/*.pth (the encoder).
     .add_local_dir(
-        ROOT / "models/fault-wfdd-v1",
-        "/app/models/fault-wfdd-v1",
+        ROOT / "models/fault-texpilot-v2",
+        "/app/models/fault-texpilot-v2",
         copy=True,
         ignore=["**/__pycache__/**"],
     )
@@ -78,6 +91,13 @@ image = (
         copy=True,
         ignore=["**/__pycache__/**"],
     )
+)
+if PK_FABRIC:
+    image = image.add_local_dir(
+        ROOT / "models/pk-fabric-v1", "/app/models/pk-fabric-v1", copy=True
+    ).env({"TEXPILOT_FABRIC_TYPE_HEAD": "/app/models/pk-fabric-v1"})
+image = (
+    image
     # PaddleOCR's OpenCV wheel imports libGL even for headless inference.
     .apt_install("libgl1")
     .run_function(warm_models, cpu=2, memory=12288, timeout=1200)
@@ -141,7 +161,7 @@ class Scanner:
         _state["ocr"] = _LazyOcr()
 
     # The label keeps the URL the Yarnflow Worker already uses.
-    @modal.asgi_app(label="texpilot-scanner-scanner", requires_proxy_auth=True)
+    @modal.asgi_app(label=f"{APP_NAME}-scanner", requires_proxy_auth=True)
     def serve(self):
         from services.api.main import app as api
 

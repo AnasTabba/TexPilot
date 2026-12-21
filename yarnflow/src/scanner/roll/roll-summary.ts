@@ -1,4 +1,4 @@
-import { cappedPoints, cappedYards, gradeFor, rollScore, type DefectType, type Grade } from './roll-score';
+import { cappedPoints, cappedYards, gradeFor, rollScore, type DefectType, type Grade } from './roll-score.ts';
 import type { Defect, Roll } from './roll-store';
 
 export type RollSummary = {

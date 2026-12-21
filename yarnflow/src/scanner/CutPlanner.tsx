@@ -5,7 +5,10 @@ import { Step, Steps } from "../shared/ui";
 import type { ScanResult } from "./scanner-client";
 import { boxToRect, planCuts, type CutInput, type Rect } from "./cut-plan";
 import CutLayout from "./CutLayout";
+import { faultVerdict } from "./scan-fault-text";
+import { useScrolledFlag } from "../shared/scrolled-flag";
 import "./cut-planner.css";
+import { printDateTime } from "../shared/print-sheet";
 
 type Setup = Omit<CutInput, "defects"> & { roll: string };
 type Mark = { area: Rect; decision: "pending" | "exclude" | "dismiss" };
@@ -15,6 +18,8 @@ type Props = {
   fault: NonNullable<ScanResult["fault"]>;
   scanId: string;
   photo: { file: File; url: string };
+  /** The factory's name, at the top of the printed plan (empty if it could not be read). */
+  factory?: string;
 };
 
 function within(area: Rect, sheet: Setup) {
@@ -23,8 +28,10 @@ function within(area: Rect, sheet: Setup) {
     area.y + area.height <= sheet.height;
 }
 
-export default function CutPlanner({ open, onClose, fault, scanId, photo }: Props) {
+export default function CutPlanner({ open, onClose, fault, scanId, photo, factory = "" }: Props) {
   const { t } = useLanguage();
+  // Same bar rule as /scan and the factory app: solid, a hairline only once the page scrolls under it.
+  const topRef = useScrolledFlag<HTMLDivElement>();
   const heading = useRef<HTMLHeadingElement>(null);
   const [step, setStep] = useState(0);
   const [setup, setSetup] = useState<Setup | null>(null);
@@ -38,6 +45,7 @@ export default function CutPlanner({ open, onClose, fault, scanId, photo }: Prop
   const [view, setView] = useState<"photo" | "plan">("photo");
   const [error, setError] = useState("");
   const regions = fault.regions ?? [];
+  const verdict = faultVerdict(fault);
   const active = editing === null ? null : marks[editing];
   const pending = marks.filter(m => m.decision === "pending").length;
   const pieces = plan?.[choice] ?? [];
@@ -124,7 +132,7 @@ export default function CutPlanner({ open, onClose, fault, scanId, photo }: Prop
       const evidence = {
         scanId, photoSha256, group_id: setup.roll, reviewedAt: new Date().toISOString(),
         review: "operator_saw_model_suggestions", units: "mm", origin: "top_left", grain: "vertical",
-        ...setup, model: fault.model_version, reference: fault.reference ?? null,
+        ...setup, model: fault.model_version, reference: fault.reference ?? null, verdict: fault.verdict ?? null,
         marks: marks.map((mark, i) => ({
           suggestion: regions[i] ?? null, decision: mark.decision,
           measured: mark.decision === "exclude" ? mark.area : null,
@@ -155,7 +163,7 @@ export default function CutPlanner({ open, onClose, fault, scanId, photo }: Prop
   const canExclude = active && setup && within(active.area, setup);
   const title = [t("Measure the fabric", "کپڑا ناپیں"), t("Check the marks", "نشانات جانچیں"), t("Compare cut layouts", "کٹائی کے نقشے دیکھیں")];
   return <section className="cut-planner scanner-stage-result">
-    <div className="cut-top">
+    <div className="cut-top" ref={topRef}>
       <button className="sc-icon" type="button" aria-label={step === 0 ? t("Back to scan", "اسکین پر واپس") : t("Back", "واپس")} onClick={() => {
         setError("");
         if (step === 0) onClose();
@@ -166,6 +174,11 @@ export default function CutPlanner({ open, onClose, fault, scanId, photo }: Prop
           <Step key={i} state={step === i ? "current" : step > i ? "done" : "later"} title={s} />)}
       </Steps>
     </div>
+    {/* Only on paper: what this sheet is, for which roll, and who checked it on the cloth. */}
+    {step === 2 && setup && <header className="cut-print-head">
+      <div>{factory && <p className="cut-print-factory"><bdi>{factory}</bdi></p>}<p>{t("TexPilot cut plan", "ٹیکس پائلٹ کٹائی کا نقشہ")}</p><h1>{t("Roll", "رول")} <bdi>{setup.roll}</bdi></h1></div>
+      <p><bdi>{setup.width} × {setup.height} mm</bdi><br /><bdi>{printDateTime(Date.now())}</bdi></p>
+    </header>}
     <div className="cut-work">
       <div className="cut-visual">
         {step === 2 && setup && plan
@@ -222,10 +235,13 @@ export default function CutPlanner({ open, onClose, fault, scanId, photo }: Prop
           <button className="button primary" type="submit">{t("Review marks", "نشانات دیکھیں")}</button>
         </form>}
         {step === 1 && setup && <>
-          {fault.reference !== "trained" && <p className="cut-warning"><AlertTriangle size={18} aria-hidden="true" />{t("Check by eye. This photo has no trained reference for faults.", "خود جانچیں۔ اس کپڑے کی خرابیوں کے لیے تربیت یافتہ نمونہ دستیاب نہیں۔")}</p>}
+          {/* Older scanners give no verdict: their unfamiliar-fabric marks still need an eye. With a verdict, a clean
+              answer needs no warning, and a possible fault on unfamiliar cloth says what the check can miss. */}
+          {!verdict && fault.reference !== "trained" && <p className="cut-warning"><AlertTriangle size={18} aria-hidden="true" />{t("Check by eye. This photo has no trained reference for faults.", "خود جانچیں۔ اس کپڑے کی خرابیوں کے لیے تربیت یافتہ نمونہ دستیاب نہیں۔")}</p>}
+          {verdict?.code === "possible_fault" && fault.reference === "self_relative" && <p className="cut-warning"><AlertTriangle size={18} aria-hidden="true" />{t("Checked against the rest of this cloth. A faint stain or a single missing yarn can be missed.", "اس کپڑے کو اسی کے باقی حصے سے ملا کر جانچا گیا۔ ہلکا داغ یا ایک غائب دھاگا رہ سکتا ہے۔")}</p>}
           <p>{t("Measure every fault from the top left. Correct the estimates and check the entire cloth for missed faults.", "ہر خرابی کو اوپر بائیں کونے سے ناپیں۔ تخمینے درست کریں اور رہ جانے والی خرابیوں کے لیے پورا کپڑا جانچیں۔")}</p>
           {active && editing !== null ? <>
-            <fieldset><legend aria-live="polite">{editing < regions.length ? t(`Suggested area ${editing+1} of ${regions.length}`, `تجویز کردہ حصہ ${editing+1} از ${regions.length}`) : t(`Manual area ${editing+1}`, `خود لگایا نشان ${editing+1}`)} · mm</legend>
+            <fieldset><legend aria-live="polite">{editing < regions.length ? t(`Suggested area ${editing+1} of ${regions.length}`, `تجویز کردہ حصہ ${editing+1} از ${regions.length}`) : t(`Manual area ${editing+1}`, `خود لگایا نشان ${editing+1}`)}, mm</legend>
               {coord("x", t("From left", "بائیں سے"))}{coord("y", t("From top", "اوپر سے"))}
               {coord("width", t("Fault width", "خرابی کی چوڑائی"))}{coord("height", t("Fault length", "خرابی کی لمبائی"))}
             </fieldset>
@@ -237,7 +253,7 @@ export default function CutPlanner({ open, onClose, fault, scanId, photo }: Prop
           </> : <>
             {!regions.length && <p>{t("No suggested areas. Add any faults you find by hand.", "کوئی تجویز کردہ جگہ نہیں۔ جو خرابیاں ملیں ان پر نشان لگائیں۔")}</p>}
             {marks.length > 0 && <ul className="cut-list">{marks.map((m, i) => <li key={i}>
-              <span><bdi>#{i+1}</bdi> · {m.decision === "dismiss" ? t("Dismissed", "رد کیا") :
+              <span><bdi>#{i+1}</bdi>, {m.decision === "dismiss" ? t("Dismissed", "رد کیا") :
                 <>{t("Excluded", "نکالا")} <bdi>{m.area.width} × {m.area.height} mm</bdi></>}</span>
               <button className="live-text-button" onClick={() => edit(i)}>{t("Edit", "تبدیل کریں")}</button>
             </li>)}</ul>}
@@ -251,7 +267,7 @@ export default function CutPlanner({ open, onClose, fault, scanId, photo }: Prop
           </>}
         </>}
         {step === 2 && plan && setup && <>
-          <p className="cut-job"><bdi>{setup.roll}</bdi> · <bdi>{setup.width} × {setup.height} mm</bdi></p>
+          <p className="cut-job"><bdi>{setup.roll}</bdi>{t(", ", "، ")}<bdi>{setup.width} × {setup.height} mm</bdi></p>
           <div className="cut-switch" role="group" aria-label={t("Layout", "نقشہ")}>
             {(["fixed", "optimized"] as const).map(key => <button key={key} aria-pressed={choice === key} onClick={() => setChoice(key)}>
               {key === "fixed" ? t("Fixed grid", "مقررہ جال") : t("Shifted strips", "سرکی ہوئی پٹیاں")}<strong>{plan[key].length}</strong>
@@ -260,19 +276,20 @@ export default function CutPlanner({ open, onClose, fault, scanId, photo }: Prop
           <p aria-live="polite">{plan.optimized.length === 0 ? t("No piece fits. Check the measurements or use this remnant for smaller pieces.", "کوئی ٹکڑا نہیں آتا۔ پیمائش جانچیں یا چھوٹے ٹکڑے نکالیں۔") :
             plan.optimized.length === plan.fixed.length ? t("Moving the strips gives no extra pieces.", "پٹیاں سرکانے سے اضافی ٹکڑے نہیں ملتے۔") :
             t(`Moving the strips fits ${plan.optimized.length-plan.fixed.length} more. Both layouts avoid the same marked areas.`, `پٹیاں سرکانے سے ${plan.optimized.length-plan.fixed.length} مزید ٹکڑے آتے ہیں۔ دونوں نقشے انہی نشانات سے بچتے ہیں۔`)}</p>
-          <p>{t("Blank", "ٹکڑا")} <bdi>{setup.pieceWidth} × {setup.pieceHeight} mm</bdi> · {t("Fault gap", "فاصلہ")} <bdi>{setup.clearance} mm</bdi></p>
+          <p>{t("Blank", "ٹکڑا")} <bdi>{setup.pieceWidth} × {setup.pieceHeight} mm</bdi>, {t("Fault gap", "فاصلہ")} <bdi>{setup.clearance} mm</bdi></p>
           <p className="cut-warning"><AlertTriangle size={18} aria-hidden="true" />{t("Check every placement before cutting. Moving a piece can put it over an unmarked fault.", "کٹائی سے پہلے ہر جگہ جانچیں۔ ٹکڑا سرکنے سے چھپی خرابی پر آ سکتا ہے۔")}</p>
           <div className="cut-actions">
             <button className="button primary" disabled={!pieces.length} onClick={() => window.print()}><Printer size={18} />{t("Print layout", "نقشہ پرنٹ کریں")}</button>
             <button className="button" onClick={download}><Download size={18} />{t("Save review", "ریکارڈ محفوظ کریں")}</button>
           </div>
           <p className="cut-hint">{t("Save measurements, decisions and the selected plan as JSON. The photo stays separate. No stock changes.", "پیمائش، فیصلے اور منتخب نقشہ JSON میں محفوظ کریں۔ تصویر الگ رہے گی۔ اسٹاک تبدیل نہیں ہوگا۔")}</p>
+          <div className="cut-print-sign"><span aria-hidden="true" />{t("Marks checked on the cloth by: name, signature and date", "کپڑے پر نشانات جانچنے والا: نام، دستخط اور تاریخ")}</div>
         </>}
         {error && <p role="alert">{error}</p>}
       </div>
     </div>
     {step === 2 && !!pieces.length && <section className="cut-table">
-      <h3>{choice === "fixed" ? t("Fixed grid", "مقررہ جال") : t("Shifted strips", "سرکی ہوئی پٹیاں")} · {t(`${pieces.length} pieces`, `${pieces.length} ٹکڑے`)}</h3>
+      <h3>{choice === "fixed" ? t("Fixed grid", "مقررہ جال") : t("Shifted strips", "سرکی ہوئی پٹیاں")}, {t(`${pieces.length} pieces`, `${pieces.length} ٹکڑے`)}</h3>
       <p>{t("Measure each start from the top left of the fabric. All distances in mm. Keep the grain vertical.", "ہر ٹکڑے کی شروعات کپڑے کے اوپر بائیں کونے سے ناپیں۔ تمام فاصلے ملی میٹر میں ہیں۔ تانا عمودی رکھیں۔")}</p>
       <div><table><thead><tr><th>{t("Piece", "ٹکڑا")}</th><th>{t("From left", "بائیں سے")}</th><th>{t("From top", "اوپر سے")}</th></tr></thead>
         <tbody>{pieces.map(({x,y}, i) => <tr key={i}><th scope="row">{i+1}</th><td>{x}</td><td>{y}</td></tr>)}</tbody>

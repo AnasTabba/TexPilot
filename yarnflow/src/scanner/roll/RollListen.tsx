@@ -24,7 +24,7 @@ export function rollSpeech(roll: Roll, t: T, report: RollReportWire | null): str
   const iso = (name: string) => `\u2068${name.replace(/ /g, '\u00a0')}\u2069`;
   const no = iso(roll.rollNo), fabric = iso(roll.fabric);
   const parts: string[] = [];
-  if (roll.sample) parts.push(t('Sample roll, not a real inspection.', 'نمونے کا رول، اصل جانچ نہیں۔'));
+  if (roll.sample) parts.push(t('Sample roll, not an actual inspection.', 'نمونے کا رول، اصل جانچ نہیں۔'));
   parts.push(roll.fabric ? t(`Roll ${no}, ${fabric}.`, `رول ${no}، ${fabric}۔`) : t(`Roll ${no}.`, `رول ${no}۔`));
   let faults: number;
   if (report) {

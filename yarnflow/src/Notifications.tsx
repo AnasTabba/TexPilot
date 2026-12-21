@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { CheckCheck, CheckCircle2, ClipboardList, Info, Truck, ClipboardCheck, Boxes, FileText, ShoppingCart, Package, Bell, UserPlus, ListChecks, ArrowRight, ChevronRight } from 'lucide-react';
+import { CheckCheck, CheckCircle2, ClipboardList, Info, Truck, ClipboardCheck, Boxes, FileText, ShoppingCart, Package, Bell, UserPlus, ListChecks, ChevronRight } from 'lucide-react';
 import { RowCard, StatusTag, ActionBar, EmptyState, Section, JobTile } from './shared/ui';
 import { portal } from './PortalCommon';
 import { when } from './WorkspaceDashboard';
+import { joinParts } from './shared/bidi';
+import { ItemBoundary } from './shared/render-boundary';
 import { useLanguage } from './shared/i18n';
 import { eventTitle, INSTALLED_MODULES, objectRoute } from './roles';
 import { NO_ROUTE, needsAction } from './routes.ts';
@@ -10,11 +12,17 @@ import { inventoryRequest, type Member, type StockMovement, type WorkspaceState 
 import { AttentionWidget, useAttentionQueue } from './AttentionWidget';
 import { MoneyFigures, StockMix, WeekChart } from './home-figures';
 import { HomeGauge, HomeStats } from './home-gauge';
+import { HomeRecent } from './home-recent';
 import { HomeBatches } from './home-batches';
 import { HomeRolls } from './home-rolls';
+// The first-run card's code loads only while a new factory still needs it (home-setup-needed.ts); its CSS stays here.
+import './home-setup?styles';
+import { setupNeeded } from './home-setup-needed';
+import { lazyScreen } from './shared/lazy-screen';
 import './people-ui.css';
 import './WorkspaceDashboard.css';
 import './home-dashboard.css';
+const HomeSetup = lazyScreen(() => import('./home-setup').then(module => ({ default: module.HomeSetup })), { quiet: true });
 
 export interface Notice { id: string; event: string; object_type: string; object_id: string; label: string; status: 'unread' | 'read'; created_at: number }
 export interface Inbox { notifications: Notice[]; unread: number }
@@ -71,7 +79,7 @@ function NoticeRow({ notice, onOpen, blocked, failed = false, onMarkRead }: { no
   return <li className="wd-notice-item">
     <RowCard
       title={t(en, ur)}
-      detail={[notice.label, when.format(notice.created_at, language)].filter(Boolean).join(' · ')}
+      detail={joinParts([notice.label, when.format(notice.created_at, language)], language)}
       leading={action ? <ClipboardList size={20} aria-hidden="true" /> : <Info size={20} aria-hidden="true" />}
       status={status}
       onClick={() => onOpen(notice)}
@@ -90,7 +98,7 @@ export function Notifications({ member, inbox, reload }: { member: Member; inbox
   const markAll = async () => { await portal('/notifications/read', { all: true }); await reload(); };
   const waiting = inbox.notifications.filter(notice => notice.status === 'unread' && needsAction(notice.event));
   const updates = inbox.notifications.filter(notice => !waiting.includes(notice));
-  const row = (notice: Notice) => <NoticeRow key={notice.id} notice={notice} blocked={blocked === notice.id} failed={failed === notice.id} onOpen={notice => void open(notice)} onMarkRead={notice => void markRead(notice)} />;
+  const row = (notice: Notice) => <ItemBoundary key={notice.id} name="notification" listItem><NoticeRow notice={notice} blocked={blocked === notice.id} failed={failed === notice.id} onOpen={notice => void open(notice)} onMarkRead={notice => void markRead(notice)} /></ItemBoundary>;
   return <section className="wd-inbox" aria-label={t('Notifications', 'اطلاعات')}>
     {waiting.length > 0 && <Section title={t('Needs action', 'کارروائی درکار')} className="nt-group"><ul className="wd-inbox-list">{waiting.map(row)}</ul></Section>}
     {updates.length > 0 && <Section title={t('Updates', 'تازہ کاری')} className="nt-group"><ul className="wd-inbox-list">{updates.map(row)}</ul></Section>}
@@ -184,7 +192,8 @@ export function Dashboard({ member, inbox, reload, state, onChanged }: { member:
   const hour = Number(new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hourCycle: 'h23', timeZone: 'Asia/Karachi' }).format(now));
   const [en, ur] = hour < 12 ? ['Good morning', 'صبح بخیر'] : hour < 17 ? ['Good afternoon', 'دوپہر بخیر'] : ['Good evening', 'شام بخیر'];
   const personName = member.name.trim().split(/\s+/)[0] ?? '';
-  const greeting = `${t(en, ur)}${personName ? `, ${personName}` : ''}`;
+  // Urdu takes its own comma (،) between the greeting and the name.
+  const greeting = `${t(en, ur)}${personName ? `${t(', ', '، ')}${personName}` : ''}`;
   const waitingText = checking && waitingCount === 0
     ? t('Checking what needs you', 'آپ کے کام دیکھے جا رہے ہیں')
     : waitingCount === 0
@@ -203,14 +212,16 @@ export function Dashboard({ member, inbox, reload, state, onChanged }: { member:
     <span className="wh-hero-bg" aria-hidden="true" />
     <HomeGauge state={state} greeting={greeting} />
     <HomeStats state={state} waiting={waitingText} waitingCount={nothing ? 0 : waitingCount} />
+    {setupNeeded(member, state) && <HomeSetup member={member} state={state} />}
     <HomeBatches state={state} />
-    <section className="home-action" data-empty={nothing || undefined} aria-labelledby="home-action-title">
+    {/* Kept out of view while the first check runs, so the cards below do not jump up when it finds nothing; the line under the counts says it is checking. */}
+    <section className="home-action" data-empty={nothing || (checking && waitingCount === 0) || undefined} aria-labelledby="home-action-title">
       <div className="home-head"><h2 id="home-action-title">{t('Action needed', 'کارروائی درکار')}</h2>{waitingCount > 0 && <span className="home-count"><span aria-hidden="true">{waitingCount}</span><span className="ui-sr-only">{t(`${waitingCount} items`, `${waitingCount} اشیا`)}</span></span>}</div>
       {targetGone && <p className="nt-blocked" role="status">{t('That QC report is no longer waiting for a decision.', 'وہ QC رپورٹ اب فیصلے کی منتظر نہیں۔')}</p>}
       {(approvals || joinRequests > 0 || actionable.length > 0) ? <ul className="wd-do-list wh-act-list">
         {!!approvals && actCard('approvals', <ListChecks size={20} />, t(`${approvals} ${approvals === 1 ? 'approval is' : 'approvals are'} waiting`, `${approvals} منظوریاں منتظر ہیں`), t('Purchase awards, stock changes, claims and dispatch issues', 'خریداری ایوارڈ، اسٹاک کی تبدیلی، دعوے اور ڈسپیچ مسائل'), '#/approvals')}
         {joinRequests > 0 && actCard('join', <UserPlus size={20} />, t(`${joinRequests} ${joinRequests === 1 ? 'person asks' : 'people ask'} to join`, `${joinRequests} افراد شامل ہونا چاہتے ہیں`), t('Choose a role and approve them in Team', 'ٹیم میں کردار چن کر منظوری دیں'), '#/team')}
-        {actionable.map(notice => <NoticeRow key={notice.id} notice={notice} blocked={blocked === notice.id} failed={failed === notice.id} onOpen={notice => void open(notice)} onMarkRead={notice => void markRead(notice)} />)}
+        {actionable.map(notice => <ItemBoundary key={notice.id} name="notification" listItem><NoticeRow notice={notice} blocked={blocked === notice.id} failed={failed === notice.id} onOpen={notice => void open(notice)} onMarkRead={notice => void markRead(notice)} /></ItemBoundary>)}
       </ul> : null}
       <AttentionWidget member={member} onChanged={onChanged} queue={queue} />
       {nothing && <div className="home-clear"><CheckCircle2 size={24} aria-hidden="true" /><p>{t('Nothing needs you right now.', 'اس وقت آپ کے لیے کوئی کام منتظر نہیں۔')}</p></div>}
@@ -218,6 +229,7 @@ export function Dashboard({ member, inbox, reload, state, onChanged }: { member:
     <HomeRolls />
     <StockMix state={state} />
     <WeekChart state={state} />
+    <HomeRecent state={state} />
     {moneyRole && <MoneyFigures member={member} />}
     <Section title={t('Start', 'شروع کریں')} className="wd-start">
       <nav aria-label={t('Main jobs', 'اہم کام')} className="wd-jobs"><ul>{JOBS[member.role].map(([enLabel, urLabel, to, Icon]) => <li key={to}><JobTile className="wd-job" icon={<Icon />} label={t(enLabel, urLabel)} hint={JOB_HINTS[to] ? t(...JOB_HINTS[to]) : undefined} onClick={() => { location.hash = `#/${to}`; }} /></li>)}</ul></nav>
@@ -225,7 +237,7 @@ export function Dashboard({ member, inbox, reload, state, onChanged }: { member:
     <a className="home-updates" href="#/notifications">
       <Bell size={20} aria-hidden="true" />
       <span><strong>{t('All notifications', 'تمام اطلاعات')}</strong><small>{routineUnread > 0 ? t(`${routineUnread} unread ${routineUnread === 1 ? 'update' : 'updates'}`, `${routineUnread} نہ پڑھی ہوئی تازہ کاری`) : t('Updates and history', 'تازہ کاری اور تاریخ')}</small></span>
-      <ArrowRight className="home-flip" size={20} aria-hidden="true" />
+      <ChevronRight className="home-flip" size={20} aria-hidden="true" />
     </a>
   </div>;
 }

@@ -6,7 +6,7 @@
 .spec-axis { position: absolute; z-index: 1; }
 .spec-axis b {
   display: inline-block; padding: 7px 13px; border-radius: 999px; background: rgba(255, 255, 255, 0.94);
-  box-shadow: 0 6px 16px -6px rgba(0, 0, 0, 0.4); color: var(--ink); font-size: 13.5px; font-weight: 500; white-space: nowrap;
+  box-shadow: 0 6px 16px -6px rgba(0, 0, 0, 0.4); color: var(--ink); font-size: 14px; font-weight: 500; white-space: nowrap;
 }
 .spec-axis.is-warp { left: 18%; top: 16%; }
 .spec-axis.is-warp::after { content: ""; position: absolute; left: 50%; top: 100%; width: 1.5px; height: 46%; margin-top: 4px; background: rgba(255, 255, 255, 0.9); }
@@ -31,7 +31,7 @@
 .spec-choice .sc-row:has(input:checked) { box-shadow: 0 0 0 2px var(--ink), var(--shadow-card); }
 .spec-choice .sc-row input.spec-radio { width: 22px; height: 22px; min-height: 22px; accent-color: var(--ink); }
 .spec-scan .sc-result-head h2 { font-size: 30px; }
-.spec-scan .sc-tiles dd small { color: var(--ink-3); font-size: 13px; font-weight: 500; letter-spacing: 0; }
+.spec-scan .sc-tiles dd small { color: var(--ink-3); font-size: 14px; font-weight: 500; letter-spacing: 0; }
 .spec-scan .sc-card { grid-template-columns: 52px minmax(0, 1fr) auto; }
 .spec-scan .sc-card:not(:has(.sc-card-side)) { grid-template-columns: 52px minmax(0, 1fr); }
 .spec-scan .sc-note[data-severity="info"] > svg { color: var(--ink-3); }

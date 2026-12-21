@@ -11,6 +11,8 @@ import {
   validateScan,
   ScanError,
   topGuess,
+  parseFabricType,
+  parseHints,
   type ScanResult,
   type SpecResult,
 } from "../src/scanner/scanner-client.ts";
@@ -380,4 +382,34 @@ test("A spec response that stalls after its headers times out instead of hanging
   const measuring = analyzeSpec("https://model.example", scan, { construction: "woven" });
   context.mock.timers.tick(120000);
   await assert.rejects(measuring, (e) => e instanceof ScanError && e.code === "timeout");
+});
+
+
+test("Pattern hints: kept apart from fault regions, cleaned rather than refused, absent on older scanners", () => {
+  const fault = { score: 0.3, is_fault: false, threshold: 0.5, regions: [], heatmap_png_b64: null, model_version: "f", skipped_reason: null,
+    reference: "self_relative", verdict: "no_fault" };
+  assert.equal(parseScanResult({ ...fixture, fault }).fault?.hints, undefined);
+  const hint = { box: [0.1, 0.2, 0.3, 0.4], score: 2.4, found_by: "pattern", hint: true };
+  const parsed = parseScanResult({ ...fixture, fault: { ...fault, hints: [hint, { box: [0.5, 0.5, 0.4, 0.6], score: 1 }, "x"] } }).fault!;
+  assert.deepEqual(parsed.hints, [hint]);
+  assert.deepEqual(parsed.regions, []);
+  assert.equal(parsed.is_fault, false);
+  // A flat-fabric scan with hints and no faults still passes the "regions match is_fault" rule.
+  const flat = { ...fixture, flat_fabric: true, garment: null, fault: { ...fault, hints: [hint] } };
+  assert.equal(parseScanResult(flat).fault?.hints?.length, 1);
+  assert.equal(parseHints(Array(9).fill(hint)).length, 5);
+  assert.deepEqual(parseHints("nope"), []);
+});
+
+test("Fabric type: an answer, an explicit not sure, and older scanners without the field", () => {
+  assert.equal("fabric_type" in parseScanResult(fixture), false);
+  const answered = { head: "local_fabric_pk", answered: true, label: "khaddar", confidence: 0.93, candidates: [["khaddar", 0.93]] };
+  assert.deepEqual(parseScanResult({ ...fixture, fabric_type: answered }).fabric_type, answered);
+  const unsure = { head: "local_fabric_pk", answered: false, label: null, confidence: null, candidates: [["lawn", 0.4]] };
+  assert.deepEqual(parseScanResult({ ...fixture, fabric_type: unsure }).fabric_type, unsure);
+  // A declined answer never carries a label to the screen, even if one is sent.
+  assert.equal(parseFabricType({ ...unsure, label: "lawn", confidence: 0.4 })?.label, null);
+  assert.equal(parseScanResult({ ...fixture, fabric_type: null }).fabric_type, null);
+  for (const bad of [{ ...answered, confidence: 3 }, { ...answered, label: null }, { answered: true }, "khaddar"])
+    assert.equal(parseFabricType(bad), null);
 });

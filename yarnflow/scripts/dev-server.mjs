@@ -8,7 +8,7 @@ import { inventoryApi } from '../server/inventory.mjs';
 // The published Worker's own entry: /api/v1/* goes to the scanner exactly as it does in production.
 import worker from '../server/cloudflare.mjs';
 import { sqliteBinding } from '../server/sqlite.mjs';
-import { seedRows, userRow } from '../server/auth.mjs';
+import { SEED_ADMINS, hashPin, seedRows, userRow } from '../server/auth.mjs';
 import { notifyRole } from '../server/notify.mjs';
 import { seedDemoStock } from './demo-stock.mjs';
 
@@ -18,7 +18,9 @@ const dbPath = process.env.YARNFLOW_SQLITE_PATH || resolve(root, '.local/invento
 if (dbPath !== ':memory:') mkdirSync(resolve(dbPath, '..'), { recursive: true });
 // A new database gets the shared workspace and the three admins (PIN: YARNFLOW_SEED_PIN), and no stock.
 // Test mode (in-memory only) adds the test fixture stock, and POST /__test/reset starts it over.
-async function open() {
+// POST /__test/reset?fresh=1 starts over as a brand-new factory: only what the seed script gives a real one
+// (the workspace and its three admins), with no other people and no stock, to test day one.
+async function open({ fresh = false } = {}) {
   const database = new DatabaseSync(dbPath);
   database.exec('PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000;');
   database.exec('CREATE TABLE IF NOT EXISTS local_migrations(name TEXT PRIMARY KEY)');
@@ -34,7 +36,14 @@ async function open() {
     const pin = process.env.YARNFLOW_SEED_PIN;
     if (!pin) throw new Error('New local database: set YARNFLOW_SEED_PIN (4 digits) for the admins Anas, Fahad and Zuhair.');
     for (const { sql, args } of await seedRows(pin)) database.prepare(sql).run(...args);
-    if (process.env.YARNFLOW_TEST_MODE !== '1' || dbPath !== ':memory:') return { database, DB };
+    // As in production, the shared starting PIN is temporary: each admin chooses their own at first
+    // sign-in. YARNFLOW_KEEP_SEED_PIN=1 keeps it (end-to-end tests and screenshot scripts sign in with it).
+    // The demo stock below is entered first, while the PIN still opens the workspace.
+    const temporary = async () => {
+      if (process.env.YARNFLOW_KEEP_SEED_PIN === '1') return;
+      for (const name of SEED_ADMINS) { const { salt, hash } = await hashPin(pin, { temporary: true }); database.prepare('UPDATE users SET pin_salt=?,pin_hash=? WHERE name=?').run(salt, hash, name); }
+    };
+    if (fresh || process.env.YARNFLOW_TEST_MODE !== '1' || dbPath !== ':memory:') { await temporary(); return { database, DB }; }
     // Test mode also has one person for each other role.
     const workspaceId = database.prepare('SELECT id FROM workspaces').get().id;
     for (const [name, role] of [['Pervaiz', 'purchase_manager'], ['Qasim', 'quality_inspector'], ['Saima', 'supervisor'], ['Sana', 'sales_manager'], ['Danish', 'dispatch']]) {
@@ -44,6 +53,7 @@ async function open() {
     const cookie = (await call('/auth/login', { name: 'Anas', pin })).headers.get('Set-Cookie').split(';')[0];
     await seedDemoStock({ sql: database, post: async (path, body) => { const response = await call(path, body, cookie); if (!response.ok) throw new Error(`Demo stock ${path}: ${response.status}`); return response.json(); } });
     database.exec('DELETE FROM sessions');
+    await temporary();
   }
   return { database, DB };
 }
@@ -62,7 +72,7 @@ const server = createServer(async (incoming, outgoing) => {
     const url = new URL(incoming.url || '/', `http://${incoming.headers.host || `127.0.0.1:${port}`}`);
     if (url.pathname === '/__test/reset' && incoming.method === 'POST' && process.env.YARNFLOW_TEST_MODE === '1' && dbPath === ':memory:') {
       // Open the new database before closing the old one, so a request during the swap never meets a closed handle.
-      const previous = database; ({ database, DB } = await open()); env.DB = DB; previous.close();
+      const previous = database; ({ database, DB } = await open({ fresh: url.searchParams.get('fresh') === '1' })); env.DB = DB; previous.close();
       outgoing.writeHead(204); outgoing.end(); return;
     }
     // Tests raise a notification the way a later intake route will: for every active person of a role.
@@ -96,7 +106,9 @@ const server = createServer(async (incoming, outgoing) => {
     const file = target.startsWith(dist + '/') && existsSync(target) && extname(target) ? target : resolve(dist, 'index.html');
     if (!existsSync(file)) { outgoing.writeHead(503, { 'Content-Type': 'text/plain' }); outgoing.end('Run npm run build first, or use the Vite dev server on port 5174.'); return; }
     const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
-    outgoing.writeHead(200, { 'Content-Type': types[extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' }); outgoing.end(readFileSync(file));
+    // The same security headers Cloudflare adds from dist/_headers, so the CSP is tried locally too.
+    const rules = existsSync(resolve(dist, '_headers')) ? readFileSync(resolve(dist, '_headers'), 'utf8').split('\n').filter(line => /^\s+[\w-]+:/.test(line)).map(line => line.trim().split(/:\s*(.*)/s).slice(0, 2)) : [];
+    outgoing.writeHead(200, { ...Object.fromEntries(rules.filter(([name]) => name !== 'Strict-Transport-Security')), 'Content-Type': types[extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' }); outgoing.end(readFileSync(file));
   } catch (error) { console.error('Local preview request failed:', error.message); outgoing.writeHead(500); outgoing.end('Local preview error'); }
 });
 server.listen(port, '127.0.0.1', () => console.log(`Yarnflow LOCAL DEVELOPMENT: http://127.0.0.1:${port} (PIN sign-in, SQLite; not a production server)`));

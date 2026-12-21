@@ -48,6 +48,36 @@
 .rl-field input[aria-invalid="true"], .rl-width input[aria-invalid="true"], .rl-stepper input[aria-invalid="true"] { box-shadow: inset 0 0 0 2px var(--bad); }
 .rl-field input::placeholder, .rl-width input::placeholder { color: var(--placeholder); opacity: 0.6; }
 
+/* Stock batch picker: a row that opens a search and a short list of the factory's batches. */
+.rl-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.rl-lot > .sc-row { width: 100%; }
+.rl-lot[data-open] > .sc-row .sc-row-chevron { transform: rotate(180deg); }
+.rl-lot-body { gap: 10px; }
+.rl-lot-body > .rl-link { justify-self: start; padding-inline: 10px; }
+.rl-lot-search {
+  display: flex; align-items: center; gap: 10px; min-height: 50px; padding: 0 14px; border-radius: 16px;
+  background: var(--ground); color: var(--ink-3);
+}
+.rl-lot-search:focus-within { outline: 2px solid var(--focus); outline-offset: 1px; }
+.rl-lot-search input { flex: 1; min-width: 0; min-height: 48px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--ink); font: inherit; font-size: 17px; font-weight: 500; outline: none; }
+.rl-lot-search input:focus-visible, .rl-lot-search input:hover { outline: none; border: 0; box-shadow: none; }
+.rl-lot-search input::-webkit-search-cancel-button { display: none; }
+.rl-lot-search input::placeholder { color: var(--placeholder); opacity: 0.6; }
+.rl-lot-list { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.rl-lot-opt {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 52px; padding: 8px 12px;
+  border: 0; border-radius: 16px; background: none; color: var(--ink); font: inherit; text-align: start; cursor: pointer;
+}
+.rl-lot-opt:hover { background: var(--ground); }
+.rl-lot-opt:focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; }
+.rl-lot-opt[aria-pressed="true"] { background: color-mix(in srgb, var(--peach-soft) 55%, var(--panel)); }
+.rl-lot-opt[aria-pressed="true"] svg { color: var(--peach-ink); flex: none; }
+.rl-lot-opt-text { display: grid; gap: 1px; min-width: 0; }
+.rl-lot-opt-text strong { font-size: 16px; font-weight: 600; }
+.rl-lot-opt-text small { overflow: hidden; color: var(--ink-3); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.rl-lot-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.rl-loading.is-inline { justify-content: flex-start; padding: 8px 0; }
+
 /* ---------- List ---------- */
 .rl-new { width: 100%; }
 .rl-rolls { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
@@ -91,7 +121,7 @@ html[dir="rtl"] .rl-roll { padding: 12px 12px 12px 16px; }
   min-width: 42px; min-height: 44px; padding: 0 8px; border: 0; border-radius: var(--r-pill); background: none;
   color: var(--ink-3); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
 }
-.rl-seg button[aria-pressed="true"] { background: var(--panel); color: var(--ink); box-shadow: 0 1px 3px rgba(40, 28, 18, 0.12); }
+.rl-seg button[aria-pressed="true"] { background: var(--panel); color: var(--ink); box-shadow: 0 1px 3px rgba(17, 17, 20, 0.12); }
 .rl-seg button:focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; }
 .rl-limits { margin: 0; }
 .rl-grade-icon { background: var(--peach) !important; font-weight: 700; }
@@ -124,7 +154,7 @@ html[dir="rtl"] .rl-roll { padding: 12px 12px 12px 16px; }
 .rl-bands em { position: relative; top: 15px; color: var(--ink-3); font-size: 11px; font-style: normal; font-weight: 600; }
 .rl-bands i {
   position: absolute; top: 3px; width: 20px; height: 20px; margin-left: -10px; border: 4px solid var(--ink); border-radius: 50%;
-  background: var(--panel); box-shadow: 0 2px 6px rgba(40, 28, 18, 0.25); transition: left 420ms var(--ease-out);
+  background: var(--panel); box-shadow: 0 2px 6px rgba(17, 17, 20, 0.25); transition: left 200ms var(--ease-out);
 }
 .rl-score .rl-bands { margin-bottom: 10px; }
 
@@ -249,7 +279,7 @@ html[dir="rtl"] .rl-stop[data-done] .rl-defect.is-folded { padding: 10px 16px 10
 .rl-report-head { display: grid; gap: 10px; }
 .rl-report-hero { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .rl-report-hero h2 { font-size: 31px; font-weight: 600; line-height: 1.12; letter-spacing: -0.025em; }
-.rl-report-hero h2 em { color: color-mix(in srgb, var(--peach) 70%, var(--peach-ink)); font-style: normal; }
+.rl-report-hero h2 em { color: inherit; font-style: normal; }
 .rl-report-body { display: grid; gap: 12px; min-width: 0; }
 .rl-report-body .sc-actions { margin-top: 6px; }
 .rl-report-body .sc-options { margin-top: 4px; }
@@ -269,7 +299,7 @@ html[dir="rtl"] .rl-stop[data-done] .rl-defect.is-folded { padding: 10px 16px 10
   background: none; color: var(--ink-2); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .rl-source button svg { flex: none; }
-.rl-source button[aria-pressed="true"] { background: var(--panel); color: var(--ink); box-shadow: 0 1px 3px rgba(40, 28, 18, 0.12); }
+.rl-source button[aria-pressed="true"] { background: var(--panel); color: var(--ink); box-shadow: 0 1px 3px rgba(17, 17, 20, 0.12); }
 .rl-source button[aria-pressed="true"] svg { color: var(--peach-ink); }
 .rl-source button:focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; }
 .rl-source-note { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 8px; margin: -4px 0 0; color: var(--ink-3); font-size: 13.5px; text-align: center; }
@@ -289,7 +319,7 @@ html[dir="rtl"] .rl-stop[data-done] .rl-defect.is-folded { padding: 10px 16px 10
 /* The interval: a pill from the low to the high end, instead of one ring. */
 .rl-bands-range {
   position: absolute; top: 4px; height: 18px; margin-left: -2px; border: 4px solid var(--ink); border-radius: 9px;
-  background: var(--panel); box-shadow: 0 2px 6px rgba(40, 28, 18, 0.25); transition: left 420ms var(--ease-out), width 420ms var(--ease-out);
+  background: var(--panel); box-shadow: 0 2px 6px rgba(17, 17, 20, 0.25); transition: left 200ms var(--ease-out), width 200ms var(--ease-out);
 }
 
 /* Coverage: the roll as a bar. Photographed stretches in ink, holes in peach, photos to take again pinned. */
@@ -366,6 +396,16 @@ button.rl-cover-go:hover { background: var(--peach-soft); }
 .rl-unsure-text small { color: var(--ink-2); font-size: 13.5px; line-height: 1.45; }
 .rl-unsure .rl-note-btns { margin-top: 6px; }
 .rl-unsure .sc-pill { min-height: 44px; }
+
+/* Thread counts with no rough photo width: one friendly question, asked once, in place of an error. */
+.rl-width-ask { display: grid; gap: 8px; padding: 14px; border-radius: 20px; background: var(--ground); }
+.rl-width-ask > strong { display: inline-flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 600; }
+.rl-width-ask > strong svg { flex: none; color: var(--peach-ink); }
+.rl-width-ask > small { color: var(--ink-2); font-size: 13.5px; line-height: 1.45; }
+.rl-width-ask .rl-field { margin-top: 4px; }
+.rl-width-ask .rl-field input { background: var(--panel); }
+.rl-width-ask .rl-note-btns { margin-top: 4px; }
+.rl-width-ask .sc-pill { min-height: 44px; }
 
 /* Report headline with TexPilot's verdict. */
 .rl-report-hero.is-server { align-items: center; }
@@ -462,6 +502,12 @@ html[dir="rtl"] .sc-status.is-off:has(.sc-status-actions) { padding: 12px 16px 1
   .rl-side { display: contents; }
   .rl-flow { order: 5; }
   .rl-finish-wrap { order: 10; margin-top: 6px; }
+  /* While the roll is open the next photo comes straight after the score, so it is on the first screen and the
+   * newest marks sit right under it; the coverage strip, the map and the batch follow the photos, before Finish. */
+  .rl-session-grid[data-open] .rl-flow { display: contents; }
+  .rl-session-grid[data-open] .rl-flow > * { order: 5; }
+  .rl-session-grid[data-open] .rl-flow > .rl-capture { order: 1; }
+  .rl-session-grid[data-open] :is(.rl-cover, .rl-map-card, .rl-lot) { order: 7; }
 }
 @media (max-width: 370px) {
   .rl-source button { font-size: 13px; padding: 0 6px; }
@@ -491,7 +537,7 @@ html[dir="rtl"] .sc-status.is-off:has(.sc-status-actions) { padding: 12px 16px 1
 .rl-label-box .rl-card-head h3, .rl-scan .rl-card-head h3 { font-size: 17px; font-weight: 600; }
 .rl-label-preview { display: grid; place-items: center; padding: 22px 12px; border-radius: 18px; background: var(--ground); overflow-x: auto; }
 .rl-label { display: flex; align-items: center; gap: 3mm; box-sizing: border-box; width: 70mm; height: 40mm; padding: 3mm; border: 0.3mm solid #1E1D1C; border-radius: 2mm; background: #fff; color: #1E1D1C; font-family: var(--font); overflow: hidden; }
-.rl-label-preview .rl-label { box-shadow: 0 1px 2px rgba(80, 56, 36, .08), 0 6px 18px rgba(80, 56, 36, .08); }
+.rl-label-preview .rl-label { box-shadow: 0 1px 2px rgba(17, 17, 20, .08), 0 6px 18px rgba(17, 17, 20, .08); }
 .rl-label-qr { flex: none; width: 31mm; height: 31mm; image-rendering: pixelated; }
 .rl-label-text { display: grid; align-content: center; gap: 0.6mm; min-width: 0; line-height: 1.1; }
 .rl-label-kicker { font-size: 6.5pt; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: #5f5a55; white-space: nowrap; }
@@ -501,14 +547,6 @@ html[dir="rtl"] .sc-status.is-off:has(.sc-status-actions) { padding: 12px 16px 1
 .rl-label-grade b { font-size: 16pt; font-weight: 700; letter-spacing: -.02em; }
 .rl-label-grade em { font-size: 7.5pt; font-style: normal; font-weight: 600; }
 .rl-label-small { font-size: 7pt; color: #3d3935; white-space: nowrap; }
-.rl-print-sheet { display: none; }
-@media print {
-  @page { size: auto; margin: 10mm; }
-  body:has(> .rl-print-sheet) > :not(.rl-print-sheet) { display: none !important; }
-  body:has(> .rl-print-sheet) { background: #fff !important; }
-  .rl-print-sheet { display: block; }
-  .rl-print-sheet .rl-label { -webkit-print-color-adjust: exact; print-color-adjust: exact; break-inside: avoid; }
-}
 
 /* Scan roll label (roll list). */
 .rl-scan-btn[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); }
@@ -522,3 +560,39 @@ html[dir="rtl"] .sc-status.is-off:has(.sc-status-actions) { padding: 12px 16px 1
 .rl-scan-problem svg { flex: none; margin-top: 2px; color: var(--peach-ink); }
 .rl-scan .sc-actions > .sc-pill { flex: 1 1 0; }
 @media (min-width: 980px) { .rl-scan-view { aspect-ratio: 16 / 9; } .rl-scan-frame { width: 34%; } }
+
+/* Saved to the factory, or waiting: one quiet line under the report's title (roll-sync.ts). */
+.rl-save { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 8px; margin: 2px 0 0; color: var(--ink-3); font-size: 14px; line-height: 1.4; }
+.rl-save svg { flex: none; margin-top: 2px; }
+/* The words wrap beside their icon, never under it. */
+.rl-save > span { flex: 1 1 0; min-width: 0; }
+.rl-save > .sc-pill { margin-inline-start: 24px; }
+.rl-save[data-state="saved"] { color: var(--ok); }
+.rl-save[data-state="refused"] span { flex: 1 1 200px; color: var(--ink-2); }
+
+/* ---------- 18 Dec: inspection pace ---------- */
+.rl-nowrap { white-space: nowrap; }
+/* Who inspected: on phones in the report's first line (desktop shows it in the facts card). */
+@media (min-width: 980px) { .rl-by { display: none; } }
+/* A roll with no photo: a quiet no-photo mark, not an empty dark disc. */
+.rl-roll-photo.is-empty { display: grid; place-items: center; background: var(--sunken); color: var(--ink-2); box-shadow: none; }
+/* Under the camera buttons: go to the next mark to confirm, and add one by hand. */
+.rl-capture-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 8px; }
+.rl-link.is-strong { color: var(--peach-ink); }
+@media (max-width: 979px) {
+  /* While inspecting, the score stays in sight but small, so the camera and the first marks share the first screen. */
+  .rl-session-grid[data-open] .rl-score { gap: 12px; padding: 16px 18px; border-radius: 24px; }
+  .rl-session-grid[data-open] .rl-score-number { font-size: 42px; }
+  .rl-session-grid[data-open] .rl-verdict-word { font-size: 34px; }
+  .rl-session-grid[data-open] .rl-score .rl-grade { width: 64px; height: 64px; box-shadow: none; }
+  .rl-session-grid[data-open] .rl-score .rl-grade b { font-size: 32px; }
+  .rl-session-grid[data-open] .rl-score .rl-grade[data-grade="R"] b { font-size: 13px; }
+  .rl-session-grid[data-open] .rl-score .rl-grade.is-split b { font-size: 22px; }
+  .rl-session-grid[data-open] .rl-score .rl-bands { margin-bottom: 6px; }
+  .rl-session-grid[data-open] .rl-capture { gap: 10px; padding-block: 14px; }
+  .rl-session-grid[data-open] .rl-stepper input { min-height: 52px; }
+}
+@media (max-width: 979px) {
+  /* Once photos are coming in, the first-visit note on how the score is counted steps aside for the photos. */
+  .rl-session-grid[data-open]:has(.rl-stop) .rl-score-note { display: none; }
+}

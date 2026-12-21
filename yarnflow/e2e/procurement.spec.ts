@@ -1,18 +1,20 @@
 import { test, expect, devices, type Page } from '@playwright/test';
 import { origin, signIn } from './helpers';
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
-// On a phone the detail sheet covers the page. Its Close button must sit above the top bar (regression proof), and is used before reaching the list behind it.
 const phone = (page: Page) => (page.viewportSize()?.width ?? 1024) < 760;
+// On a phone an opened record is its own page under the top bar. Its Back to list button must be under the top bar and
+// not covered (regression proof: the old full-screen sheet hid it), and is used before reaching the list again.
 const closeSheetOnPhone = async (page: Page) => {
- const sheet = page.locator('.pb-sheet');
- if (!phone(page) || !(await sheet.isVisible())) return false;
- const close = sheet.getByRole('button', { name: 'Close', exact: true });
- await expect(close).toBeVisible();
- expect(await close.evaluate(el => { const r = el.getBoundingClientRect(); const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return !!hit && el.contains(hit); })).toBe(true);
- await close.click(); await expect(sheet).toBeHidden();
+ const back = page.getByRole('button', { name: 'Back to list', exact: true });
+ if (!phone(page) || !(await back.isVisible())) return false;
+ expect(await back.evaluate(el => { const r = el.getBoundingClientRect(); const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return !!hit && el.contains(hit); })).toBe(true);
+ await back.click(); await expect(back).toBeHidden();
  return true;
 };
 const refresh = async (page: Page) => { await closeSheetOnPhone(page); await page.getByRole('button', { name: 'Refresh', exact: true }).click(); };
+// The Buying stages are filter buttons above one list, named after the stage that is shown.
+const stageButton = (page: Page, name: RegExp) => page.getByRole('group', { name: 'Buying stages', exact: true }).getByRole('button', { name });
+const row = (page: Page, list: string, name: RegExp) => page.getByRole('list', { name: list, exact: true }).getByRole('button', { name });
 // Inspections and Review are the inspector's and supervisor's queue tab on the phone bottom bar, and sit in the sidebar on desktop.
 const openPage = (page: Page, name: RegExp) => page.getByRole('navigation', { name: phone(page) ? 'Phone navigation' : 'Main navigation' }).getByRole('button', { name }).click();
 test.beforeEach(async ({ page }) => { await page.request.post('/__test/reset'); });
@@ -73,13 +75,13 @@ test('supplier registers, admin approves, RFQ is bid and awarded, and supplier r
   await supplier.getByRole('button', { name: 'Send price', exact: true }).click();
   await expect(supplier.getByRole('button', { name: 'Change price', exact: true })).toBeVisible();
   await refresh(page);
-  await page.getByRole('tab', { name: /^Bids\b/ }).click();
-  await page.locator('[data-stage="bids"]').getByRole('button', { name: /Test supplier mill/ }).click();
+  await stageButton(page, /^Bids\b/).click();
+  await row(page, 'Bids', /Test supplier mill/).click();
   await page.getByRole('button', { name: 'Review and accept bid' }).click();
   await page.getByRole('checkbox', { name: 'I accept this bid revision' }).check();
   await page.getByLabel('Why you are acting for this role').fill('Purchase manager not set up yet');
   await page.getByRole('button', { name: 'Accept and create purchase order' }).click();
-  await expect(page.locator('.erp-status').filter({ hasText: /^Awarded$/ })).toBeVisible();
+  await expect(page.locator('.split-record .ui-status').filter({ hasText: /^Accepted$/ })).toBeVisible();
   await supplier.getByRole('button', { name: 'Refresh', exact: true }).click();
   await supplier.getByRole('button', { name: 'Home', exact: true }).click();
   await supplier.getByRole('button', { name: /^Send goods/ }).click();
@@ -90,25 +92,25 @@ test('supplier registers, admin approves, RFQ is bid and awarded, and supplier r
   // The supplier portal does not show the bill of lading back; the purchase side checks it below.
   await expect(supplier.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible();
   await refresh(page);
-  await page.getByRole('tab', { name: /^Arriving\b/ }).click();
-  await page.locator('[data-stage="incoming"]').getByRole('button', { name: /Test supplier mill/ }).click();
-  if (await closeSheetOnPhone(page)) { await page.getByRole('button', { name: 'Refresh', exact: true }).click(); await page.locator('[data-stage="incoming"]').getByRole('button', { name: /Test supplier mill/ }).click(); } else await refresh(page);
+  await stageButton(page, /^Arriving\b/).click();
+  await row(page, 'Arriving', /Test supplier mill/).click();
+  if (await closeSheetOnPhone(page)) { await page.getByRole('button', { name: 'Refresh', exact: true }).click(); await row(page, 'Arriving', /Test supplier mill/).click(); } else await refresh(page);
   await expect(page.getByText('Bill of lading: TESTBOL-1001').first()).toBeVisible();
   await closeSheetOnPhone(page);
   await page.getByRole('button', { name: 'Tracking', exact: true }).click();
   await expect(page.getByText('Tracking is off.', { exact: false })).toBeVisible();
   await page.getByRole('button', { name: 'Buying', exact: true }).click();
-  await page.locator('[data-stage="po"], [data-stage="incoming"]').getByRole('button', { name: /Test supplier mill/ }).click();
+  await row(page, 'Arriving', /Test supplier mill/).click();
   await closeSheetOnPhone(page);
   // The supplier's dispatch notice already carries the bill of lading, so the purchase manager has nothing left to attach.
-  await page.locator('[data-stage="incoming"]').getByRole('button', { name: /Test supplier mill/ }).click();
+  await row(page, 'Arriving', /Test supplier mill/).click();
   await page.getByRole('button', { name: 'Register arrival', exact: true }).click();
   await page.getByLabel('Lot reference', { exact: true }).fill('ERP-RCV-001');
   await page.getByLabel('Supplier lot reference (optional)', { exact: true }).fill('SUP-LOT-001');
   await page.getByLabel('Why you are acting for this role').fill('Purchase manager not set up yet');
   await page.getByRole('button', { name: 'Review entry', exact: true }).click();
   await page.getByRole('button', { name: 'Register arrival for inspection', exact: true }).click();
-  await expect(page.getByText('ERP-RCV-001 ·').first()).toBeVisible();
+  await expect(page.getByText('ERP-RCV-001,').first()).toBeVisible();
   await expect(page.getByText('Awaiting inspection').first()).toBeVisible();
   // Registering an arrival adds nothing to stock: the inspector's report, then the supervisor, decide that.
   const snapshot = await (await page.request.get('/api/workspace')).json();
@@ -120,9 +122,11 @@ test('supplier registers, admin approves, RFQ is bid and awarded, and supplier r
   const inspector = await inspectorContext.newPage();
   try {
    await signIn(inspector, 'Qasim');
-   await openPage(inspector, /^Inspections/);
+   await openPage(inspector, /^(Inspections|To inspect)/); // the phone bar's short name for Inspections
    await expect(inspector.getByRole('heading', { level: 1, name: 'Inspections', exact: true })).toBeVisible();
-   await expect(inspector.getByText('ERP-RCV-001 ·').first()).toBeVisible();
+   // Inspections is a list and a record page (19 Dec): on a phone the lot opens from its row; a desktop shows the first lot.
+   await expect(inspector.getByText('ERP-RCV-001').first()).toBeVisible();
+   if (await inspector.locator('nav.live-bottom-nav').isVisible()) await inspector.locator('.split-row').filter({ hasText: 'ERP-RCV-001' }).click();
    await inspector.getByRole('button', { name: 'Record inspection', exact: true }).click();
    await inspector.getByLabel('Accepted quantity (kg)', { exact: true }).fill('8');
    await inspector.getByLabel('Rejected quantity (kg)', { exact: true }).fill('2');
@@ -155,13 +159,22 @@ test('supplier registers, admin approves, RFQ is bid and awarded, and supplier r
    await signIn(supervisor, 'Saima');
    await openPage(supervisor, /^Review/);
    await expect(supervisor.getByRole('heading', { level: 1, name: 'Review', exact: true })).toBeVisible();
+   // Review is a list and a record page (19 Dec): on a phone the inspection opens from its row.
+   if (await supervisor.locator('nav.live-bottom-nav').isVisible()) await supervisor.locator('.split-row').filter({ hasText: 'ERP-RCV-001' }).click();
    await supervisor.getByRole('button', { name: 'Accept report', exact: true }).click();
+   // A decision asks for the PIN again; a wrong one keeps the sheet open and decides nothing.
+   const pinSheet = supervisor.getByRole('dialog', { name: 'Confirm with your PIN' });
+   await pinSheet.getByLabel('Your 4-digit PIN', { exact: true }).fill('1357');
+   await expect(pinSheet.getByRole('alert')).toHaveText('That PIN is not right. Try again.');
+   await pinSheet.getByLabel('Your 4-digit PIN', { exact: true }).fill('2468');
+   await expect(pinSheet).toBeHidden();
    await expect(supervisor.getByRole('status').filter({ hasText: 'Report accepted' })).toBeVisible();
    const stock = await (await supervisor.request.get('/api/workspace')).json();
    const received = stock.lots.find((lot: { batch: string }) => lot.batch === 'ERP-RCV-001');
    expect(received.quality).toBe('approved');
    expect(stock.balances.find((b: { lot_id: string; stage: string }) => b.lot_id === received.id && b.stage === 'raw').grams).toBe(8000);
    await supervisor.getByRole('button', { name: 'Confirm rejection', exact: true }).click();
+   await pinSheet.getByLabel('Your 4-digit PIN', { exact: true }).fill('2468');
    await expect(supervisor.getByRole('status').filter({ hasText: 'Rejection confirmed' })).toBeVisible();
    const claims = await (await page.request.get('/api/erp/qc/claims')).json();
    expect(claims.claims).toHaveLength(1); expect(claims.claims[0]).toMatchObject({ rejected_milli: 2000, status: 'open' });
@@ -211,15 +224,15 @@ test('admin legacy purchasing forms require intervention on every mutation, and 
  const bid = await post('/portal/bids', { id: crypto.randomUUID(), rfqId: rfq.id, version: 0, quantityMilli: rfq.quantity_milli, priceMinor: 125000, currency: 'PKR', paymentTerms: 'Net 30 after delivery', deliveryAt: Date.now() + 7 * 86400000, validUntil: Date.now() + 3 * 86400000, note: '' });
  expect(bid.status).toBe(201);
  await refresh(page);
- await page.getByRole('tab', { name: /^Bids\b/ }).click();
- await page.locator('[data-stage="bids"]').getByRole('button', { name: /Gate mill/ }).click();
+ await stageButton(page, /^Bids\b/).click();
+ await row(page, 'Bids', /Gate mill/).click();
  await page.getByRole('button', { name: 'Review and accept bid' }).click();
  await page.getByRole('checkbox', { name: 'I accept this bid revision' }).check();
  await page.getByLabel('Why you are acting for this role').fill('Purchase manager not set up yet');
  await page.getByRole('button', { name: 'Accept and create purchase order' }).click();
  await expect(page.getByText('Sent to the admin for approval. The purchase order is created once approved.')).toBeVisible();
  await expect(page.getByText('Waiting for admin approval.', { exact: false })).toBeVisible();
- await expect(page.locator('.erp-status').filter({ hasText: /^Open$/ })).toBeVisible();
+ await expect(page.locator('.split-record .ui-status').filter({ hasText: /^Waiting for admin$/ })).toBeVisible();
 });
 
 test('the dark pill follows the procurement tab that is pressed', async ({ page }) => {

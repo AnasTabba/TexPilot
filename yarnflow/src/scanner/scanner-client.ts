@@ -5,6 +5,21 @@ export interface HeadPrediction {
   topk: [string, number][];
 }
 export type HeadName = "structure" | "treatment" | "fibre_family";
+export interface FaultHint {
+  box: [number, number, number, number];
+  score: number;
+  found_by?: "pattern" | null;
+  hint?: boolean | null;
+}
+export interface FabricType {
+  /** Which head answered, e.g. "local_fabric_pk". */
+  head: string;
+  answered: boolean;
+  label: string | null;
+  confidence: number | null;
+  /** What a head that declined was weighing: details only, never the answer. */
+  candidates: [string, number][];
+}
 export interface ScanResult {
   scan_id: string;
   flat_fabric?: boolean;
@@ -38,14 +53,37 @@ export interface ScanResult {
     is_fault: boolean;
     threshold: number;
     /** Full-photo coordinates, after EXIF rotation. Absent on older scanners. */
-    regions?: { box: [number, number, number, number]; score: number }[];
+    regions?: {
+      box: [number, number, number, number];
+      score: number;
+      /** Which check found it: the fault model, or the training-free pattern check. Absent on older scanners. */
+      found_by?: "model" | "pattern" | null;
+    }[];
     heatmap_png_b64: string | null;
     model_version: string;
     /** Set when the check did not run (e.g. the garment is too small in the photo). */
     skipped_reason: string | null;
     /** Which rule judged the photo: the fixed trained limit, or the photo's own level. Absent on older scanners. */
     reference?: "trained" | "self_relative" | null;
+    /** The plain answer (scan-fault-text.ts faultVerdict reads it). All absent on older scanners. */
+    verdict?: "no_fault" | "possible_fault" | "retake" | "not_checked" | null;
+    verdict_text?: string | null;
+    /** no_fault: high on a fabric like the trained ones, medium when judged against the rest of the photo. */
+    confidence?: "high" | "medium" | "low" | null;
+    /** What to fix in the photo, one sentence each. */
+    retake_reasons?: string[];
+    checked_by?: string[];
+    /** What the answer can miss, when that matters. */
+    verdict_note?: string | null;
+    pattern_score?: number | null;
+    pattern_threshold?: number | null;
+    /** Spots only the pattern check found: worth a quick look, never faults (not in regions, is_fault or the
+     * verdict). Absent on older scanners; malformed entries are dropped. */
+    hints?: FaultHint[];
   } | null;
+  /** The fabric type (khaddar, lawn ...). answered false: the scanner was not sure and gives no label. Absent on
+   * older scanners; a malformed one is dropped. */
+  fabric_type?: FabricType | null;
   capture_quality: {
     blur: number | null;
     exposure: string | null;
@@ -273,11 +311,38 @@ export function parseScanResult(value: unknown): ScanResult {
     throw new ScanError("response");
   const custom = value.custom ?? {}; // absent from APIs before taught heads existed
   if (!record(custom) || !Object.values(custom).every(head)) throw new ScanError("response");
-  return {
+  const out: ScanResult = {
     ...(value as unknown as ScanResult),
     candidates: candidates as ScanResult["candidates"],
     custom: custom as ScanResult["custom"],
   };
+  // Additive fields are cleaned, not checked: a malformed one is dropped and the scan still shows. Absent stays absent.
+  if (value.fabric_type !== undefined) out.fabric_type = parseFabricType(value.fabric_type);
+  if (out.fault && record(fault) && fault.hints !== undefined) out.fault = { ...out.fault, hints: parseHints(fault.hints) };
+  return out;
+}
+
+const box = (v: unknown): v is [number, number, number, number] =>
+  Array.isArray(v) && v.length === 4 && v.every(score) && v[0] < v[2] && v[1] < v[3];
+
+/** Pattern-check hints: additive, so a malformed entry is dropped rather than failing the scan. At most 5. */
+export function parseHints(value: unknown): FaultHint[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((r): r is Record<string, unknown> => record(r) && box(r.box) && typeof r.score === "number" && Number.isFinite(r.score))
+    .slice(0, 5)
+    .map((r) => ({ box: r.box as FaultHint["box"], score: r.score as number, found_by: "pattern", hint: true }));
+}
+
+/** The fabric-type answer, or null when absent or malformed (the result then shows no fabric-type row). */
+export function parseFabricType(value: unknown): FabricType | null {
+  if (!record(value) || typeof value.head !== "string" || typeof value.answered !== "boolean") return null;
+  const near = Array.isArray(value.candidates)
+    ? value.candidates.filter((p): p is [string, number] => Array.isArray(p) && p.length === 2 && typeof p[0] === "string" && score(p[1]))
+    : [];
+  if (!value.answered) return { head: value.head, answered: false, label: null, confidence: null, candidates: near };
+  if (typeof value.label !== "string" || !value.label || !score(value.confidence)) return null;
+  return { head: value.head, answered: true, label: value.label, confidence: value.confidence, candidates: near };
 }
 async function request<T>(
   url: string,
@@ -371,6 +436,36 @@ export async function connectModel(
     verified: true,
   };
 }
+/** GET /api/v1/fabrics: the fabrics the scanner's fault check can be told a photo is of. */
+export interface FaultFabrics {
+  fabrics: string[];
+  default: string | null;
+}
+/** How the scanner spells a fabric (services/api/main.py FABRIC_NAME); anything else is dropped. */
+const FABRIC_NAME = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/;
+export function parseFaultFabrics(value: unknown): FaultFabrics {
+  if (!record(value) || !Array.isArray(value.fabrics)) throw new ScanError("response");
+  const fabrics = [...new Set(value.fabrics.filter((n): n is string => typeof n === "string" && FABRIC_NAME.test(n)))];
+  const fallback = typeof value.default === "string" && fabrics.includes(value.default) ? value.default : null;
+  return { fabrics, default: fallback };
+}
+/** Throws when the scanner has no such list (an older scanner answers 404): the app then offers no choice. */
+export async function listFabrics(endpoint: string, signal?: AbortSignal): Promise<FaultFabrics> {
+  return request<FaultFabrics>(
+    endpoint + "/api/v1/fabrics",
+    { method: "GET" },
+    signal,
+    15000,
+    async (response) => {
+      if (!response.ok) return failure(response);
+      return parseFaultFabrics(await body(response));
+    },
+  );
+}
+/** A 422 from the scanner about the fabric (not the photo): the list on the phone is out of date. */
+export function fabricRefused(e: unknown): boolean {
+  return e instanceof ScanError && e.code === "invalid-image" && e.detail.includes("fault_fabric");
+}
 export async function analyzeMaterial(
   endpoint: string,
   surface: File,
@@ -378,12 +473,14 @@ export async function analyzeMaterial(
   labelText: string,
   signal?: AbortSignal,
   flatFabric = false,
+  faultFabric: string | null = null,
 ): Promise<ScanResult> {
   validateImage(surface);
   if (label) validateImage(label);
   const form = new FormData();
   form.append("surface_image", surface, surface.name);
   if (flatFabric) form.append("flat_fabric", "true");
+  if (faultFabric) form.append("fault_fabric", faultFabric);
   if (label) form.append("label_image", label, label.name);
   if (labelText.trim()) form.append("label_text", labelText.trim());
   return request<ScanResult>(
@@ -742,6 +839,10 @@ function parseCalibration<T extends { mm_per_px: number; rel_uncertainty: number
     throw new ScanError("response");
   return value as unknown as T;
 }
+/** The scanner refused a weave measurement because it was not told roughly how wide the photo is. */
+export function roughScaleMissing(e: unknown): boolean {
+  return e instanceof ScanError && e.code === "invalid-image" && e.detail.includes("give approx_frame_width_mm");
+}
 export async function calibrateCard(
   endpoint: string,
   photo: File,
@@ -764,7 +865,7 @@ export async function calibrateCard(
 export async function calibrateWeave(
   endpoint: string,
   photo: File,
-  counts: { ends?: number; picks?: number },
+  counts: { ends?: number; picks?: number; approxWidthMm?: number },
   signal?: AbortSignal,
 ): Promise<WeaveCalibration> {
   validateImage(photo);
@@ -772,6 +873,8 @@ export async function calibrateWeave(
   form.append("image", photo, photo.name);
   if (counts.ends) form.append("ends_per_inch", String(counts.ends));
   if (counts.picks) form.append("picks_per_inch", String(counts.picks));
+  // The photo's rough width on the cloth: the scanner needs it to tell threads from a beat pattern.
+  if (counts.approxWidthMm) form.append("approx_frame_width_mm", String(Math.round(counts.approxWidthMm * 10) / 10));
   return request<WeaveCalibration>(
     endpoint + "/api/v1/roll/calibrate-weave",
     { method: "POST", body: form },

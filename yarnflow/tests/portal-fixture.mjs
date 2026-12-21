@@ -8,6 +8,8 @@ import { seedRows, userRow } from '../server/auth.mjs';
 import { settingsOf } from '../server/governance.mjs';
 import { recordAcceptance } from '../server/sales.mjs';
 
+// Everyone in the fixture signs in with this PIN; decisions send it again (PIN re-entry, SECURITY.md 3.4).
+export const PIN = '2468';
 // Smallest JPEG-shaped bytes the magic-byte check accepts.
 export const jpeg = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01, 0xff, 0xd9]);
 export const dir = new URL('../drizzle/', import.meta.url);
@@ -37,7 +39,7 @@ export async function portalFixture(database) {
     const text = await response.text();
     return { status: response.status, data: response.headers.get('content-type')?.includes('json') ? JSON.parse(text) : null, text, headers: response.headers };
   }
-  async function login(name, pin = '2468') {
+  async function login(name, pin = PIN) {
     const result = await request('/auth/login', { name, pin });
     const cookie = result.headers.get('set-cookie')?.split(';')[0];
     if (result.status === 200) cookies.set(name, cookie);

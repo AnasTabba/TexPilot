@@ -1,16 +1,27 @@
-import { ROLES, userRow, validPin, randomHex, pinHash, nameKey } from './auth.mjs';
+import { ROLES, userRow, validPin, hashPin, nameKey, weakPin, verifyPin } from './auth.mjs';
 import { all, one, query, json, fail, keys, text, recordId, integer, role, viewer, audit } from './erp-utils.mjs';
 import { THRESHOLDS, DEFAULT_SETTINGS, settingsOf, settingValue } from './governance.mjs';
 import { notifyRole } from './notify.mjs';
 import { reversalReason, replayed, reversalRow } from './governance.mjs';
+import { securityLog } from './security-log.mjs';
+import { sessionsEnded } from './security-events.mjs';
+// A safe retry (SECURITY.md 3.11) is the same id from the same admin with the same values; anything else is 409.
+const REUSED = 'This request ID was already used for different values.';
 const roleOf = value => { if (!ROLES.includes(value)) fail(422, 'Choose a valid role.'); return value; };
-const pinOf = value => { if (!validPin(value)) fail(422, 'The PIN must be exactly 4 digits.'); return value; };
+const pinOf = value => {
+  if (!validPin(value)) fail(422, 'The PIN must be exactly 4 digits.');
+  // Even a starting PIN should not be one an attacker tries first; the person replaces it at first sign-in.
+  if (weakPin(value)) fail(422, 'That PIN is too easy to guess. Avoid repeated digits, runs like 1234 and common PINs.');
+  return value;
+};
 
 export async function adminApi(request, env, member, path, data) {
   const db = env.DB, w = member.workspace_id;
   if (request.method === 'GET') {
     viewer(member);
     if (path === '/api/erp/admin/settings') return json({ settings: await settingsOf(db, w) });
+    // Admin only (viewer() above with no other role): wrong PINs, locks, PIN changes and team changes (SECURITY.md 3.12).
+    if (path === '/api/erp/admin/security') return securityLog(request, db, w);
     if (path === '/api/erp/admin/thresholds') return json({
       thresholds: await all(db, `SELECT t.type,t.value,t.currency,u.name AS updated_by_name,t.updated_at FROM thresholds t
         LEFT JOIN users u ON u.id=t.updated_by AND u.workspace_id=t.workspace_id WHERE t.workspace_id=? ORDER BY t.type`, w),
@@ -121,11 +132,27 @@ export async function adminApi(request, env, member, path, data) {
     return json({ saved: true });
   }
   if (path === '/api/erp/admin/users') {
-    keys(data, ['name','pin','role','interventionReason']);
-    const row = await userRow({ workspaceId: w, name: text(data.name, 'Name', 2, 40), pin: pinOf(data.pin), role: roleOf(data.role), createdBy: member.user_id });
-    try { await db.batch([query(db, row.sql, ...row.args), notifyRole(db, w, 'admin', 'user.added', 'user', row.args[0], data.name.trim(), member.user_id), audit(db, member, 'user.created', row.args[0], { name: data.name.trim(), role: data.role })]); }
-    catch (error) { if (/UNIQUE constraint failed: users.name_key/.test(String(error))) fail(409, 'That name is already taken.'); throw error; }
-    return json({ id: row.args[0] }, 201);
+    keys(data, ['id','name','pin','role','interventionReason']);
+    // The id is the app's request id (SECURITY.md 3.11): a resend after a lost answer, from the same admin with the same
+    // name, role and PIN, gets the person it saved; any other use of the id is 409 and never names that person.
+    const id = data.id === undefined ? crypto.randomUUID() : recordId(data.id);
+    const name = text(data.name, 'Name', 2, 40), pin = pinOf(data.pin), personRole = roleOf(data.role);
+    const replay = async () => {
+      const saved = await one(db, 'SELECT * FROM users WHERE id=?', id);
+      if (!saved) return null;
+      if (saved.workspace_id !== w || saved.created_by !== member.user_id || saved.name !== name.trim() || saved.portal_role !== personRole || !await verifyPin(pin, saved)) fail(409, REUSED);
+      return json({ id });
+    };
+    const done = await replay(); if (done) return done;
+    // The admin knows this starting PIN, so it is temporary: the person chooses their own at first sign-in.
+    const row = await userRow({ id, workspaceId: w, name, pin, role: personRole, createdBy: member.user_id, temporary: true, env });
+    try { await db.batch([query(db, row.sql, ...row.args), notifyRole(db, w, 'admin', 'user.added', 'user', id, name.trim(), member.user_id), audit(db, member, 'user.created', id, { name: name.trim(), role: personRole })]); }
+    catch (error) {
+      const raced = await replay(); if (raced) return raced;
+      if (/UNIQUE constraint failed: users.name_key/.test(String(error))) fail(409, 'That name is already taken.');
+      throw error;
+    }
+    return json({ id }, 201);
   }
   if (path === '/api/erp/admin/users/restore') {
     // Admin-only (checked above). The PIN is cleared, so the person cannot sign in until an admin sets a new PIN.
@@ -163,6 +190,7 @@ export async function adminApi(request, env, member, path, data) {
     try {
       await db.batch([guard,
         query(db, 'UPDATE users SET deactivated_at=?,deactivated_by=?,removed_at=?,updated_at=? WHERE id=?', now, member.user_id, now, Math.max(now, (target.updated_at ?? 0) + 1), target.id),
+        sessionsEnded(db, target, 'removed', { now }),
         query(db, 'DELETE FROM sessions WHERE user_id=?', target.id),
         notifyRole(db, w, 'admin', 'user.removed', 'user', target.id, target.name, member.user_id),
         audit(db, member, 'user.removed', target.id, { name: target.name, role: target.portal_role }, 'staff', { before: { removed: false }, after: { removed: true } })]);
@@ -200,11 +228,13 @@ export async function adminApi(request, env, member, path, data) {
     events.push(audit(db, member, 'user.renamed', target.id, { from: target.name, to: newName }, 'staff', { before: { name: target.name }, after: { name: newName } }));
   }
   if (data.pin !== undefined) {
-    const salt = randomHex(), hash = await pinHash(pinOf(data.pin), salt);
+    // A reset PIN is temporary too: the person must choose their own at the next sign-in.
+    const { salt, hash } = await hashPin(pinOf(data.pin), { temporary: true, env });
     changes.push(query(db, 'UPDATE users SET pin_salt=?,pin_hash=?,failed_attempts=0,locked_until=0 WHERE id=?', salt, hash, target.id));
     events.push(audit(db, member, 'user.pin_reset', target.id, {}));
   }
-  if (data.active === false || data.pin !== undefined) changes.push(query(db, 'DELETE FROM sessions WHERE user_id=?', target.id));
+  // Other devices signed out, counted as their own event just before the sessions go (security-events.mjs).
+  if (data.active === false || data.pin !== undefined) changes.push(sessionsEnded(db, target, data.pin !== undefined ? 'pin-reset' : 'deactivated', { now }), query(db, 'DELETE FROM sessions WHERE user_id=?', target.id));
   if (changes.length) {
     // Abort the batch if another account edit won after our read; audit must describe the actual transition.
     const guard = query(db, `INSERT INTO users(id) SELECT ? WHERE NOT EXISTS (

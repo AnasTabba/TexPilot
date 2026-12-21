@@ -1,9 +1,11 @@
 import { handleQC, isQCPath, qcErrorBoundary } from './qc.mjs';
 import { integrationApi } from './integration.mjs';
 /** Shared inventory API: PIN sessions (server/auth.mjs) give identity, D1 supplies durable SQL. */
-import { LOCK_AFTER, LOCK_MS, ROLE_PERMISSIONS, SESSION_MS, nameKey, pinHash, randomHex, sessionCookie, sessionToken, sha256, validPin } from './auth.mjs';
+import { CHOSEN_PIN_SQL, ROLE_PERMISSIONS, SESSION_MS, hashPin, mustChoosePin, nameKey, randomHex, sessionCookie, sessionToken, sha256, staleHash, temporaryPin, validPin, weakPin } from './auth.mjs';
 import { adminApi } from './admin.mjs';
-import { ErpProblem, role } from './erp-utils.mjs';
+import { ErpProblem, audit, role } from './erp-utils.mjs';
+import { checkStaffPin } from './pin-check.mjs';
+import { deviceHint, pinChangeWhy, sessionsEnded, signInRecord } from './security-events.mjs';
 import { supplierPortal } from './supplier-portal.mjs';
 import { staffProcurement, approvalHandlers } from './procurement.mjs';
 import { receiving } from './receiving.mjs';
@@ -20,6 +22,7 @@ import { analyticsApi } from './analytics.mjs';
 import { dispatchApi, approvalHandlers as dispatchHandlers } from './dispatch.mjs';
 import { buyerRatingsApi } from './buyer-ratings.mjs';
 import { chatApi } from './chat.mjs';
+import { rollsApi } from './rolls.mjs';
 const erp = { admin: adminApi, analytics: analyticsApi, notifications: notificationsApi, sales: salesApi, products: salesApi, shipments: trackingApi, tracking: trackingApi, qc: qualityApi, stock: stockApi, dispatch: dispatchApi, 'buyer-ratings': buyerRatingsApi, chat: chatApi };
 erp.approvals = (rq, env, m, p, d) => approvalsApi(rq, env, m, p, d, { ...approvalHandlers, ...qualityHandlers, ...stockHandlers, ...dispatchHandlers });
 const STAGES = ['raw', 'wip', 'finished', 'cops'];
@@ -105,7 +108,7 @@ async function route(request, env) {
     const origin = request.headers.get('Origin');
     if (origin !== url.origin || request.headers.get('Sec-Fetch-Site') === 'cross-site') fail(403, 'Open Yarnflow directly before saving.');
   }
-  if (path.startsWith('/api/auth/')) return authRoute(request, db, path);
+  if (path.startsWith('/api/auth/')) return authRoute(request, env, path);
   if (path.startsWith('/api/portal/')) return supplierPortal(request, env, path);
   if (path.startsWith('/api/buyer/')) return buyerPortalApi(request, env, path);
   const member = await currentMember(db, request);
@@ -143,6 +146,8 @@ async function route(request, env) {
   }
   if (path === '/api/erp/qc/photos' && request.method === 'POST') return qualityApi(request, env, member, path, null);
   if (path === '/api/erp/chat/photos' && request.method === 'POST') return chatApi(request, env, member, path, null);
+  // Roll inspections read their own larger body (thumbnails), so they are routed before the 64 KB JSON read.
+  if (path === '/api/rolls' || path.startsWith('/api/rolls/')) return rollsApi(request, env, member, path, url);
   const data = request.method === 'POST' ? await body(request) : null;
   const w = member.workspace_id;
   if (path === '/api/erp/inbound' || path.startsWith('/api/erp/receipts')) return receiving(request, env, member, path, data);
@@ -159,10 +164,23 @@ async function route(request, env) {
     return json({ inspections, qualityEvents, photos, nextOffset: [inspections, qualityEvents, photos].some(items => items.length === 100) ? offset + 100 : null });
   }
   if (path === '/api/products' && data) {
-    role(member, data, 'supervisor', 'purchase_manager'); keys(data, ['sku', 'name', 'barcode', 'productType', 'interventionReason']);
-    const item = { id: uuid(), sku: text(data.sku, 'SKU', 1, 80), name: text(data.name, 'Material name', 2, 160), barcode: data.barcode ? text(data.barcode, 'Barcode', 1, 120) : null, product_type: data.productType == null ? null : text(data.productType, 'Product type', 1, 60) };
-    try { await statement(db, 'INSERT INTO products(id,workspace_id,sku,name,barcode,product_type,created_at) VALUES(?,?,?,?,?,?,?)', item.id, w, item.sku, item.name, item.barcode, item.product_type, Date.now()).run(); }
-    catch { fail(409, 'That SKU or barcode already exists in this workspace.'); }
+    const intervention = role(member, data, 'supervisor', 'purchase_manager'); keys(data, ['id', 'sku', 'name', 'barcode', 'productType', 'interventionReason']);
+    const item = { id: data.id === undefined ? uuid() : id(data.id), sku: text(data.sku, 'SKU', 1, 80), name: text(data.name, 'Material name', 2, 160), barcode: data.barcode ? text(data.barcode, 'Barcode', 1, 120) : null, product_type: data.productType == null ? null : text(data.productType, 'Product type', 1, 60) };
+    // The id is the app's request id (SECURITY.md 3.11). products has no creator column, so who added it is read from
+    // its product.created audit row, written in the same batch: the same person's resend with the same values gets
+    // the saved material back; any other use of the id is 409 and never names it.
+    const replay = async () => {
+      const saved = await first(db, 'SELECT * FROM products WHERE id=?', item.id);
+      if (!saved) return null;
+      const mine = saved.workspace_id === w && await first(db, "SELECT 1 AS ok FROM erp_audit_events WHERE workspace_id=? AND action='product.created' AND record_id=? AND actor_id=?", w, item.id, userId);
+      if (!mine || saved.sku !== item.sku || saved.name !== item.name || saved.barcode !== item.barcode || saved.product_type !== item.product_type) fail(409, 'This request ID was already used for different values.');
+      return json(item);
+    };
+    const done = await replay(); if (done) return done;
+    try {
+      await db.batch([statement(db, 'INSERT INTO products(id,workspace_id,sku,name,barcode,product_type,created_at) VALUES(?,?,?,?,?,?,?)', item.id, w, item.sku, item.name, item.barcode, item.product_type, Date.now()),
+        audit(db, member, 'product.created', item.id, { name: item.name, sku: item.sku }, 'staff', { objectType: 'product', intervention })]);
+    } catch { const raced = await replay(); if (raced) return raced; fail(409, 'That SKU or barcode already exists in this workspace.'); }
     return json(item, 201);
   }
   if (path === '/api/lots' && data) fail(410, 'Batches are created when the supervisor records finished goods or accepts an inspection report. Use POST /api/erp/stock/finished.');
@@ -179,10 +197,21 @@ async function route(request, env) {
     const note = text(data.note, 'Inspection note', 3, 2000);
     const result = data.result ?? null;
     if (result && (typeof result !== 'object' || !['PASS', 'FLAG', 'INSUFFICIENT_EVIDENCE'].includes(result.verdict) || typeof result.scan_id !== 'string' || typeof result.model_version !== 'string' || /stub/i.test(result.model_version))) fail(422, 'A real TexPilot result is required. Manual inspection is also available.');
-    const existing = await first(db, 'SELECT id FROM inspections WHERE id=? AND workspace_id=?', inspectionId, w);
-    if (existing) return json({ id: existing.id });
-    await statement(db, 'INSERT INTO inspections(id,workspace_id,lot_id,label_text,note,source,result_json,actor,actor_name,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)',
-      inspectionId, w, lotId, labelText, note, result ? 'client-texpilot' : 'manual', result ? JSON.stringify(result) : null, userId, member.name, Date.now()).run();
+    // A retry (an answer lost, the note sent again) returns the saved note: same id, same person, same workspace and values.
+    // Anything else with that id is 409, and never names the saved note. The id is a global key, so another factory's id is 409 too.
+    const resultJson = result ? JSON.stringify(result) : null;
+    const replay = async () => {
+      const saved = await first(db, 'SELECT * FROM inspections WHERE id=?', inspectionId);
+      if (!saved) return null;
+      if (saved.workspace_id !== w || saved.actor !== userId || saved.lot_id !== lotId || saved.label_text !== labelText || saved.note !== note || saved.result_json !== resultJson)
+        fail(409, 'This request ID was already used for a different inspection note.');
+      return json({ id: inspectionId, qualityChanged: false });
+    };
+    const done = await replay(); if (done) return done;
+    try {
+      await statement(db, 'INSERT INTO inspections(id,workspace_id,lot_id,label_text,note,source,result_json,actor,actor_name,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)',
+        inspectionId, w, lotId, labelText, note, result ? 'client-texpilot' : 'manual', resultJson, userId, member.name, Date.now()).run();
+    } catch (error) { const raced = await replay(); if (raced) return raced; throw error; }
     return json({ id: inspectionId, qualityChanged: false }, 201);
   }
   if (path === '/api/lookup' && request.method === 'GET') {
@@ -234,16 +263,25 @@ async function route(request, env) {
 }
 
 
-async function currentMember(db, request) {
+// A session row for a person who may still be signing in; chosenPin limits it to people who are not
+// waiting to replace a temporary PIN. Such a session can only change its PIN or sign out (POST /api/auth/pin).
+async function sessionUser(db, request, { chosenPin = true } = {}) {
   const token = sessionToken(request);
   if (!token) return null;
-  const user = await first(db, "SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>? AND u.status='active' AND u.deactivated_at IS NULL AND u.portal_role IS NOT NULL", await sha256(token), Date.now());
+  const hash = await sha256(token);
+  const user = await first(db, `SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>? AND u.status='active' AND u.deactivated_at IS NULL AND u.portal_role IS NOT NULL${chosenPin ? ` AND ${CHOSEN_PIN_SQL}` : ''}`, hash, Date.now());
+  return user ? { user, hash } : null;
+}
+async function currentMember(db, request) {
+  const user = (await sessionUser(db, request))?.user;
   if (!user) return null;
   return { user_id: user.id, workspace_id: user.workspace_id, name: user.name, role: user.portal_role, admin: user.portal_role === 'admin', permissions: ROLE_PERMISSIONS[user.portal_role] };
 }
-const pinOf = value => { if (!validPin(value)) fail(422, 'The PIN must be exactly 4 digits.'); return value; };
-/** Sign in, sign out, and the names shown on the sign-in screen. */
-async function authRoute(request, db, path) {
+const LOGIN_FAILURES = 30, LOGIN_WINDOW_MS = 15 * 60_000;
+const pinOf = (value, label = 'The PIN') => { if (!validPin(value)) fail(422, `${label} must be exactly 4 digits.`); return value; };
+/** Sign in, sign out, change your own PIN, and the names shown on the sign-in screen. */
+async function authRoute(request, env, path) {
+  const db = env.DB;
   if (path === '/api/auth/session' && request.method === 'GET') {
     const member = await currentMember(db, request);
     if (!member) fail(401, 'Sign in with your name and PIN.');
@@ -262,26 +300,62 @@ async function authRoute(request, db, path) {
   if (path === '/api/auth/login' && data) {
     keys(data, ['name', 'pin']);
     const pin = pinOf(data.pin);
-    const user = await first(db, 'SELECT * FROM users WHERE name_key=?', nameKey(text(data.name, 'Name', 1, 60)));
-    if (!user) fail(401, 'That name and PIN do not match.');
-    const now = Date.now();
-    if (user.locked_until > now) fail(429, `Too many wrong PINs. Try again in ${Math.ceil((user.locked_until - now) / 60000)} min.`);
-    if (await pinHash(pin, user.pin_salt) !== user.pin_hash) {
-      const attempts = user.failed_attempts + 1;
-      const locked = attempts >= LOCK_AFTER;
-      await statement(db, 'UPDATE users SET failed_attempts=?,locked_until=? WHERE id=?', locked ? 0 : attempts, locked ? now + LOCK_MS : 0, user.id).run();
-      fail(locked ? 429 : 401, locked ? 'Too many wrong PINs. Try again in 5 min.' : 'That name and PIN do not match.');
-    }
+    // Name variants ("  ANAS ") resolve to the same row, so they share one lockout count.
+    const name = nameKey(text(data.name, 'Name', 1, 60)), now = Date.now();
+    // One network address may fail 30 times in 15 minutes, across all names (a guess at every name
+    // in turn would otherwise get 4 tries per name per lock). Only failures count, so a whole shift
+    // signing in from the factory's one address is never held up.
+    const address = await sha256(`staff-login:${request.headers.get('CF-Connecting-IP') ?? 'local'}`);
+    const seen = await first(db, 'SELECT attempts,expires_at FROM portal_rate_limits WHERE key=?', address);
+    if (seen && seen.expires_at > now && seen.attempts >= LOGIN_FAILURES) fail(429, 'Too many attempts. Please wait before trying again.');
+    const failed = () => statement(db, 'INSERT INTO portal_rate_limits(key,attempts,expires_at) VALUES(?,1,?) ON CONFLICT(key) DO UPDATE SET attempts=CASE WHEN expires_at<=? THEN 1 ELSE attempts+1 END,expires_at=CASE WHEN expires_at<=? THEN ? ELSE expires_at END',
+      address, now + LOGIN_WINDOW_MS, now, now, now + LOGIN_WINDOW_MS).run();
+    const user = await first(db, 'SELECT * FROM users WHERE name_key=?', name);
+    if (!user) { await failed(); fail(401, 'That name and PIN do not match.'); }
+    // The wrong PIN's row carries the coarse device hint (phone or computer, browser family), never the address.
+    const check = await checkStaffPin(db, user, pin, now, 'sign-in', deviceHint(request));
+    if (!check.ok) { await failed(); fail(check.locked ? 429 : 401, check.message); }
     if (user.deactivated_at !== null) fail(403, 'This account is deactivated. Ask an admin.');
     if (user.portal_role === null) fail(403, 'An admin must assign your role first.');
     if (user.status !== 'active') fail(403, 'An admin still needs to approve your account.');
+    // A PIN that must be replaced is kept but marked temporary; a stale hash is rewritten as PBKDF2.
+    // Both rewrites are guarded by the old hash, so a concurrent admin reset wins.
+    const mustChange = mustChoosePin(user, pin);
+    const rewrite = mustChange && !temporaryPin(user) ? await hashPin(pin, { temporary: true, env })
+      : staleHash(user, env) ? await hashPin(pin, { temporary: temporaryPin(user), env }) : null;
     const token = randomHex(32);
     await db.batch([
-      statement(db, 'UPDATE users SET failed_attempts=0,locked_until=0 WHERE id=?', user.id),
+      ...(rewrite ? [statement(db, 'UPDATE users SET pin_salt=?,pin_hash=? WHERE id=? AND pin_hash=?', rewrite.salt, rewrite.hash, user.id, user.pin_hash)] : []),
       statement(db, 'DELETE FROM sessions WHERE expires_at<?', now),
       statement(db, 'INSERT INTO sessions(token_hash,user_id,expires_at,created_at) VALUES(?,?,?,?)', await sha256(token), user.id, now + SESSION_MS, now),
+      signInRecord(db, user, request, { mustChangePin: mustChange, now }),
     ]);
-    return json({ name: user.name }, 200, { 'Set-Cookie': sessionCookie(request, token) });
+    return json({ name: user.name, mustChangePin: mustChange }, 200, { 'Set-Cookie': sessionCookie(request, token) });
+  }
+  if (path === '/api/auth/pin' && data) {
+    // Your own new PIN. Works for a session that is waiting to replace a temporary PIN, and for anyone signed in.
+    keys(data, ['currentPin', 'newPin']);
+    const session = await sessionUser(db, request, { chosenPin: false });
+    if (!session) fail(401, 'Sign in with your name and PIN.');
+    const currentPin = pinOf(data.currentPin, 'Your current PIN'), newPin = pinOf(data.newPin, 'The new PIN');
+    const now = Date.now(), check = await checkStaffPin(db, session.user, currentPin, now, 'pin-change', deviceHint(request));
+    if (!check.ok) fail(check.locked ? 429 : 403, check.locked ? check.message : 'Your current PIN is not right.');
+    if (newPin === currentPin) fail(422, 'Choose a PIN that is different from your current one.');
+    if (weakPin(newPin)) fail(422, 'That PIN is too easy to guess. Avoid repeated digits, runs like 1234 and common PINs.');
+    const { salt, hash } = await hashPin(newPin, { env });
+    const user = session.user, member = { workspace_id: user.workspace_id, user_id: user.id, role: user.portal_role };
+    try {
+      await db.batch([
+        statement(db, 'UPDATE users SET pin_salt=?,pin_hash=?,failed_attempts=0,locked_until=0 WHERE id=? AND pin_hash=?', salt, hash, user.id, user.pin_hash),
+        statement(db, "SELECT json('!') WHERE changes()=0"),
+        // Every other device signs in again with the new PIN; this one stays signed in (counted first, as its own event).
+        sessionsEnded(db, user, 'pin-change', { keep: session.hash, now }),
+        statement(db, 'DELETE FROM sessions WHERE user_id=? AND token_hash<>?', user.id, session.hash),
+        // Forced (a PIN set by an admin, the seed's starting PIN, or one on the weak list) or chosen freely.
+        audit(db, member, 'user.pin_changed', user.id, { why: pinChangeWhy(user, currentPin) }),
+      ]);
+    } catch { fail(409, 'Your PIN was changed somewhere else. Sign in again.'); }
+    return json({ changed: true });
   }
   fail(404, 'API route not found.');
 }
@@ -297,7 +371,7 @@ export async function inventoryApi(request, env) {
     if (!env.DB) throw Object.assign(new Error('QC unavailable'), { code: 'SERVICE_UNAVAILABLE' });
     const token = sessionToken(request), sessionHash = token ? await sha256(token) : null;
     const now = typeof env.QC_NOW === 'function' ? env.QC_NOW() : Date.now();
-    const row = sessionHash ? await first(env.DB, "SELECT u.*,s.expires_at AS session_expires_at FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>? AND u.status='active' AND u.deactivated_at IS NULL AND u.portal_role IS NOT NULL", sessionHash, now) : null;
+    const row = sessionHash ? await first(env.DB, `SELECT u.*,s.expires_at AS session_expires_at FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>? AND u.status='active' AND u.deactivated_at IS NULL AND u.portal_role IS NOT NULL AND ${CHOSEN_PIN_SQL}`, sessionHash, now) : null;
     const auth = row ? { user_id: row.id, workspace_id: row.workspace_id, name: row.name, role: row.portal_role, session_hash: sessionHash, session_expires_at: row.session_expires_at, auth_epoch: row.pin_hash } : null;
     const qcEnv = !env.BUCKET ? { ...env, BUCKET: d1Bucket(env.DB) } : env;
     return handleQC(request, qcEnv, auth);
@@ -305,7 +379,7 @@ export async function inventoryApi(request, env) {
   // Without an R2 binding, photos live in D1 (server/d1-bucket.mjs).
   if (!env.BUCKET && env.DB) env = { ...env, BUCKET: d1Bucket(env.DB) };
   try { return await route(request, env); } catch (error) {
-    if (error instanceof Problem || error instanceof ErpProblem) return json({ error: error.message }, error.status);
+    if (error instanceof Problem || error instanceof ErpProblem) return json({ error: error.message, ...(error.code ? { code: error.code } : {}) }, error.status);
     console.error('Inventory request failed:', error instanceof Error ? error.message : 'unknown');
     return json({ error: 'The server could not complete this request. No success was confirmed. Refresh and try again.' }, 500);
   }

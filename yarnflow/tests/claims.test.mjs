@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { portalFixture } from './portal-fixture.mjs';
+import { portalFixture, PIN } from './portal-fixture.mjs';
 import { claimAmount } from '../server/quality.mjs';
 import { remindersScheduled } from '../server/notify.mjs';
 import { movementQueries } from '../server/stock-ledger.mjs';
@@ -12,8 +12,8 @@ async function fixture() {
   for (const name of ['Anas', 'Fahad', ...PEOPLE.map(([name]) => name)]) await f.login(name); // sessions exist before any held write batch
   return f;
 }
-const report = (f, inspectionId, decision, extra = {}, as = 'Saima') => f.call('/erp/qc/reports/decide', { inspectionId, decision, ...extra }, as);
-const rejection = (f, inspectionId, decision, extra = {}, as = 'Saima') => f.call('/erp/qc/rejections/decide', { inspectionId, decision, ...extra }, as);
+const report = (f, inspectionId, decision, extra = {}, as = 'Saima') => f.call('/erp/qc/reports/decide', { pin: PIN, inspectionId, decision, ...extra }, as);
+const rejection = (f, inspectionId, decision, extra = {}, as = 'Saima') => f.call('/erp/qc/rejections/decide', { pin: PIN, inspectionId, decision, ...extra }, as);
 const row = (f, table, id) => f.sql.prepare(`SELECT * FROM ${table} WHERE id=?`).get(id);
 const one = (f, sql, ...args) => f.sql.prepare(sql).get(...args);
 const count = (f, table, where = '1=1', ...args) => one(f, `SELECT COUNT(*) AS n FROM ${table} WHERE ${where}`, ...args).n;
@@ -23,7 +23,7 @@ const raw = (f, lotId) => one(f, "SELECT grams FROM balances WHERE lot_id=? AND 
 const open = (f, lotId) => one(f, 'SELECT open_milli FROM qc_lot_open WHERE lot_id=?', lotId).open_milli;
 const claimOf = (f, inspectionId) => one(f, 'SELECT * FROM claims WHERE inspection_id=?', inspectionId);
 const approvalOf = (f, objectId) => one(f, 'SELECT * FROM approval_requests WHERE object_id=?', objectId);
-const decideApproval = (f, id, decision = 'approve', reason) => f.call('/erp/approvals/decide', { id, decision, ...(reason ? { reason } : {}) }, 'Anas');
+const decideApproval = (f, id, decision = 'approve', reason) => f.call('/erp/approvals/decide', { pin: PIN, id, decision, ...(reason ? { reason } : {}) }, 'Anas');
 const performance = async (f, supplierId) => (await f.call('/erp/suppliers/' + supplierId, undefined, 'Pervaiz')).data.performance;
 
 test('claimAmount is the rejected quantity times the PO rate per whole unit', () => {
@@ -171,7 +171,7 @@ test('the admin decides the outcome; an adjusted amount needs a reason and the l
   const f = await fixture(), { inspectionId } = await f.submitted({ acceptedMilli: 80000, rejectedMilli: 20000 });
   await rejection(f, inspectionId, 'confirm');
   const claim = claimOf(f, inspectionId);
-  const decide = (body, as = 'Anas') => f.call('/erp/qc/claims/decide', { id: claim.id, ...body }, as);
+  const decide = (body, as = 'Anas') => f.call('/erp/qc/claims/decide', { pin: PIN, id: claim.id, ...body }, as);
   assert.equal((await decide({})).status, 422, 'an outcome is required');
   assert.equal((await decide({ outcome: 'refund' })).status, 422);
   assert.equal((await decide({ outcome: 'claim', adjustedMinor: 2000000 })).status, 422);
@@ -195,7 +195,7 @@ test('a claim waiting for approval cannot be decided', async () => {
   const { inspectionId } = await f.submitted({ acceptedMilli: 80000, rejectedMilli: 20000 });
   await rejection(f, inspectionId, 'confirm');
   const claim = claimOf(f, inspectionId);
-  assert.equal((await f.call('/erp/qc/claims/decide', { id: claim.id, outcome: 'return' }, 'Anas')).status, 409);
+  assert.equal((await f.call('/erp/qc/claims/decide', { pin: PIN, id: claim.id, outcome: 'return' }, 'Anas')).status, 409);
   assert.equal(row(f, 'claims', claim.id).status, 'pending_approval');
 });
 
@@ -206,13 +206,13 @@ test('the purchase manager sees claim notices but cannot decide; claim lists are
   const c = await f.submitted({ acceptedMilli: 0, rejectedMilli: 20000, lotQuantityMilli: 20000 });
   await rejection(f, c.inspectionId, 'confirm');
   const [one_, two, three] = [a, b, c].map(x => claimOf(f, x.inspectionId));
-  assert.equal((await f.call('/erp/qc/claims/decide', { id: one_.id, outcome: 'return' }, 'Anas')).status, 200);
+  assert.equal((await f.call('/erp/qc/claims/decide', { pin: PIN, id: one_.id, outcome: 'return' }, 'Anas')).status, 200);
   assert.deepEqual((await f.call('/erp/qc/claims', undefined, 'Pervaiz')).data.claims.map(x => x.id), [one_.id]);
   assert.deepEqual((await f.call('/erp/qc/claims', undefined, 'Anas')).data.claims.map(x => x.status).sort(), ['decided', 'open', 'pending_approval']);
   assert.equal((await f.call('/erp/qc/claims/' + one_.id, undefined, 'Pervaiz')).status, 200);
   assert.equal((await f.call('/erp/qc/claims/' + two.id, undefined, 'Pervaiz')).status, 404);
   assert.equal((await f.call('/erp/qc/claims/' + three.id, undefined, 'Anas')).data.claim.status, 'pending_approval');
-  assert.equal((await f.call('/erp/qc/claims/decide', { id: two.id, outcome: 'return' }, 'Pervaiz')).status, 403);
+  assert.equal((await f.call('/erp/qc/claims/decide', { pin: PIN, id: two.id, outcome: 'return' }, 'Pervaiz')).status, 403);
   assert.equal((await f.call('/erp/qc/claims', undefined, 'Saima')).status, 403);
 });
 
@@ -232,8 +232,8 @@ test('supervisor decisions are final for lower roles', async () => {
 
 test('an admin must give an intervention reason to decide as the supervisor', async () => {
   const f = await fixture(), { inspectionId } = await f.submitted({ acceptedMilli: 80000, rejectedMilli: 0 });
-  assert.equal((await f.call('/erp/qc/reports/decide', { inspectionId, decision: 'accept' }, 'Anas')).status, 422);
-  const r = await f.call('/erp/qc/reports/decide', { inspectionId, decision: 'accept', interventionReason: 'Supervisor is away today' }, 'Anas');
+  assert.equal((await f.call('/erp/qc/reports/decide', { pin: PIN, inspectionId, decision: 'accept' }, 'Anas')).status, 422);
+  const r = await f.call('/erp/qc/reports/decide', { pin: PIN, inspectionId, decision: 'accept', interventionReason: 'Supervisor is away today' }, 'Anas');
   assert.equal(r.status, 200, r.text);
   assert.equal(audits(f, 'inspection_report.accepted')[0].intervention_reason, 'Supervisor is away today');
 });
@@ -275,7 +275,8 @@ async function staleVersus(f, slow, rival) {
   const gate = new Promise(resolve => { release = resolve; });
   f.env.DB.batch = async function (statements) { if (!held) { held = true; await gate; } return real.call(this, statements); };
   const stale = slow();
-  await new Promise(resolve => setTimeout(resolve, 30));
+  // Wait until the slow request is held at its write (it checks the decision PIN first, which takes a moment).
+  for (let waited = 0; !held && waited < 5000; waited += 10) await new Promise(resolve => setTimeout(resolve, 10));
   assert.ok(held, 'the slow request reached its write');
   f.env.DB.batch = real;
   const winner = await rival();
@@ -303,7 +304,7 @@ test('a stale second claim decision changes nothing', async () => {
   const f = await fixture(), { inspectionId } = await f.submitted({ acceptedMilli: 0, rejectedMilli: 20000 });
   await rejection(f, inspectionId, 'confirm');
   const id = claimOf(f, inspectionId).id;
-  const [stale, winner] = await staleVersus(f, () => f.call('/erp/qc/claims/decide', { id, outcome: 'replacement' }, 'Fahad'), () => f.call('/erp/qc/claims/decide', { id, outcome: 'return' }, 'Anas'));
+  const [stale, winner] = await staleVersus(f, () => f.call('/erp/qc/claims/decide', { pin: PIN, id, outcome: 'replacement' }, 'Fahad'), () => f.call('/erp/qc/claims/decide', { pin: PIN, id, outcome: 'return' }, 'Anas'));
   assert.deepEqual([winner.status, stale.status], [200, 409]);
   assert.equal(row(f, 'claims', id).outcome, 'return'); assert.equal(audits(f, 'claim.decided').length, 1); assert.equal(notified(f, 'claim.decided', id).length, 1);
 });
@@ -312,7 +313,7 @@ test('two admins deciding one claim leave a single decision', async () => {
   const f = await fixture(), { inspectionId } = await f.submitted({ acceptedMilli: 0, rejectedMilli: 20000 });
   await rejection(f, inspectionId, 'confirm');
   const id = claimOf(f, inspectionId).id;
-  const results = await Promise.all([f.call('/erp/qc/claims/decide', { id, outcome: 'return' }, 'Anas'), f.call('/erp/qc/claims/decide', { id, outcome: 'replacement' }, 'Fahad')]);
+  const results = await Promise.all([f.call('/erp/qc/claims/decide', { pin: PIN, id, outcome: 'return' }, 'Anas'), f.call('/erp/qc/claims/decide', { pin: PIN, id, outcome: 'replacement' }, 'Fahad')]);
   assert.deepEqual(results.map(r => r.status).sort(), [200, 409]);
   assert.equal(audits(f, 'claim.decided').length, 1); assert.equal(notified(f, 'claim.decided', id).length, 1);
 });
@@ -368,7 +369,7 @@ test('claim outcomes and the QC pass rate feed the supplier profile', async () =
   const f = await fixture(), { inspectionId, supplierId, lotId } = await f.submitted({ acceptedMilli: 80000, rejectedMilli: 20000 });
   await report(f, inspectionId, 'accept'); await rejection(f, inspectionId, 'confirm');
   assert.deepEqual((await performance(f, supplierId)).claims, { return: 0, replacement: 0, claim: 0 }, 'an open claim is not an outcome');
-  await f.call('/erp/qc/claims/decide', { id: claimOf(f, inspectionId).id, outcome: 'claim' }, 'Anas');
+  await f.call('/erp/qc/claims/decide', { pin: PIN, id: claimOf(f, inspectionId).id, outcome: 'claim' }, 'Anas');
   const p = await performance(f, supplierId);
   assert.equal(p.qcPassRate, 0.8); assert.deepEqual(p.claims, { return: 0, replacement: 0, claim: 1 });
   assert.equal(p.onTimeRate, 1);

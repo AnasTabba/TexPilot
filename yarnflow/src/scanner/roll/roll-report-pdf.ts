@@ -55,14 +55,16 @@ export async function buildRollPdf(roll: Roll, now = Date.now()): Promise<jsPDF>
     y += 14;
     fill(PEACH_SOFT); pdf.roundedRect(L, y, CW, 26, 13, 13, 'F');
     font(10, 'bold'); color(PEACH_INK);
-    text('SAMPLE  -  made from bundled sample photos and results. Not a real inspection.', L + CW / 2, y + 17, 'center');
+    text('SAMPLE  -  made from bundled sample photos and results. Not an actual inspection.', L + CW / 2, y + 17, 'center');
     y += 26;
   }
 
   // ---- Roll details (left) and grade (right) ----
   y += 22;
   const top = y;
-  fill(CREAM); pdf.roundedRect(L, top, CW, 150, 16, 16, 'F');
+  // A linked stock batch adds one row, so the box grows by one line.
+  const boxH = roll.lot ? 168 : 150;
+  fill(CREAM); pdf.roundedRect(L, top, CW, boxH, 16, 16, 'F');
   const widthText = roll.widthUnit === 'in' ? `${fmtM(roll.width)} in (${fmtM(roll.width * 2.54)} cm)` : `${fmtM(roll.width)} cm (${fmtM(roll.width / 2.54)} in)`;
   const details: [string, string][] = [
     ['Roll', roll.rollNo],
@@ -72,6 +74,7 @@ export async function buildRollPdf(roll: Roll, now = Date.now()): Promise<jsPDF>
     ['Inspected', `${fmtM(s.inspectedM)} m${roll.status === 'open' ? ' (roll still open)' : ''}`],
     ['Inspector', roll.inspector || '-'],
     ['Photos', String(roll.stops.length)],
+    ...(roll.lot ? [['Stock batch', roll.lot.code.length > 24 ? `${roll.lot.code.slice(0, 21)}...` : roll.lot.code] as [string, string]] : []),
   ];
   font(10);
   details.forEach(([k, v], i) => {
@@ -117,7 +120,7 @@ export async function buildRollPdf(roll: Roll, now = Date.now()): Promise<jsPDF>
     text(`Buyer's limit: A up to ${fmtM(roll.limits.a)}, B up to ${fmtM(roll.limits.b)}, C up to ${fmtM(roll.limits.c)}`, sx, top + 124);
     text(`${s.points} points${s.cappedYards ? ` (${s.rawPoints} before the 4-per-yard cap)` : ''}, ${s.confirmed.length} defects`, sx, top + 138);
   }
-  y = top + 150;
+  y = top + boxH;
 
   // ---- Defect map ----
   y += 30;
@@ -240,7 +243,7 @@ export async function buildRollPdf(roll: Roll, now = Date.now()): Promise<jsPDF>
   text(server ? 'Verdict by TexPilot from AI marks and photo scale. The defect list is the inspector\'s.' : 'Points confirmed by the inspector. AI marks are suggestions.', L, 804);
   font(7.5); color(INK3);
   text('4-point system (ASTM D5430): points/100 yd² = points x 3600 / (yards inspected x width in); points/100 m² = points x 10000 / (metres x width cm).', L, 816);
-  text(`Max 4 points per linear yard. Sizes from photos are estimates. Grade bands are the buyer's limit; above C the roll is rejected.${roll.sample ? ' SAMPLE - not a real inspection.' : ''}`, L, 826);
+  text(`Max 4 points per linear yard. Sizes from photos are estimates. Grade bands are the buyer's limit; above C the roll is rejected.${roll.sample ? ' SAMPLE - not an actual inspection.' : ''}`, L, 826);
   return pdf;
 }
 

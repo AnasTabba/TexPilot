@@ -102,6 +102,7 @@
  * LEASE_MS,PROOF_MS,MAX_ATTEMPTS,DEFAULT_REQUIRED_ROLES,GATES. No stock/receipts/claims/v1 writes.
  */
 import { all, one, query } from './erp-utils.mjs';
+import { ownWorkRefused } from './security-events.mjs';
 import { ERROR_STATUS, HASH_EXCLUDES, LIMITS, canonicalJson, contentSha256, isoTime, normalizeDensity, sha256Hex, violation, withDefaults } from './qc-contract.mjs';
 
 export class QCProblem extends Error {
@@ -711,6 +712,15 @@ export async function appendAdjudication(db, ctx, input, now) {
   authorize(ctx, 'supervisor', input);
   const replay = await replayOf(db, ctx, input.idem); if (replay) return replay;
   const w = ctx.workspace_id, sample = await sampleRow(db, w, input.sample_id);
+  // Maker-checker: whoever picked, registered or photographed this sample does not review it, whatever their role.
+  const maker = await one(db, `SELECT 1 AS x FROM qc_samples WHERE workspace_id=? AND id=? AND created_by=?
+    UNION SELECT 1 FROM qc_selections WHERE workspace_id=? AND id=(SELECT selection_id FROM qc_samples WHERE workspace_id=? AND id=?) AND created_by=?
+    UNION SELECT 1 FROM qc_captures WHERE workspace_id=? AND sample_id=? AND created_by=? LIMIT 1`,
+    w, sample.id, ctx.user_id, w, w, sample.id, ctx.user_id, w, sample.id, ctx.user_id);
+  if (maker) {
+    await ownWorkRefused(db, ctx, { kind: 'sample', record: sample.id, why: 'worked' });
+    qcFail('FORBIDDEN', [], 'You worked on this sample, so another person must review it.');
+  }
   expectRevision(sample, input.expected_revision);
   const latest = await one(db, 'SELECT id FROM qc_adjudications WHERE workspace_id=? AND sample_id=? ORDER BY revision DESC LIMIT 1', w, sample.id);
   if ((input.supersedes_id ?? null) !== (latest?.id ?? null)) qcFail('CONFLICT', ['EVIDENCE_STALE'], 'Another review was recorded first. Reload this sample.');

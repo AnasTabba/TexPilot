@@ -4,6 +4,9 @@ import { DatabaseSync } from 'node:sqlite';
 import { readdirSync } from 'node:fs';
 import { portalFixture, migrate, dir, legacyMigrations, liveShapedRows } from './portal-fixture.mjs';
 import { audit } from '../server/erp-utils.mjs';
+// Signing in writes its own security row (user.signed_in, server/security-events.mjs); these tests are about the
+// rows that work writes, so they read the table without it.
+const WORK = "erp_audit_events WHERE action<>'user.signed_in'";
 
 test('audit rows cannot be updated or deleted', async () => {
   const f = await portalFixture();
@@ -23,7 +26,7 @@ test('rejections, dismissals, holds and interventions without a reason are refus
 test('each row records user, role, action, object type and id, old and new values, reason and time', async () => {
   const f = await portalFixture(), id = await f.person('Saima','dispatch');
   assert.equal((await f.call('/erp/admin/users/update',{id,role:'supervisor'})).status,200);
-  const row = f.sql.prepare('SELECT * FROM erp_audit_events').get();
+  const row = f.sql.prepare(`SELECT * FROM ${WORK}`).get();
   assert.equal(row.actor_id,f.adminId); assert.equal(row.actor_role,'admin'); assert.equal(row.action,'user.role_changed');
   assert.equal(row.object_type,'user'); assert.equal(row.record_id,id);
   assert.deepEqual(JSON.parse(row.old_json),{role:'dispatch'}); assert.deepEqual(JSON.parse(row.new_json),{role:'supervisor'});
@@ -39,10 +42,13 @@ test('admin reads the whole log with filters and pages; other roles cannot', asy
   const original=Date.now; Date.now=()=>1800000000000;
   try { await f.env.DB.batch(Array.from({length:105},(_,i)=>audit(f.env.DB,m,i%2?'user.created':'lot.arrived',id,{i},'staff',{intervention:i===0?'Covering absent supervisor':null}))); } finally { Date.now=original; }
   const page=await f.call('/erp/admin/audit'); assert.equal(page.status,200); assert.equal(page.data.events.length,100); assert.ok(page.data.next);
-  const second=await f.call('/erp/admin/audit?before='+encodeURIComponent(page.data.next)); assert.equal(second.data.events.length,5); assert.equal(second.data.next,null);
-  const rows=[...page.data.events,...second.data.events]; assert.equal(new Set(rows.map(r=>r.id)).size,105);
+  const second=await f.call('/erp/admin/audit?before='+encodeURIComponent(page.data.next)); assert.equal(second.data.events.length,6); assert.equal(second.data.next,null);
+  // The admin signed in (f.member) at the real time, before the 105 rows' fixed time: that sign-in row comes last.
+  const all=[...page.data.events,...second.data.events], rows=all.slice(0,105); assert.equal(new Set(all.map(r=>r.id)).size,106);
+  assert.equal(all[105].action,'user.signed_in'); assert.ok(all[105].created_at<1800000000000);
   assert.deepEqual(rows.map(r=>r.id),rows.map(r=>r.id).sort().reverse()); assert.equal(rows[0].actor_name,'Anas');
-  for (const [filter,n] of [['objectType=user',52],['action=user.created',52],['actor='+f.adminId,100],['objectId='+id,100],['interventions=1',1],['from=1800000000001',0],['to=1799999999999',0],['from=1800000000000&to=1800000000000&objectType=user',52],['actor=missing',0]]) {
+  // That sign-in row (object type user, written by the system) is in the user filter and before the fixed time.
+  for (const [filter,n] of [['objectType=user',53],['action=user.created',52],['actor='+f.adminId,100],['objectId='+id,100],['interventions=1',1],['from=1800000000001',0],['to=1799999999999',1],['from=1800000000000&to=1800000000000&objectType=user',52],['actor=missing',0]]) {
     const r=await f.call('/erp/admin/audit?'+filter); assert.equal(r.status,200); assert.equal(r.data.events.length,n,filter);
   }
   for (const filter of ['before=invalid','from=abc','to=-1']) assert.equal((await f.call('/erp/admin/audit?'+filter)).status,422);
@@ -70,13 +76,13 @@ async function bidFixture() {
 test('legacy bid rejection survives migration 0006 and audits once', async () => {
   const f=await bidFixture(), body={id:f.id,version:1,reason:'Price above budget',interventionReason:'Purchase manager is away'};
   assert.equal((await f.call('/erp/bids/reject',{...body,version:2})).status,409);
-  assert.equal(f.sql.prepare('SELECT COUNT(*) n FROM erp_audit_events').get().n,0);
+  assert.equal(f.sql.prepare(`SELECT COUNT(*) n FROM ${WORK}`).get().n,0);
   assert.equal((await f.call('/erp/bids/reject',body)).status,200);
-  const rows=f.sql.prepare('SELECT * FROM erp_audit_events').all(); assert.equal(rows.length,1); assert.equal(rows[0].reason,body.reason);
+  const rows=f.sql.prepare(`SELECT * FROM ${WORK}`).all(); assert.equal(rows.length,1); assert.equal(rows[0].reason,body.reason);
   assert.equal(rows[0].actor_role,'admin'); assert.equal(rows[0].object_type,'bid'); assert.equal(rows[0].created_by,f.adminId); assert.equal(rows[0].updated_at,rows[0].created_at); assert.equal(rows[0].status,'recorded');
   const history=f.sql.prepare('SELECT * FROM supplier_bid_history').all();
   for(const version of [1,2]) assert.equal((await f.call('/erp/bids/reject',{...body,version})).status,409);
-  assert.deepEqual(f.sql.prepare('SELECT * FROM supplier_bid_history').all(),history); assert.deepEqual(f.sql.prepare('SELECT * FROM erp_audit_events').all(),rows);
+  assert.deepEqual(f.sql.prepare('SELECT * FROM supplier_bid_history').all(),history); assert.deepEqual(f.sql.prepare(`SELECT * FROM ${WORK}`).all(),rows);
 });
 test('supplier and buyer reviews store reasons and actual before/after statuses', async () => {
   const f=await bidFixture(), supplierId=f.sql.prepare('SELECT supplier_id FROM supplier_bids WHERE id=?').get(f.id).supplier_id;
@@ -93,14 +99,14 @@ test('supplier and buyer reviews store reasons and actual before/after statuses'
 });
 test('a buyer review that loses a race writes no audit or status change', async () => {
   const f=await portalFixture(), id=await f.insertBuyer({status:'active'});
-  const before=f.sql.prepare('SELECT * FROM erp_audit_events').all(), batch=f.env.DB.batch;
+  const before=f.sql.prepare(`SELECT * FROM ${WORK}`).all(), batch=f.env.DB.batch;
   f.env.DB.batch=async statements=>{
     f.sql.prepare('UPDATE buyers SET version=version+1 WHERE id=?').run(id);
     return batch(statements);
   };
   assert.equal((await f.call('/erp/sales/buyers/review',{id,status:'suspended',version:1,reason:'Company review required',interventionReason:'Covering for the sales manager'})).status,409);
   assert.equal(f.sql.prepare('SELECT status FROM buyers WHERE id=?').get(id).status,'active');
-  assert.deepEqual(f.sql.prepare('SELECT * FROM erp_audit_events').all(),before);
+  assert.deepEqual(f.sql.prepare(`SELECT * FROM ${WORK}`).all(),before);
 });
 test('a bid rejection losing at the same timestamp emits no duplicate audit', async () => {
   const f=await bidFixture(), m=await f.member('Anas'), batch=f.env.DB.batch, now=Date.now(), original=Date.now;
@@ -112,6 +118,6 @@ test('a bid rejection losing at the same timestamp emits no duplicate audit', as
       return batch(statements);
     };
     assert.equal((await f.call('/erp/bids/reject',{id:f.id,version:1,reason:'Price above budget',interventionReason:'Purchase manager is away'})).status,409);
-    assert.equal(f.sql.prepare('SELECT COUNT(*) n FROM erp_audit_events').get().n,1);
+    assert.equal(f.sql.prepare(`SELECT COUNT(*) n FROM ${WORK}`).get().n,1);
   } finally { Date.now=original; }
 });

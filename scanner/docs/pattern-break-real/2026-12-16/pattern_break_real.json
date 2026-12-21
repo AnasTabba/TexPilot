@@ -1,0 +1,2568 @@
+{
+ "run_id": "20261216-125743-pattern-break",
+ "pb_branch": "claude/scanner-depth",
+ "pb_commit": "67813ad82afc2e4bb9f5e6be0e52d7d49d85913a",
+ "build_commit": "282dd6f4299106f5bdc3515a7cfbfda93a3de09c",
+ "threshold": 1.9,
+ "limit_per_source": 1500,
+ "overall": {
+  "photos": 11262,
+  "not_judged": 0,
+  "false_alarms_on_clean": {
+   "n": 6781,
+   "count": 1495,
+   "rate": 0.2205
+  },
+  "flagged_on_defect": {
+   "n": 4481,
+   "count": 2692,
+   "rate": 0.6008
+  },
+  "caught_with_box_on_defect": {
+   "n": 2284,
+   "count": 964,
+   "rate": 0.4221
+  }
+ },
+ "outside_wfdd": {
+  "photos": 9951,
+  "not_judged": 0,
+  "false_alarms_on_clean": {
+   "n": 5700,
+   "count": 1154,
+   "rate": 0.2025
+  },
+  "flagged_on_defect": {
+   "n": 4251,
+   "count": 2618,
+   "rate": 0.6159
+  },
+  "caught_with_box_on_defect": {
+   "n": 2054,
+   "count": 900,
+   "rate": 0.4382
+  }
+ },
+ "clean_fabric_sets": {
+  "photos": 2711,
+  "not_judged": 0,
+  "false_alarms_on_clean": {
+   "n": 2711,
+   "count": 682,
+   "rate": 0.2516
+  },
+  "flagged_on_defect": {
+   "n": 0,
+   "count": 0,
+   "rate": null
+  },
+  "caught_with_box_on_defect": {
+   "n": 0,
+   "count": 0,
+   "rate": null
+  }
+ },
+ "by_source": {
+  "aitex": {
+   "photos": 567,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 400,
+    "count": 2,
+    "rate": 0.005
+   },
+   "flagged_on_defect": {
+    "n": 167,
+    "count": 17,
+    "rate": 0.1018
+   },
+   "caught_with_box_on_defect": {
+    "n": 167,
+    "count": 13,
+    "rate": 0.0778
+   }
+  },
+  "annotated_textile_fabric": {
+   "photos": 750,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 750,
+    "count": 165,
+    "rate": 0.22
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "bdfd9": {
+   "photos": 1017,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 2,
+    "count": 1,
+    "rate": 0.5
+   },
+   "flagged_on_defect": {
+    "n": 1015,
+    "count": 719,
+    "rate": 0.7084
+   },
+   "caught_with_box_on_defect": {
+    "n": 1015,
+    "count": 640,
+    "rate": 0.6305
+   }
+  },
+  "biodegradable_fabrics": {
+   "photos": 746,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 746,
+    "count": 233,
+    "rate": 0.3123
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "cottonfabricimagebd": {
+   "photos": 488,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 488,
+    "count": 85,
+    "rate": 0.1742
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "dme": {
+   "photos": 97,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 17,
+    "count": 0,
+    "rate": 0.0
+   },
+   "flagged_on_defect": {
+    "n": 80,
+    "count": 26,
+    "rate": 0.325
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "fabric_stain": {
+   "photos": 465,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 68,
+    "count": 18,
+    "rate": 0.2647
+   },
+   "flagged_on_defect": {
+    "n": 397,
+    "count": 266,
+    "rate": 0.67
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "fabricspot": {
+   "photos": 536,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 36,
+    "count": 13,
+    "rate": 0.3611
+   },
+   "flagged_on_defect": {
+    "n": 500,
+    "count": 303,
+    "rate": 0.606
+   },
+   "caught_with_box_on_defect": {
+    "n": 500,
+    "count": 192,
+    "rate": 0.384
+   }
+  },
+  "fabrid": {
+   "photos": 1481,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 738,
+    "count": 420,
+    "rate": 0.5691
+   },
+   "flagged_on_defect": {
+    "n": 743,
+    "count": 553,
+    "rate": 0.7443
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "itd": {
+   "photos": 1202,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 600,
+    "count": 5,
+    "rate": 0.0083
+   },
+   "flagged_on_defect": {
+    "n": 602,
+    "count": 368,
+    "rate": 0.6113
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "mendeley_663j": {
+   "photos": 618,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 243,
+    "count": 10,
+    "rate": 0.0412
+   },
+   "flagged_on_defect": {
+    "n": 375,
+    "count": 310,
+    "rate": 0.8267
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "msminhas_fabricdefect": {
+   "photos": 24,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "flagged_on_defect": {
+    "n": 24,
+    "count": 7,
+    "rate": 0.2917
+   },
+   "caught_with_box_on_defect": {
+    "n": 24,
+    "count": 7,
+    "rate": 0.2917
+   }
+  },
+  "mvtec": {
+   "photos": 731,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 585,
+    "count": 0,
+    "rate": 0.0
+   },
+   "flagged_on_defect": {
+    "n": 146,
+    "count": 4,
+    "rate": 0.0274
+   },
+   "caught_with_box_on_defect": {
+    "n": 146,
+    "count": 4,
+    "rate": 0.0274
+   }
+  },
+  "raw_fabrid": {
+   "photos": 502,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 300,
+    "count": 3,
+    "rate": 0.01
+   },
+   "flagged_on_defect": {
+    "n": 202,
+    "count": 45,
+    "rate": 0.2228
+   },
+   "caught_with_box_on_defect": {
+    "n": 202,
+    "count": 44,
+    "rate": 0.2178
+   }
+  },
+  "textileclass7": {
+   "photos": 727,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 727,
+    "count": 199,
+    "rate": 0.2737
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "wfdd": {
+   "photos": 1311,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 1081,
+    "count": 341,
+    "rate": 0.3154
+   },
+   "flagged_on_defect": {
+    "n": 230,
+    "count": 74,
+    "rate": 0.3217
+   },
+   "caught_with_box_on_defect": {
+    "n": 230,
+    "count": 64,
+    "rate": 0.2783
+   }
+  }
+ },
+ "by_class": {
+  "broken_yarn": {
+   "photos": 409,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "flagged_on_defect": {
+    "n": 409,
+    "count": 198,
+    "rate": 0.4841
+   },
+   "caught_with_box_on_defect": {
+    "n": 221,
+    "count": 88,
+    "rate": 0.3982
+   }
+  },
+  "contamination": {
+   "photos": 314,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "flagged_on_defect": {
+    "n": 314,
+    "count": 215,
+    "rate": 0.6847
+   },
+   "caught_with_box_on_defect": {
+    "n": 314,
+    "count": 203,
+    "rate": 0.6465
+   }
+  },
+  "fold_crease": {
+   "photos": 150,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "flagged_on_defect": {
+    "n": 150,
+    "count": 129,
+    "rate": 0.86
+   },
+   "caught_with_box_on_defect": {
+    "n": 14,
+    "count": 1,
+    "rate": 0.0714
+   }
+  },
+  "hole": {
+   "photos": 894,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "flagged_on_defect": {
+    "n": 894,
+    "count": 692,
+    "rate": 0.774
+   },
+   "caught_with_box_on_defect": {
+    "n": 116,
+    "count": 70,
+    "rate": 0.6034
+   }
+  },
+  "misweave": {
+   "photos": 422,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "flagged_on_defect": {
+    "n": 422,
+    "count": 170,
+    "rate": 0.4028
+   },
+   "caught_with_box_on_defect": {
+    "n": 346,
+    "count": 90,
+    "rate": 0.2601
+   }
+  },
+  "other": {
+   "photos": 999,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "flagged_on_defect": {
+    "n": 999,
+    "count": 462,
+    "rate": 0.4625
+   },
+   "caught_with_box_on_defect": {
+    "n": 397,
+    "count": 86,
+    "rate": 0.2166
+   }
+  },
+  "slub_knot": {
+   "photos": 246,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "flagged_on_defect": {
+    "n": 246,
+    "count": 187,
+    "rate": 0.7602
+   },
+   "caught_with_box_on_defect": {
+    "n": 246,
+    "count": 175,
+    "rate": 0.7114
+   }
+  },
+  "stain": {
+   "photos": 1047,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "flagged_on_defect": {
+    "n": 1047,
+    "count": 639,
+    "rate": 0.6103
+   },
+   "caught_with_box_on_defect": {
+    "n": 630,
+    "count": 251,
+    "rate": 0.3984
+   }
+  }
+ },
+ "by_category": {
+  "aitex__00": {
+   "photos": 67,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 58,
+    "count": 0,
+    "rate": 0.0
+   },
+   "flagged_on_defect": {
+    "n": 9,
+    "count": 0,
+    "rate": 0.0
+   },
+   "caught_with_box_on_defect": {
+    "n": 9,
+    "count": 0,
+    "rate": 0.0
+   }
+  },
+  "aitex__01": {
+   "photos": 84,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 57,
+    "count": 1,
+    "rate": 0.0175
+   },
+   "flagged_on_defect": {
+    "n": 27,
+    "count": 4,
+    "rate": 0.1481
+   },
+   "caught_with_box_on_defect": {
+    "n": 27,
+    "count": 2,
+    "rate": 0.0741
+   }
+  },
+  "aitex__02": {
+   "photos": 83,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 57,
+    "count": 0,
+    "rate": 0.0
+   },
+   "flagged_on_defect": {
+    "n": 26,
+    "count": 1,
+    "rate": 0.0385
+   },
+   "caught_with_box_on_defect": {
+    "n": 26,
+    "count": 1,
+    "rate": 0.0385
+   }
+  },
+  "aitex__03": {
+   "photos": 142,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 57,
+    "count": 0,
+    "rate": 0.0
+   },
+   "flagged_on_defect": {
+    "n": 85,
+    "count": 7,
+    "rate": 0.0824
+   },
+   "caught_with_box_on_defect": {
+    "n": 85,
+    "count": 5,
+    "rate": 0.0588
+   }
+  },
+  "aitex__04": {
+   "photos": 69,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 57,
+    "count": 1,
+    "rate": 0.0175
+   },
+   "flagged_on_defect": {
+    "n": 12,
+    "count": 2,
+    "rate": 0.1667
+   },
+   "caught_with_box_on_defect": {
+    "n": 12,
+    "count": 2,
+    "rate": 0.1667
+   }
+  },
+  "aitex__05": {
+   "photos": 58,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 57,
+    "count": 0,
+    "rate": 0.0
+   },
+   "flagged_on_defect": {
+    "n": 1,
+    "count": 1,
+    "rate": 1.0
+   },
+   "caught_with_box_on_defect": {
+    "n": 1,
+    "count": 1,
+    "rate": 1.0
+   }
+  },
+  "aitex__06": {
+   "photos": 64,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 57,
+    "count": 0,
+    "rate": 0.0
+   },
+   "flagged_on_defect": {
+    "n": 7,
+    "count": 2,
+    "rate": 0.2857
+   },
+   "caught_with_box_on_defect": {
+    "n": 7,
+    "count": 2,
+    "rate": 0.2857
+   }
+  },
+  "annotated_textile_fabric__00547_780605": {
+   "photos": 18,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 18,
+    "count": 3,
+    "rate": 0.1667
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "annotated_textile_fabric__00547_880100": {
+   "photos": 18,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 18,
+    "count": 3,
+    "rate": 0.1667
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "annotated_textile_fabric__00547_880206": {
+   "photos": 17,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 17,
+    "count": 0,
+    "rate": 0.0
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "annotated_textile_fabric__312l_l165": {
+   "photos": 17,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 17,
+    "count": 0,
+    "rate": 0.0
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "annotated_textile_fabric__5412q_00_musel": {
+   "photos": 17,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 17,
+    "count": 8,
+    "rate": 0.4706
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "annotated_textile_fabric__5612a_00_preola": {
+   "photos": 17,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 17,
+    "count": 11,
+    "rate": 0.6471
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "annotated_textile_fabric__69705": {
+   "photos": 17,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 17,
+    "count": 2,
+    "rate": 0.1176
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "annotated_textile_fabric__70012_782102": {
+   "photos": 17,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 17,
+    "count": 2,
+    "rate": 0.1176
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "annotated_textile_fabric__70612_672901": {
+   "photos": 17,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 17,
+    "count": 0,
+    "rate": 0.0
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "annotated_textile_fabric__8419_1475": {
+   "photos": 17,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 17,
+    "count": 6,
+    "rate": 0.3529
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "annotated_textile_fabric__8421_5007": {
+   "photos": 17,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 17,
+    "count": 2,
+    "rate": 0.1176
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "annotated_textile_fabric__8426_1975": {
+   "photos": 17,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 17,
+    "count": 4,
+    "rate": 0.2353
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "annotated_textile_fabric__8435_1475": {
+   "photos": 17,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 17,
+    "count": 1,
+    "rate": 0.0588
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "annotated_textile_fabric__8444_1975": {
+   "photos": 17,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 17,
+    "count": 5,
+    "rate": 0.2941
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "annotated_textile_fabric__8519": {
+   "photos": 17,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 17,
+    "count": 8,
+    "rate": 0.4706
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "annotated_textile_fabric__8523_1100": {
+   "photos": 17,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 17,
+    "count": 10,
+    "rate": 0.5882
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "annotated_textile_fabric__8523_1475": {
+   "photos": 17,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 17,
+    "count": 9,
+    "rate": 0.5294
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "annotated_textile_fabric__8526_1475": {
+   "photos": 17,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 17,
+    "count": 9,
+    "rate": 0.5294
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "annotated_textile_fabric__8537_1475": {
+   "photos": 17,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 17,
+    "count": 7,
+    "rate": 0.4118
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "annotated_textile_fabric__8539_1475": {
+   "photos": 17,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 17,
+    "count": 8,
+    "rate": 0.4706
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "annotated_textile_fabric__9274_500": {
+   "photos": 17,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 17,
+    "count": 0,
+    "rate": 0.0
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "annotated_textile_fabric__aruba": {
+   "photos": 17,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 17,
+    "count": 7,
+    "rate": 0.4118
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "annotated_textile_fabric__ch_6862_110115": {
+   "photos": 17,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 17,
+    "count": 1,
+    "rate": 0.0588
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "annotated_textile_fabric__ch_6862_1315": {
+   "photos": 17,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 17,
+    "count": 0,
+    "rate": 0.0
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "annotated_textile_fabric__ch_6862_2123": {
+   "photos": 17,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 17,
+    "count": 3,
+    "rate": 0.1765
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "annotated_textile_fabric__d023_6390": {
+   "photos": 17,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 17,
+    "count": 1,
+    "rate": 0.0588
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "annotated_textile_fabric__d023_8197": {
+   "photos": 17,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 17,
+    "count": 1,
+    "rate": 0.0588
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "annotated_textile_fabric__f_25799_hauteur": {
+   "photos": 17,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 17,
+    "count": 3,
+    "rate": 0.1765
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "annotated_textile_fabric__jaunty_a_68791": {
+   "photos": 17,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 17,
+    "count": 0,
+    "rate": 0.0
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "annotated_textile_fabric__lucy_print_la1301": {
+   "photos": 17,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 17,
+    "count": 2,
+    "rate": 0.1176
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "annotated_textile_fabric__mf_4040": {
+   "photos": 17,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 17,
+    "count": 5,
+    "rate": 0.2941
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "annotated_textile_fabric__nemesi_print_la1298": {
+   "photos": 17,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 17,
+    "count": 0,
+    "rate": 0.0
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "annotated_textile_fabric__paco_joy_twin_la1660": {
+   "photos": 17,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 17,
+    "count": 12,
+    "rate": 0.7059
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "annotated_textile_fabric__paco_plain_la1302": {
+   "photos": 17,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 17,
+    "count": 1,
+    "rate": 0.0588
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "annotated_textile_fabric__pne_4040": {
+   "photos": 17,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 17,
+    "count": 1,
+    "rate": 0.0588
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "annotated_textile_fabric__pse_5070": {
+   "photos": 17,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 17,
+    "count": 7,
+    "rate": 0.4118
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "annotated_textile_fabric__r149_1297": {
+   "photos": 17,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 17,
+    "count": 2,
+    "rate": 0.1176
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "annotated_textile_fabric__sharm_a": {
+   "photos": 17,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 17,
+    "count": 9,
+    "rate": 0.5294
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "annotated_textile_fabric__t353110": {
+   "photos": 17,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 17,
+    "count": 6,
+    "rate": 0.3529
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "annotated_textile_fabric__tulle_99936": {
+   "photos": 17,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 17,
+    "count": 3,
+    "rate": 0.1765
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "annotated_textile_fabric__y7201_00257": {
+   "photos": 17,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 17,
+    "count": 0,
+    "rate": 0.0
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "annotated_textile_fabric__y7201_00260": {
+   "photos": 17,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 17,
+    "count": 0,
+    "rate": 0.0
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "annotated_textile_fabric__y7201_00263": {
+   "photos": 17,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 17,
+    "count": 2,
+    "rate": 0.1176
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "annotated_textile_fabric__y7202_00258": {
+   "photos": 17,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 17,
+    "count": 1,
+    "rate": 0.0588
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "bdfd9__all": {
+   "photos": 1017,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 2,
+    "count": 1,
+    "rate": 0.5
+   },
+   "flagged_on_defect": {
+    "n": 1015,
+    "count": 719,
+    "rate": 0.7084
+   },
+   "caught_with_box_on_defect": {
+    "n": 1015,
+    "count": 640,
+    "rate": 0.6305
+   }
+  },
+  "biodegradable_fabrics__abaca": {
+   "photos": 125,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 125,
+    "count": 51,
+    "rate": 0.408
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "biodegradable_fabrics__cotton": {
+   "photos": 125,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 125,
+    "count": 115,
+    "rate": 0.92
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "biodegradable_fabrics__hessian": {
+   "photos": 125,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 125,
+    "count": 19,
+    "rate": 0.152
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "biodegradable_fabrics__linen": {
+   "photos": 125,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 125,
+    "count": 14,
+    "rate": 0.112
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "biodegradable_fabrics__silk": {
+   "photos": 125,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 125,
+    "count": 7,
+    "rate": 0.056
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "biodegradable_fabrics__wool": {
+   "photos": 121,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 121,
+    "count": 27,
+    "rate": 0.2231
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "cottonfabricimagebd__30cotton": {
+   "photos": 38,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 38,
+    "count": 5,
+    "rate": 0.1316
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "cottonfabricimagebd__40cotton": {
+   "photos": 35,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 35,
+    "count": 11,
+    "rate": 0.3143
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "cottonfabricimagebd__50cotton": {
+   "photos": 33,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 33,
+    "count": 6,
+    "rate": 0.1818
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "cottonfabricimagebd__53cotton": {
+   "photos": 50,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 50,
+    "count": 4,
+    "rate": 0.08
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "cottonfabricimagebd__58cotton": {
+   "photos": 32,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 32,
+    "count": 6,
+    "rate": 0.1875
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "cottonfabricimagebd__60cotton": {
+   "photos": 48,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 48,
+    "count": 11,
+    "rate": 0.2292
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "cottonfabricimagebd__63cotton": {
+   "photos": 20,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 20,
+    "count": 5,
+    "rate": 0.25
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "cottonfabricimagebd__65cotton": {
+   "photos": 33,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 33,
+    "count": 4,
+    "rate": 0.1212
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "cottonfabricimagebd__66cotton": {
+   "photos": 27,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 27,
+    "count": 5,
+    "rate": 0.1852
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "cottonfabricimagebd__80cotton": {
+   "photos": 54,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 54,
+    "count": 7,
+    "rate": 0.1296
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "cottonfabricimagebd__95cotton": {
+   "photos": 36,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 36,
+    "count": 5,
+    "rate": 0.1389
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "cottonfabricimagebd__98cotton": {
+   "photos": 51,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 51,
+    "count": 14,
+    "rate": 0.2745
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "cottonfabricimagebd__99cotton": {
+   "photos": 31,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 31,
+    "count": 2,
+    "rate": 0.0645
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "dme__all": {
+   "photos": 97,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 17,
+    "count": 0,
+    "rate": 0.0
+   },
+   "flagged_on_defect": {
+    "n": 80,
+    "count": 26,
+    "rate": 0.325
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "fabric_stain__s1984x1488": {
+   "photos": 465,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 68,
+    "count": 18,
+    "rate": 0.2647
+   },
+   "flagged_on_defect": {
+    "n": 397,
+    "count": 266,
+    "rate": 0.67
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "fabricspot__all": {
+   "photos": 536,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 36,
+    "count": 13,
+    "rate": 0.3611
+   },
+   "flagged_on_defect": {
+    "n": 500,
+    "count": 303,
+    "rate": 0.606
+   },
+   "caught_with_box_on_defect": {
+    "n": 500,
+    "count": 192,
+    "rate": 0.384
+   }
+  },
+  "fabrid__all": {
+   "photos": 1481,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 738,
+    "count": 420,
+    "rate": 0.5691
+   },
+   "flagged_on_defect": {
+    "n": 743,
+    "count": 553,
+    "rate": 0.7443
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "itd__type10cam2": {
+   "photos": 126,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 62,
+    "count": 0,
+    "rate": 0.0
+   },
+   "flagged_on_defect": {
+    "n": 64,
+    "count": 29,
+    "rate": 0.4531
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "itd__type1cam1": {
+   "photos": 148,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 62,
+    "count": 0,
+    "rate": 0.0
+   },
+   "flagged_on_defect": {
+    "n": 86,
+    "count": 62,
+    "rate": 0.7209
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "itd__type2cam2": {
+   "photos": 99,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 61,
+    "count": 2,
+    "rate": 0.0328
+   },
+   "flagged_on_defect": {
+    "n": 38,
+    "count": 23,
+    "rate": 0.6053
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "itd__type3cam1": {
+   "photos": 108,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 61,
+    "count": 0,
+    "rate": 0.0
+   },
+   "flagged_on_defect": {
+    "n": 47,
+    "count": 9,
+    "rate": 0.1915
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "itd__type4cam2": {
+   "photos": 71,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 61,
+    "count": 0,
+    "rate": 0.0
+   },
+   "flagged_on_defect": {
+    "n": 10,
+    "count": 2,
+    "rate": 0.2
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "itd__type5cam2": {
+   "photos": 141,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 61,
+    "count": 2,
+    "rate": 0.0328
+   },
+   "flagged_on_defect": {
+    "n": 80,
+    "count": 78,
+    "rate": 0.975
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "itd__type6cam2": {
+   "photos": 133,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 61,
+    "count": 0,
+    "rate": 0.0
+   },
+   "flagged_on_defect": {
+    "n": 72,
+    "count": 39,
+    "rate": 0.5417
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "itd__type7cam2": {
+   "photos": 139,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 49,
+    "count": 0,
+    "rate": 0.0
+   },
+   "flagged_on_defect": {
+    "n": 90,
+    "count": 50,
+    "rate": 0.5556
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "itd__type8cam1": {
+   "photos": 128,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 61,
+    "count": 0,
+    "rate": 0.0
+   },
+   "flagged_on_defect": {
+    "n": 67,
+    "count": 42,
+    "rate": 0.6269
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "itd__type9cam2": {
+   "photos": 109,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 61,
+    "count": 1,
+    "rate": 0.0164
+   },
+   "flagged_on_defect": {
+    "n": 48,
+    "count": 34,
+    "rate": 0.7083
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "mendeley_663j__exp": {
+   "photos": 2,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "flagged_on_defect": {
+    "n": 2,
+    "count": 2,
+    "rate": 1.0
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "mendeley_663j__misc": {
+   "photos": 15,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 15,
+    "count": 0,
+    "rate": 0.0
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "mendeley_663j__moratuwa": {
+   "photos": 156,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "flagged_on_defect": {
+    "n": 156,
+    "count": 145,
+    "rate": 0.9295
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "mendeley_663j__s1280x720": {
+   "photos": 67,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "flagged_on_defect": {
+    "n": 67,
+    "count": 66,
+    "rate": 0.9851
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "mendeley_663j__s2446x1000": {
+   "photos": 228,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 228,
+    "count": 10,
+    "rate": 0.0439
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "mendeley_663j__s640x360": {
+   "photos": 150,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "flagged_on_defect": {
+    "n": 150,
+    "count": 97,
+    "rate": 0.6467
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "msminhas_fabricdefect__all": {
+   "photos": 24,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "flagged_on_defect": {
+    "n": 24,
+    "count": 7,
+    "rate": 0.2917
+   },
+   "caught_with_box_on_defect": {
+    "n": 24,
+    "count": 7,
+    "rate": 0.2917
+   }
+  },
+  "mvtec__carpet": {
+   "photos": 397,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 308,
+    "count": 0,
+    "rate": 0.0
+   },
+   "flagged_on_defect": {
+    "n": 89,
+    "count": 4,
+    "rate": 0.0449
+   },
+   "caught_with_box_on_defect": {
+    "n": 89,
+    "count": 4,
+    "rate": 0.0449
+   }
+  },
+  "mvtec__grid": {
+   "photos": 334,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 277,
+    "count": 0,
+    "rate": 0.0
+   },
+   "flagged_on_defect": {
+    "n": 57,
+    "count": 0,
+    "rate": 0.0
+   },
+   "caught_with_box_on_defect": {
+    "n": 57,
+    "count": 0,
+    "rate": 0.0
+   }
+  },
+  "raw_fabrid__all": {
+   "photos": 502,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 300,
+    "count": 3,
+    "rate": 0.01
+   },
+   "flagged_on_defect": {
+    "n": 202,
+    "count": 45,
+    "rate": 0.2228
+   },
+   "caught_with_box_on_defect": {
+    "n": 202,
+    "count": 44,
+    "rate": 0.2178
+   }
+  },
+  "textileclass7__cotton": {
+   "photos": 107,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 107,
+    "count": 23,
+    "rate": 0.215
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "textileclass7__cotton_mixed": {
+   "photos": 107,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 107,
+    "count": 30,
+    "rate": 0.2804
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "textileclass7__denim": {
+   "photos": 107,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 107,
+    "count": 30,
+    "rate": 0.2804
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "textileclass7__polyester": {
+   "photos": 98,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 98,
+    "count": 27,
+    "rate": 0.2755
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "textileclass7__silk": {
+   "photos": 103,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 103,
+    "count": 17,
+    "rate": 0.165
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "textileclass7__viscose": {
+   "photos": 98,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 98,
+    "count": 49,
+    "rate": 0.5
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "textileclass7__wool": {
+   "photos": 107,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 107,
+    "count": 23,
+    "rate": 0.215
+   },
+   "flagged_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   },
+   "caught_with_box_on_defect": {
+    "n": 0,
+    "count": 0,
+    "rate": null
+   }
+  },
+  "wfdd__grey_cloth": {
+   "photos": 368,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 309,
+    "count": 70,
+    "rate": 0.2265
+   },
+   "flagged_on_defect": {
+    "n": 59,
+    "count": 32,
+    "rate": 0.5424
+   },
+   "caught_with_box_on_defect": {
+    "n": 59,
+    "count": 29,
+    "rate": 0.4915
+   }
+  },
+  "wfdd__grid_cloth": {
+   "photos": 311,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 256,
+    "count": 21,
+    "rate": 0.082
+   },
+   "flagged_on_defect": {
+    "n": 55,
+    "count": 0,
+    "rate": 0.0
+   },
+   "caught_with_box_on_defect": {
+    "n": 55,
+    "count": 0,
+    "rate": 0.0
+   }
+  },
+  "wfdd__pink_flower": {
+   "photos": 325,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 304,
+    "count": 246,
+    "rate": 0.8092
+   },
+   "flagged_on_defect": {
+    "n": 21,
+    "count": 13,
+    "rate": 0.619
+   },
+   "caught_with_box_on_defect": {
+    "n": 21,
+    "count": 7,
+    "rate": 0.3333
+   }
+  },
+  "wfdd__yellow_cloth": {
+   "photos": 307,
+   "not_judged": 0,
+   "false_alarms_on_clean": {
+    "n": 212,
+    "count": 4,
+    "rate": 0.0189
+   },
+   "flagged_on_defect": {
+    "n": 95,
+    "count": 29,
+    "rate": 0.3053
+   },
+   "caught_with_box_on_defect": {
+    "n": 95,
+    "count": 28,
+    "rate": 0.2947
+   }
+  }
+ },
+ "mean_seconds": 0.771,
+ "minutes": 66.5,
+ "skipped": [
+  {
+   "what": "source factory",
+   "why": "not found under /tmp/texpilot-raw; upload texpilot-factory"
+  }
+ ],
+ "sources_used": [
+  "wfdd",
+  "mvtec",
+  "aitex",
+  "fabric_stain",
+  "itd",
+  "raw_fabrid",
+  "fabrid",
+  "bdfd9",
+  "fabricspot",
+  "dme",
+  "msminhas_fabricdefect",
+  "mendeley_663j",
+  "annotated_textile_fabric",
+  "cottonfabricimagebd",
+  "textileclass7",
+  "biodegradable_fabrics"
+ ],
+ "build_minutes": 19.0
+}

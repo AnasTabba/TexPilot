@@ -1,13 +1,14 @@
 // TexPilot's server grade for a roll (POST /api/v1/roll/grade): the request built from the photos on this phone,
 // the coverage of the roll, and plain words for the verdict and the machine findings. The on-phone count in
 // roll-summary.ts stays the offline fallback; nothing here changes it.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   gradeRoll, normalizeEndpoint, ScanError,
   type FindingKind, type RollFinding, type RollFrameWire, type RollGradeRequest, type RollReportWire, type RollVerdict,
 } from '../scanner-client';
 import { CM_PER_INCH, gradeFor, type Grade, type GradeLimits } from './roll-score';
 import type { Roll, ServerGrade, Stop } from './roll-store';
+import { withGrade, type SaveRoll } from './roll-keeper.ts';
 import { fmtM } from './roll-summary';
 
 type T = (en: string, ur?: string) => string;
@@ -107,22 +108,22 @@ export type GradeState = 'idle' | 'grading' | 'offline';
 
 /** TexPilot's grade for this roll, asked again (after a short pause) whenever the photos or marks change.
  * The answer is saved with the roll, so it survives a reload and no signal. */
-export function useServerGrade(roll: Roll, save: (next: Roll) => void) {
+/** `enabled` false (a roll shown read-only from the factory) never asks TexPilot again; it shows the stored grade. */
+export function useServerGrade(roll: Roll, save: SaveRoll, enabled = true) {
   const request = useMemo(() => buildGradeRequest(roll), [roll]);
   const key = useMemo(() => request ? gradeKey(request) : null, [request]);
   const [state, setState] = useState<GradeState>('idle');
   const [attempt, setAttempt] = useState(0);
-  const latest = useRef(roll);
-  latest.current = roll;
   useEffect(() => {
-    if (roll.sample || !request || !key || roll.graded?.key === key) { setState('idle'); return; }
+    if (!enabled || roll.sample || !request || !key || roll.graded?.key === key) { setState('idle'); return; }
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       setState('grading');
       try {
         const report = await withScanner(endpoint => gradeRoll(endpoint, request, controller.signal));
         if (controller.signal.aborted) return;
-        save({ ...latest.current, graded: { key, report, at: Date.now() } });
+        // Onto the latest roll: a photo or mark saved while the answer was on its way stays (and asks again).
+        save(withGrade({ key, report, at: Date.now() }));
         setState('idle');
       } catch {
         if (!controller.signal.aborted) setState('offline');
@@ -231,14 +232,14 @@ export function findingText(f: RollFinding, t: T, report?: RollReportWire): { ti
       const dia = Math.round(f.roller_diameter_mm ?? period / Math.PI);
       return {
         title: f.machine ? t(`${f.machine} likely`, `غالباً ${f.machine}`) : t(`A roller about ${dia} mm across`, `تقریباً ${dia} ملی میٹر قطر کا رولر`),
-        detail: t(`Repeats every ${period} mm · ${n} faults, ${cm} cm from the left edge`, `ہر ${period} ملی میٹر پر دہرایا · ${n} خرابیاں، بائیں کنارے سے ${cm} سینٹی میٹر`),
+        detail: t(`Repeats every ${period} mm, ${n} faults, ${cm} cm from the left edge`, `ہر ${period} ملی میٹر پر دہرایا، ${n} خرابیاں، بائیں کنارے سے ${cm} سینٹی میٹر`),
         cause: t('A roller marks the cloth once every turn. Check it for damage, a stuck deposit or fibre wound on it.', 'رولر ہر چکر پر کپڑے پر نشان لگاتا ہے۔ اس پر نقص، جمی ہوئی میل یا لپٹا ہوا ریشہ دیکھیں۔'),
       };
     }
     case 'lengthwise_line':
       return {
         title: t('A line along the roll', 'رول کی لمبائی میں لکیر'),
-        detail: t(`${cm} cm from the left edge · ${n} ${n === 1 ? 'fault' : 'faults'}`, `بائیں کنارے سے ${cm} سینٹی میٹر · ${n} خرابیاں`),
+        detail: t(`${cm} cm from the left edge, ${n} ${n === 1 ? 'fault' : 'faults'}`, `بائیں کنارے سے ${cm} سینٹی میٹر، ${n} خرابیاں`),
         cause: t('A warp end: broken, too tight or drawn in wrong, or a reed mark.', 'تانے کا دھاگا: ٹوٹا، زیادہ کسا یا غلط ڈالا ہوا، یا ریڈ کا نشان۔'),
       };
     case 'widthwise_mark':

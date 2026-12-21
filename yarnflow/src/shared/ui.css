@@ -110,6 +110,10 @@ button.ui-row:active { background: var(--tint); }
 .ui-empty .empty-iso { width: min(100%, 200px); }
 .ui-error p { display: flex; align-items: center; gap: 8px; color: var(--bad); }
 .ui-error p svg { flex: none; }
+/* A page or one record that could not be drawn (shared/render-boundary.tsx). */
+.ui-render-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.ui-render-actions .ui-action { text-decoration: none; }
+.ui-render-problem.is-item { justify-items: start; gap: 8px; padding: 16px; border: 1px solid var(--line); border-radius: var(--r-control); background: var(--sheet); text-align: start; }
 .ui-loading { display: grid; gap: 12px; padding-block: 8px; }
 .ui-loading-line { display: block; width: calc(100% - var(--ui-line-index, 0) * 8%); min-height: 20px; border-radius: var(--r-control); background: var(--sunken); }
 @keyframes ui-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }

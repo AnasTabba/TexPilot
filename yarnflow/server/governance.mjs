@@ -1,5 +1,7 @@
 import { all, one, fail, integer, text, multiline, query, audit, role, viewer, reason, keys, recordId, json } from './erp-utils.mjs';
+import { ownWorkRefused } from './security-events.mjs';
 import { notifyRole } from './notify.mjs';
+import { decisionPin } from './pin-check.mjs';
 export const THRESHOLDS = ['purchase','inventory_adjustment','claim','dispatch_stock_issue'];
 export const DEFAULT_SETTINGS = { currency: 'PKR', tax_rate_bp: 1800, invoice_format: 'INV-{YYYY}-{NNNN}', reminder_hours: 24, credit_alert_days: [7, 3] };
 export async function settingsOf(db, workspaceId) {
@@ -112,7 +114,7 @@ export async function approvalsApi(request, env, member, path, data, handlers) {
       return json({ approval: approvalRow(await one(db, 'SELECT * FROM approval_requests WHERE id=? AND workspace_id=?', id, member.workspace_id)) });
     }
     if (request.method === 'POST' && path === base + '/decide') {
-      keys(data, ['id','decision','reason','interventionReason']);
+      keys(data, ['id','decision','reason','interventionReason','pin']);
       const id = recordId(data.id), decision = data.decision;
       if (!['approve','reject'].includes(decision)) fail(422, 'Choose approve or reject.');
       const row = await one(db, 'SELECT * FROM approval_requests WHERE id=? AND workspace_id=?', id, member.workspace_id);
@@ -121,6 +123,21 @@ export async function approvalsApi(request, env, member, path, data, handlers) {
       const decisionReason = decision === 'reject' || data.reason !== undefined ? reason(data.reason) : null;
       const handler = handlers[row.type];
       if (typeof handler?.[decision] !== 'function') fail(409, APPROVAL_CHANGED);
+      // Maker-checker: the admin who raised a request (or worked on the record it decides) cannot approve it.
+      // Rejecting your own request is allowed: it only withdraws it. There is no single-admin exception.
+      if (decision === 'approve') {
+        // Each refusal is recorded for the Security view (security-events.mjs), then refused as before.
+        if (row.requested_by === member.user_id) {
+          await ownWorkRefused(db, member, { kind: 'approval', record: row.id, why: 'raised', type: row.type });
+          fail(403, 'You raised this request, so another admin must approve it.');
+        }
+        if (typeof handler.makers === 'function' && (await handler.makers(db, approvalRow(row))).has(member.user_id)) {
+          await ownWorkRefused(db, member, { kind: 'approval', record: row.id, why: 'worked', type: row.type });
+          fail(403, 'You worked on this record, so another admin must approve it.');
+        }
+      }
+      // PIN re-entry for every decision here, approve or reject (a wrong PIN counts toward the sign-in lock).
+      await decisionPin(db, member, data);
       const now = Date.now(), status = decision === 'approve' ? 'approved' : 'rejected';
       try {
         const effects = await handler[decision](db, member, approvalRow(row), { reason: decisionReason, now });

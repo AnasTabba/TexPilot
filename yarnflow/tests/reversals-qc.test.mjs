@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { portalFixture, jpeg } from './portal-fixture.mjs';
+import { portalFixture, jpeg, PIN } from './portal-fixture.mjs';
 
 // Reversible QC corrections: arrivals, drafts, reopened inspections, undone decisions and voided photos.
 async function fixture() {
@@ -94,14 +94,14 @@ test('a QC correction request ID replays only the same action and reason', async
 
 test('a decided inspection cannot be reopened until the supervisor undoes the decision', async () => {
   const f = await fixture(), { id } = await submitted(f, 80000, 0);
-  assert.equal((await f.call('/erp/qc/reports/decide', { inspectionId: id, decision: 'accept' }, 'Saima')).status, 200);
+  assert.equal((await f.call('/erp/qc/reports/decide', { pin: PIN, inspectionId: id, decision: 'accept' }, 'Saima')).status, 200);
   const refused = await f.call('/erp/qc/inspections/reopen', { id: uuid(), inspectionId: id, reason: 'Late correction' }, 'Qasim');
   assert.equal(refused.status, 409); assert.match(refused.data.error, /undo the decision/);
 });
 
 test('an accepted report is undone: the receipt is reversed and the report waits for a decision again', async () => {
   const f = await fixture(), { id, lotId } = await submitted(f, 80000, 0);
-  assert.equal((await f.call('/erp/qc/reports/decide', { inspectionId: id, decision: 'accept' }, 'Saima')).status, 200);
+  assert.equal((await f.call('/erp/qc/reports/decide', { pin: PIN, inspectionId: id, decision: 'accept' }, 'Saima')).status, 200);
   assert.equal(rawGrams(f, lotId), 80000);
   const request = reportCorrection(id);
   const undone = await f.call('/erp/qc/reports/undo', request, 'Saima');
@@ -111,15 +111,15 @@ test('an accepted report is undone: the receipt is reversed and the report waits
   assert.equal(f.sql.prepare("SELECT status FROM qc_lots WHERE id=?").get(lotId).status, 'under_review');
   assert.equal((await f.call('/erp/qc/reports/undo', request, 'Saima')).status, 200, 'the same undo is replayed');
   assert.equal(rawGrams(f, lotId), 0, 'a replay reverses nothing twice');
-  assert.equal((await f.call('/erp/qc/reports/decide', { inspectionId: id, decision: 'accept' }, 'Saima')).status, 200, 'the report can be accepted again');
+  assert.equal((await f.call('/erp/qc/reports/decide', { pin: PIN, inspectionId: id, decision: 'accept' }, 'Saima')).status, 200, 'the report can be accepted again');
   assert.equal(rawGrams(f, lotId), 80000);
 });
 
 test('an accepted report cannot be undone after its stock has moved on', async () => {
   const f = await fixture(), first = await submitted(f, 80000, 0);
-  assert.equal((await f.call('/erp/qc/reports/decide', { inspectionId: first.id, decision: 'accept' }, 'Saima')).status, 200);
+  assert.equal((await f.call('/erp/qc/reports/decide', { pin: PIN, inspectionId: first.id, decision: 'accept' }, 'Saima')).status, 200);
   const second = await submitted(f, 10000, 0, first.lotId);
-  assert.equal((await f.call('/erp/qc/reports/decide', { inspectionId: second.id, decision: 'accept' }, 'Saima')).status, 200);
+  assert.equal((await f.call('/erp/qc/reports/decide', { pin: PIN, inspectionId: second.id, decision: 'accept' }, 'Saima')).status, 200);
   const refused = await f.call('/erp/qc/reports/undo', reportCorrection(first.id), 'Saima');
   assert.equal(refused.status, 409); assert.match(refused.data.error, /already moved/);
   assert.equal(rawGrams(f, first.lotId), 90000, 'nothing was reversed');
@@ -127,11 +127,11 @@ test('an accepted report cannot be undone after its stock has moved on', async (
 
 test('a returned report and a dismissed rejection go back to pending; an undo needs a reason and the right role', async () => {
   const f = await fixture(), returned = await submitted(f, 80000, 0);
-  assert.equal((await f.call('/erp/qc/reports/decide', { inspectionId: returned.id, decision: 'reject', reason: 'Shade is off' }, 'Saima')).status, 200);
+  assert.equal((await f.call('/erp/qc/reports/decide', { pin: PIN, inspectionId: returned.id, decision: 'reject', reason: 'Shade is off' }, 'Saima')).status, 200);
   assert.equal((await f.call('/erp/qc/reports/undo', reportCorrection(returned.id), 'Saima')).data.report_status, 'pending');
 
   const rejected = await submitted(f, 50000, 50000);
-  assert.equal((await f.call('/erp/qc/rejections/decide', { inspectionId: rejected.id, decision: 'dismiss', dismissOutcome: 're_inspect', reason: 'Inspect again' }, 'Saima')).status, 200);
+  assert.equal((await f.call('/erp/qc/rejections/decide', { pin: PIN, inspectionId: rejected.id, decision: 'dismiss', dismissOutcome: 're_inspect', reason: 'Inspect again' }, 'Saima')).status, 200);
   const request = { id: uuid(), inspectionId: rejected.id, reason: 'Dismissed by mistake' };
   const undone = await f.call('/erp/qc/rejections/undo', request, 'Saima');
   assert.equal(undone.status, 200, undone.text);
@@ -197,7 +197,7 @@ test('a draft issue can be edited and removed, and an issue on a submitted inspe
 
 test('undoing a confirmed rejection is refused because a claim was raised', async () => {
   const f = await fixture(), { id } = await submitted(f, 0, 100000);
-  assert.equal((await f.call('/erp/qc/rejections/decide', { inspectionId: id, decision: 'confirm' }, 'Saima')).status, 200);
+  assert.equal((await f.call('/erp/qc/rejections/decide', { pin: PIN, inspectionId: id, decision: 'confirm' }, 'Saima')).status, 200);
   const refused = await f.call('/erp/qc/rejections/undo', { id: uuid(), inspectionId: id, reason: 'Confirmed by mistake' }, 'Saima');
   assert.equal(refused.status, 409); assert.match(refused.data.error, /claim/);
 });

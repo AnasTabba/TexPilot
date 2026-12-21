@@ -13,6 +13,7 @@ import uuid
 from services.api.schemas import (
     CaptureQuality,
     CompositionSource,
+    FabricTypeAnswer,
     FaultModel,
     FaultRegionModel,
     FiberComponent,
@@ -33,6 +34,7 @@ from services.vision.predictor import (
     Note,
     Predictor,
     VisionOutput,
+    fabric_type_answer,
     structure_answer,
 )
 
@@ -139,16 +141,23 @@ def _info(code: str, message: str) -> FlagModel:
     return FlagModel(code=code, message=message, severity="info")
 
 
-def _fault(out: FaultOutput | None) -> FaultModel | None:
+def _fault(out: FaultOutput | None, quality: dict | None = None) -> FaultModel | None:
     if out is None:
         return None
+    from services.vision.fault_verdict import fault_verdict
+
+    v = fault_verdict(out, quality)
     return FaultModel(
         score=out.score,
         is_fault=out.is_fault,
         threshold=out.threshold,
         regions=[
             FaultRegionModel(
-                box=r.box, score=r.score, type=r.type, type_confidence=r.type_confidence
+                box=r.box,
+                score=r.score,
+                type=r.type,
+                type_confidence=r.type_confidence,
+                found_by=r.found_by,
             )
             for r in out.regions
         ],
@@ -156,6 +165,18 @@ def _fault(out: FaultOutput | None) -> FaultModel | None:
         model_version=out.model_version,
         skipped_reason=out.skipped_reason,
         reference=out.reference,
+        verdict=v.verdict if v else None,
+        verdict_text=v.text if v else None,
+        confidence=v.confidence if v else None,
+        retake_reasons=list(v.retake_reasons) if v else [],
+        checked_by=list(v.checked_by) if v else [],
+        verdict_note=v.note if v else None,
+        pattern_score=out.pattern_score,
+        pattern_threshold=out.pattern_threshold,
+        hints=[
+            FaultRegionModel(box=r.box, score=r.score, found_by="pattern", hint=True)
+            for r in out.hints
+        ],
     )
 
 
@@ -163,7 +184,9 @@ def _fault_flags(out: FaultOutput | None) -> list[FlagModel]:
     if out is None or not out.is_fault:
         return []
     if out.reference == "self_relative":
-        message = f"Unusual area: check by eye (score {out.score:.2f})"
+        message = (
+            f"Possible fabric fault: a spot unlike the rest of the cloth (score {out.score:.2f})"
+        )
         return [FlagModel(code="FAULT_DETECTED", message=message, severity="medium")]
     top = max(out.regions, key=lambda r: r.score, default=None)
     kind = top.type if top is not None and top.type else "unknown type"
@@ -233,7 +256,9 @@ def run_scan(
     label_image: bytes | None = None,
     ocr=None,
     model_version: str = "stub-0",
+    fault_fabric: str | None = None,
 ) -> ScanResult:
+    """``fault_fabric`` (already checked by the API) goes to the predictor for this scan only."""
     start = time.perf_counter()
     label_notes: list[FlagModel] = []
     label_ms = 0.0
@@ -256,11 +281,13 @@ def run_scan(
 
     # The label reader is a separate OCR process, so it runs while the vision models do.
     label_job = _Job(read_label)
-    vision_job = _Job(
-        (lambda: predictor.predict(surface_image, flat_fabric=True))
-        if flat_fabric
-        else (lambda: predictor.predict(surface_image))
-    )
+    # Only the keywords a scan uses are passed, so a predictor without them still works.
+    options: dict = {}
+    if flat_fabric:
+        options["flat_fabric"] = True
+    if fault_fabric is not None:
+        options["fault_fabric"] = fault_fabric
+    vision_job = _Job(lambda: predictor.predict(surface_image, **options))
     if not vision_job.wait(_remaining(deadline)):
         log.error("vision predictor gave no answer within %s s", timeout)
         note = Note(TIMEOUT, f"the vision models gave no answer within {timeout:g} s")
@@ -323,6 +350,7 @@ def run_scan(
         capture_quality=CaptureQuality(**vision.quality) if vision.quality else CaptureQuality(),
         candidates=vision.candidates,
         custom={name: _head(out) for name, out in vision.custom.items()},
+        fabric_type=FabricTypeAnswer(**ft) if (ft := fabric_type_answer(vision)) else None,
         yarn_advice=yarn_advice(composition),
         timings_ms=timings,
         flags=[
@@ -330,7 +358,7 @@ def run_scan(
         ]
         + notes
         + _fault_flags(vision.fault),
-        fault=_fault(vision.fault),
+        fault=_fault(vision.fault, vision.quality),
         model_version=model_version,
         kb_version=str(verdict.kb_version),
     )

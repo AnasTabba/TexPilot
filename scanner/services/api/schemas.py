@@ -38,6 +38,18 @@ class StructureAnswer(BaseModel):
     unknown: bool
 
 
+class FabricTypeAnswer(BaseModel):
+    """The fabric type (khaddar, lawn, karandi ...) from the served fabric-type head.
+    answered=false: the head declined, so label and confidence are null (not sure); candidates
+    are only what it was weighing, for the details view, never the answer."""
+
+    head: str  # which taught head answered, e.g. "local_fabric_pk" or "local_fabric"
+    answered: bool
+    label: str | None = None
+    confidence: float | None = Field(default=None, ge=0.0, le=1.0)
+    candidates: list[tuple[str, float]] = []
+
+
 class GarmentPrediction(BaseModel):
     label: str  # services.vision.garment vocabulary, e.g. "pants"
     confidence: float | None = Field(default=None, ge=0.0, le=1.0)  # None: scoreless detector
@@ -73,6 +85,10 @@ class FaultRegionModel(BaseModel):
     score: float
     type: str | None = None  # defect type once the naming classifier is wired in
     type_confidence: float | None = None
+    # Additive: which check found it, "model" or "pattern" (the training-free pattern check).
+    found_by: Literal["model", "pattern"] | None = None
+    # Additive: true on FaultModel.hints, spots worth a quick look that are not faults.
+    hint: bool | None = None
 
 
 class FaultModel(BaseModel):
@@ -87,6 +103,22 @@ class FaultModel(BaseModel):
     skipped_reason: str | None = None
     # Which rule judged the photo; None on older scanners or when the check was skipped.
     reference: Literal["trained", "self_relative"] | None = None
+    # Additive: the answer in plain words (services/vision/fault_verdict.py). no_fault: usable
+    # photo, nothing stood out; possible_fault: see regions; retake: the photo is the problem,
+    # retake_reasons say what to fix; not_checked: the check could not run.
+    verdict: Literal["no_fault", "possible_fault", "retake", "not_checked"] | None = None
+    verdict_text: str | None = None
+    # no_fault only: high on a fabric like the trained ones, medium when judged within the photo.
+    confidence: Literal["high", "medium", "low"] | None = None
+    retake_reasons: list[str] = []
+    checked_by: list[str] = []
+    verdict_note: str | None = None  # what the answer can miss, when that matters
+    # The pattern-break check's strongest break and threshold, when it ran.
+    pattern_score: float | None = None
+    pattern_threshold: float | None = None
+    # Additive: spots only the pattern check found (found_by "pattern", hint true). Worth a
+    # quick look, never faults: they do not change is_fault, verdict or regions.
+    hints: list[FaultRegionModel] = []
 
 
 class ScanResult(BaseModel):
@@ -107,6 +139,9 @@ class ScanResult(BaseModel):
     candidates: dict[str, list[tuple[str, float]]] = {}
     # Heads the factory taught itself (e.g. "wash"): null when that head abstained.
     custom: dict[str, HeadPrediction | None] = {}
+    # Additive: the fabric type, with an explicit not-sure (answered=false, label null) when the
+    # fabric-type head declined. Null on older scanners or when no fabric-type head ran.
+    fabric_type: FabricTypeAnswer | None = None
     # What to order, from the label that was read (services.consistency.engine.yarn_advice).
     yarn_advice: list[str] = []
     # How long each model took on this scan, in ms (garment_detector, fibre_model, fabric_model,

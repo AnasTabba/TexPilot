@@ -10,6 +10,17 @@ export async function signIn(page: Page, name = 'Anas', pin = '2468') {
   await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible();
 }
 
+/** Sign in with a PIN an admin set: the app asks for a new PIN of the person's own before anything opens. */
+export async function signInChoosingPin(page: Page, name: string, setPin: string, ownPin: string) {
+  await page.goto('/');
+  await page.getByRole('button', { name: new RegExp(`^${name}\\b`) }).click();
+  await page.getByLabel('4-digit PIN', { exact: true }).fill(setPin);
+  await expect(page.getByRole('heading', { name: 'Choose your own PIN', exact: true })).toBeVisible();
+  await page.getByLabel('New 4-digit PIN', { exact: true }).fill(ownPin);
+  await page.getByLabel('New PIN again', { exact: true }).fill(ownPin);
+  await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible();
+}
+
 /** One signed-in API call; the server rejects writes without a same-origin Origin header. */
 export async function apiPost<T = Record<string, unknown>>(page: Page, path: string, data: object): Promise<T> {
   const response = await page.request.post('/api' + path, { data, headers: { Origin: origin } });

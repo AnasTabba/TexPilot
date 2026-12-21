@@ -95,7 +95,7 @@ test('local dev-server dispatch streams QC multipart through the same early boun
   const {default:http}=await import('node:http'),{syncBuiltinESMExports}=await import('node:module'),{Readable}=await import('node:stream');
   const previous={...process.env},original=http.createServer,signals=Object.fromEntries(['SIGINT','SIGTERM'].map(s=>[s,new Set(process.listeners(s))]));let handler;
   http.createServer=callback=>{handler=callback;return{listen(){},close(callback){callback?.();}};};syncBuiltinESMExports();
-  Object.assign(process.env,{YARNFLOW_LOCAL_DEV:'1',YARNFLOW_SQLITE_PATH:':memory:',YARNFLOW_SEED_PIN:'2468',YARNFLOW_TEST_MODE:'0'});
+  Object.assign(process.env,{YARNFLOW_LOCAL_DEV:'1',YARNFLOW_SQLITE_PATH:':memory:',YARNFLOW_SEED_PIN:'2468',YARNFLOW_KEEP_SEED_PIN:'1',YARNFLOW_TEST_MODE:'0'});
   try{
     await import('../scripts/dev-server.mjs?qc-routing-test-double');assert.equal(typeof handler,'function');
     const send=async(path,method,body,headers={})=>{let resolve;const done=new Promise(r=>{resolve=r;}),incoming=Readable.from(body?[body]:[]);Object.assign(incoming,{url:path,method,headers:{host:'127.0.0.1:8788',...headers}});const outgoing={writeHead(status,headers){this.status=status;this.headers=headers;},end(bytes){resolve({status:this.status,headers:this.headers,data:bytes?.length?JSON.parse(Buffer.from(bytes).toString()):null});}};await handler(incoming,outgoing);return done;};

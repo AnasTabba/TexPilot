@@ -36,7 +36,7 @@ test("the fault check shows fault, no fault, not run and nothing at all, without
   await expect(verdict).toContainText("Possible fault. Look at the marked area.");
   await page.locator("summary").filter({ hasText: "Details" }).click();
   await expect(details).toBeVisible();
-  await expect(details).toContainText("0.612 · limit 0.400");
+  await expect(details).toContainText("0.612, limit 0.400");
   await expect(view).toHaveAttribute("data-tone", "flag");
   await expect.poll(() => view.getByRole("img", { name: "Fault heat map" }).evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
   await view.scrollIntoViewIfNeeded();

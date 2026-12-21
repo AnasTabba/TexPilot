@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { ReceiptText, RotateCw } from 'lucide-react';
+import { isolateIn, listComma } from './shared/bidi';
+import { CalendarDays, Layers, ReceiptText, RotateCw } from 'lucide-react';
 import { useLanguage } from './shared/i18n';
 import { useReportingSummary, ReportingPeriodLabel, type InvoiceMetric, type ReportingPeriod } from './AnalyticsKit';
 import { weight, type Member, type WorkspaceState } from './inventory-client';
@@ -77,12 +78,17 @@ const STAGES = [
 
 /** Where the yarn is right now: every balance on the floor split by stage, as one stacked bar. Current, not a period. */
 function StockMix({ state }: { state: WorkspaceState }) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const sum = (stages: readonly string[]) => state.balances.reduce((total, balance) => (stages.includes(balance.stage) ? total + balance.grams : total), 0);
   const parts = STAGES.map(stage => ({ ...stage, grams: sum(stage.stages) }));
   const total = parts.reduce((s, p) => s + p.grams, 0);
   const pct = (grams: number) => total > 0 ? Math.round((grams / total) * 100) : 0;
-  const summary = parts.map(p => `${t(p.en, p.ur)} ${weight(p.grams)} kg`).join(', ');
+  const summary = parts.map(p => `${t(p.en, p.ur)} ${isolateIn(`${weight(p.grams)} kg`, language)}`).join(listComma(language));
+  // Nothing on the floor (a new factory, or everything dispatched): one calm line instead of a grey bar and three 0%.
+  if (total === 0) return <section className="home-figures hf-mix" data-zero aria-labelledby="home-mix-title">
+    <div className="home-figures-head"><h2 id="home-mix-title">{t('Where the yarn is', 'دھاگہ کہاں ہے')}</h2><span className="hf-period">{t('Right now', 'اس وقت')}</span></div>
+    <p className="hf-empty"><span className="hf-empty-mark" aria-hidden="true"><Layers size={20} /></span><span><strong>{t('No yarn on the floor', 'فلور پر کوئی دھاگہ نہیں')}</strong><small>{t('Raw, in production and finished show here once stock comes in.', 'اسٹاک آنے کے بعد خام، زیرِ تیاری اور تیار مال یہاں نظر آئے گا۔')}</small></span></p>
+  </section>;
   return <section className="home-figures hf-mix" aria-labelledby="home-mix-title">
     <div className="home-figures-head"><h2 id="home-mix-title">{t('Where the yarn is', 'دھاگہ کہاں ہے')}</h2><span className="hf-period">{t('Right now', 'اس وقت')}</span></div>
     <div className="hf-bar" role="img" aria-label={total > 0 ? summary : t('No stock yet', 'ابھی کوئی اسٹاک نہیں')}>
@@ -120,6 +126,11 @@ function WeekChart({ state }: { state: WorkspaceState }) {
   const weekday = new Intl.DateTimeFormat(language === 'ur' ? 'ur-PK' : 'en-GB', { weekday: language === 'ur' ? 'short' : 'narrow', timeZone: 'Asia/Karachi' });
   const longDay = new Intl.DateTimeFormat(language === 'ur' ? 'ur-PK-u-nu-latn' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'Asia/Karachi' });
   const passedWeek = passed.reduce((s, g) => s + g, 0), receivedWeek = received.reduce((s, g) => s + g, 0);
+  // A week with nothing received or passed: one line instead of seven empty bars that look like a chart that failed to load.
+  if (passedWeek === 0 && receivedWeek === 0) return <section className="home-figures hf-week" data-zero aria-labelledby="home-week-title">
+    <div className="home-figures-head"><h2 id="home-week-title">{t('Last 7 days', 'پچھلے 7 دن')}</h2></div>
+    <p className="hf-empty"><span className="hf-empty-mark" aria-hidden="true"><CalendarDays size={20} /></span><span><strong>{t('Nothing received this week', 'اس ہفتے کچھ وصول نہیں ہوا')}</strong><small>{t('Each day shows the kg received and the kg that passed QC.', 'ہر دن وصول شدہ اور QC پاس کلوگرام یہاں دکھائے جائیں گے۔')}</small></span></p>
+  </section>;
   return <section className="home-figures hf-week" aria-labelledby="home-week-title">
     <div className="home-figures-head"><h2 id="home-week-title">{t('Last 7 days', 'پچھلے 7 دن')}</h2></div>
     <div className="hf-week-totals">

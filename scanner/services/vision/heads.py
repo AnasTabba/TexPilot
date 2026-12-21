@@ -7,6 +7,7 @@ Below its threshold a head returns None: the scan abstains rather than guess.
 from __future__ import annotations
 
 import json
+import logging
 import os
 import time
 from dataclasses import dataclass
@@ -18,6 +19,8 @@ from services.vision import runtime  # noqa: F401 -- Metal caps set before torch
 from services.vision.predictor import HeadOutput, VisionOutput
 
 HEAD_NAMES = ("structure", "treatment", "fibre_family")
+
+log = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -234,6 +237,10 @@ class LinearHeads:
     """The FabricHeads unit: views -> VisionOutput. Missing heads (e.g. treatment) are None."""
 
     custom_encoder: FineTunedHead | None = None  # an earlier Head A, for heads taught on it
+    # The taught head that answers the fabric type (services/vision/fabric_type.py), and the
+    # TEXPILOT_FABRIC_TYPE_HEAD folder it came from (None: the installed local_fabric, or none).
+    fabric_type: str | None = None
+    fabric_type_source: Path | None = None
 
     def __init__(self, bundle_dir: Path, device):
         import timm
@@ -268,6 +275,35 @@ class LinearHeads:
                 if enc.encoder_id != self.structure_model.encoder_id:
                     self.custom_encoder = enc
                     self.custom += load_custom_heads(root, enc.encoder_id)
+            self._load_fabric_type(self.structure_model.encoder_id)
+
+    def _load_fabric_type(self, encoder: str) -> None:
+        """The retrained fabric-type head from TEXPILOT_FABRIC_TYPE_HEAD when that folder holds
+        one taught on ``encoder``; otherwise the installed local_fabric keeps answering."""
+        from services.vision import fabric_type
+
+        src = os.environ.get(fabric_type.ENV, "").strip()
+        found = []
+        if src and Path(src).is_dir():
+            found = fabric_type.load(Path(src), encoder)
+            if not found:
+                log.warning(
+                    "%s=%s holds no head taught on %s; the fabric type stays on %s",
+                    fabric_type.ENV,
+                    src,
+                    encoder,
+                    fabric_type.FALLBACK,
+                )
+        elif src:
+            log.info("%s=%s is not there; using %s", fabric_type.ENV, src, fabric_type.FALLBACK)
+        if found:
+            if len(found) > 1:
+                log.warning("%s holds %d heads; %s answers", src, len(found), found[0].name)
+            names = {h.name for h in found}
+            self.custom = [h for h in self.custom if h.name not in names] + found
+            self.fabric_type, self.fabric_type_source = found[0].name, Path(src)
+        elif any(h.name == fabric_type.FALLBACK for h in self.custom):
+            self.fabric_type = fabric_type.FALLBACK
 
     def features(self, views: list[np.ndarray]) -> np.ndarray:
         from services.vision.backbone import pool_features, preprocess
@@ -324,4 +360,10 @@ class LinearHeads:
             custom[head.name] = decide(p, head.classes, head.threshold)
             if custom[head.name] is None:
                 candidates[head.name] = closest(p, head.classes)
-        return VisionOutput(**out, candidates=candidates, custom=custom, timings_ms=timings)
+        return VisionOutput(
+            **out,
+            candidates=candidates,
+            custom=custom,
+            timings_ms=timings,
+            fabric_type_head=self.fabric_type if self.fabric_type in custom else None,
+        )

@@ -34,7 +34,7 @@ Per group F1: nylon 0.84, acrylic 0.82, cotton 0.82, linen 0.74, polyester 0.72,
 cotton/polyester 0.67, viscose 0.39. Evidence: `runs/kaggle/mix_groups/refit_linen/mix_groups_results.json`.
 Shop labels were not hand-checked, and these are catalogue photos, not phone photos.
 
-## Fabric type on Pakistani shop photos (candidate `local_fabric_pk`, not installed)
+## Fabric type on Pakistani shop photos (`local_fabric_pk`; the scanner serves the 16 Dec head from `models/pk-fabric-v1`)
 
 Catalogue photos from Pakistani shops, labels from each listing's shirt fabric, split by product
 (70/15/15). Each product's test crops are averaged. Same served v8 encoder; only the linear head
@@ -52,6 +52,11 @@ time when it does. Most mix-ups are between look-alike fabrics: organza, net and
 and karandi; jacquard and dobby; cambric and lawn. Merging those four pairs or groups gives 65.9%
 top-1. Weakest (F1): marina 0.38, viscose 0.38, satin 0.39, georgette 0.35. Evidence:
 `scanner/docs/pk-fabric/20261220-224115-train-full/` (earlier run: `20261216-171343-train-full/`).
+
+Served when `make pk-fabric` has fetched `models/pk-fabric-v1` (`TEXPILOT_FABRIC_TYPE_HEAD`;
+services/vision/fabric_type.py), else `local_fabric` answers as before. The scan API reports it
+as `fabric_type`; on the 85% of products where the head declines, `answered` is false and the
+label is null (not sure), never a forced guess.
 
 ## Fault check (served `models/fault-wfdd-v1`)
 

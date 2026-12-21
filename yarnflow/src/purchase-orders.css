@@ -88,42 +88,17 @@
  .po-expand, .po-chev svg, .po-row, .po-chip { transition: none; }
 }
 
-/* Procurement: one stage row, one list of cards, and the detail sheet beside it on wide screens. */
-@keyframes pb-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+/* Procurement: the Buying stages are a SplitView (procurement-layout.css); these style the rest of the screen. */
 .pb { max-width: 1040px; }
-.pb .pb-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; align-items: start; }
-.pb .pb-layout.has-sheet { grid-template-columns: minmax(0, 1.35fr) minmax(320px, .8fr); }
-.pb .pb-main { min-width: 0; }
 .pb .pb-next { margin: 4px 0 0; color: var(--ink-2); font-size: 14px; line-height: 1.4; }
-.pb .pb-list-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.pb .pb-refresh { display: inline-flex; align-items: center; gap: 6px; min-height: 48px; padding: 8px 12px; border: 0; border-radius: var(--r-control); background: transparent; color: var(--brand); font: 600 16px/1.4 var(--font); cursor: pointer; transition: background-color 150ms ease, transform 150ms ease; }
-.pb .pb-refresh:hover { background: var(--raised); }
-.pb .pb-refresh:active { background: var(--tint); transform: scale(.98); }
-.pb .pb-refresh:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
-.pb .pb-list-view { display: grid; gap: 8px; animation: pb-rise 150ms ease-out; }
-.pb .ui-row-leading .iso-stage { width: 32px; height: 32px; }
-.pb .ui-row-copy > span { white-space: normal; overflow-wrap: anywhere; }
-.pb .ui-row-wrap .ui-row { min-height: 72px; }
 .pb .pb-filter-options { display: grid; gap: 12px; }
 .pb .pb-filter-options > .button { justify-content: flex-start; }
 .pb .pb-filter-options > .button[aria-pressed="true"] { border-color: var(--brand); background: var(--raised); }
-.pb .pb-sheet { box-shadow: none; animation: pb-rise 150ms ease-out; }
-.pb .pb-kicker { margin: 0; color: var(--brand); font: 600 14px/1.4 var(--font); letter-spacing: 0; text-transform: none; }
-.pb .pb-tag { display: inline-flex; align-items: center; min-height: 32px; padding: 4px 10px; border-radius: var(--r-pill); background: var(--sunken); color: var(--ink-2); font-size: 14px; }
 .pb .pb-record-title { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .pb .pb-record-title h3 { margin: 0; }
 .pb .pb-chip-icon { display: grid; flex: 0 0 44px; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: var(--tint); color: var(--brand); }
 .pb .pb-chip-icon svg { width: 24px; height: 24px; }
 .pb .pb-directory .erp-records { gap: 12px; }
 .pb .pb-directory .erp-record { border-radius: var(--r-row); }
-@media (max-width: 900px) {
- .pb .pb-layout.has-sheet { grid-template-columns: minmax(0, 1fr); }
-}
-@media (max-width: 640px) {
- .pb .ui-row-value { display: none; }
-}
-@media (prefers-reduced-motion: reduce) {
- .pb .pb-list-view, .pb .pb-sheet { animation: none; }
- .pb .pb-refresh { transition: none; }
- .pb .pb-refresh:active { transform: none; }
-}
+/* Print purchase order: under the order header. */
+.pb-print { display: flex; }

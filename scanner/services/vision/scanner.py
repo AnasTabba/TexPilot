@@ -45,7 +45,12 @@ class ScannerPredictor:
         self.fabric_presence = fabric_presence
         self.min_det_score = detector.default_min_score if min_det_score is None else min_det_score
 
-    def predict(self, image_bytes: bytes, *, flat_fabric: bool = False) -> VisionOutput:
+    def predict(
+        self, image_bytes: bytes, *, flat_fabric: bool = False, fault_fabric: str | None = None
+    ) -> VisionOutput:
+        """``fault_fabric`` names the fault model's fabric (memory bank or threshold category)
+        for this scan only; the API checks it against ``fault_fabrics`` first. None: the
+        folder's default, as before. Nothing on the shared detector changes."""
         from services.vision.segment import box_mask
 
         image = decode_image(image_bytes)  # UnsupportedImage propagates -> HTTP 422
@@ -116,8 +121,20 @@ class ScannerPredictor:
         if self.fault is not None:
             t = time.perf_counter()
             box = garment.box if garment else None
-            fault = self._try(notes, "fault detector", lambda: self.fault.detect(image, box))
+            pick = {} if fault_fabric is None else {"fabric": fault_fabric}
+            fault = self._try(
+                notes, "fault detector", lambda: self.fault.detect(image, box, **pick)
+            )
             timings["fault_model"] = round(1000 * (time.perf_counter() - t), 1)
+            if fault is not None and fault.reference == "self_relative":
+                from services.vision.fault import add_pattern_check
+
+                t = time.perf_counter()
+                checked = self._try(
+                    notes, "pattern check", lambda: add_pattern_check(fault, image, box)
+                )
+                fault = checked or fault
+                timings["pattern_check"] = round(1000 * (time.perf_counter() - t), 1)
         try:
             quality = capture_quality(image, garment.box if garment else None)
         except Exception:  # noqa: BLE001 -- a quality number must never cost the scan
@@ -133,6 +150,11 @@ class ScannerPredictor:
             timings_ms=timings,
             fault=fault,
         )
+
+    def fault_fabrics(self) -> list[str]:
+        """The fabrics a scan may name in ``fault_fabric``; [] without a fault model."""
+        names = getattr(self.fault, "fabric_names", None)
+        return list(names()) if callable(names) else []
 
     @staticmethod
     def _try(notes: list[Note], component: str, fn):
