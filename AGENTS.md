@@ -10,12 +10,10 @@ branches (`claude/fyp-upgrades` and the others) were merged into `main` and dele
 create branches; commit small, tested changes straight to `main`.
 
 Exception: while `claude/fyp-upgrades` is ahead of `main`, it holds tested work that waits for
-Anas's yes to go live. `main` went live on 19 Dec (version 2b6e061c); since then the branch adds
-(20 Dec): a fix for the Approvals page going blank on an escalated QC rejection, crash containment
-(one bad record shows a message instead of blanking the app), approvals naming who asked, the
-laptop and monitor layout with Recent activity on Home, a "Set up your factory" card for a new
-factory, and printing (the invoice Print button no longer prints a blank page; new gate pass,
-delivery challan and purchase order prints; 70 x 40 mm labels). To try it,
+Anas's yes to go live. `main` went live on 20 Dec (version ba1ca8d7); since then the branch adds
+(21 Dec): Analytics rebuilt around six owner questions with CSV downloads, a one-screen inspector
+flow (about half the taps per delivery), rebuilt buyer and supplier portals, buyers seeing the
+payments staff recorded, and a fix for a flaky PIN check in `tests/security-log.test.mjs`. To try it,
 `git fetch origin claude/fyp-upgrades && git checkout claude/fyp-upgrades`.
 Don't push to it; it is folded into `main` when Anas says yes.
 
@@ -85,6 +83,9 @@ New since 15 Dec:
 | New factory: "Set up your factory" card on Home (team, materials, first delivery, buyer, scanner); dismissed per user. Test server `POST /__test/reset?fresh=1` starts an empty factory | `yarnflow/src/home-setup.tsx`, `e2e/first-run.spec.ts` |
 | Printing: every document prints from its own sheet (no app chrome, factory name, number, date, page x of y). Invoice, gate pass, delivery challan, purchase order, cut plan, 70 x 40 mm batch and roll labels | `yarnflow/src/shared/print-sheet.tsx`, `src/print.css`, `src/dispatch-print.tsx`, `src/purchase-order-print.tsx`, `e2e/print.spec.ts` |
 | Sweeps that open every page for every role: phones at 360 px and laptops at 1366 px, English and Urdu. Run them after any layout change | `yarnflow/e2e/phone-sweep.spec.ts`, `e2e/desktop-sweep.spec.ts`, `src/roles.ts` (`pagesFor`) |
+| Owner analytics: six questions (QC, suppliers, stock age, dispatch, receivables, roll faults), period switch, CSV per section built in the browser | `yarnflow/src/AdminAnalytics.tsx`, `src/owner-analytics.ts`, `tests/owner-analytics.test.ts`, `e2e/analytics.spec.ts` |
+| Inspector's delivery check: one screen ("What did you find?"), photo with Retake, issue words remembered per supplier, summary before Send; drafts and request ids survive a lost answer | `yarnflow/src/inspect-delivery.tsx`, `src/InspectArrival.tsx`, `e2e/inspector-day.spec.ts` |
+| Buyer and supplier portals: shared frame with the factory name, password Show/Hide, session-expiry message, split list and record, printable invoice and purchase order; buyers see payments from `invoice_payments` (not reversed) | `yarnflow/src/portal-shell.tsx`, `src/portal.css`, `src/BuyerPortal.tsx`, `src/SupplierPortal.tsx`, `server/buyer-portal.mjs`, `e2e/portals.spec.ts` |
 | Access audit: a second factory's records are refused on every route; buyers never see draft quotes | `yarnflow/tests/idor.test.mjs`, `server/buyer-portal.mjs`, `SECURITY.md` 3.10 |
 | Roll saves always build on the latest roll, so a late grade can't drop a photo | `yarnflow/src/scanner/roll/roll-keeper.ts`, `tests/roll-keeper.test.ts` |
 | Fabric names for people ("Denim 3/1"), chosen per scan | `yarnflow/src/scanner/fault-fabric.ts`, `FabricChoice.tsx` |
