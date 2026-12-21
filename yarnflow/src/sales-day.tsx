@@ -134,7 +134,7 @@ export function QuoteSend({ rfq, currency, taxRateBp, products, last, member, on
     {ready && <Summary title={t('You are sending', 'آپ بھیج رہے ہیں')} rows={[
       [t('Rate', 'شرح'), `${money(rateMinor!, currency)} / ${rfq.unit}`],
       [t('Quantity', 'مقدار'), quantityWords(rfq.quantity_milli, rfq.unit)],
-      [t('Total', 'کل'), money(subtotal! + taxOf(subtotal!, taxRateBp), currency), t(`${money(subtotal!, currency)} + GST ${taxRateBp / 100}%`, `${v(money(subtotal!, currency), language)} + جی ایس ٹی ${taxRateBp / 100}%`)],
+      [t('Total', 'کل'), money(subtotal! + taxOf(subtotal!, taxRateBp), currency), t(`${money(subtotal!, currency)} + GST ${taxRateBp / 100}%`, `${v(money(subtotal!, currency), language)} + جی ایس ٹی ${v(`${taxRateBp / 100}%`, language)}`)],
       [t('Credit', 'ادھار'), t(`${days} days`, `${days} دن`), t(`Deliver by ${dateWords(deliveryAt, 'en')}`, `ترسیل ${dateWords(deliveryAt, 'ur')} تک`)],
     ]} note={t(`${rfq.buyer_name} sees this quote in the buyer portal and can accept it there.`, `${v(rfq.buyer_name, language)} یہ قیمت خریدار پورٹل میں دیکھ کر قبول کر سکتے ہیں۔`)} />}
     {problem && <Problem cause={problem.cause} />}

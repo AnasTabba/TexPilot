@@ -99,7 +99,7 @@ export function InvoiceGenerator({ member, buyers, products, currency, taxRateBp
   const preview = line && !line.error && selectedProduct ? <Summary title={t('You are issuing', 'آپ جاری کر رہے ہیں')} rows={[
     [t('Invoice to', 'انوائس بنام'), buyerName],
     [t('Goods', 'مال'), `${quantity} ${unit}`, t(`${selectedProduct.name} at ${money(line.rateMinor, invoiceCurrency)} / ${unit}`, `${isolate(selectedProduct.name)}، ${isolate(money(line.rateMinor, invoiceCurrency))} فی ${unit}`)],
-    [t('Total', 'کل'), money(line.total, invoiceCurrency), t(`${money(line.subtotal, invoiceCurrency)} + GST ${money(line.tax, invoiceCurrency)} (${taxRateBp / 100}%)`, `${isolate(money(line.subtotal, invoiceCurrency))} + جی ایس ٹی ${isolate(money(line.tax, invoiceCurrency))} (${taxRateBp / 100}%)`)],
+    [t('Total', 'کل'), money(line.total, invoiceCurrency), t(`${money(line.subtotal, invoiceCurrency)} + GST ${money(line.tax, invoiceCurrency)} (${taxRateBp / 100}%)`, `${isolate(money(line.subtotal, invoiceCurrency))} + جی ایس ٹی ${isolate(money(line.tax, invoiceCurrency))} (${isolate(`${taxRateBp / 100}%`)})`)],
     [t('Due', 'آخری تاریخ'), dateWords(Date.now() + days * 86400000, language), t(`${days} days credit`, `${days} دن ادھار`)],
   ]} /> : <section className="invoice-preview" aria-label={t('Invoice preview', 'انوائس کا پیش نظارہ')}>
     {line?.error ? <p className="live-warning">{t('Choose a quantity and rate that give a whole amount in the smallest currency unit.', 'ایسی مقدار اور شرح منتخب کریں جو سب سے چھوٹی کرنسی اکائی میں مکمل رقم دے۔')}</p>
