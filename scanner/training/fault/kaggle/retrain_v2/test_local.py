@@ -537,12 +537,10 @@ def test_daily_gate_reads_the_quota_and_shares_it_out():
     from datetime import datetime, timezone
 
     ci = load("retrain_v2_ci_daily", HERE / "ci.py")
-    text = (
-        "Resource  Used    Limit     Remaining  Resets\n"
-        "GPU       0.00h  30.00h     30.00h  2026-12-26T00:00:00+00:00\n"
-    )
+    # as logged on 20 Dec: used, remaining, limit
+    text = "GPU       6.05h  23.95h     30.00h  2026-12-26T00:00:00+00:00\n"
     used, limit, left, reset = ci.parse_quota(text)
-    assert (used, limit, left) == (0.0, 30.0, 30.0)
+    assert (used, limit, left) == (6.05, 30.0, 23.95)
     assert reset == datetime(2026, 12, 26, tzinfo=timezone.utc)
     assert ci.parse_quota("no quota here") is None
     # 20 Dec 18:00 UTC: 6 days before the reset share 29 h (1 h kept back), less the fabric
@@ -588,7 +586,7 @@ def test_daily_gate_writes_a_full_run_sized_to_the_week(monkeypatch, tmp_path):
     from datetime import datetime, timedelta, timezone
 
     reset = (datetime.now(timezone.utc) + timedelta(days=2)).strftime("%Y-%m-%dT%H:%M:%S+00:00")
-    quota = f"GPU       6.00h  30.00h     24.00h  {reset}\n"
+    quota = f"GPU       6.00h  24.00h     30.00h  {reset}\n"
     monkeypatch.setattr(
         ci.subprocess, "run",
         lambda *a, **k: ci.subprocess.CompletedProcess(a, 0, stdout=quota, stderr=""),
@@ -712,3 +710,14 @@ def test_push_waits_for_a_free_gpu_session(monkeypatch, tmp_path):
     monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "out.txt"))
     ci.main(["push", "--dir", str(tmp_path), "--slot-minutes", "90"])
     assert slept == [300] and "pushed=true" in (tmp_path / "out.txt").read_text()
+
+
+def test_outputs_stay_on_one_line(tmp_path, monkeypatch):
+    ci = load("retrain_v2_ci_output", HERE / "ci.py")
+    out = tmp_path / "out.txt"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(out))
+    ci.output(message="The resource was not found.\nCheck the spelling.", state="missing")
+    assert out.read_text().splitlines() == [
+        "message=The resource was not found. Check the spelling.",
+        "state=missing",
+    ]
