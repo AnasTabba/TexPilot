@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { portalFixture } from './portal-fixture.mjs';
+import { portalFixture, PIN } from './portal-fixture.mjs';
 import { noteSale, dueAt, paymentStatus, creditAlertsScheduled } from '../server/sales.mjs';
 const DAY=86400000, t0=Date.now(), due=dueAt(t0,30), uuid=()=>crypto.randomUUID();
 const rows=(f,table)=>f.sql.prepare(`SELECT * FROM ${table}`).all();
@@ -14,7 +14,7 @@ test('partial payments move an invoice from unpaid to partially paid to paid',as
  const overview=(await f.call('/erp/sales',undefined,'Sana')).data.invoices[0];assert.equal(overview.paid_minor,14750000);assert.equal(overview.credited_minor,0);assert.equal(overview.status,'paid');assert.ok(Number.isInteger(overview.days_to_due));assert.deepEqual(overview.alerts,[]);
 });
 test('an unpaid balance after the due date is overdue',()=>{assert.equal(paymentStatus({total_minor:100,credited_minor:0,paid_minor:40,due_at:1000},1001),'overdue');assert.equal(paymentStatus({total_minor:100,credited_minor:60,paid_minor:40,due_at:1000},5000),'paid');});
-test('credit notes reduce what is owed',async()=>{const f=await setup();assert.equal((await f.call('/erp/sales/credit-notes',{id:uuid(),invoiceId:f.invoice.id,amountMinor:750000,reason:'Goods returned'},'Sana')).status,201);const p=await pay(f,14000000);assert.equal(p.data.invoice.status,'paid');assert.equal(p.data.invoice.credited_minor,750000);});
+test('credit notes reduce what is owed',async()=>{const f=await setup();assert.equal((await f.call('/erp/sales/credit-notes',{pin:PIN,id:uuid(),invoiceId:f.invoice.id,amountMinor:750000,reason:'Goods returned'},'Sana')).status,201);const p=await pay(f,14000000);assert.equal(p.data.invoice.status,'paid');assert.equal(p.data.invoice.credited_minor,750000);});
 test('sales managers are alerted 7 and 3 days before, on the due date and when overdue, once each',async()=>{
  const f=await setup();for(const [offset,kind,event] of [[-7,'before_7','payment.due_soon'],[-3,'before_3','payment.due_soon'],[0,'due_today','payment.due_today'],[1,'overdue','payment.overdue']]){
  assert.deepEqual(await creditAlertsScheduled(f.env,due+offset*DAY),{checked:1,created:1});assert.equal(rows(f,'credit_alerts').at(-1).kind,kind);assert.equal(rows(f,'notifications').at(-1).event,event);assert.equal(rows(f,'notifications').at(-1).user_id,(await f.member('Sana')).user_id);assert.equal((await creditAlertsScheduled(f.env,due+offset*DAY)).created,0);}

@@ -217,6 +217,26 @@ test('recording a payment keeps the credit note typed on the same invoice', asyn
   expect(await kept(page)).toContain('Two cones were wet on arrival');
 });
 
+// A credit note is a money decision (SECURITY.md 3.4): the form says how much can still be credited, and the PIN is asked again.
+test('issuing a credit note asks for the PIN again and says how much is still owed', async ({ page }) => {
+  const { invoiceId } = await invoiceForCotton(page);
+  await logOut(page);
+  await signIn(page, 'Sana');
+  await page.goto(`/#/invoices/${invoiceId}`);
+  await page.getByRole('button', { name: 'Issue credit note', exact: true }).click();
+  const credit = page.getByRole('form', { name: 'Credit note' });
+  await expect(credit).toContainText('what is still owed. You confirm with your PIN.');
+  await credit.getByLabel(/^Credit amount/).fill('10');
+  await credit.getByLabel('Reason', { exact: true }).fill('Two cones were wet on arrival');
+  await credit.getByRole('button', { name: 'Issue credit note', exact: true }).click();
+  const pinSheet = page.getByRole('dialog', { name: 'Confirm with your PIN' });
+  await pinSheet.getByLabel('Your 4-digit PIN', { exact: true }).fill('1357');
+  await expect(pinSheet.getByRole('alert')).toHaveText('That PIN is not right. Try again.');
+  await pinSheet.getByLabel('Your 4-digit PIN', { exact: true }).fill('2468');
+  await expect(pinSheet).toBeHidden();
+  await expect(page.locator('.erp-record').filter({ hasText: 'PKR 10.00' })).toContainText('Two cones were wet on arrival');
+});
+
 test('sending a stock issue keeps the vehicle typed into the same dispatch', async ({ page }) => {
   const { lot, orderId } = await invoiceForCotton(page);
   const staff = { headers: { Origin: origin } };

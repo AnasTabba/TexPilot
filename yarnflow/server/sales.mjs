@@ -7,6 +7,7 @@ import { all, one, query, json, fail, text, multiline, keys, integer, date, emai
 import { sha256 } from './auth.mjs';
 import { DEFAULT_SETTINGS, settingsOf, settingValue } from './governance.mjs';
 import { notifyRole } from './notify.mjs';
+import { decisionPin } from './pin-check.mjs';
 
 /** Asia/Karachi due-date arithmetic assumes Pakistan's fixed UTC+5 offset with no daylight
  * saving; a future timezone-library switch must keep due dates stable for existing receivables. */
@@ -669,10 +670,14 @@ export async function salesApi(request, env, member, path, data) {
     return json({ order: sale.order, invoice: sale.invoice }, sale.created ? 201 : 200);
   }
 
+  // A credit note is a money decision (SECURITY.md 3.4): it needs the PIN again, it can credit only what is still owed
+  // (total - credited - paid, so a paid invoice cannot be credited too), and never a voided invoice. The cap is checked
+  // again inside the batch, so a payment saved at the same moment cannot push credit plus paid past the total. The
+  // database trigger validate_credit_note (drizzle/0016) still allows total - credited; this route is the guard.
   if (path === '/api/erp/sales/credit-notes') {
     const intervention = role(member, data, 'sales_manager');
-    keys(data, ['id', 'invoiceId', 'amountMinor', 'reason', 'interventionReason']);
-    const id = recordId(data.id), invoice = await one(db, 'SELECT * FROM invoices WHERE id=? AND workspace_id=?', recordId(data.invoiceId), w);
+    keys(data, ['id', 'invoiceId', 'amountMinor', 'reason', 'interventionReason', 'pin']);
+    const id = recordId(data.id), invoice = await one(db, 'SELECT * FROM invoice_ledger WHERE id=? AND workspace_id=?', recordId(data.invoiceId), w);
     if (!invoice) fail(404, 'Invoice not found.');
     const amount = integer(data.amountMinor, 'Credit amount'), why = decisionReason(data.reason, 'Reason');
     const previous = await one(db, 'SELECT * FROM credit_notes WHERE id=?', id);
@@ -680,13 +685,19 @@ export async function salesApi(request, env, member, path, data) {
       if (previous.workspace_id !== w || previous.invoice_id !== invoice.id || previous.amount_minor !== amount || previous.reason !== why) fail(409, 'This request ID was used for different credit note values.');
       return json({ creditNote: previous });
     }
-    const { credited } = await one(db, 'SELECT COALESCE(SUM(amount_minor),0) AS credited FROM credit_notes WHERE invoice_id=?', invoice.id);
-    if (amount > invoice.total_minor - credited) fail(409, 'The credit is more than what is left on this invoice.');
+    if (invoice.voided_at !== null) fail(409, 'This invoice was voided. It takes no credit note.');
+    if (amount > invoice.total_minor - invoice.credited_minor - invoice.paid_minor) fail(409, 'The credit is more than what is left on this invoice.');
+    await decisionPin(db, member, data, now);
     try { await db.batch([
+      guard(db, 'EXISTS(SELECT 1 FROM invoice_balances WHERE id=? AND workspace_id=? AND ?<=total_minor-credited_minor-paid_minor)', invoice.id, w, amount),
       query(db, `INSERT INTO credit_notes(id,workspace_id,invoice_id,number,amount_minor,reason,created_by,created_at,updated_at)
         SELECT ?,workspace_id,id,'CN-'||number||'-'||((SELECT COUNT(*) FROM credit_notes WHERE invoice_id=invoices.id)+1),?,?,?,?,? FROM invoices WHERE id=?`, id, amount, why, member.user_id, now, now, invoice.id),
       audit(db, member, 'invoice.credited', id, { invoice: invoice.id, number: invoice.number, amount_minor: amount }, 'staff', { objectType: 'invoice', reason: why, intervention })]); }
-    catch { fail(409, 'The credit is more than what is left on this invoice, or the invoice changed. Reload first.'); }
+    catch {
+      const raced = await one(db, 'SELECT * FROM credit_notes WHERE id=?', id);
+      if (raced && raced.workspace_id === w && raced.invoice_id === invoice.id && raced.amount_minor === amount && raced.reason === why) return json({ creditNote: raced });
+      fail(409, 'The credit is more than what is left on this invoice, or the invoice changed. Reload first.');
+    }
     return json({ creditNote: await one(db, 'SELECT * FROM credit_notes WHERE id=?', id) }, 201);
   }
 

@@ -18,7 +18,7 @@ export class InventoryError extends Error {
  */
 export const PIN_DECISIONS: ReadonlySet<string> = new Set([
   '/erp/qc/reports/decide', '/erp/qc/rejections/decide', '/erp/qc/claims/decide', '/erp/approvals/decide',
-  '/erp/dispatch/requests/decide', '/erp/dispatch/stock-issues/decide',
+  '/erp/dispatch/requests/decide', '/erp/dispatch/stock-issues/decide', '/erp/sales/credit-notes',
 ]);
 /** Asks for the PIN, then runs send with it; it settles with send's answer, or rejects when the sheet is closed. */
 export type PinAsker = <T>(send: (pin: string) => Promise<T>) => Promise<T>;

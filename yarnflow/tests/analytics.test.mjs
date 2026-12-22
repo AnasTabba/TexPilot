@@ -193,7 +193,7 @@ test('analytics never sum unlike currencies', async () => {
   // so it stays unpaid and not due without expiring.
   await issued(f, { issuedAt: lateNight, dueAt: Date.now() + 30 * DAY });
   const overdue = await issued(f, { totalMinor: 25000, issuedAt: past, dueAt: past + 45 * DAY }); // historical PKR invoice, long overdue
-  assert.equal((await f.call('/erp/sales/credit-notes', { id: UUID(), invoiceId: overdue.invoiceId, amountMinor: 10000, reason: 'Short delivery agreed' }, 'Sana')).status, 201);
+  assert.equal((await f.call('/erp/sales/credit-notes', { pin: PIN, id: UUID(), invoiceId: overdue.invoiceId, amountMinor: 10000, reason: 'Short delivery agreed' }, 'Sana')).status, 201);
   const sales = await bill(f, `/erp/analytics/sales?${range()}`, 'Sana');
   assert.deepEqual([...sales.data.byPeriod].sort((x, y) => x.period.localeCompare(y.period) || x.currency.localeCompare(y.currency)), [
     { period: '2026-08', currency: 'PKR', totalMinor: 15000 },

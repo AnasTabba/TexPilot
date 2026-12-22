@@ -8,7 +8,7 @@ import { all, audit, fail, integer, json, keys, multiline, one, query, reason as
 import { approvalQueries, needsApproval, thresholdOf } from './governance.mjs';
 import { notifyRole, notifyUser } from './notify.mjs';
 import { movementQueries, reversalQueries } from './stock-ledger.mjs';
-import { adjustmentQueries } from './stock.mjs';
+import { adjustmentGate, adjustmentQueries, underAdjustmentThreshold } from './stock.mjs';
 import { confirmDelivery } from './delivery.mjs';
 import { decisionPin } from './pin-check.mjs';
 
@@ -419,44 +419,51 @@ export async function dispatchApi(request, env, member, path, data) {
       }
       return json({ issue: await one(db, 'SELECT * FROM stock_issues WHERE id=?', id) }, 200);
     }
-    const dispatchGate = await needsApproval(db, w, 'dispatch_stock_issue', issue.difference_grams, member.user_id);
-    const inventoryGate = correction ? await needsApproval(db, w, 'inventory_adjustment', Math.abs(correction), member.user_id) : { required: false, threshold: null };
-    const gate = dispatchGate.required ? dispatchGate : inventoryGate, amount = dispatchGate.required ? issue.difference_grams : Math.abs(correction);
-    const payload = {
-      correctionGrams: correction || null, correctionReason: correction ? why : null, intervention, lotId: issue.lot_id, stage: issue.stage,
-      gates: {
-        dispatch: { amount: issue.difference_grams, threshold: dispatchGate.threshold, required: dispatchGate.required },
-        inventory: correction ? { amount: Math.abs(correction), threshold: inventoryGate.threshold, required: inventoryGate.required } : null,
-      },
-    };
-    if (dispatchGate.required || inventoryGate.required) {
+    // Twice at most: a correction applied at once re-checks this person's 24-hour adjustment total inside its batch; if other
+    // adjustments sent at the same moment reached the threshold, the gates are worked out again and it is parked for an admin.
+    for (let attempt = 0; ; attempt++) {
+      const dispatchGate = await needsApproval(db, w, 'dispatch_stock_issue', issue.difference_grams, member.user_id);
+      // A correction counts with the same person's other adjustments on this lot and stage (stock.mjs adjustmentGate).
+      const inventoryGate = correction ? await adjustmentGate(db, member, issue.lot_id, issue.stage, correction, now) : { required: false, threshold: null };
+      const gate = dispatchGate.required ? dispatchGate : inventoryGate, amount = dispatchGate.required ? issue.difference_grams : inventoryGate.amount;
+      const payload = {
+        correctionGrams: correction || null, correctionReason: correction ? why : null, intervention, lotId: issue.lot_id, stage: issue.stage,
+        gates: {
+          dispatch: { amount: issue.difference_grams, threshold: dispatchGate.threshold, required: dispatchGate.required },
+          inventory: correction ? { amount: inventoryGate.amount, threshold: inventoryGate.threshold, required: inventoryGate.required } : null,
+        },
+      };
+      if (dispatchGate.required || inventoryGate.required) {
+        const adjustmentId = correction ? crypto.randomUUID() : null;
+        try {
+          await db.batch([
+            ...(adjustmentId ? [query(db, `INSERT INTO inventory_adjustments(id,workspace_id,lot_id,stage,kind,delta_grams,reason,status,source,compensates_id,created_by,created_at,updated_at)
+              VALUES(?,?,?,?,?,?,?,'pending_approval','stock_issue',NULL,?,?,?)`, adjustmentId, w, issue.lot_id, issue.stage, correction < 0 ? 'write_off' : 'adjustment', correction, why, member.user_id, now, now)] : []),
+            query(db, "UPDATE stock_issues SET status='pending_approval',correction_grams=?,adjustment_id=?,updated_at=? WHERE id=? AND workspace_id=?", correction || null, adjustmentId, now, id, w),
+            ...approvalQueries(db, member, { type: 'dispatch_stock_issue', objectType: 'stock_issue', objectId: id, amount, threshold: gate.threshold, unit: 'grams', payload: { ...payload, adjustmentId } }, now),
+            audit(db, member, 'stock_issue.accepted', id, { gates: payload.gates, pendingApproval: true }, 'staff', { objectType: 'stock_issue', reason: why, intervention }),
+          ]);
+        } catch {
+          fail(409, (await one(db, 'SELECT status FROM stock_issues WHERE id=?', id))?.status !== 'open' ? 'This issue was already decided. Reload.' : 'The correction could not be parked for approval. Refresh and try again.');
+        }
+        return json({ issue: await one(db, 'SELECT * FROM stock_issues WHERE id=?', id), pendingApproval: true, approvalId: (await one(db, 'SELECT id FROM approval_requests WHERE object_type=? AND object_id=? ORDER BY created_at DESC LIMIT 1', 'stock_issue', id))?.id }, 202);
+      }
+      // No gate applies: the accepted correction applies to the stock immediately.
       const adjustmentId = correction ? crypto.randomUUID() : null;
       try {
         await db.batch([
-          ...(adjustmentId ? [query(db, `INSERT INTO inventory_adjustments(id,workspace_id,lot_id,stage,kind,delta_grams,reason,status,source,compensates_id,created_by,created_at,updated_at)
-            VALUES(?,?,?,?,?,?,?,'pending_approval','stock_issue',NULL,?,?,?)`, adjustmentId, w, issue.lot_id, issue.stage, correction < 0 ? 'write_off' : 'adjustment', correction, why, member.user_id, now, now)] : []),
-          query(db, "UPDATE stock_issues SET status='pending_approval',correction_grams=?,adjustment_id=?,updated_at=? WHERE id=? AND workspace_id=?", correction || null, adjustmentId, now, id, w),
-          ...approvalQueries(db, member, { type: 'dispatch_stock_issue', objectType: 'stock_issue', objectId: id, amount, threshold: gate.threshold, unit: 'grams', payload: { ...payload, adjustmentId } }, now),
-          audit(db, member, 'stock_issue.accepted', id, { gates: payload.gates, pendingApproval: true }, 'staff', { objectType: 'stock_issue', reason: why, intervention }),
+          ...(adjustmentId ? [...underAdjustmentThreshold(db, member, issue.lot_id, issue.stage, correction, inventoryGate.threshold, now),
+            ...adjustmentQueries(db, member, { id: adjustmentId, lotId: issue.lot_id, stage: issue.stage, deltaGrams: correction, reason: why, source: 'stock_issue' }, now)] : []),
+          query(db, "UPDATE stock_issues SET status='accepted',decision_reason=?,correction_grams=?,adjustment_id=?,decided_by=?,decided_at=?,updated_at=? WHERE id=? AND workspace_id=?",
+            why, correction || null, adjustmentId, member.user_id, now, now, id, w),
         ]);
       } catch {
-        fail(409, (await one(db, 'SELECT status FROM stock_issues WHERE id=?', id))?.status !== 'open' ? 'This issue was already decided. Reload.' : 'The correction could not be parked for approval. Refresh and try again.');
+        const status = (await one(db, 'SELECT status FROM stock_issues WHERE id=?', id))?.status;
+        if (status === 'open' && adjustmentId && attempt === 0) continue;
+        fail(409, status !== 'open' ? 'This issue was already decided. Reload.' : 'The stock changed while deciding this issue. Refresh and try again.');
       }
-      return json({ issue: await one(db, 'SELECT * FROM stock_issues WHERE id=?', id), pendingApproval: true, approvalId: (await one(db, 'SELECT id FROM approval_requests WHERE object_type=? AND object_id=? ORDER BY created_at DESC LIMIT 1', 'stock_issue', id))?.id }, 202);
+      return json({ issue: await one(db, 'SELECT * FROM stock_issues WHERE id=?', id) }, 200);
     }
-    // No gate applies: the accepted correction applies to the stock immediately.
-    const adjustmentId = correction ? crypto.randomUUID() : null;
-    try {
-      await db.batch([
-        ...(adjustmentId ? adjustmentQueries(db, member, { id: adjustmentId, lotId: issue.lot_id, stage: issue.stage,
-          deltaGrams: correction, reason: why, source: 'stock_issue' }, now) : []),
-        query(db, "UPDATE stock_issues SET status='accepted',decision_reason=?,correction_grams=?,adjustment_id=?,decided_by=?,decided_at=?,updated_at=? WHERE id=? AND workspace_id=?",
-          why, correction || null, adjustmentId, member.user_id, now, now, id, w),
-      ]);
-    } catch {
-      fail(409, (await one(db, 'SELECT status FROM stock_issues WHERE id=?', id))?.status !== 'open' ? 'This issue was already decided. Reload.' : 'The stock changed while deciding this issue. Refresh and try again.');
-    }
-    return json({ issue: await one(db, 'SELECT * FROM stock_issues WHERE id=?', id) }, 200);
   }
 
   fail(404, 'Dispatch route not found.');
@@ -471,7 +478,7 @@ export const approvalHandlers = {
       const { correctionGrams, correctionReason } = request.payload, statements = [];
       // The administration applies the correction through the same builder the supervisor uses.
       if (correctionGrams) statements.push(...adjustmentQueries(db, member, { id: issue.adjustment_id, lotId: issue.lot_id, stage: issue.stage,
-        deltaGrams: correctionGrams, reason: correctionReason, source: 'stock_issue', intervention: request.payload.intervention ?? null }, now));
+        deltaGrams: correctionGrams, reason: correctionReason, source: 'stock_issue', intervention: request.payload.intervention ?? null, pending: true }, now));
       statements.push(query(db, "UPDATE stock_issues SET status='accepted',decision_reason=?,decided_by=?,decided_at=?,updated_at=? WHERE id=? AND workspace_id=?",
         reason ?? request.payload.correctionReason ?? 'Approved by admin', member.user_id, now, now, issue.id, issue.workspace_id));
       return statements;

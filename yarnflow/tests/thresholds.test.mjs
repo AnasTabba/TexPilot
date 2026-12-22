@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { portalFixture } from './portal-fixture.mjs';
+import { portalFixture, PIN } from './portal-fixture.mjs';
 import { THRESHOLDS, DEFAULT_SETTINGS, thresholdOf, settingsOf } from '../server/governance.mjs';
 import { noteSale, recordAcceptance } from '../server/sales.mjs';
 const thresholds='/erp/admin/thresholds', settings='/erp/admin/settings';
@@ -144,7 +144,7 @@ test('a currency change racing a quotation returns the currency error and rolls 
 test('credit notes settle an invoice for currency changes; superseded and cancelled quotations do not block',async()=>{
  const f=await portalFixture();await f.person('Sales','sales_manager');const sales=await f.member('Sales');
  const q=await f.acceptedQuote(),{invoice}=await noteSale(f.env.DB,sales,{id:crypto.randomUUID(),revisionId:q.revisionId});
- const credit=amountMinor=>f.call('/erp/sales/credit-notes',{id:crypto.randomUUID(),invoiceId:invoice.id,amountMinor,reason:'Goods returned'},'Sales');
+ const credit=amountMinor=>f.call('/erp/sales/credit-notes',{pin:PIN,id:crypto.randomUUID(),invoiceId:invoice.id,amountMinor,reason:'Goods returned'},'Sales');
  assert.equal((await changeCurrency(f)).status,409);
  assert.equal((await credit(invoice.total_minor-1)).status,201);assert.equal((await changeCurrency(f)).status,409);
  assert.equal((await credit(1)).status,201);
@@ -163,7 +163,7 @@ test('credit notes settle an invoice for currency changes; superseded and cancel
 test('invoice payments block currency changes until fully paid or credited',async()=>{
  for(const credit of [0,750000]){
   const f=await portalFixture();await f.person('Sana','sales_manager');const q=await f.acceptedQuote(),{invoice}=await noteSale(f.env.DB,await f.member('Sana'),{id:crypto.randomUUID(),revisionId:q.revisionId});
-  if(credit)assert.equal((await f.call('/erp/sales/credit-notes',{id:crypto.randomUUID(),invoiceId:invoice.id,amountMinor:credit,reason:'Goods returned'},'Sana')).status,201);
+  if(credit)assert.equal((await f.call('/erp/sales/credit-notes',{pin:PIN,id:crypto.randomUUID(),invoiceId:invoice.id,amountMinor:credit,reason:'Goods returned'},'Sana')).status,201);
   const pay=amountMinor=>f.call('/erp/sales/payments',{id:crypto.randomUUID(),invoiceId:invoice.id,amountMinor,receivedAt:Date.now()},'Sana');
   assert.equal((await pay(5000000)).status,201);assert.equal((await changeCurrency(f)).status,409);
   assert.equal(rows(f,'erp_audit_events').filter(r=>r.action==='setting.changed').length,0);

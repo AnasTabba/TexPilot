@@ -268,7 +268,7 @@ export function ChangePin({ name, onClose, onSessionEnded }: { name: string; onC
 type PinAsk = { id: number; send: (pin: string) => Promise<unknown>; resolve: (value: unknown) => void; reject: (reason: unknown) => void };
 /**
  * PIN re-entry before a decision (accept or return a report, decide a rejection or a claim, an approval
- * request, approve or hold a dispatch, decide a stock issue): mounted once while someone is signed in. inventoryRequest sends those decisions through it
+ * request, approve or hold a dispatch, decide a stock issue, issue a credit note): mounted once while someone is signed in. inventoryRequest sends those decisions through it
  * (PIN_DECISIONS in session.ts). A wrong PIN keeps the sheet open; the lock message stays until it is closed.
  */
 let pinAsks = 0;

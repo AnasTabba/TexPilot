@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { portalFixture } from './portal-fixture.mjs';
+import { portalFixture, PIN } from './portal-fixture.mjs';
 import { inventoryApi } from '../server/inventory.mjs';
 
 const sales = '/erp/sales', uuid = () => crypto.randomUUID(), day = 86400000;
@@ -139,7 +139,7 @@ test('an invoice cannot be voided once goods were dispatched or a credit note st
   const f = await setup(), dispatched = await issued(f), credited = await issued(f);
   f.sql.prepare("UPDATE sales_orders SET status='partially_dispatched' WHERE id=?").run(dispatched.order.id);
   rejects(await voidInvoice(f, dispatched.invoice.id), 409, 'Goods were dispatched');
-  const note = await f.call(`${sales}/credit-notes`, { id: uuid(), invoiceId: credited.invoice.id, amountMinor: 10000, reason: 'Short delivery agreed' }, 'Sana');
+  const note = await f.call(`${sales}/credit-notes`, { pin: PIN, id: uuid(), invoiceId: credited.invoice.id, amountMinor: 10000, reason: 'Short delivery agreed' }, 'Sana');
   assert.equal(note.status, 201, note.text);
   rejects(await voidInvoice(f, credited.invoice.id), 409, 'credit note');
   assert.equal(count(f, 'SELECT 1 FROM invoice_voids'), 0);

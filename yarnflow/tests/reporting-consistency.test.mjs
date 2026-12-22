@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { portalFixture } from './portal-fixture.mjs';
+import { portalFixture, PIN } from './portal-fixture.mjs';
 import { noteSale } from '../server/sales.mjs';
 import { reportingPeriod } from '../server/analytics.mjs';
 import { RANGES, reportingWindow } from '../src/range-buckets.ts';
@@ -34,7 +34,7 @@ test('missing date bounds return All time: Home summary, invoice screen, Sales a
   await f.person('Sana', 'sales_manager');
   const now = Date.now(), old = await issue(f, now - 90 * DAY), recent = await issue(f, now - 2 * DAY);
   const voided = await issue(f, now - DAY);
-  const credit = await f.call('/erp/sales/credit-notes', { id: uuid(), invoiceId: recent.invoice.id, amountMinor: 50000, reason: 'Short delivery agreed with buyer' }, 'Sana');
+  const credit = await f.call('/erp/sales/credit-notes', { pin: PIN, id: uuid(), invoiceId: recent.invoice.id, amountMinor: 50000, reason: 'Short delivery agreed with buyer' }, 'Sana');
   assert.equal(credit.status, 201, credit.text);
   const payment = await f.call('/erp/sales/payments', { id: uuid(), invoiceId: old.invoice.id, amountMinor: 250000, receivedAt: now, note: '' }, 'Sana');
   assert.equal(payment.status, 201, payment.text);

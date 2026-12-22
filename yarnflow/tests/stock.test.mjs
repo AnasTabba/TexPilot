@@ -90,7 +90,8 @@ test('at or above the adjustment threshold nothing changes until admin approves'
   const adjustment = one(f, 'SELECT * FROM inventory_adjustments WHERE status=?', 'pending_approval');
   assert.equal(adjustment.movement_id, null);
   const request = one(f, 'SELECT * FROM approval_requests WHERE id=?', held.data.approvalId);
-  assert.deepEqual([request.type, request.object_id, request.amount, request.threshold, request.unit], ['inventory_adjustment', adjustment.id, 10000, 10000, 'grams']);
+  // The amount is what met the threshold: Saima's 24-hour total on this lot and stage, the 9,999 g already applied plus this 10,000 g.
+  assert.deepEqual([request.type, request.object_id, request.amount, request.threshold, request.unit], ['inventory_adjustment', adjustment.id, 19999, 10000, 'grams']);
   assert.equal(all(f, "SELECT 1 FROM notifications WHERE event='approval.pending' AND object_id=?", request.id).length, count(f, 'users', "portal_role='admin'"), 'every admin hears about it');
   const view = await f.call('/erp/approvals/' + request.id, undefined, 'Anas');
   assert.equal(view.status, 200); assert.equal(view.data.object.evidence.currentGrams, 30001); assert.equal(view.data.object.proposed.deltaGrams, -10000);
@@ -135,8 +136,9 @@ test('an approval that would drive stock negative aborts whole, leaving the requ
   f.setThreshold('inventory_adjustment', 10000);
   const held = await adjust(f, lotId, -10000);
   assert.equal(held.status, 202);
-  assert.equal((await adjust(f, lotId, -2000, { reason: 'Moisture damage found in the bay' })).status, 201);
-  assert.equal((await adjust(f, lotId, -1000, { reason: 'Moisture damage found again' })).status, 201);
+  // Another supervisor drains the stock (Saima's own pending 10 kg would park hers too: her 24-hour total counts).
+  assert.equal((await adjust(f, lotId, -2000, { reason: 'Moisture damage found in the bay' }, 'Sadia')).status, 201);
+  assert.equal((await adjust(f, lotId, -1000, { reason: 'Moisture damage found again' }, 'Sadia')).status, 201);
   const before = tables(f);
   assert.equal((await decide(f, held.data.approvalId)).status, 409);
   assert.deepEqual(tables(f), before);
