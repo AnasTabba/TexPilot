@@ -857,3 +857,16 @@ def test_a_packed_set_with_the_same_build_key_is_reused(monkeypatch, tmp_path):
     with pytest.raises(ValueError, match="notebook slug"):
         ci.bake(HERE, tmp_path / "bad", {}, [], ["../etc"])
     assert "reuse_build" in ci.SETTINGS
+
+
+def test_the_prepared_comparison_config_is_ready_to_run():
+    cfg_file = HERE.parents[4] / ".github" / "kaggle-compare.json"
+    cfg = json.loads(cfg_file.read_text())
+    run = load("retrain_v2_compare_cfg", HERE / "run.py")
+    ci = load("retrain_v2_ci_compare_cfg", HERE / "ci.py")
+    settings = {k: cfg[k] for k in ci.SETTINGS if k in cfg}
+    loaded = run.load_config(env={}, baked={**settings, "mode": cfg["mode"]})
+    assert loaded.mode == "compare" and loaded.iters == 0
+    assert loaded.candidate_url.startswith("https://github.com/AnasTabba/TexPilot/releases/")
+    assert len(loaded.candidate_sha256) == 64 and loaded.candidate_url != run.SERVED_URL
+    assert cfg["kernel"] != "texpilot-retrain-v2"  # the daily run keeps its own kernel
