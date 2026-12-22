@@ -20,6 +20,7 @@ export const serverUrdu: Record<string, string> = {
   "This person was already removed.": "یہ شخص پہلے ہی ہٹایا جا چکا ہے۔",
   "Choose active or deactivated.": "فعال یا غیر فعال منتخب کریں۔",
   "You can't deactivate yourself.": "آپ خود کو غیر فعال نہیں کر سکتے۔",
+  "Change your own PIN in My profile > Change PIN. It asks for your current PIN.": "اپنا پن میری پروفائل > پن بدلیں میں بدلیں۔ وہاں آپ کا موجودہ پن پوچھا جاتا ہے۔",
   "Keep at least one admin.": "کم از کم ایک ایڈمن رکھیں۔",
   "Choose a valid reporting period.": "رپورٹ کی درست مدت منتخب کریں۔",
   "Buyer registration needs a factory-specific setup. Contact the factory admin.": "خریدار کی رجسٹریشن کے لیے فیکٹری کی اپنی ترتیب درکار ہے۔ فیکٹری کے ایڈمن سے رابطہ کریں۔",

@@ -234,17 +234,21 @@ function Member({ person, self, open, onToggle, onDone, canLimits, factory, pinF
         {self && person.role === 'admin' && role !== 'admin' && <p className="live-error" role="alert">{t('You would stop being an admin at once: Team, Approvals and Claims close for you, and only another admin can give it back.', 'آپ فوراً ایڈمن نہیں رہیں گے: ٹیم، منظوریاں اور دعوے آپ کے لیے بند ہو جائیں گے، اور صرف کوئی دوسرا ایڈمن یہ واپس دے سکتا ہے۔')}</p>}
         <div className="live-actions"><button className="button primary" disabled={busy || !dirty}>{t('Save changes', 'تبدیلیاں محفوظ کریں')}</button></div>
       </form>
-      <form className="yf-sheet-section" aria-labelledby={`yf-pin-${person.id}`} onSubmit={event => { event.preventDefault(); if (busy) return; if (pin.length !== 4) { setError(t('Type 4 digits, or press Make one for me.', 'چار ہندسے لکھیں، یا "میرے لیے بنائیں" دبائیں۔')); return; } void act('/erp/admin/users/update', { id: person.id, pin }, [`New PIN set for ${person.name}${made ? `: ${pin}` : ''}. ${self ? 'Sign in again with it.' : `Tell ${person.name} the PIN; they choose their own when they sign in.`}`, `${person.name} کا نیا پن مقرر ہو گیا${made ? `: ${pin}` : ''}۔ ${self ? 'اس سے دوبارہ سائن اِن کریں۔' : `${person.name} کو پن بتا دیں؛ سائن اِن پر وہ اپنا پن چنیں گے۔`}`]).then(saved => { if (saved) { setPin(''); setMade(false); } }); }}>
+      {self ? <section className="yf-sheet-section" aria-labelledby={`yf-pin-${person.id}`}>
+        {/* Your own PIN changes only where your current PIN is asked; the server refuses it here (SECURITY.md 3.1). */}
+        <h3 id={`yf-pin-${person.id}`}>{t('PIN', 'پن')}</h3>
+        <p className="live-muted">{t('Change your own PIN in My profile > Change PIN. It asks for your current PIN. If you are locked out, another admin resets it here.', 'اپنا پن میری پروفائل > پن بدلیں میں بدلیں۔ وہاں آپ کا موجودہ پن پوچھا جاتا ہے۔ اگر آپ کا اکاؤنٹ مقفل ہو جائے تو کوئی دوسرا ایڈمن یہاں سے نیا پن مقرر کرے گا۔')}</p>
+        <a className="button" href="#/profile"><KeyRound size={18} aria-hidden="true" />{t('Open My profile', 'میری پروفائل کھولیں')}</a>
+      </section>
+      : <form className="yf-sheet-section" aria-labelledby={`yf-pin-${person.id}`} onSubmit={event => { event.preventDefault(); if (busy) return; if (pin.length !== 4) { setError(t('Type 4 digits, or press Make one for me.', 'چار ہندسے لکھیں، یا "میرے لیے بنائیں" دبائیں۔')); return; } void act('/erp/admin/users/update', { id: person.id, pin }, [`New PIN set for ${person.name}${made ? `: ${pin}` : ''}. Tell ${person.name} the PIN; they choose their own when they sign in.`, `${person.name} کا نیا پن مقرر ہو گیا${made ? `: ${pin}` : ''}۔ ${person.name} کو پن بتا دیں؛ سائن اِن پر وہ اپنا پن چنیں گے۔`]).then(saved => { if (saved) { setPin(''); setMade(false); } }); }}>
         <h3 id={`yf-pin-${person.id}`}>{t('PIN', 'پن')}</h3>
         <div className="yf-pin-reset">
           <Field>{person.locked ? t('Locked after wrong PINs. Set a new PIN to unlock', 'غلط پن سے اکاؤنٹ مقفل ہے۔ کھولنے کے لیے نیا پن مقرر کریں') : t('Set a new PIN', 'نیا پن مقرر کریں')}<input ref={pinInput} type={made ? 'text' : 'password'} dir="ltr" inputMode="numeric" pattern="[0-9]{4}" minLength={4} maxLength={4} autoComplete="new-password" value={pin} onChange={event => { setMade(false); setPin(event.target.value.replace(/\D/g, '')); }} /></Field>
           <div className="ad-pin-row"><button type="button" className="button" disabled={busy} onClick={() => { setPin(makePin()); setMade(true); }}>{t('Make one for me', 'میرے لیے بنائیں')}</button></div>
-          {pin.length === 4 && <p className="ad-pin-made" role="status">{made ? <>{t('Starting PIN', 'ابتدائی پن')}: <strong dir="ltr">{pin}</strong>. </> : null}{self
-            ? t('You are signed out everywhere and sign in again with it.', 'آپ ہر جگہ سے سائن آؤٹ ہوں گے اور اسی سے دوبارہ سائن اِن کریں گے۔')
-            : t(`${person.name} is signed out everywhere${person.locked ? ', the lock is cleared,' : ''} and chooses their own PIN at the next sign-in.`, `${person.name} ہر جگہ سے سائن آؤٹ ہوں گے${person.locked ? '، لاک ختم ہو جائے گا،' : ''} اور اگلے سائن اِن پر اپنا پن چنیں گے۔`)}</p>}
+          {pin.length === 4 && <p className="ad-pin-made" role="status">{made ? <>{t('Starting PIN', 'ابتدائی پن')}: <strong dir="ltr">{pin}</strong>. </> : null}{t(`${person.name} is signed out everywhere${person.locked ? ', the lock is cleared,' : ''} and chooses their own PIN at the next sign-in.`, `${person.name} ہر جگہ سے سائن آؤٹ ہوں گے${person.locked ? '، لاک ختم ہو جائے گا،' : ''} اور اگلے سائن اِن پر اپنا پن چنیں گے۔`)}</p>}
           <button className="button primary" disabled={busy}><KeyRound size={18} aria-hidden="true" />{t('Set PIN', 'پن مقرر کریں')}</button>
         </div>
-      </form>
+      </form>}
       {!moreOpen && messages}
       <button className="button" type="button" onClick={() => setMoreOpen(true)}>{t('More actions', 'مزید کام')}</button>
     </Sheet>

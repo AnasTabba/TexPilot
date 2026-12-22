@@ -1,4 +1,4 @@
-import { ROLES, userRow, validPin, hashPin, nameKey, weakPin, verifyPin } from './auth.mjs';
+import { ROLES, userRow, validPin, hashPin, nameKey, weakPin, verifyPin, temporaryPin } from './auth.mjs';
 import { all, one, query, json, fail, keys, text, recordId, integer, role, viewer, audit } from './erp-utils.mjs';
 import { THRESHOLDS, DEFAULT_SETTINGS, settingsOf, settingValue } from './governance.mjs';
 import { notifyRole } from './notify.mjs';
@@ -140,7 +140,13 @@ export async function adminApi(request, env, member, path, data) {
     const replay = async () => {
       const saved = await one(db, 'SELECT * FROM users WHERE id=?', id);
       if (!saved) return null;
-      if (saved.workspace_id !== w || saved.created_by !== member.user_id || saved.name !== name.trim() || saved.portal_role !== personRole || !await verifyPin(pin, saved)) fail(409, REUSED);
+      if (saved.workspace_id !== w || saved.created_by !== member.user_id || saved.name !== name.trim() || saved.portal_role !== personRole) fail(409, REUSED);
+      // Only while the stored PIN is still the starting one set by this request, checked before any PIN is compared, so
+      // a resend can never test a PIN the person chose: theirs (no longer temporary), or one reset since (a reset bumps
+      // updated_at and writes user.pin_reset, a restore clears it), even a reset back to the same starting PIN.
+      const pinMoved = !temporaryPin(saved) || saved.updated_at !== saved.created_at || await one(db,
+        "SELECT 1 FROM erp_audit_events WHERE workspace_id=? AND record_id=? AND action IN ('user.pin_reset','user.pin_changed','user.restored') LIMIT 1", w, id);
+      if (pinMoved || !await verifyPin(pin, saved)) fail(409, REUSED);
       return json({ id });
     };
     const done = await replay(); if (done) return done;
@@ -206,6 +212,9 @@ export async function adminApi(request, env, member, path, data) {
   if (!target) fail(404, 'This person was not found.');
   if (data.active !== undefined && typeof data.active !== 'boolean') fail(422, 'Choose active or deactivated.');
   if (data.active === false && target.id === member.user_id) fail(409, "You can't deactivate yourself.");
+  // Your own PIN changes only where the current PIN is asked (POST /auth/pin), so someone holding an unlocked admin
+  // phone cannot take the account over here (SECURITY.md 3.1). Another admin may still reset it.
+  if (data.pin !== undefined && target.id === member.user_id) fail(403, 'Change your own PIN in My profile > Change PIN. It asks for your current PIN.');
   const nextRole = data.role === undefined ? target.portal_role : roleOf(data.role);
   const newName = data.name === undefined ? null : text(data.name, 'Name', 2, 40);
   if (newName !== null && nameKey(newName) !== target.name_key && await one(db, 'SELECT id FROM users WHERE name_key=? AND id!=?', nameKey(newName), target.id)) fail(409, 'That name is already taken.');

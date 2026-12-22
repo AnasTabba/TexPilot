@@ -15,6 +15,10 @@ export async function passwordHash(value, salt) {
   const derived = await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:new TextEncoder().encode(salt),iterations:100000},material,256);
   return [...new Uint8Array(derived)].map(b=>b.toString(16).padStart(2,'0')).join('');
 }
+/** A portal sign-up resend may check its password only within 15 minutes of the sign-up, before any sign-in or wrong
+ * password and while the account is not locked (SECURITY.md 3.11). Shared with the buyer sign-up. */
+export const REPLAY_WINDOW_MS = 15 * 60_000;
+export const retryable = (u, now) => !u.signed_in && u.failed_attempts === 0 && u.locked_until <= now && now - u.created_at <= REPLAY_WINDOW_MS;
 function equal(a,b) { if(a.length!==b.length)return false; let diff=0;for(let i=0;i<a.length;i++)diff|=a.charCodeAt(i)^b.charCodeAt(i);return diff===0; }
 async function throttle(db,request,kind,limit,windowMs) {
   const now=Date.now(); const key=await sha256(`${kind}:${request.headers.get('CF-Connecting-IP')??'local'}`);
@@ -42,9 +46,11 @@ export async function supplierPortal(request,env,path) {
     const id=data.id===undefined?crypto.randomUUID():recordId(data.id),requestHash=await sha256(JSON.stringify({...s,categories:[...ids].sort()}));
     const saved={pending:true,message:'Registration saved. Sign in to check its status. An admin must approve your company before you can bid.'};
     const replay=async()=>{
-      const previous=await one(db,'SELECT s.workspace_id,s.request_hash,u.password_hash,u.password_salt FROM suppliers s LEFT JOIN supplier_users u ON u.supplier_id=s.id WHERE s.id=?',id);
+      const previous=await one(db,`SELECT s.workspace_id,s.request_hash,u.password_hash,u.password_salt,u.failed_attempts,u.locked_until,u.created_at,
+        EXISTS(SELECT 1 FROM supplier_sessions x WHERE x.user_id=u.id) AS signed_in FROM suppliers s LEFT JOIN supplier_users u ON u.supplier_id=s.id WHERE s.id=?`,id);
       if(!previous)return null;
-      const same=previous.workspace_id===factories[0].id&&previous.request_hash===requestHash&&previous.password_salt&&equal(await passwordHash(pw,previous.password_salt),previous.password_hash);
+      // As the buyer sign-up: the password is compared only while this can still be the lost answer's retry.
+      const same=previous.workspace_id===factories[0].id&&previous.request_hash===requestHash&&previous.password_salt&&retryable(previous,now)&&equal(await passwordHash(pw,previous.password_salt),previous.password_hash);
       if(!same)fail(409,'This registration ID was used for different values.');
       return json(saved);
     };

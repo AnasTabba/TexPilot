@@ -3,7 +3,7 @@
  * The integration worker routes `/api/buyer/*` here next to the supplier portal. */
 import { all, one, query, json, fail, text, multiline, keys, email, recordId, readJson, audit, date } from './erp-utils.mjs';
 import { randomHex, sha256 } from './auth.mjs';
-import { passwordHash } from './supplier-portal.mjs';
+import { passwordHash, retryable } from './supplier-portal.mjs';
 import { recordAcceptance, invoiceFileResponse, buyerData, buyerRfqData } from './sales.mjs';
 import { notifyRole } from './notify.mjs';
 import { confirmDelivery } from './delivery.mjs';
@@ -70,10 +70,13 @@ export async function buyerPortalApi(request, env, path) {
     const id = data.id === undefined ? crypto.randomUUID() : recordId(data.id), requestHash = await sha256(JSON.stringify(b));
     const saved = { pending: true, message: 'Registration saved. Sign in to check its status. The sales team must approve your company first.' };
     const replay = async () => {
-      const previous = await one(db, 'SELECT b.workspace_id,b.request_hash,u.password_hash,u.password_salt FROM buyers b LEFT JOIN buyer_users u ON u.buyer_id=b.id WHERE b.id=?', id);
+      const previous = await one(db, `SELECT b.workspace_id,b.request_hash,u.password_hash,u.password_salt,u.failed_attempts,u.locked_until,u.created_at,
+        EXISTS(SELECT 1 FROM buyer_sessions s WHERE s.user_id=u.id) AS signed_in FROM buyers b LEFT JOIN buyer_users u ON u.buyer_id=b.id WHERE b.id=?`, id);
       if (!previous) return null;
+      // The password is compared only while this can still be the lost answer's retry (SECURITY.md 3.11): a fresh account,
+      // never signed in, no wrong password and not locked. Otherwise 409 before any check, so it is no password oracle.
       const same = previous.workspace_id === factories[0].id && previous.request_hash === requestHash && previous.password_salt
-        && equal(await passwordHash(pw, previous.password_salt), previous.password_hash);
+        && retryable(previous, now) && equal(await passwordHash(pw, previous.password_salt), previous.password_hash);
       if (!same) fail(409, 'This registration ID was used for different values.');
       return json(saved);
     };
