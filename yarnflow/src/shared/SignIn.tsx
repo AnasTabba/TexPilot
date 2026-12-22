@@ -20,7 +20,7 @@ type Step = { at: 'people' } | { at: 'pin'; name: string } | { at: 'choose'; nam
 
 /** Sign-in: choose your name, enter your 4-digit PIN. Admins create accounts. */
 export default function SignIn({ onSignedIn: signedIn, sessionEnded = false, scanner = false, lockedName = '' }: { onSignedIn: (who?: { role?: Role; workspace?: string }) => Promise<void>; sessionEnded?: boolean; scanner?: boolean; lockedName?: string }) {
-  const { t, language, setLanguage } = useLanguage();
+  const { t, language, setLanguage, fromServer } = useLanguage();
   const [list, setList] = useState<{ workspace: string; people: { name: string; role: Role }[] } | null>(null);
   const [loadError, setLoadError] = useState(''); const [retry, setRetry] = useState(0);
   // After an idle lock the same person is most likely back, so their PIN pad opens first.
@@ -56,7 +56,7 @@ export default function SignIn({ onSignedIn: signedIn, sessionEnded = false, sca
         <h1>{t('Who are you?', 'آپ کون ہیں؟')}</h1>
         <p className="tp-signin-lead">{scanner ? t('Tap your name, then your PIN.', 'اپنا نام منتخب کریں، پھر اپنا پن۔') : t('Tap your name to start.', 'شروع کرنے کے لیے اپنا نام منتخب کریں۔')}</p>
         {sessionEnded && <p className="tp-signin-note" role="status"><LockKeyhole size={18} aria-hidden="true" />{t('Your session ended. Sign in again to continue.', 'آپ کا سیشن ختم ہو گیا۔ جاری رکھنے کے لیے دوبارہ سائن اِن کریں۔')}</p>}
-        {loadError && <p className="tp-signin-note is-bad" role="alert"><TriangleAlert size={18} aria-hidden="true" />{t(loadError)}<button type="button" className="tp-pill-link" onClick={() => setRetry(n => n + 1)}><RefreshCw size={16} aria-hidden="true" />{t('Retry', 'دوبارہ کوشش کریں')}</button></p>}
+        {loadError && <p className="tp-signin-note is-bad" role="alert"><TriangleAlert size={18} aria-hidden="true" />{fromServer(loadError)}<button type="button" className="tp-pill-link" onClick={() => setRetry(n => n + 1)}><RefreshCw size={16} aria-hidden="true" />{t('Retry', 'دوبارہ کوشش کریں')}</button></p>}
         {!list && !loadError && <ul className="tp-people is-loading" aria-hidden="true">{[0, 1, 2, 3, 4, 5].map(i => <li key={i}><span className="tp-person" /></li>)}</ul>}
         {!list && !loadError && <p role="status" className="tp-sr">{t('Loading names…', 'نام لوڈ ہو رہے ہیں…')}</p>}
         {list?.people.length === 0 && <p role="status" className="tp-signin-note">{t("Ask your admin to set up a PIN account.", "پن اکاؤنٹ بنانے کے لیے اپنے ایڈمن سے کہیں۔")}</p>}
@@ -107,7 +107,7 @@ function Keypad({ disabled, onDigit, onDelete }: { disabled: boolean; onDigit: (
 }
 
 function PinPad({ name, role, note = '', onBack, onSignedIn, onMustChoose }: { name: string; role?: Role; note?: string; onBack: () => void; onSignedIn: (who?: { role?: Role }) => Promise<void>; onMustChoose: (currentPin: string) => void }) {
-  const { t } = useLanguage();
+  const { t, fromServer } = useLanguage();
   const [pin, setPin] = useState(''); const [busy, setBusy] = useState(false);
   const [error, setError] = useState(''); const [shake, setShake] = useState(false);
   const [locked, setLocked] = useState(false); // The server locks this name after repeated wrong PINs (HTTP 429).
@@ -142,7 +142,7 @@ function PinPad({ name, role, note = '', onBack, onSignedIn, onMustChoose }: { n
     <p className="tp-pin-status" data-state={state} role={error ? 'alert' : 'status'} id={errorId}>
       {busy ? <><LoaderCircle className="live-spinning" size={18} aria-hidden="true" />{t('Signing in…', 'سائن اِن ہو رہا ہے…')}</>
         : locked ? <><span>{lockMessage(t, error)}</span><button type="button" className="tp-pill-link" onClick={() => { setLocked(false); setError(''); }}><RefreshCw size={16} aria-hidden="true" />{t('Try again', 'دوبارہ کوشش کریں')}</button></>
-        : error ? <><TriangleAlert size={18} aria-hidden="true" />{t(error)}</>
+        : error ? <><TriangleAlert size={18} aria-hidden="true" />{fromServer(error)}</>
         : t('Enter your PIN', 'اپنا پن درج کریں')}
     </p>
     <Keypad disabled={busy || locked} onDigit={digit => void type(pin + digit)} onDelete={() => setPin(old => old.slice(0, -1))} />

@@ -33,9 +33,11 @@ test.beforeAll(async ({ request }) => {
 test('the escalated rejection shows on Approvals with the name of the supervisor who sent it', async ({ page }) => {
   await signInAsAdmin(page);
   await page.goto('/#/approvals');
-  const card = page.locator('.yf-approval-card').filter({ hasText: 'Escalation' });
+  // Since 22 Dec a card leads with what is asked and who asked (admin-day.tsx); the evidence sits under "All the details".
+  const card = page.locator('.yf-approval-card').filter({ hasText: 'Confirm the rejection of 200 kg from Al-Noor Spinning Mills' });
   await expect(card).toHaveCount(1);
-  await expect(card.locator('.yf-request-sentence')).toHaveText(/^Saima asks to approve Escalation for PKR [\d,]+\.\d\d\.$/);
+  await expect(card.locator('.yf-request-meta')).toHaveText(/^Saima asks, \d{1,2}:\d{2}/);
+  await expect(card.locator('.id-summary')).toContainText('PKR 2,50,100.00');
   // Evidence reads as named facts: the rejected weight, the material, the supplier and how many issues.
   await expect(card.locator('.ui-key-facts')).toContainText('Rejected');
   await expect(card.locator('.ui-key-facts')).toContainText('200 kg');
@@ -49,9 +51,9 @@ test('in Urdu the sentence names the supervisor first, in Urdu word order', asyn
   await page.addInitScript(() => { try { localStorage.setItem('yf-language', 'ur'); } catch { /* private mode */ } });
   await signInAsAdmin(page);
   await page.goto('/#/approvals');
-  const sentence = page.locator('.yf-approval-card .yf-request-sentence').first();
+  const sentence = page.locator('.yf-approval-card .yf-request-meta').first();
   await expect(sentence).toContainText('Saima');
-  await expect(sentence).toContainText('نے منظوری مانگی ہے');
+  await expect(sentence).toContainText('کی درخواست');
   expect((await sentence.textContent())!.replace(/[\u2066-\u2069]/g, '').trimStart().startsWith('Saima')).toBe(true);
 });
 
@@ -63,12 +65,10 @@ test('one card that cannot be drawn says so alone; the rest of the page and the 
   await page.route(isApprovalList, changeList(body => ({ ...body, approvals: [{ ...body.approvals[0], id: 'broken-approval', created_at: 'not a time' }, ...body.approvals] })));
   await page.goto('/#/approvals');
   await expect(page.getByText('This item could not be shown.')).toHaveCount(1);
-  const good = page.locator('.yf-approval-card').filter({ hasText: 'Saima asks to approve Escalation' });
+  const good = page.locator('.yf-approval-card').filter({ hasText: 'Confirm the rejection of 200 kg' });
   await expect(good).toBeVisible();
   await expect(good.getByRole('button', { name: 'Approve' })).toBeEnabled();
-  // The group tabs still filter, and Try again on the broken card keeps the rest in place.
-  await page.getByRole('tab', { name: /^Escalations/ }).click();
-  await expect(good).toBeVisible();
+  // Try again on the broken card keeps the rest in place. (The kind tabs show only past four requests since 22 Dec.)
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect(page.getByText('This item could not be shown.')).toHaveCount(1);
   await expect(good).toBeVisible();
@@ -96,6 +96,6 @@ test('a page that cannot be drawn says so under a working top bar, and is drawn 
   await expect(problem).toHaveCount(0);
   // The route changed, so the page starts over: Approvals now draws normally.
   await sidebar(page).getByRole('button', { name: 'Approvals' }).click();
-  await expect(page.locator('.yf-approval-card').filter({ hasText: 'Saima asks to approve Escalation' })).toBeVisible();
+  await expect(page.locator('.yf-approval-card').filter({ hasText: 'Confirm the rejection of 200 kg' })).toBeVisible();
   await expect(page.getByText('This page hit a problem.')).toHaveCount(0);
 });

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { AsyncForm, Field, errorMessage, type FormProblem } from './shared/forms';
 import { ArrowRight, ScanLine, Boxes, CheckCheck, ClipboardList, Factory, Plus, Printer, RefreshCw, ShieldCheck, WifiOff, X, CheckCircle2, TriangleAlert, Bell, Settings, Menu, Truck, Search, ChevronLeft, ChevronRight, ArrowRightLeft, ClipboardCheck, ScanBarcode, LogOut } from 'lucide-react';
 import { QualityBadge, movedName, when, yarnName } from './WorkspaceDashboard';
-import { listComma } from './shared/bidi';
+import { isolate, listComma } from './shared/bidi';
 import { moveIcon } from './icons';
 import { Dashboard, Notifications, type Inbox, type Notice } from './Notifications';
 import { NoticeToast } from './NoticeToast';
@@ -23,7 +23,7 @@ import { clearQCDrafts } from './qc-client';
 import { qcDrafts } from './qc-drafts';
 import './InspectArrival?styles';
 import type { Arrival } from './InspectArrival';
-import ToProduction, { ReverseControl, type ProductionJob } from './ToProduction';
+import ToProduction, { ReverseControl, lastMove, type ProductionJob } from './ToProduction';
 import './AdminScreens?styles';
 import './SalesScreens?styles';
 import './DispatchScreens?styles';
@@ -370,7 +370,7 @@ function LotDetail({ lot, state, onAction, onProduce, onFinish, onDispatch, onCh
 }
 
 export default function LiveApp() {
-  const { t, language } = useLanguage();
+  const { t, language, fromServer } = useLanguage();
   const [moreOpen, setMoreOpen] = useState(false);
   const [state, setState] = useState<WorkspaceState | null>(null);
   const [error, setError] = useState(''); const [authNeeded, setAuthNeeded] = useState(true);
@@ -540,10 +540,20 @@ export default function LiveApp() {
     if (arrival) setInspecting(arrival);
     // The production sheet reopens only while it could still be opened, with the stock as it is now (someone may have moved it meanwhile).
     const job = validJob(kept.producing) ? kept.producing : null, lot = job && state.lots.find(candidate => candidate.id === job.lotId);
-    if (job && lot && lot.quality === 'approved' && (state.member.role === 'supervisor' || state.member.role === 'admin')) {
+    // A send whose answer was lost before the lock may have reached the server: its movement carries the kept request id.
+    // Then say it was done, instead of reopening the sheet (or saying nothing because the stock has moved on).
+    const sentKey = job ? `production.${job.mode ?? 'start'}:${job.lotId}` : '';
+    const sentId = job ? readKept<string>(storage, draftOwner, `${sentKey}/requestId`, '') : '';
+    const sent = sentId ? state.movements.find(move => move.id === sentId) : undefined;
+    if (job && sent) {
+      for (const part of ['kg', 'note', 'reason', 'choice', 'requestId']) forgetKept(storage, draftOwner, `${sentKey}/${part}`);
+      setNotice(job.mode === 'finish'
+        ? t(`Recorded before the lock. ${weight(sent.grams)} kg of batch ${job.batch} is finished stock.`, `لاک سے پہلے درج ہو گیا تھا۔ بیچ ${isolate(job.batch)} کا ${isolate(`${weight(sent.grams)} kg`)} تیار اسٹاک ہے۔`)
+        : t(`Sent before the lock. ${weight(sent.grams)} kg of batch ${job.batch} is in production.`, `لاک سے پہلے بھیج دیا گیا تھا۔ بیچ ${isolate(job.batch)} کا ${isolate(`${weight(sent.grams)} kg`)} پیداوار میں ہے۔`));
+    } else if (job && lot && lot.quality === 'approved' && (state.member.role === 'supervisor' || state.member.role === 'admin')) {
       const grams = state.balances.filter(b => b.lot_id === lot.id && b.stage === (job.mode === 'finish' ? 'wip' : 'raw')).reduce((sum, b) => sum + b.grams, 0);
       const started = job.mode !== 'finish' && state.balances.some(b => b.lot_id === lot.id && b.stage !== 'raw' && b.grams > 0);
-      if (grams > 0 && !started) setProducing({ ...job, batch: lot.batch, rawGrams: grams });
+      if (grams > 0 && !started) setProducing({ ...job, batch: lot.batch, rawGrams: grams, last: job.last && typeof job.last.grams === 'number' && typeof job.last.at === 'number' ? { grams: job.last.grams, at: job.last.at, sameBatch: !!job.last.sameBatch } : null });
     }
   }, [draftOwner]); // eslint-disable-line react-hooks/exhaustive-deps
   const idleSeconds = useIdleLock(signedInName !== '', lockIdle);
@@ -640,7 +650,7 @@ export default function LiveApp() {
     clearPendingSignOut();
     sessionLocked.current = false; await refresh();
   }} />;
-  if (!state) return <main className="live-welcome"><Cone hue="var(--brand)" size={48} /><h1>{t("Stock is unavailable")}</h1><p role="alert">{t(error)}</p><button className="button primary" onClick={() => void refresh()}><RefreshCw size={18} />{t("Try connection again")}</button><p>{t("The shared records are safe on the server.")}</p></main>;
+  if (!state) return <main className="live-welcome"><Cone hue="var(--brand)" size={48} /><h1>{t("Stock is unavailable")}</h1><p role="alert">{fromServer(error)}</p><button className="button primary" onClick={() => void refresh()}><RefreshCw size={18} />{t("Try connection again")}</button><p>{t("The shared records are safe on the server.")}</p></main>;
   const workspace = state;
   const me = workspace.member;
   // The draft store's generation is the session boundary the QC screen checks; refresh() begins
@@ -680,11 +690,13 @@ export default function LiveApp() {
   // Only QC-passed raw stock that has not started production yet; a batch with any WIP or later stock is already in production.
   const started = (lotId: string) => workspace.balances.some(b => b.lot_id === lotId && b.stage !== 'raw' && b.grams > 0);
   const canProduce = (lot: StockLot) => (me.role === 'supervisor' || me.role === 'admin') && lot.quality === 'approved' && rawOf(lot.id) > 0 && !started(lot.id);
-  const openProduction = (lot: StockLot) => setProducing({ lotId: lot.id, batch: lot.batch, productName: productName(lot.id), rawGrams: rawOf(lot.id) });
+  // "Same as last time" comes from the movements the app already holds: this batch first, else the same material.
+  const lastOf = (lot: StockLot, mode: 'start' | 'finish') => lastMove(workspace.movements, lot.id, id => workspace.lots.find(other => other.id === id)?.product_id === lot.product_id, mode);
+  const openProduction = (lot: StockLot) => setProducing({ lotId: lot.id, batch: lot.batch, productName: productName(lot.id), rawGrams: rawOf(lot.id), last: lastOf(lot, 'start') });
   // Finishing moves work-in-progress stock to finished stock; same permission as starting production, keyed on WIP instead of raw.
   const wipOf = (lotId: string) => workspace.balances.filter(b => b.lot_id === lotId && b.stage === 'wip').reduce((sum, b) => sum + b.grams, 0);
   const canFinish = (lot: StockLot) => (me.role === 'supervisor' || me.role === 'admin') && lot.quality === 'approved' && wipOf(lot.id) > 0;
-  const openFinish = (lot: StockLot) => setProducing({ lotId: lot.id, batch: lot.batch, productName: productName(lot.id), rawGrams: wipOf(lot.id), mode: 'finish' });
+  const openFinish = (lot: StockLot) => setProducing({ lotId: lot.id, batch: lot.batch, productName: productName(lot.id), rawGrams: wipOf(lot.id), mode: 'finish', last: lastOf(lot, 'finish') });
   // One list: each material with its batches under it (a material is what you buy; a batch is one delivery of it).
   function stockList() {
     const q = query.toLowerCase();
@@ -813,13 +825,13 @@ export default function LiveApp() {
     <div className="live-main-shell"><header className="live-topbar" ref={topbarRef}>{brand}{backButton}<p className="live-topbar-title">{crumbName && crumbName !== pageTitle && <span className="yf-crumb-group">{crumbName}<ChevronRight size={14} aria-hidden="true" /></span>}{pageTitle}</p><div className="live-head-actions"><button className="yf-search" onClick={() => setPaletteOpen(true)} aria-label={`${t("Search")} ${shortcut}: ${t("Search pages and batches")}`} aria-keyshortcuts="Control+K Meta+K" title={`${t("Search")} (${shortcut})`}><Search size={20} aria-hidden="true" /><span>{t("Search")}</span>{" "}<kbd aria-hidden="true">{shortcut}</kbd></button>{actionIcons}</div></header>
     <main id="live-main" key={`${route}:${selected?.id || ''}:${action?.type || ''}`} className="live-content" data-page={action ? 'form' : selected ? 'batch' : page} tabIndex={-1}>
       <div className="live-page-heading"><div><h1>{pageTitle}</h1><p hidden={!!(action || selected) || !['dashboard', 'inventory', 'scanner', 'activity', 'notifications', 'help', 'lots', 'team', 'procurement', 'profile'].includes(page)}>{page === 'dashboard' && !action && !selected ? `${workspace.workspace.name}, ${today}` : page === 'inventory' ? t("Your materials and their batches, from delivery to dispatch.") : page === 'activity' ? t("Every stock movement, oldest records kept.") : page === 'notifications' ? t('What needs your attention, newest first.', 'جن چیزوں پر توجہ چاہیے، تازہ ترین پہلے۔') : page === 'help' ? t("Answers to common questions.") : page === 'lots' ? t("Batches waiting for you, and your inspection drafts.", "آپ کے منتظر بیچ اور معائنے کے مسودے۔") : page === 'team' ? t("Who can sign in, and what each person can record.") : page === 'procurement' ? t("Buying from suppliers: directory, bids, orders and incoming stock.", "سپلائرز سے خریداری: ڈائریکٹری، بولیاں، آرڈر اور آنے والا اسٹاک۔") : page === 'profile' ? t("Your access, and the records everyone shares.") : ''}</p></div></div>
-      {error && <div className="live-error" role="alert"><TriangleAlert size={20} aria-hidden="true" />{t(error)}<button className="live-text-button" onClick={() => void refresh()}>{t("Retry connection")}</button></div>}
+      {error && <div className="live-error" role="alert"><TriangleAlert size={20} aria-hidden="true" />{fromServer(error)}<button className="live-text-button" onClick={() => void refresh()}>{t("Retry connection")}</button></div>}
       {!online && <div className="live-warning" role="status"><WifiOff size={18} />{t("You are offline. Entries are not saved until the connection is back.")}</div>}
       {notice && <div className="live-success" role="status"><CheckCheck size={19} /><span>{t(notice)}</span><button aria-label={t("Dismiss message")} className="live-icon-button" onClick={() => setNotice('')}><X size={17} /></button></div>}
       {/* A page that throws while drawing says so here; the bars above and below keep working (render-boundary.tsx). */}
       <ScreenBoundary resetKey={`${route}:${selected?.id || ''}:${action?.type || ''}`} home={page === 'dashboard' && !selected && !action ? undefined : '#/dashboard'} name={`page ${page}`}>
       {action ? <InventoryForm key={`${action.type}:${action.lotId || ''}`} action={action} state={workspace} onSaved={saved} onCancel={() => setAction(null)} /> : selected ? <LotDetail key={selected.id} lot={selected} state={workspace} onAction={setAction} onChanged={message => saved(message)} onProduce={canProduce(selected) ? () => openProduction(selected) : undefined} onFinish={canFinish(selected) ? () => openFinish(selected) : undefined} onDispatch={me.role === 'dispatch' ? () => go('new-dispatch') : undefined} /> : <>
-      {page === 'dashboard' && <Dashboard member={me} inbox={inbox} reload={reloadInbox} state={state} onChanged={() => refresh(true)} />}
+      {page === 'dashboard' && <Dashboard member={me} inbox={inbox} reload={reloadInbox} state={state} onChanged={() => refresh(true)} onProduce={setProducing} />}
       {page === 'notifications' && <Notifications member={me} inbox={inbox} reload={reloadInbox} />}
       {page === 'inventory' && <section className="yf-stock-panel ws" aria-label={t("Stock")}><div className="ws-find"><label className="ws-search"><Search size={20} aria-hidden="true" /><input type="search" aria-label={t("Search")} value={query} onChange={e => setQuery(e.target.value)} placeholder={t("Material, batch or supplier")} /></label><button type="button" className="ws-scan yf-label-scan" onClick={openLabelScan} aria-label={t('Scan batch label', 'بیچ کا لیبل اسکین کریں')} title={t('Scan batch label', 'بیچ کا لیبل اسکین کریں')}><ScanBarcode size={22} aria-hidden="true" /></button></div><div className="yf-views ws-chips" role="group" aria-label={t("Filter stock")}>{views.map(([id, label]) => <button key={id} className="yf-filter-chip" aria-pressed={view === id} onClick={() => setView(id)}><span>{label}</span><b>{totalFor(id)}</b></button>)}</div>{stockList()}</section>}
       {page==='help' && <section className="live-panel yf-help"><h2>{t("Common questions")}</h2>{[[t("How do I receive stock?"),t("The purchase manager registers an arrival, the inspector inspects it, and the supervisor accepts the report. Only then does the stock appear in the batch.")],[t("How does quality approval work?"),t("Record the care label and physical inspection. A QC decision is required before dispatch; a scan result alone never approves a batch.")],[t("How do corrections work?"),t("The supervisor adjusts or writes off stock with a reason. Large changes wait for admin approval, the original entries stay visible and stock cannot become negative.")],[t("Where is my data stored?"),t("In one shared database. Everyone who signs in sees the same stock, and every entry records who made it.")],[t("Who can do what?"),t("Everyone can view stock and use the scanner. The supervisor records finished goods and adjusts stock; materials are added by the supervisor or purchase manager.")],[t("How do new people join?"),t("Ask an admin to create your account. The admin chooses your role in Team and gives you your PIN.")],[t("Forgot your PIN?"),t("Ask an admin to set a new one in Team. Five wrong PINs lock a name for five minutes.")],[t("Phone and computer"),t("Open the same link on any phone or computer and sign in with your name and PIN. On iPhone, Share then Add to Home Screen makes it open like an app.")],[t("Camera and privacy"),t("Camera access is requested when you start a scan. The TexPilot service must be connected for model analysis.")]].map(([q,a])=><details key={q}><summary>{t(q)}</summary><p>{t(a)}</p></details>)}</section>}
@@ -835,7 +847,7 @@ export default function LiveApp() {
       {isAdmin && page !== 'dashboard' && ADMIN_SECTIONS.includes(adminSection) && <AdminScreens member={me} section={adminSection} tab={routeTab} id={routeId} navigate={go} state={workspace} onInventoryChanged={() => refresh(true)} />}
       {(role === 'sales_manager' || (isAdmin && page !== 'analytics')) && page !== 'dashboard' && SALES_SECTIONS.includes(page) && <SalesScreens member={me} section={page} tab={routeTab} id={routeId} navigate={go} />}
       {role === 'dispatch' && page !== 'dashboard' && DISPATCH_SECTIONS.includes(page) && <DispatchScreens member={me} section={page} tab={routeTab} id={routeId} navigate={go} workspace={workspace} refreshWorkspace={() => refresh(true)} />}
-      {(role === 'supervisor' || isAdmin) && (SUPERVISOR_SECTIONS as readonly string[]).includes(page) && <SupervisorScreens section={page as 'requests' | 'report'} member={me} tab={routeTab} itemId={routeId} />}
+      {(role === 'supervisor' || isAdmin) && (SUPERVISOR_SECTIONS as readonly string[]).includes(page) && <SupervisorScreens section={page as 'requests' | 'report'} member={me} state={workspace} tab={routeTab} itemId={routeId} />}
 
       </>}
       </ScreenBoundary>

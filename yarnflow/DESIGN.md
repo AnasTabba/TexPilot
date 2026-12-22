@@ -81,7 +81,9 @@ letter-spaced capitals.
 - **Row**: a full-width card, 64 px or taller, with a leading icon or cone, title, one line of detail, a
   status tag and a chevron when it opens something.
 - **Sidebar (desktop)**: solid indigo, white text, sections grouped by job under plain group names; the
-  active item is a white pill with indigo text and icon.
+  active item is a white pill with indigo text and icon. Every item is 48 px tall, short laptop screens included
+  (`src/desktop.css` only tightens the spacing around the groups); when the items do not all fit (the admin's at
+  1366 x 768), the list scrolls on its own and the current page's item is scrolled into view.
 - **Bottom bar (phone)**: Factory shows Home, two role-specific tabs, and More, with an icon above each label (14 px, whole, at 360 px wide). A section whose name cannot fit there uses a short bar name (Buying, Arrival QC, To inspect, Dispatch; `dockLabel` in `src/stock-nav.ts`); its page title keeps the full name. TexPilot uses two mode controls under its title.
 - **Desktop measure** (`src/desktop.css`): pages are 1040 px wide, Home, Stock and list screens 1240 px, and the top
   bar's breadcrumb starts where the page does. Sentences stay within about 70 characters. Desktop Home: key figures on

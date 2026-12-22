@@ -78,14 +78,6 @@ test('approved dispatch holds need a sales-manager notice before dispatch can ac
 
 test('short stock and unapproved requests never deduct stock; delivery metadata is optional', async () => {
   const { f, lotId, request } = await setup();
-  const created = await request({}, 11000);
-  assert.equal(created.status, 201, created.text);
-  await f.call('/erp/dispatch/requests/decide', { pin: PIN, requestId: created.data.requestId, decision: 'approve' }, 'Sana');
-  const sent = await f.call('/erp/dispatch/dispatched', { dispatchId: created.data.dispatch.id }, 'Danish');
-  assert.equal(sent.status, 409);
-  assert.equal(sent.data.error, 'Stock is short or does not match. Raise a stock issue to the supervisor.');
-  assert.equal(one(f, 'SELECT status FROM dispatches WHERE id=?', created.data.dispatch.id).status, 'approved');
-  assert.equal(balance(f, lotId), 10000);
   const delivery = await request({}, 1000);
   await f.call('/erp/dispatch/requests/decide', { pin: PIN, requestId: delivery.data.requestId, decision: 'approve' }, 'Sana');
   const dispatched = await f.call('/erp/dispatch/dispatched', { dispatchId: delivery.data.dispatch.id }, 'Danish');
@@ -93,6 +85,42 @@ test('short stock and unapproved requests never deduct stock; delivery metadata 
   const proof = await f.call('/erp/dispatch/delivered', { dispatchId: delivery.data.dispatch.id, deliveryProof: 'Signed DC 4411' }, 'Danish');
   assert.equal(proof.data.dispatch.status, 'delivered');
   assert.equal(proof.data.dispatch.delivery_proof, 'Signed DC 4411');
+  // All 9,000 g left are approved; then the stock drops before the truck leaves (a write-off), so it cannot leave.
+  const created = await request({}, 9000);
+  assert.equal(created.status, 201, created.text);
+  await f.call('/erp/dispatch/requests/decide', { pin: PIN, requestId: created.data.requestId, decision: 'approve' }, 'Sana');
+  assert.equal((await f.call('/erp/stock/adjustments', { id: uuid(), lotId, stage: 'finished', kind: 'write_off', deltaGrams: -500, reason: 'Water damage in store' }, 'Saima')).status, 201);
+  const sent = await f.call('/erp/dispatch/dispatched', { dispatchId: created.data.dispatch.id }, 'Danish');
+  assert.equal(sent.status, 409);
+  assert.equal(sent.data.error, 'Stock is short or does not match. Raise a stock issue to the supervisor.');
+  assert.equal(one(f, 'SELECT status FROM dispatches WHERE id=?', created.data.dispatch.id).status, 'approved');
+  assert.equal(balance(f, lotId), 8500);
+});
+
+test('a request claims only finished stock no other open dispatch holds, so an approved load can always leave', async () => {
+  const { f, lotId, request } = await setup();
+  const before = count(f, 'dispatches');
+  // More than the batch holds is refused when it is asked for, not at the gate after approval.
+  const tooMuch = await request({}, 11000);
+  assert.equal(tooMuch.status, 409, tooMuch.text);
+  assert.equal(tooMuch.data.error, 'Only 10 kg of this batch is ready and not already on another dispatch.');
+  assert.equal(count(f, 'dispatches'), before);
+  // A waiting, approved or held dispatch keeps its claim: two loads together may not ask for more than the batch.
+  const first = await request({}, 6000);
+  assert.equal(first.status, 201, first.text);
+  const second = await request({}, 5000);
+  assert.equal(second.status, 409);
+  assert.equal(second.data.error, 'Only 4 kg of this batch is ready and not already on another dispatch.');
+  assert.equal((await f.call('/erp/dispatch/requests/decide', { pin: PIN, requestId: first.data.requestId, decision: 'hold', term: 'other', reason: 'Buyer asked to wait a day' }, 'Sana')).status, 200);
+  assert.equal((await request({}, 5000)).status, 409, 'a held dispatch still claims its stock');
+  // Once a load is on the road its grams have left the batch, and what remains is free again.
+  assert.equal((await f.call('/erp/dispatch/request', { dispatchId: first.data.dispatch.id }, 'Danish')).status, 200);
+  const again = one(f, "SELECT id FROM dispatch_requests WHERE dispatch_id=? AND kind='approval' AND status='pending'", first.data.dispatch.id).id;
+  assert.equal((await f.call('/erp/dispatch/requests/decide', { pin: PIN, requestId: again, decision: 'approve' }, 'Sana')).status, 200);
+  assert.equal((await f.call('/erp/dispatch/dispatched', { dispatchId: first.data.dispatch.id }, 'Danish')).status, 201);
+  assert.equal(balance(f, lotId), 4000);
+  const rest = await request({}, 4000);
+  assert.equal(rest.status, 201, rest.text);
 });
 
 test('stock issues snapshot both gates and apply one adjustment only after one admin approval', async () => {

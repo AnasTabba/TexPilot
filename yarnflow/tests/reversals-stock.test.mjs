@@ -192,11 +192,15 @@ test('a batch produced from raw stock ships from its finished grams only, and st
   assert.equal((await f.call('/erp/dispatch/requests/decide', { pin: PIN, requestId: first.data.requestId, decision: 'approve' }, 'Sana')).status, 200);
   assert.equal((await f.call('/erp/dispatch/dispatched', { dispatchId: first.data.dispatch.id }, 'Danish')).status, 201);
   assert.equal(grams(f, lotId, 'finished'), 900);
-  const second = await request(1000);
+  const tooMuch = await request(1000);
+  assert.equal(tooMuch.status, 409, 'only the finished grams can be asked for');
+  assert.equal(tooMuch.data.error, 'Only 0.9 kg of this batch is ready and not already on another dispatch.');
+  const second = await request(900);
   assert.equal((await f.call('/erp/dispatch/requests/decide', { pin: PIN, requestId: second.data.requestId, decision: 'approve' }, 'Sana')).status, 200);
+  assert.equal((await writeOff(f, lotId, 100)).status, 201, 'the stock drops after the approval');
   const short = await f.call('/erp/dispatch/dispatched', { dispatchId: second.data.dispatch.id }, 'Danish');
   assert.equal(short.status, 409, 'only the finished grams can leave');
-  assert.equal(grams(f, lotId, 'finished'), 900);
+  assert.equal(grams(f, lotId, 'finished'), 800);
 });
 
 test('a voided stock report stays visible with its reason, and one corrected report can replace it', async () => {

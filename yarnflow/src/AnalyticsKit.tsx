@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useLanguage } from './shared/i18n';
 import { inventoryRequest, InventoryError, type Member } from './inventory-client';
 import { reportingWindow, type Range } from './RangeSelect';
+import { isOwnerPeriod, ownerWindow, toCsv, type OwnerPeriod } from './owner-analytics';
 import './analytics.css';
 import './sales-ui.css';
 import { factoryDateTime } from './shared/clock';
@@ -9,7 +10,7 @@ import { factoryDateTime } from './shared/clock';
 /** A headline figure. With no value and a hint, the figure reads as a dash with the hint beneath it ("None yet"). */
 export type Kpi = { label: string; value: string | null; period?: string; hint?: string; exact?: string };
 export type BarRow = { key: string; label: string; sub?: string; value: number; text: string; group?: string };
-export type Tone = 'ok' | 'warn' | 'bad' | 'kraft' | 'ink' | 'stone';
+export type Tone = 'ok' | 'warn' | 'bad' | 'kraft' | 'ink' | 'stone' | 'pale';
 export type Segment = { key: string; label: ReactNode; value: number; text: string; tone: Tone };
 
 /** Money never converts between currencies, so headline figures read one currency: the first one alphabetically. */
@@ -54,7 +55,7 @@ export function BarList({ rows, empty }: { rows: BarRow[]; empty?: string }) {
       const ratio = top > 0 ? Math.max(0, row.value) / top : 0;
       return <li className="ak-bar-row" key={row.key}>
         <div className="ak-bar-label"><span>{row.label}</span>{row.sub && <small>{row.sub}</small>}</div>
-        <span className="ak-bar-value">{row.text}</span>
+        <span className="ak-bar-value"><bdi>{row.text}</bdi></span>
         <span className="ak-bar-track" aria-hidden="true"><span className="ak-bar-fill" style={{ width: `${ratio * 100}%` }} /></span>
       </li>;
     })}</ol>
@@ -68,8 +69,8 @@ export function StackedBar({ segments, empty, showZero = false }: { segments: Se
   return <div className="ak-stack">
     <div className="ak-stack-bar" aria-hidden="true">{segments.filter(segment => segment.value > 0).map(segment => <span key={segment.key} className={`ak-seg is-${segment.tone}`} style={{ flexGrow: segment.value }} />)}</div>
     <dl className="ak-legend">{segments.map(segment => <div key={segment.key}>
-      <dt><span className={`ak-swatch is-${segment.tone}`} aria-hidden="true" />{segment.label}</dt>
-      <dd>{segment.text}</dd>
+      <dt><span className={`ak-swatch is-${segment.tone}`} aria-hidden="true" /><span className="ak-legend-label">{segment.label}</span></dt>
+      <dd><bdi>{segment.text}</bdi></dd>
     </div>)}</dl>
   </div>;
 }
@@ -83,7 +84,7 @@ export type AdminReport = {
   sales: { totalsByCurrency: InvoiceMetric[]; byBuyer: (MoneyRow & { buyer: string })[] };
   payments: { byCurrency: { currency: string; outstandingMinor: number; overdueMinor: number }[] };
   purchasing: { orders: number; rfqs: Record<string, number>; totalsByCurrency: { currency: string; poTotalMinor: number }[] };
-  quality: { claims: Record<string, number>; totalsByCurrency: { currency: string; claimMinor: number }[] };
+  quality: { inspectedMilli: number; acceptedMilli: number; rejectedMilli: number; passRate: number | null; claims: Record<string, number>; totalsByCurrency: { currency: string; claimMinor: number }[] };
   inventory: { rawGrams: number; copsGrams: number; wipGrams: number; finishedGrams: number; adjustments: number; adjustedGrams: number };
   dispatch: Record<string, number>;
   users: { name: string; role: string; actions: number }[];
@@ -92,13 +93,14 @@ type CachedReport<T> = { savedAt: number; value: T };
 
 /** Sign-out clears every cached reporting response, so figures do not stay in this tab's storage. */
 export function clearReportingCache() {
+  sourceCache.clear();
   try {
     for (const key of Object.keys(sessionStorage)) if (key.startsWith('yf-report-v1:')) sessionStorage.removeItem(key);
   } catch { /* Storage is optional. */ }
 }
 
 /** Cache only this signed-in person's reporting response and selected range. Storage is optional. */
-export function useReportingData<T extends { period: ReportingPeriod }>(member: Member, resource: 'admin' | 'summary', range: Range) {
+export function useReportingData<T extends { period: ReportingPeriod }>(member: Member, resource: 'admin' | 'summary', range: Range | OwnerPeriod) {
   const cacheKey = `yf-report-v1:${member.user_id}:${member.role}:${resource}:${range}`;
   const readCache = (): CachedReport<T> | null => {
     try {
@@ -113,7 +115,7 @@ export function useReportingData<T extends { period: ReportingPeriod }>(member: 
     const controller = new AbortController();
     let active = true;
     setState(previous => ({ key: cacheKey, report: previous.key === cacheKey ? previous.report : readCache(), loading: true, error: '' }));
-    const { from, to } = reportingWindow(range, Date.now());
+    const { from, to } = isOwnerPeriod(range) ? ownerWindow(range, Date.now()) : reportingWindow(range, Date.now());
     inventoryRequest<T>(`/erp/analytics/${resource}?from=${from}&to=${to}`, undefined, controller.signal).then(value => {
       if (!active) return;
       const report = { savedAt: Date.now(), value };
@@ -141,4 +143,42 @@ export function ReportingPeriodLabel({ period }: { period: ReportingPeriod }) {
   const { language, t } = useLanguage();
   const format = { format: (value: number) => factoryDateTime(value, language, { day: 'numeric', month: 'short', year: 'numeric' }) };
   return <span className="ak-period">{period.allTime ? t('All time', 'تمام وقت') : format.format(period.from)}, {t('through', 'تک')} <bdi>{format.format(period.to)}</bdi>, {t('Factory time', 'فیکٹری کا وقت')}</span>;
+}
+
+// ---- The owner's other sources: lists the app already loads elsewhere, read once per visit ------------------------
+const sourceCache = new Map<string, unknown>();
+export type Source<T> = { value: T | null; error: string; loading: boolean };
+
+/** Loads several read-only lists in parallel. A list read earlier in this tab by the same person shows at once and is
+ * refreshed behind it; each list fails on its own, so one slow or refused list never blanks the others. */
+export function useSources<T extends Record<string, unknown>>(member: Member, loaders: { [K in keyof T]: () => Promise<T[K]> }) {
+  const keys = Object.keys(loaders) as (keyof T)[];
+  const cacheKey = (key: keyof T) => `${member.user_id}:${member.role}:${String(key)}`;
+  const initial = () => Object.fromEntries(keys.map(key => [key, { value: (sourceCache.get(cacheKey(key)) as T[typeof key] | undefined) ?? null, error: '', loading: true }])) as { [K in keyof T]: Source<T[K]> };
+  const [state, setState] = useState(initial);
+  const [revision, setRevision] = useState(0);
+  useEffect(() => {
+    let active = true;
+    setState(previous => Object.fromEntries(keys.map(key => [key, { ...previous[key], loading: true, error: '' }])) as typeof previous);
+    for (const key of keys) {
+      loaders[key]().then(value => {
+        sourceCache.set(cacheKey(key), value);
+        if (active) setState(previous => ({ ...previous, [key]: { value, error: '', loading: false } }));
+      }).catch(error => {
+        if (active) setState(previous => ({ ...previous, [key]: { value: previous[key].value, error: error instanceof Error ? error.message || 'error' : 'error', loading: false } }));
+      });
+    }
+    return () => { active = false; };
+    // The loaders are fixed per screen; identity lives in the cache key.
+  }, [member.user_id, member.role, revision]);
+  return { sources: state, reload: () => setRevision(value => value + 1) };
+}
+
+/** Saves rows as a CSV file the phone or laptop opens in a spreadsheet. The byte-order mark keeps Urdu readable in Excel. */
+export function downloadCsv(name: string, rows: (string | number | null | undefined)[][]) {
+  const url = URL.createObjectURL(new Blob(['\ufeff' + toCsv(rows)], { type: 'text/csv;charset=utf-8' }));
+  const link = document.createElement('a');
+  link.href = url; link.download = name; link.rel = 'noopener';
+  document.body.append(link); link.click(); link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

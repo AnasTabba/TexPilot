@@ -96,25 +96,23 @@ test('bids: the cheaper bid leads with its price on the right; opened, accepting
   await expect(page.getByRole('list', { name: 'Bids', exact: true })).toBeHidden();
   await expectBackUnderTopBar(page);
   await expect(page.locator('.split-record .split-facts .is-key')).toContainText('PKR 1,199 / kg');
-  const accept = page.getByRole('button', { name: 'Review and accept bid', exact: true });
-  await expectReachable(page, accept);
-  await accept.click();
-  const form = page.getByRole('form', { name: 'Accept this supplier bid' });
-  await expect(form).toBeVisible();
-  // Opened low on the page, the form is brought up to just under the top bar.
-  const top = await topBarBottom(page);
-  await expect.poll(async () => { const y = (await form.boundingBox())!.y; return y >= top && y <= top + 64; }).toBe(true);
-  // The form's buttons stay above the bottom bar, even with the form running past the screen.
-  await expectReachable(page, form.getByRole('button', { name: 'Accept and create purchase order', exact: true }));
-  await expectReachable(page, form.getByRole('button', { name: 'Cancel', exact: true }));
-  await form.getByRole('button', { name: 'Cancel', exact: true }).click();
+  // 22 Dec: the bid opens with how it stands among the bids on the first screen, then what accepting orders and
+  // one Accept and order (no separate review step and tick). Its buttons stay above the bottom bar when scrolled to.
+  await expectReachable(page, page.locator('.pd-standing'));
+  await expect(page.locator('.pd-standing')).toHaveText('The lowest of 2 bids.');
+  const form = page.getByRole('form', { name: 'Accept this bid' });
+  for (const name of ['Accept and order', 'Reject bid']) {
+    const button = form.getByRole('button', { name, exact: true });
+    await button.scrollIntoViewIfNeeded();
+    await expectReachable(page, button);
+  }
   // The phone's own Back returns to the list, not out of purchasing.
   await page.goBack();
   await expect(rows).toHaveCount(2);
   await expect(page).toHaveURL(/#\/procurement\/buying\/bids$/);
 });
 
-test('arriving: the order on its way says so; opened, Register arrival is on the first screen', async ({ page }) => {
+test('arriving: the order on its way says so; opened, the arrival form starts on the first screen', async ({ page }) => {
   await purchasing(page);
   await page.goto('/#/procurement/buying/arriving');
   const rows = page.getByRole('list', { name: 'Arriving', exact: true }).getByRole('button');
@@ -125,12 +123,17 @@ test('arriving: the order on its way says so; opened, Register arrival is on the
   await rows.nth(0).click();
   const back = await expectBackUnderTopBar(page);
   await expect(page.locator('.split-record')).toContainText('LCM-BL-20931');
-  await expectReachable(page, page.getByRole('button', { name: 'Register arrival', exact: true }));
+  // 22 Dec: the arrival form is open on the order, its heading on the first screen; its one button stays above the
+  // bottom bar when scrolled to.
+  await expectReachable(page, page.getByRole('heading', { name: 'Register the arrival', exact: true }));
+  const register = page.getByRole('button', { name: 'Register arrival', exact: true });
+  await register.scrollIntoViewIfNeeded();
+  await expectReachable(page, register);
   await back.click();
   await expect(rows).toHaveCount(1);
 });
 
-test('a new price request opens as a page whose Save and Cancel stay above the bottom bar, in Urdu too', async ({ page }) => {
+test('a new price request opens as a page whose Send, Save as draft and Cancel stay above the bottom bar, in Urdu too', async ({ page }) => {
   await purchasing(page);
   await page.goto('/#/procurement/buying/price-requests');
   const rows = page.getByRole('list', { name: 'Price requests', exact: true }).getByRole('button');
@@ -139,9 +142,15 @@ test('a new price request opens as a page whose Save and Cancel stay above the b
   await expect(rows.nth(0)).toContainText('2 bids');
   await page.getByRole('button', { name: 'Ask for prices', exact: true }).click();
   await expectBackUnderTopBar(page);
+  // 22 Dec: it starts from the newest request with the fields folded away; opened, they take the change.
+  await expect(page.locator('.pd-from')).toContainText('Filled in from your last price request');
+  await page.getByText('Change the details', { exact: true }).click();
   await page.getByLabel('Price request title', { exact: true }).fill('Polyester 40/1 for spring');
-  await expectReachable(page, page.getByRole('button', { name: 'Save draft price request', exact: true }));
-  await expectReachable(page, page.getByRole('button', { name: 'Cancel', exact: true }));
+  for (const name of ['Send to 2 suppliers', 'Save as draft, send later', 'Cancel']) {
+    const button = page.getByRole('button', { name, exact: true });
+    await button.scrollIntoViewIfNeeded();
+    await expectReachable(page, button);
+  }
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(rows).toHaveCount(1);
 

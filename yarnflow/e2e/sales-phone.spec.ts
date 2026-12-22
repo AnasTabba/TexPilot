@@ -78,15 +78,14 @@ test('invoices: money still owed comes first, in words; an opened invoice has Ba
   await expect(page).toHaveURL(new RegExp(owed.invoice.id));
   await expect(page.getByRole('list', { name: 'Invoices' })).toBeHidden();
   const back = await expectBackUnderTopBar(page);
-  const record = page.getByRole('button', { name: 'Record payment', exact: true });
-  await expectReachable(page, record);
-  await record.click();
+  // Since 22 Dec the payment form is open on the invoice: its first choice, the full balance, is on the first screen,
+  // and Save payment, under the summary, scrolls clear of the bottom bar.
   const form = page.getByRole('form', { name: 'Record payment' });
-  await expect(form).toBeVisible();
-  // The form's Save stays above the bottom bar, even with the form running past the screen.
-  await expectReachable(page, form.getByRole('button', { name: 'Save payment', exact: true }));
-  await expectReachable(page, form.getByRole('button', { name: 'Cancel', exact: true }));
-  await form.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expectReachable(page, form.locator('.ui-choice').filter({ hasText: 'The full balance' }));
+  const save = form.getByRole('button', { name: 'Save payment', exact: true });
+  await save.scrollIntoViewIfNeeded();
+  await expectReachable(page, save);
+  await back.scrollIntoViewIfNeeded();
   await back.click();
   await expect(rows).toHaveCount(2);
 });

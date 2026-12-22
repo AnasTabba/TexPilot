@@ -110,6 +110,15 @@ for (const language of ['en', 'ur'] as const) {
         for (const item of found.small) problems.push(`#/${hash}: under 14 px: ${item}`);
         for (const item of found.long) problems.push(`#/${hash}: line too long: ${item}`);
         if (found.title.cut > 0) problems.push(`#/${hash}: top bar title "${found.title.text}" cut short by ${found.title.cut}px`);
+        // Sidebar (21 Dec): every item 48 px tall (DESIGN.md) on this short screen, and the current page's item in view.
+        const rail = await page.evaluate(() => {
+          const nav = document.querySelector('.live-sidebar nav')!, box = nav.getBoundingClientRect(), active = nav.querySelector('button.active');
+          const short = [...nav.querySelectorAll('button')].filter(button => button.getBoundingClientRect().height < 48).map(button => button.textContent?.trim());
+          const item = active?.getBoundingClientRect();
+          return { short, hidden: !!item && (item.top < box.top - 0.5 || item.bottom > box.bottom + 0.5) ? active!.textContent?.trim() : '' };
+        });
+        for (const item of rail.short) problems.push(`#/${hash}: sidebar item "${item}" under 48 px`);
+        if (rail.hidden) problems.push(`#/${hash}: the current page's sidebar item "${rail.hidden}" is out of view`);
       }
       expect(problems, problems.join('\n')).toEqual([]);
       expect(errors, 'uncaught errors and console errors after sign-in').toEqual([]);

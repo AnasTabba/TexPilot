@@ -28,7 +28,11 @@ test('Urdu dictionary: named in both pages, started early only for Urdu, saved f
   try {
     await build({ configFile: resolve('vite.config.ts'), logLevel: 'silent', build: { outDir: join(dir, 'dist'), emptyOutDir: true } });
     const dictionary = (await import('node:fs')).readdirSync(join(dir, 'dist/assets')).filter(name => /^(urdu-dictionary|translations|ui-copy)-.*\.js$/.test(name)).map(name => '/assets/' + name);
-    assert.equal(dictionary.length, 3, 'the dictionary, its translations and the scanner copy it reuses');
+    // translations.ts sits inside the dictionary's own file since 21 Dec: only the dictionary imports it (Procurement
+    // used to, which put the whole Urdu list into an English phone's Procurement download).
+    assert.equal(dictionary.length, 2, 'the dictionary (with its translations and the server sentences) and the scanner copy it reuses');
+    const assets = (await import('node:fs')).readdirSync(join(dir, 'dist/assets')).filter(name => name.endsWith('.js') && !/^(urdu-dictionary|ui-copy)-/.test(name));
+    for (const name of assets) assert.ok(!(await readFile(join(dir, 'dist/assets', name), 'utf8')).includes('کیئر لیبل پر لکھی اصل عبارت درج کریں'), `${name} carries no copy of the Urdu list`);
     let script = '';
     for (const page of ['index.html', 'scan.html']) {
       const html = await readFile(join(dir, 'dist', page), 'utf8');

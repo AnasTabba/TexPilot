@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useState, type CSSProperties } from 'react';
 import { useKeptDraft } from './shared/kept-draft';
-import { AlertCircle, BellRing, Check, CheckCircle2, ClipboardCheck, Factory, LoaderCircle, RotateCcw } from 'lucide-react';
+import { AlertCircle, BellRing, Check, CheckCircle2, ClipboardCheck, Factory, LoaderCircle, PackageCheck, RotateCcw } from 'lucide-react';
 import { errorMessage } from './shared/forms';
 import { useLanguage } from './shared/i18n';
 import { portal } from './PortalCommon';
-import { InventoryError, weight, type Member } from './inventory-client';
-import ToProduction, { type ProductionJob } from './ToProduction';
+import { InventoryError, weight, type Member, type WorkspaceState } from './inventory-client';
+import ToProduction, { lastMove, type ProductionJob } from './ToProduction';
 import { when } from './WorkspaceDashboard';
-import { joinParts } from './shared/bidi';
+import { isolate, joinParts } from './shared/bidi';
 import { INSTALLED_MODULES, objectRoute } from './roles';
 import './attention-widget.css';
 
@@ -48,8 +48,30 @@ export function useAttentionQueue(member: Member) {
 
 export type AttentionQueue = ReturnType<typeof useAttentionQueue>;
 
+/** Batches with yarn in production (work in progress) that the supervisor finishes from Home: QC-approved, newest
+ * production first, from the workspace the app already holds. Not counted as waiting work: production takes days. */
+export function inProduction(state: WorkspaceState | undefined): ProductionJob[] {
+  if (!state) return [];
+  const wip = new Map<string, number>();
+  for (const b of state.balances) if (b.stage === 'wip' && b.grams > 0) wip.set(b.lot_id, (wip.get(b.lot_id) ?? 0) + b.grams);
+  const names = new Map(state.products.map(p => [p.id, p.name]));
+  const started = (lotId: string) => Math.max(0, ...state.movements.filter(m => m.lot_id === lotId && m.to_stage === 'wip').map(m => m.created_at));
+  return state.lots.filter(lot => lot.quality === 'approved' && (wip.get(lot.id) ?? 0) > 0)
+    .sort((a, b) => started(b.id) - started(a.id))
+    .map(lot => ({ lotId: lot.id, batch: lot.batch, productName: names.get(lot.product_id) ?? '', rawGrams: wip.get(lot.id)!, mode: 'finish' as const,
+      last: lastMove(state.movements, lot.id, id => state.lots.find(other => other.id === id)?.product_id === lot.product_id, 'finish') }));
+}
+/** "Same as last time" for a batch about to start production, from the same movements. */
+function withLast(job: ProductionJob, state: WorkspaceState | undefined): ProductionJob {
+  if (!state) return job;
+  const product = state.lots.find(lot => lot.id === job.lotId)?.product_id;
+  return { ...job, last: lastMove(state.movements, job.lotId, id => !!product && state.lots.find(other => other.id === id)?.product_id === product, 'start') };
+}
+
 /** Needs attention, prioritised: QC reports first (they block stock), then batches ready for production. Each row opens its item. */
-export function AttentionWidget({ member, onChanged, queue }: { member: Member; onChanged?: () => Promise<void>; queue: AttentionQueue }) {
+/** onProduce: the app's own production sheet (LiveApp), which is reopened for the same person after an idle lock. Without
+ * it the card opens its own sheet. */
+export function AttentionWidget({ member, onChanged, queue, state, onProduce }: { member: Member; onChanged?: () => Promise<void>; queue: AttentionQueue; state?: WorkspaceState; onProduce?: (job: ProductionJob) => void }) {
   const { t, language } = useLanguage();
   const { canAct, hidden, data, loadError, load, total } = queue;
   const isAdmin = member.role === 'admin';
@@ -95,7 +117,7 @@ export function AttentionWidget({ member, onChanged, queue }: { member: Member; 
   }
 
   if (!canAct || hidden) return null;
-  const reports = data?.reports ?? [], ready = data?.readyForProduction ?? [];
+  const reports = data?.reports ?? [], ready = data?.readyForProduction ?? [], running = member.role === 'supervisor' ? inProduction(state) : [];
   const shownError = error || loadError;
   // Entrance stagger: 40ms per row, as the motion brief allows.
   const rowDelay = (index: number) => ({ '--d': `${index * 40}ms` }) as CSSProperties;
@@ -131,7 +153,7 @@ export function AttentionWidget({ member, onChanged, queue }: { member: Member; 
         </form>}
     </div>}
     {!data && !shownError && <div className="att-skel-list" role="status" aria-label={t('Checking…', 'جانچ ہو رہی ہے…')}>{[0, 1].map(i => <span key={i} className="att-skel" />)}</div>}
-    {data && total === 0 && <div className="att-empty"><CheckCircle2 size={28} aria-hidden="true" /><p>{t('Nothing needs attention', 'کسی چیز کو توجہ کی ضرورت نہیں')}</p></div>}
+    {data && total === 0 && !running.length && <div className="att-empty"><CheckCircle2 size={28} aria-hidden="true" /><p>{t('Nothing needs attention', 'کسی چیز کو توجہ کی ضرورت نہیں')}</p></div>}
 
     {reports.length > 0 && <section className="att-section" aria-labelledby="att-reports">
       <h3 id="att-reports"><span className="att-tally">{reports.length}</span>{t('QC reports to accept', 'قبول کرنے کے لیے QC رپورٹیں')}</h3>
@@ -175,7 +197,25 @@ export function AttentionWidget({ member, onChanged, queue }: { member: Member; 
           <div className="att-row-val"><b dir="ltr">{weight(batch.rawGrams)}<small>kg</small></b><em data-tone="go">{t('Raw, ready to start', 'خام، شروع کے لیے تیار')}</em></div>
         </div>
         <div className="att-row-actions">
-          <button className="button primary" onClick={() => setProducing(batch)} aria-label={`${t('To production', 'پیداوار کے لیے')}: ${t('Batch', 'بیچ')} ${batch.batch}`}><Factory size={18} aria-hidden="true" />{t('To production', 'پیداوار کے لیے')}</button>
+          <button className="button primary" onClick={() => (onProduce ?? setProducing)(withLast(batch, state))} aria-label={`${t('To production', 'پیداوار کے لیے')}: ${t('Batch', 'بیچ')} ${batch.batch}`}><Factory size={18} aria-hidden="true" />{t('To production', 'پیداوار کے لیے')}</button>
+          {openLink(openRoute('lot', batch.lotId), `${t('Batch', 'بیچ')} ${batch.batch}`)}
+        </div>
+      </li>)}</ul>
+    </section>}
+
+    {running.length > 0 && <section className="att-section" aria-labelledby="att-running">
+      <h3 id="att-running"><span className="att-tally">{running.length}</span>{t('In production', 'پیداوار میں')}</h3>
+      <ul>{running.map((batch, index) => <li key={batch.lotId} className="att-row" style={rowDelay(index)}>
+        <div className="att-row-top">
+          <span className="att-tile" aria-hidden="true"><PackageCheck size={20} /></span>
+          <div className="att-row-main">
+            <strong>{t('Batch', 'بیچ')} <bdi>{batch.batch}</bdi></strong>
+            <span><bdi>{batch.productName}</bdi></span>
+          </div>
+          <div className="att-row-val"><b dir="ltr">{weight(batch.rawGrams)}<small>kg</small></b><em>{t('In production', 'پیداوار میں')}</em></div>
+        </div>
+        <div className="att-row-actions">
+          <button className="button primary" onClick={() => (onProduce ?? setProducing)(batch)} aria-label={`${t('Record finished', 'تیار درج کریں')}: ${t('Batch', 'بیچ')} ${language === 'ur' ? isolate(batch.batch) : batch.batch}`}><PackageCheck size={18} aria-hidden="true" />{t('Record finished', 'تیار درج کریں')}</button>
           {openLink(openRoute('lot', batch.lotId), `${t('Batch', 'بیچ')} ${batch.batch}`)}
         </div>
       </li>)}</ul>

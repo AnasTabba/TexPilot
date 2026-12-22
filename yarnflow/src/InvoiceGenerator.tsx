@@ -1,11 +1,13 @@
-import { useState } from 'react';
-import { useKeptDraft } from './shared/kept-draft';
+import { useEffect, useRef } from 'react';
+import { useKeptDraft, useKeptRequestId } from './shared/kept-draft';
 import { AsyncForm, Field } from './shared/forms';
 import { useLanguage } from './shared/i18n';
 import { InterventionField, money } from './PortalCommon';
 import { fixedInput } from './erp-client';
-import { factoryDate, factoryDateValue } from './sales-client';
+import { factoryDateValue } from './sales-client';
 import type { Member } from './inventory-client';
+import { Summary, dateWords, lastSale, rateText } from './sales-day';
+import { isolate } from './shared/bidi';
 import './invoice.css';
 
 type Buyer = { id: string; name: string; status: string };
@@ -45,13 +47,16 @@ function previewOf(quantity: string, rate: string, taxRateBp: number, unit: stri
 }
 
 /** New invoice for an approved buyer. The server records the RFQ, quotation and acceptance as entered by the sales team, then issues the invoice. */
-export function InvoiceGenerator({ member, buyers, products, currency, taxRateBp, prefill, onCancel, onSave, onSaveProductType }: {
+export function InvoiceGenerator({ member, buyers, products, currency, taxRateBp, prefill, orders = [], lines = [], onCancel, onSave, onSaveProductType }: {
   member: Member; buyers: Buyer[]; products: Product[]; currency: string; taxRateBp: number; prefill?: InvoicePrefill; onCancel: () => void;
+  /** The sales orders and their lines, so a chosen buyer's last order fills in the rate, unit, material and terms (22 Dec). */
+  orders?: Parameters<typeof lastSale>[0]; lines?: Parameters<typeof lastSale>[1];
   onSave: (body: unknown) => Promise<void>; onSaveProductType: (productId: string, productType: string | null, intervention: string) => Promise<void>;
 }) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const approved = buyers.filter(buyer => buyer.status === 'active');
-  const [id] = useState(() => crypto.randomUUID());
+  // Kept with the draft (22 Dec): an issue whose answer was lost, pressed again after an idle lock, issues one invoice.
+  const [id] = useKeptRequestId('sales.new-invoice/requestId');
   // A prefilled buyer or material that is no longer selectable falls back to the first option, so the controlled selects stay valid.
   // The same holds for one kept across an idle lock (a buyer suspended meanwhile): the select would show another buyer than the one sent.
   const [buyerId, setBuyerId] = useKeptDraft(`sales.new-invoice/buyerId`, approved.some(buyer => buyer.id === prefill?.buyerId) ? prefill!.buyerId : approved[0]?.id ?? '', id => approved.some(buyer => buyer.id === id)),
@@ -73,24 +78,39 @@ export function InvoiceGenerator({ member, buyers, products, currency, taxRateBp
     const next = typeFor(products.find(product => product.id === value));
     setTypeChoice(next.choice); setTypeText(next.text);
   };
+  // The chosen buyer's last order fills in what usually repeats: rate, unit, material and terms. Everything stays editable.
+  const last = lastSale(orders, lines, buyerId);
+  const useLast = (next: ReturnType<typeof lastSale>) => {
+    if (!next || next.currency !== invoiceCurrency) return false;
+    setRate(rateText(next.priceMinor)); setUnit(next.unit);
+    if (next.productId && products.some(product => product.id === next.productId)) chooseProduct(next.productId);
+    const known = termPresets.find(item => item.terms === next.paymentTerms && item.days === next.creditDays);
+    setPreset(known?.id ?? 'other'); setTerms(next.paymentTerms); setCreditDays(String(next.creditDays));
+    return true;
+  };
+  // A buyer with no usable last order starts from the form's own defaults: the previous buyer's rate, material and terms
+  // would otherwise stay, with no "start from" line, and look like the form's own.
+  const useDefaults = () => {
+    setRate(''); setUnit('kg'); setPreset('net30'); setTerms('Net 30 days'); setCreditDays('30');
+    if (products[0]) chooseProduct(products[0].id);
+  };
+  const chooseBuyer = (value: string) => { setBuyerId(value); if (!prefill && !useLast(lastSale(orders, lines, value))) useDefaults(); };
+  // A new invoice for the buyer already chosen starts from their last order too, unless something was typed.
+  const started = useRef(false);
+  useEffect(() => { if (started.current) return; started.current = true; if (!prefill && !rate && !quantity) useLast(last); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const selectedProduct = products.find(product => product.id === productId);
   const nextType = (typeChoice === 'other' ? typeText.trim() : typeChoice) || null;
   const line = previewOf(quantity, rate, taxRateBp, unit);
   const days = Number(creditDays) || 0;
-  const due = factoryDate(Date.now() + days * 86400000);
-  const preview = <section className="invoice-preview" aria-label={t('Invoice preview', 'انوائس کا پیش نظارہ')}>
-    <h3>{t('Preview', 'پیش نظارہ')}</h3>
-    {line?.error && <p className="live-warning">{t('Choose a quantity and rate that give a whole amount in the smallest currency unit.', 'ایسی مقدار اور شرح منتخب کریں جو سب سے چھوٹی کرنسی اکائی میں مکمل رقم دے۔')}</p>}
-    {selectedProduct && line && !line.error ? <table className="invoice-preview-table">
-      <thead><tr><th>{t('Product', 'مصنوعات')}</th><th className="num">{t('Quantity', 'مقدار')}</th><th className="num">{t('Rate', 'شرح')}</th><th className="num">{t('Amount', 'رقم')}</th></tr></thead>
-      <tbody><tr><td>{selectedProduct.name}{nextType && <small>, {nextType}</small>}{specifications.trim() && <small>, {specifications.trim()}</small>}</td><td className="num" data-label={t('Quantity', 'مقدار')}>{quantity} {unit}</td><td className="num" data-label={t('Rate', 'شرح')}>{money(line.rateMinor, invoiceCurrency)}</td><td className="num" data-label={t('Amount', 'رقم')}>{money(line.subtotal, invoiceCurrency)}</td></tr></tbody>
-    </table> : <p className="invoice-preview-empty">{t('Enter a product, quantity and rate to see the invoice.', 'انوائس دیکھنے کے لیے مصنوعات، مقدار اور شرح درج کریں۔')}</p>}
-    <dl className="invoice-doc-totals invoice-preview-totals" aria-live="polite">
-      <div><dt>{t('Subtotal', 'ذیلی کل')}</dt><dd>{line && !line.error ? money(line.subtotal, invoiceCurrency) : '—'}</dd></div>
-      <div><dt>{t(`GST (${taxRateBp / 100}%)`, `جی ایس ٹی (${taxRateBp / 100}%)`)}</dt><dd>{line && !line.error ? money(line.tax, invoiceCurrency) : '—'}</dd></div>
-      <div className="is-total"><dt>{t('Total', 'کل')}</dt><dd>{line && !line.error ? money(line.total, invoiceCurrency) : '—'}</dd></div>
-    </dl>
-    <p className="invoice-preview-due">{t('Due', 'آخری تاریخ')}: <strong>{due}</strong>, {t(`${days} days credit`, `${days} دن ادھار`)}</p>
+  const buyerName = approved.find(buyer => buyer.id === buyerId)?.name ?? '';
+  const preview = line && !line.error && selectedProduct ? <Summary title={t('You are issuing', 'آپ جاری کر رہے ہیں')} rows={[
+    [t('Invoice to', 'انوائس بنام'), buyerName],
+    [t('Goods', 'مال'), `${quantity} ${unit}`, t(`${selectedProduct.name} at ${money(line.rateMinor, invoiceCurrency)} / ${unit}`, `${isolate(selectedProduct.name)}، ${isolate(money(line.rateMinor, invoiceCurrency))} فی ${unit}`)],
+    [t('Total', 'کل'), money(line.total, invoiceCurrency), t(`${money(line.subtotal, invoiceCurrency)} + GST ${money(line.tax, invoiceCurrency)} (${taxRateBp / 100}%)`, `${isolate(money(line.subtotal, invoiceCurrency))} + جی ایس ٹی ${isolate(money(line.tax, invoiceCurrency))} (${isolate(`${taxRateBp / 100}%`)})`)],
+    [t('Due', 'آخری تاریخ'), dateWords(Date.now() + days * 86400000, language), t(`${days} days credit`, `${days} دن ادھار`)],
+  ]} /> : <section className="invoice-preview" aria-label={t('Invoice preview', 'انوائس کا پیش نظارہ')}>
+    {line?.error ? <p className="live-warning">{t('Choose a quantity and rate that give a whole amount in the smallest currency unit.', 'ایسی مقدار اور شرح منتخب کریں جو سب سے چھوٹی کرنسی اکائی میں مکمل رقم دے۔')}</p>
+      : <p className="invoice-preview-empty">{t('Enter a product, quantity and rate to see the invoice.', 'انوائس دیکھنے کے لیے مصنوعات، مقدار اور شرح درج کریں۔')}</p>}
   </section>;
 
   return <AsyncForm title={t('New invoice', 'نئی انوائس')} detail={t('Creates a locked invoice for an approved buyer. Numbering and GST follow the sales settings.', 'کسی منظور شدہ خریدار کے لیے مقفل انوائس بناتا ہے۔ نمبر اور جی ایس ٹی سیلز سیٹنگز کے مطابق ہوں گے۔')}
@@ -99,15 +119,26 @@ export function InvoiceGenerator({ member, buyers, products, currency, taxRateBp
       if (typeChoice === 'other' && !typeText.trim()) throw new Error(t('Enter the material type, or choose a preset.', 'مواد کی قسم درج کریں، یا کوئی پری سیٹ چنیں۔'));
       // The type is saved to the material first, so the invoice line takes it at issue time. Changing it is audited.
       if (selectedProduct && nextType !== (selectedProduct.product_type || null)) await onSaveProductType(productId, nextType, intervention);
-      await onSave({
-        id, buyerId, productId, quantity: Number(quantity), unit, rateMinor: fixedInput(rate, 2, 'Rate'), currency: invoiceCurrency,
-        paymentTerms: terms, creditDays: Number(creditDays), ...(specifications.trim() ? { specifications: specifications.trim() } : {}),
-        ...(delivery ? { deliveryAt: factoryDateValue(delivery) } : {}), ...(intervention ? { interventionReason: intervention } : {}),
-      });
+      try {
+        await onSave({
+          id, buyerId, productId, quantity: Number(quantity), unit, rateMinor: fixedInput(rate, 2, 'Rate'), currency: invoiceCurrency,
+          paymentTerms: terms, creditDays: Number(creditDays), ...(specifications.trim() ? { specifications: specifications.trim() } : {}),
+          ...(delivery ? { deliveryAt: factoryDateValue(delivery) } : {}), ...(intervention ? { interventionReason: intervention } : {}),
+        });
+      } catch (error) {
+        // The answer to an earlier press was lost but the invoice was issued; the values were changed since. Saying so,
+        // not issuing a second invoice under a new id: the person checks Invoices, and Cancel starts a fresh one.
+        if (error instanceof Error && /used for different invoice values/.test(error.message)) throw new Error(t(
+          'An invoice from this form was already issued when the connection dropped, with the values from before your change. Check it under Invoices; to issue another, press Cancel and start a new one.',
+          'رابطہ ٹوٹنے پر اس فارم سے ایک انوائس پہلے ہی جاری ہو چکی ہے، آپ کی تبدیلی سے پہلے والی قدروں کے ساتھ۔ اسے انوائسز میں دیکھیں؛ دوسری جاری کرنے کے لیے منسوخ دبائیں اور نئی شروع کریں۔'));
+        throw error;
+      }
     }}>
     {prefill && <p className="invoice-prefill-note">{t(`Corrected invoice: values start from the voided invoice ${prefill.voidedNumber}. Check each one before issuing.`, `درست شدہ انوائس: قدریں منسوخ انوائس ${prefill.voidedNumber} سے شروع ہوئیں۔ جاری کرنے سے پہلے ہر ایک چیک کریں۔`)}</p>}
     {!approved.length && <p className="live-warning">{t('No approved buyers yet. Approve a buyer before issuing an invoice.', 'ابھی کوئی منظور شدہ خریدار نہیں۔ انوائس جاری کرنے سے پہلے خریدار منظور کریں۔')}</p>}
-    <Field>{t('Buyer', 'خریدار')}<select value={buyerId} onChange={event => setBuyerId(event.target.value)} required>{approved.map(buyer => <option key={buyer.id} value={buyer.id}>{buyer.name}</option>)}</select></Field>
+    <Field>{t('Buyer', 'خریدار')}<select value={buyerId} onChange={event => chooseBuyer(event.target.value)} required>{approved.map(buyer => <option key={buyer.id} value={buyer.id}>{buyer.name}</option>)}</select></Field>
+    {last && !prefill && <p className="sd-hint">{t(`Rate, material and terms start from ${buyerName}'s last order ${last.reference} (${money(last.priceMinor, last.currency)} a ${last.unit}, ${last.paymentTerms}). Change them if this order differs.`,
+      `شرح، مواد اور شرائط ${isolate(buyerName)} کے پچھلے آرڈر ${isolate(last.reference)} سے لی گئی ہیں (${isolate(money(last.priceMinor, last.currency))} فی ${last.unit}، ${isolate(last.paymentTerms)})۔ یہ آرڈر مختلف ہو تو بدل دیں۔`)}</p>}
     <Field>{t('Product', 'مصنوعات')}<select value={productId} onChange={event => chooseProduct(event.target.value)} required>{products.map(product => <option key={product.id} value={product.id}>{product.name}, {product.product_type || t('type not set', 'قسم درج نہیں')}</option>)}</select></Field>
     <div className="invoice-form-row">
       <Field>{t('Quantity', 'مقدار')}<input type="number" inputMode="decimal" min={unit === 'kg' ? '0.001' : '1'} step={unit === 'kg' ? '0.001' : '1'} value={quantity} onChange={event => setQuantity(event.target.value)} required /></Field>

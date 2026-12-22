@@ -9,7 +9,8 @@ import { useLanguage } from './shared/i18n';
 import { eventTitle, INSTALLED_MODULES, objectRoute } from './roles';
 import { NO_ROUTE, needsAction } from './routes.ts';
 import { inventoryRequest, type Member, type StockMovement, type WorkspaceState } from './inventory-client';
-import { AttentionWidget, useAttentionQueue } from './AttentionWidget';
+import { AttentionWidget, inProduction, useAttentionQueue } from './AttentionWidget';
+import type { ProductionJob } from './ToProduction';
 import { MoneyFigures, StockMix, WeekChart } from './home-figures';
 import { HomeGauge, HomeStats } from './home-gauge';
 import { HomeRecent } from './home-recent';
@@ -17,14 +18,21 @@ import { HomeBatches } from './home-batches';
 import { HomeRolls } from './home-rolls';
 // The first-run card's code loads only while a new factory still needs it (home-setup-needed.ts); its CSS stays here.
 import './home-setup?styles';
+import './home-loads?styles';
 import { setupNeeded } from './home-setup-needed';
 import { lazyScreen } from './shared/lazy-screen';
 import './people-ui.css';
 import './WorkspaceDashboard.css';
 import './home-dashboard.css';
 const HomeSetup = lazyScreen(() => import('./home-setup').then(module => ({ default: module.HomeSetup })), { quiet: true });
+// The dispatch clerk's trucks on the road and loads on hold (22 Dec); loaded only for that role.
+const HomeLoads = lazyScreen(() => import('./home-loads').then(module => ({ default: module.HomeLoads })), { quiet: true });
 
-export interface Notice { id: string; event: string; object_type: string; object_id: string; label: string; status: 'unread' | 'read'; created_at: number }
+/** handled: the server found the work this notice asked for already done (an inspection sent, an approval decided...);
+ * absent on notices that ask for nothing. A handled notice stays listed as history but no longer needs anyone. */
+export interface Notice { id: string; event: string; object_type: string; object_id: string; label: string; status: 'unread' | 'read'; created_at: number; handled?: boolean }
+/** Work still waiting on this person: an action notice, not yet read, whose work is not done yet. */
+export const waitsOnYou = (notice: Notice) => notice.status === 'unread' && needsAction(notice.event) && notice.handled !== true;
 export interface Inbox { notifications: Notice[]; unread: number }
 
 /** Navigates and resolves true once that route is the current one (a hashchange happened, or it already was). */
@@ -67,13 +75,24 @@ function useOpen(member: Member, reload: () => Promise<void>, movements?: StockM
   return { open, blocked, failed, markRead: markByHand };
 }
 
+/** Reads the inbox again when Home or the notification centre opens, so work this person just finished (an
+ * inspection sent, an approval decided) stops reading "Needs you" at once instead of at the next 20 s poll. */
+function useFreshInbox(reload: () => Promise<void>) {
+  const latest = useRef(reload);
+  latest.current = reload;
+  useEffect(() => { latest.current().catch(() => { /* The regular poll tries again. */ }); }, []);
+}
+
 function NoticeRow({ notice, onOpen, blocked, failed = false, onMarkRead }: { notice: Notice; onOpen: (notice: Notice) => void; blocked: boolean; failed?: boolean; onMarkRead: (notice: Notice) => void }) {
   const { language, t } = useLanguage();
   const [en, ur] = eventTitle[notice.event] || [notice.event, notice.event];
-  const unread = notice.status === 'unread', action = needsAction(notice.event);
+  const unread = notice.status === 'unread', action = needsAction(notice.event) && notice.handled !== true;
   // Unread is a neutral dot (with the word for screen readers); only work waiting on this person is amber.
-  const status = !unread ? undefined : <span className="nt-status">
+  // A notice whose work someone already did says so quietly, so the list still reads as history.
+  const done = notice.handled === true && needsAction(notice.event);
+  const status = !unread && !done ? undefined : <span className="nt-status">
     {action && unread && <StatusTag tone="warn" label={t('Needs you', 'آپ کا منتظر')} />}
+    {done && <StatusTag tone="done" label={t('Done', 'ہو گیا')} />}
     {unread && <span className="nt-unread"><span className="nt-dot" aria-hidden="true" /><span className="ui-sr-only">{t('Unread', 'نہیں پڑھی')}</span></span>}
   </span>;
   return <li className="wd-notice-item">
@@ -95,8 +114,9 @@ function NoticeRow({ notice, onOpen, blocked, failed = false, onMarkRead }: { no
 export function Notifications({ member, inbox, reload }: { member: Member; inbox: Inbox; reload: () => Promise<void> }) {
   const { t } = useLanguage();
   const { open, blocked, failed, markRead } = useOpen(member, reload);
+  useFreshInbox(reload);
   const markAll = async () => { await portal('/notifications/read', { all: true }); await reload(); };
-  const waiting = inbox.notifications.filter(notice => notice.status === 'unread' && needsAction(notice.event));
+  const waiting = inbox.notifications.filter(waitsOnYou);
   const updates = inbox.notifications.filter(notice => !waiting.includes(notice));
   const row = (notice: Notice) => <ItemBoundary key={notice.id} name="notification" listItem><NoticeRow notice={notice} blocked={blocked === notice.id} failed={failed === notice.id} onOpen={notice => void open(notice)} onMarkRead={notice => void markRead(notice)} /></ItemBoundary>;
   return <section className="wd-inbox" aria-label={t('Notifications', 'اطلاعات')}>
@@ -159,19 +179,25 @@ const COVERED_BY_ATTENTION = new Set(['qc.report_waiting', 'stock.ready_for_prod
 
 /** Home: figures first, then the work waiting for this person, then their main jobs. Routine updates live in the
  * notification centre, one tap away. */
-export function Dashboard({ member, inbox, reload, state, onChanged }: { member: Member; inbox: Inbox; reload: () => Promise<void>; state: WorkspaceState; onChanged?: () => Promise<void> }) {
+export function Dashboard({ member, inbox, reload, state, onChanged, onProduce }: { member: Member; inbox: Inbox; reload: () => Promise<void>; state: WorkspaceState; onChanged?: () => Promise<void>; onProduce?: (job: ProductionJob) => void }) {
   const { t } = useLanguage();
   const queue = useAttentionQueue(member);
   const isAdmin = member.role === 'admin';
   const { count: approvals, settled: approvalsSettled } = usePendingApprovals(isAdmin);
   const { open, blocked, failed, markRead } = useOpen(member, reload, state.movements);
+  useFreshInbox(reload);
   const attentionLive = queue.canAct && !queue.hidden;
-  const actionable = inbox.notifications.filter(notice => notice.status === 'unread' && needsAction(notice.event)
+  // Stock moved (a batch sent to production or finished from the app's own sheet): read the queue again at once, so
+  // a row that is done does not wait for the next 30 s poll.
+  const stockKey = state.balances.map(b => `${b.lot_id}:${b.stage}:${b.grams}`).join('|');
+  const lastKey = useRef(stockKey);
+  useEffect(() => { if (lastKey.current === stockKey) return; lastKey.current = stockKey; if (queue.canAct) void queue.load(); }, [stockKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const actionable = inbox.notifications.filter(notice => waitsOnYou(notice)
     && !(approvals !== null && notice.object_type === 'approval' && (COVERED_BY_APPROVALS.has(notice.event) || notice.event === 'reminder'))
     && !(attentionLive && queue.data && COVERED_BY_ATTENTION.has(notice.event))
     // A submitted inspection whose report is already a row in the QC queue is the same piece of work.
     && !(attentionLive && notice.event === 'inspection.submitted' && queue.data?.reports.some(report => report.inspectionId === notice.object_id)));
-  const routineUnread = inbox.notifications.filter(notice => notice.status === 'unread' && !needsAction(notice.event)).length;
+  const routineUnread = inbox.notifications.filter(notice => notice.status === 'unread' && !waitsOnYou(notice)).length;
   const joinRequests = isAdmin ? state.pending : 0;
   const waitingCount = actionable.length + queue.total + (approvals ?? 0) + joinRequests;
   const checking = (attentionLive && !queue.data && !queue.loadError) || (isAdmin && !approvalsSettled);
@@ -215,7 +241,7 @@ export function Dashboard({ member, inbox, reload, state, onChanged }: { member:
     {setupNeeded(member, state) && <HomeSetup member={member} state={state} />}
     <HomeBatches state={state} />
     {/* Kept out of view while the first check runs, so the cards below do not jump up when it finds nothing; the line under the counts says it is checking. */}
-    <section className="home-action" data-empty={nothing || (checking && waitingCount === 0) || undefined} aria-labelledby="home-action-title">
+    <section className="home-action" data-empty={((nothing || (checking && waitingCount === 0)) && !(attentionLive && member.role === 'supervisor' && inProduction(state).length)) || undefined} aria-labelledby="home-action-title">
       <div className="home-head"><h2 id="home-action-title">{t('Action needed', 'کارروائی درکار')}</h2>{waitingCount > 0 && <span className="home-count"><span aria-hidden="true">{waitingCount}</span><span className="ui-sr-only">{t(`${waitingCount} items`, `${waitingCount} اشیا`)}</span></span>}</div>
       {targetGone && <p className="nt-blocked" role="status">{t('That QC report is no longer waiting for a decision.', 'وہ QC رپورٹ اب فیصلے کی منتظر نہیں۔')}</p>}
       {(approvals || joinRequests > 0 || actionable.length > 0) ? <ul className="wd-do-list wh-act-list">
@@ -223,9 +249,10 @@ export function Dashboard({ member, inbox, reload, state, onChanged }: { member:
         {joinRequests > 0 && actCard('join', <UserPlus size={20} />, t(`${joinRequests} ${joinRequests === 1 ? 'person asks' : 'people ask'} to join`, `${joinRequests} افراد شامل ہونا چاہتے ہیں`), t('Choose a role and approve them in Team', 'ٹیم میں کردار چن کر منظوری دیں'), '#/team')}
         {actionable.map(notice => <ItemBoundary key={notice.id} name="notification" listItem><NoticeRow notice={notice} blocked={blocked === notice.id} failed={failed === notice.id} onOpen={notice => void open(notice)} onMarkRead={notice => void markRead(notice)} /></ItemBoundary>)}
       </ul> : null}
-      <AttentionWidget member={member} onChanged={onChanged} queue={queue} />
+      <AttentionWidget member={member} onChanged={onChanged} queue={queue} state={state} onProduce={onProduce} />
       {nothing && <div className="home-clear"><CheckCircle2 size={24} aria-hidden="true" /><p>{t('Nothing needs you right now.', 'اس وقت آپ کے لیے کوئی کام منتظر نہیں۔')}</p></div>}
     </section>
+    {member.role === 'dispatch' && <HomeLoads />}
     <HomeRolls />
     <StockMix state={state} />
     <WeekChart state={state} />

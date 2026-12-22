@@ -65,10 +65,9 @@ test('a notification appears with its unread count and opens its item', async ({
   const bell = page.locator('.live-head-actions').getByRole('button', { name: /^Notifications/ });
   await expect(bell).toHaveAccessibleName(/1 unread/);
   await expect(bell.locator('.yf-nav-count')).toHaveText('1');
-  // Home lists the unread notice with its Unread status.
-  const notice = page.getByRole('button', { name: /New supplier pending/ });
-  await expect(notice).toBeVisible();
-  await expect(notice).toContainText('Unread');
+  // The test server raised the notice for a supplier id with no row, so there is nothing left to do (21 Dec: notices
+  // clear themselves once their work is done or gone). Home's waiting list leaves it out; the bell still counts it unread.
+  await expect(page.getByRole('button', { name: /New supplier pending/ })).toHaveCount(0);
   await bell.click();
   await expect(page.getByRole('heading', { level: 1, name: 'Notifications', exact: true })).toBeVisible();
   // Audit B6: the notice opens its record (the supplier's details in Procurement) and is marked read only once that route is open.

@@ -27,7 +27,7 @@ const decidedId = (row: Decided) => `${row.kind}:${row.item.id}`;
  * action is one server decision. A list of inspections and the chosen one as its own page (#/reviews/<inspection id>,
  * the route a notice opens); on a phone the record replaces the list, with Back under the top bar. */
 export default function Review({ itemId = '' }: { itemId?: string }) {
-  const { t, language } = useLanguage();
+  const { t, language, fromServer } = useLanguage();
   const [reports, setReports] = useState<Submission[] | null>(null), [rejections, setRejections] = useState<Submission[]>([]), [currency, setCurrency] = useState('PKR');
   const [error, setError] = useState(''), [notice, setNotice] = useState(''), [form, setForm] = useKeptDraft<Decision>(`review.decision/form`, null), [busy, setBusy] = useState(false);
   const [reason, setReason] = useKeptDraft(`review.decision/reason`, ''), [outcome, setOutcome] = useKeptDraft(`review.decision/outcome`, 're_inspect');
@@ -173,7 +173,7 @@ export default function Review({ itemId = '' }: { itemId?: string }) {
   ];
   const loaded = reports !== null && escalated !== null && decided !== null;
   return <section className="yf-review-screen" aria-label={t('Inspection review', 'معائنے کا جائزہ')}>
-    {error && <p className="live-error" role="alert"><TriangleAlert size={18} aria-hidden="true" />{t(error)}</p>}
+    {error && <p className="live-error" role="alert"><TriangleAlert size={18} aria-hidden="true" />{fromServer(error)}</p>}
     {notice && <p className="live-success" role="status"><CheckCheck size={18} aria-hidden="true" />{notice}</p>}
     {!loaded && !error ? <LoadingCards label={t('Loading…', 'لوڈ ہو رہا ہے…')} /> : <SplitView label={t('Inspections to review', 'جائزے کے لیے معائنے')} tabsLabel={t('Review lists', 'جائزے کی فہرستیں')}
       tabs={tabs} tab={view} onTab={id => { setView(id as View); if (itemId) select(''); }}

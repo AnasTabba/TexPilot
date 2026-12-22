@@ -14,12 +14,13 @@
   .live-app .live-content:has(.yf-split) { max-width: 1240px; }
   .live-app .live-sync { max-width: var(--page-max); }
 
-  /* ----- Sidebar: tighter on short laptop screens, so more of it shows without scrolling; still 44 px targets. ----- */
+  /* ----- Sidebar: tighter spacing on short laptop screens, so more of it shows without scrolling; items stay 48 px
+     (DESIGN.md). Where they do not all fit, the list scrolls and the current page's item is scrolled into view. ----- */
   .live-app .live-sidebar nav button:focus-visible { outline: 3px solid var(--peach-soft); outline-offset: -3px; }
 }
 @media (min-width: 901px) and (max-height: 860px) {
   .live-app .live-sidebar { padding-block: calc(20px + var(--safe-top)) calc(14px + var(--safe-bottom)); }
-  .live-app .live-sidebar nav button { min-height: 44px; }
+  .live-app .live-sidebar nav button { min-height: 48px; }
   .live-app .live-sidebar .yf-nav-group + .yf-nav-group { margin-top: 12px; }
   .live-app .live-sidebar .yf-nav-label { padding-bottom: 2px; }
   .live-app .live-sidebar .live-factory { margin-bottom: 10px; padding-bottom: 12px; }

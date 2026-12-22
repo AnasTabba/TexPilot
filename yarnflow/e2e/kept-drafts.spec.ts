@@ -50,8 +50,7 @@ test('a PIN typed into an open form is never kept', async ({ page }) => {
   await page.clock.install();
   await signIn(page);
   await startAddPerson(page, 'Bilal Draft');
-  await page.getByRole('button', { name: 'Next', exact: true }).click();
-  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  // One screen since 22 Dec: the PIN fields sit under the name and role.
   await addPerson(page).getByLabel('4-digit PIN', { exact: true }).fill('1357');
   await addPerson(page).getByLabel('Type it again').fill('1357');
   const stored = await kept(page);
@@ -79,8 +78,8 @@ async function openFinishSheet(page: Page) {
   const { lot } = await seededLot(page, 'LOT-1023');
   await page.goto(`/#/inventory/${lot.id}`);
   await page.getByRole('button', { name: 'Mark finished', exact: true }).first().click();
-  const sheet = page.getByRole('dialog', { name: 'Finish production' });
-  await expect(sheet).toContainText('2100 kg');
+  const sheet = page.getByRole('dialog', { name: 'Record finished yarn' });
+  await expect(sheet).toContainText('2,100 kg');
   await sheet.getByLabel('Note (optional)').fill('Cones counted twice');
   return { lot, sheet };
 }
@@ -114,7 +113,7 @@ test('a daily report sent again after an idle lock reuses its request id', async
   await page.clock.install();
   await signIn(page, 'Saima');
   await page.goto('/#/report');
-  await page.getByRole('button', { name: 'Check items', exact: true }).click();
+  // Today's items load as the page opens (22 Dec: no "Check items" step).
   const send = page.getByRole('button', { name: 'Send report', exact: true });
   await expect(send).toBeVisible();
   // The first send reaches the server, but its answer never arrives.
@@ -209,8 +208,9 @@ test('recording a payment keeps the credit note typed on the same invoice', asyn
   const credit = page.getByRole('form', { name: 'Credit note' });
   await credit.getByLabel(/^Credit amount/).fill('10');
   await credit.getByLabel('Reason', { exact: true }).fill('Two cones were wet on arrival');
-  await page.getByRole('button', { name: 'Record payment', exact: true }).click();
+  // The payment form is open on the invoice (22 Dec); a part payment takes the amount.
   const payment = page.getByRole('form', { name: 'Record payment' });
+  await payment.locator('.ui-choice').filter({ hasText: 'Part of it' }).click();
   await payment.getByLabel(/^Amount received/).fill('1000');
   await payment.getByRole('button', { name: 'Save payment', exact: true }).click();
   await expect(page.getByRole('listitem').filter({ hasText: 'PKR 1,000.00' })).toBeVisible();
@@ -245,7 +245,7 @@ test('a buyer rating sent again after an idle lock reuses its request id', async
   await logOut(page);
   await signIn(page, 'Sana');
   await page.goto(`/#/buyers/all/${buyerId}`);
-  await page.getByRole('button', { name: 'More actions', exact: true }).click();
+  // Rate buyer is an active buyer's main action (22 Dec).
   await page.getByRole('button', { name: 'Rate buyer', exact: true }).click();
   const form = page.getByRole('form', { name: 'Rate buyer' });
   for (const row of ['Payment terms followed', 'Communication', 'Orders as agreed']) await form.getByRole('group', { name: row }).getByRole('button', { name: '4 of 5 stars', exact: true }).click();
@@ -313,13 +313,16 @@ test('a new dispatch sent again after an idle lock is requested once', async ({ 
   await signIn(page, 'Danish');
   await page.goto('/#/new-dispatch');
   const form = page.getByRole('form', { name: 'New dispatch request' });
-  await form.getByLabel('Confirmed sale').selectOption(orderId);
-  await form.getByLabel('Finished goods batch').selectOption(lot.id);
-  await form.getByLabel('Quantity (kg)').fill('40');
+  // The sale is a big choice; the batch with free finished stock is picked for it (22 Dec). Part of it: 40 kg.
+  await form.locator('.ui-choice').first().click();
+  await expect(form).toContainText(`From batch ${lot.batch}`);
+  await form.locator('.ui-choice').filter({ hasText: 'Part of it' }).click();
+  await form.getByLabel('Kg on this load').fill('40');
   const id = await lostThenResent(page, '**/api/erp/dispatch', () => form.getByRole('button', { name: 'Request approval', exact: true }).click(),
     () => expect(page).toHaveURL(/#\/dispatches/));
-  const dispatches = (await (await page.request.get('/api/erp/dispatch')).json()).dispatches as { id: string; sales_order_id: string }[];
+  const dispatches = (await (await page.request.get('/api/erp/dispatch')).json()).dispatches as { id: string; sales_order_id: string; lot_id: string; grams: number }[];
   expect(dispatches.filter(row => row.sales_order_id === orderId).map(row => row.id)).toEqual([id]);
+  expect(dispatches.find(row => row.id === id)).toEqual(expect.objectContaining({ lot_id: lot.id, grams: 40000 }));
 });
 
 test('a stock issue sent again after an idle lock is raised once, and the next issue is a new one', async ({ page }) => {

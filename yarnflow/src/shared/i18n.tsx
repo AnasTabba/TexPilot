@@ -21,8 +21,21 @@ export function translate(language: Language, english: string, translation?: str
   return language === 'ur' ? translation || dictionary?.urdu[english] || dictionary?.scannerUrdu[english] || english : english;
 }
 
-type LanguageState = { language: Language; setLanguage: (language: Language) => void; t: (english: string, urdu?: string) => string };
-const LanguageContext = createContext<LanguageState>({ language: 'en', setLanguage: () => {}, t: english => english });
+const COULD_NOT = 'یہ کام مکمل نہیں ہو سکا۔ ریفریش کر کے دوبارہ کوشش کریں۔';
+/** A sentence the server sent (a refusal or an error), in the reader's language. Urdu comes from the dictionary or the
+ * server's own sentence list (server-urdu.ts, exact or by pattern). A sentence with no Urdu yet reads as a plain Urdu
+ * line with the English kept after it, isolated, so an Urdu reader is never left with English alone and nothing is lost
+ * for whoever helps them. tests/server-errors-urdu.test.ts keeps that fallback for new sentences only. */
+export function serverText(language: Language, message: string): string {
+  // Already Urdu (a screen's own words, or errorMessage(error, 'ur')): shown as it is.
+  if (language !== 'ur' || !message || /[\u0600-\u06ff]/.test(message)) return message;
+  if (!dictionary) return message;
+  return dictionary.urdu[message] || dictionary.scannerUrdu[message] || dictionary.serverUrduFor(message, dictionary.urdu) || `${COULD_NOT} (\u2068${message}\u2069)`;
+}
+
+/** fromServer: a sentence the server sent (an error), in the reader's language; see serverText. */
+type LanguageState = { language: Language; setLanguage: (language: Language) => void; t: (english: string, urdu?: string) => string; fromServer: (message: string) => string };
+const LanguageContext = createContext<LanguageState>({ language: 'en', setLanguage: () => {}, t: english => english, fromServer: message => message });
 
 export function LanguageProvider({ children }: { children: ReactNode }) {
   const [language, setShown] = useState<Language>(storedLanguage);
@@ -53,7 +66,8 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   }, [update]);
   const words = language === 'ur' && !!dictionary; // a new t once the dictionary arrives, so screens draw again with it
   const t = useCallback((english: string, urdu?: string) => translate(language, english, urdu), [language, words]);
-  const value = useMemo(() => ({ language, setLanguage, t }), [language, setLanguage, t]);
+  const fromServer = useCallback((message: string) => serverText(language, message), [language, words]);
+  const value = useMemo(() => ({ language, setLanguage, t, fromServer }), [language, setLanguage, t, fromServer]);
   return <LanguageContext.Provider value={value}>{ready ? children : <StartingUp />}</LanguageContext.Provider>;
 }
 

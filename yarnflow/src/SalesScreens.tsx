@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { isolate } from './shared/bidi';
 import { useKeptDraft, useKeptRequestId } from './shared/kept-draft';
-import { BadgeCheck, MessageCircle, Ban, Banknote, ChartNoAxesCombined, CheckCheck, CheckCircle2, ClipboardList, Clock3, ExternalLink, FileText, PackageCheck, Pencil, Plus, Receipt, RefreshCw, RotateCcw, Send, Star, TriangleAlert, Truck, type LucideIcon } from 'lucide-react';
+import { BadgeCheck, MessageCircle, Ban, ChartNoAxesCombined, CheckCheck, CheckCircle2, ClipboardList, Clock3, ExternalLink, FileText, PackageCheck, Pencil, Plus, Receipt, RefreshCw, RotateCcw, Send, Star, TriangleAlert, Truck, type LucideIcon } from 'lucide-react';
 import { AnalyticsSection, BarList, ReportingPeriodLabel, StackedBar, firstCurrency, type BarRow, type ReportingPeriod, type Tone } from './AnalyticsKit';
 import { AsyncForm, Field } from './shared/forms';
 import { useLanguage } from './shared/i18n';
@@ -15,6 +15,7 @@ import { InvoiceGenerator } from './InvoiceGenerator';
 import { BuyerRatingHistory, BuyerRatingSummary, RateBuyer } from './BuyerRating';
 import { InvoiceDocument } from './InvoiceDocument';
 import { invoiceDocData } from './invoice-pdf';
+import { DispatchIcons, DispatchSummary, FollowUp, PaymentPanel, QuoteSend, SaleFromQuote, amountOf, lastSale } from './sales-day';
 import './sales.css';
 import './sales-screens.css';
 import './sales-ui.css';
@@ -39,8 +40,9 @@ type Analytics = { period?: ReportingPeriod; byPeriod: { period: string; currenc
 export { SALES_SECTIONS } from './screen-sections';
 
 const owner = ['sales_manager'] as const;
+/** The outcome of a save that moved to another section, shown there once (SalesScreens remounts with the route). */
+let carriedNotice = '';
 const dateInput = (time: number) => new Date(time + 5 * 60 * 60_000).toISOString().slice(0, 10);
-const dateAtNoon = (value: string) => Date.parse(value + 'T12:00:00+05:00');
 const dateAtStart = (value: string) => Date.parse(value + 'T00:00:00+05:00');
 const amountInput = (minor: number) => (minor / 100).toFixed(2);
 const today = () => dateInput(Date.now());
@@ -67,18 +69,17 @@ const termOptions = [
 const rfqStep = (state: string) => state === 'sold' ? 2 : state === 'quoted' || state === 'awaiting_buyer_approval' ? 1 : 0;
 
 export function SalesScreens({ member, section, tab, id, navigate }: Props) {
-  const { t, language } = useLanguage();
+  const { t, language, fromServer } = useLanguage();
   const [state, setState] = useState<SalesState | null>(null);
   const [dispatches, setDispatches] = useState<DispatchRecord[]>([]);
   const [queries, setQueries] = useState<StockQuery[]>([]);
   const [analytics, setAnalytics] = useState<Analytics | null>(null);
   const [summaries, setSummaries] = useState<BuyerSummary[]>([]);
   const [salesSettings, setSalesSettings] = useState<SalesSettings | null>(null);
-  const [loading, setLoading] = useState(true), [error, setError] = useState(''), [notice, setNotice] = useState('');
+  const [loading, setLoading] = useState(true), [error, setError] = useState(''), [notice, setNotice] = useState(() => { const carried = carriedNotice; carriedNotice = ''; return carried; });
   // The form that was open and what was typed in it are kept across an idle lock for the same person (kept-draft.ts).
   const [online, setOnline] = useState(navigator.onLine), [open, setOpen] = useKeptDraft('sales.open', '', value => !/^(more|more-dispatch|detail):/.test(value));
   const [intervention, setIntervention] = useKeptDraft('sales.intervention', ''), [running, setRunning] = useState('');
-  const saleIds = useRef<Record<string, string>>({});
   // Set when a voided invoice's "issue corrected invoice" is used: the generator starts from that invoice's values.
   const [regenerateFrom, setRegenerateFrom] = useKeptDraft('sales.regenerate', '');
   const [from, setFrom] = useState(() => dateInput(Date.now() - 30 * 86400000)), [to, setTo] = useState(today);
@@ -117,13 +118,24 @@ export function SalesScreens({ member, section, tab, id, navigate }: Props) {
 
   // On a phone an opened record starts at the top of the page (SplitView).
 
-  const saved = async (message: string, urdu: string, path?: string) => { setOpen(''); setRegenerateFrom(''); setNotice(t(message, urdu)); if (path) navigate(path); await load(); };
+  // A save that opens another section (an accepted quote's invoice) carries its message there: the page remounts.
+  const saved = async (message: string, urdu: string, path?: string) => {
+    setOpen(''); setRegenerateFrom(''); setNotice(t(message, urdu));
+    if (path) { if (path.split('/')[0] !== section) carriedNotice = t(message, urdu); navigate(path); }
+    await load();
+  };
   const act = async (message: string, urdu: string, run: () => Promise<unknown>, path?: string) => { setError(''); await run(); await saved(message, urdu, path); };
   // Button actions: show the failure and block repeat clicks while one is running.
   const quick = async (key: string, ...args: Parameters<typeof act>) => {
     if (running) return;
     setRunning(key);
-    try { await act(...args); } catch (caught) { setError(caught instanceof Error ? caught.message : 'The change was not saved.'); }
+    try { await act(...args); } catch (caught) {
+      const message = caught instanceof Error ? caught.message : 'The change was not saved.';
+      // A decision whose answer was lost, pressed again: the server says it is already decided. Read the records
+      // again and say so in words; the record then shows its new status (22 Dec).
+      if (message === 'This request was already decided. Reload.') { await load(); setNotice(t('This was already decided. It shows its status now.', 'اس کا فیصلہ پہلے ہو چکا ہے۔ اب اس کی حالت دکھائی دے رہی ہے۔')); }
+      else setError(message);
+    }
     finally { setRunning(''); }
   };
   const salesPost = (path: string, body: unknown) => inventoryRequest(`/erp/sales${path}`, body);
@@ -132,12 +144,26 @@ export function SalesScreens({ member, section, tab, id, navigate }: Props) {
     const result = await salesPost('/invoices/generate', body) as { invoice: { id: string } };
     await saved(t('Invoice issued.', 'انوائس جاری ہو گئی۔'), 'انوائس جاری ہو گئی۔', 'invoices/' + result.invoice.id);
   };
+  // A quote is saved and sent in one press (22 Dec); a send whose answer was lost replays the same draft by its request id.
+  const sendQuote = async (rfq: Rfq, payload: Record<string, unknown>, send: boolean) => {
+    const made = await salesPost('/quotes', payload) as { revision: { id: string } };
+    if (send) await salesPost('/quotes/send', { id: made.revision.id, ...(payload.interventionReason ? { interventionReason: payload.interventionReason } : {}) });
+    const price = money(payload.priceMinor as number, state?.settings.currency ?? 'PKR'), days = payload.creditDays as number;
+    if (send) await saved(`Quote sent to ${rfq.buyer_name}: ${price} a ${rfq.unit}, ${days} days credit.`, `قیمت ${isolate(rfq.buyer_name)} کو بھیج دی گئی: ${isolate(price)} فی ${rfq.unit}، ${days} دن ادھار۔`);
+    else await saved('Quote saved as a draft. Send it when ready.', 'قیمت مسودے میں محفوظ ہو گئی۔ تیار ہونے پر بھیجیں۔');
+  };
+  // The invoice for an accepted quote opens as soon as it is issued.
+  const issueFromQuote = async (payload: Record<string, unknown>) => {
+    const sale = await salesPost('/sales', payload) as { invoice: { id: string; number: string; total_minor: number; currency: string } };
+    const total = money(sale.invoice.total_minor, sale.invoice.currency);
+    await saved(`Invoice ${sale.invoice.number} issued for ${total}.`, `انوائس ${isolate(sale.invoice.number)} جاری ہو گئی: ${isolate(total)}۔`, 'invoices/' + sale.invoice.id);
+  };
   const dispatchPost = (path: string, body: unknown) => inventoryRequest(`/erp/dispatch${path}`, body);
   const adminIntervention = (value: string) => member.role === 'admin' && value ? { interventionReason: value } : {};
 
   if (!allowed) return <section className="live-panel" role="alert"><h2>{t('Sales access required', 'فروخت کی رسائی درکار ہے')}</h2><p>{t('Ask an admin to open this screen for your role.', 'ایڈمن سے اپنے کردار کے لیے یہ صفحہ کھولنے کو کہیں۔')}</p></section>;
   if (loading && !state) return <p role="status">{t('Loading sales records…', 'فروخت کا ریکارڈ لوڈ ہو رہا ہے…')}</p>;
-  if (!state && error) return <section className="live-panel"><p className="live-error" role="alert">{t(error, 'ریکارڈ لوڈ نہیں ہو سکا۔')}</p><button className="button" onClick={() => void load()}><RefreshCw size={18} aria-hidden="true" />{t('Retry', 'دوبارہ کوشش کریں')}</button></section>;
+  if (!state && error) return <section className="live-panel"><p className="live-error" role="alert">{fromServer(error)}</p><button className="button" onClick={() => void load()}><RefreshCw size={18} aria-hidden="true" />{t('Retry', 'دوبارہ کوشش کریں')}</button></section>;
   if (!state) return null;
   const s: SalesState = state;
 
@@ -255,14 +281,15 @@ export function SalesScreens({ member, section, tab, id, navigate }: Props) {
             <div><dt>{t('Buyer terms', 'خریدار کی شرائط')}</dt><dd>{selected.payment_terms}</dd></div>
           </dl>
         </header>
-        <SalesNote tone={['open', 'draft', 'accepted', 'awaiting_buyer_approval'].includes(key) ? 'warn' : 'ok'}>{key === 'accepted' ? t('The buyer accepted the quotation. Note the sale to issue the invoice.', 'خریدار نے قیمت قبول کر لی۔ انوائس جاری کرنے کے لیے فروخت درج کریں۔')
+        {/* An open request shows its quote form at once, headed "Your price", so it needs no line of its own. */}
+        {!(selected.state === 'open' && !newest) && <SalesNote tone={['open', 'draft', 'accepted', 'awaiting_buyer_approval'].includes(key) ? 'warn' : 'ok'}>{key === 'accepted' ? t('The buyer accepted the quote. Check the amount and issue the invoice.', 'خریدار نے قیمت قبول کر لی۔ رقم دیکھ کر انوائس جاری کریں۔')
           : key === 'draft' ? t('The quotation is saved as a draft. Send it to the buyer.', 'قیمت مسودے میں محفوظ ہے۔ اسے خریدار کو بھیجیں۔')
           : key === 'open' ? t('Prepare a quotation for this buyer request.', 'اس درخواست کے لیے قیمت تیار کریں۔')
           : key === 'awaiting_buyer_approval' ? t('Awaiting buyer approval. A quotation cannot be sent yet.', 'خریدار کی منظوری کا انتظار ہے۔ ابھی قیمت نہیں بھیجی جا سکتی۔')
           : key === 'sold' ? t('Sold. The invoice is under Invoices.', 'فروخت ہو گئی۔ انوائس، انوائسز میں ہے۔')
-          : t('Wait for the buyer to respond to the quotation.', 'خریدار کے قیمت پر جواب کا انتظار کریں۔')}</SalesNote>
-        {selected.state === 'open' && !newest && open !== 'quote:' + selected.id && <button className="button primary sales-main" onClick={() => setOpen('quote:' + selected.id)}><FileText size={18} aria-hidden="true" />{t('Create quotation', 'قیمت بنائیں')}</button>}
-        {open === 'quote:' + selected.id && <QuoteForm rfq={selected} currency={s.settings.currency} member={member} products={s.products} onCancel={() => setOpen('')} onSave={payload => act(t('Quotation saved as a draft.', 'قیمت کا مسودہ محفوظ ہوا۔'), 'قیمت کا مسودہ محفوظ ہوا۔', () => salesPost('/quotes', payload))} />}
+          : t('Wait for the buyer to respond to the quotation.', 'خریدار کے قیمت پر جواب کا انتظار کریں۔')}</SalesNote>}
+        {selected.state === 'open' && !newest && <QuoteSend key={selected.id} rfq={selected} currency={s.settings.currency} taxRateBp={s.settings.tax_rate_bp} member={member} products={s.products}
+          last={lastSale(s.orders, s.saleLines, selected.buyer_id, selected.unit)} onSend={(payload, send) => sendQuote(selected, payload, send)} />}
         {newest && <section className="live-panel sales-quote-card"><div className="split-title"><h3>{t('Quotation', 'قیمت')} <bdi>v{newest.version}</bdi></h3><StatusTag status={newest.status} /></div>
           <dl className="split-facts">
             <div className="is-key"><dt>{t('Rate', 'شرح')}</dt><dd><bdi>{money(newest.price_minor, newest.currency)} / {selected.unit}</bdi></dd></div>
@@ -273,8 +300,7 @@ export function SalesScreens({ member, section, tab, id, navigate }: Props) {
           {newest.status === 'draft' && <><InterventionField member={member} owners={[...owner]} value={intervention} onChange={setIntervention} />
             <button className="button primary sales-main" disabled={!!running} onClick={() => void quick('send:' + newest.id, t('Quotation sent to buyer.', 'قیمت خریدار کو بھیج دی گئی۔'), 'قیمت خریدار کو بھیج دی گئی۔', () => salesPost('/quotes/send', { id: newest.id, ...adminIntervention(intervention) }))}><Send size={18} aria-hidden="true" />{t('Send quotation', 'قیمت بھیجیں')}</button></>}
           {newest.status === 'approved' && !s.orders.some(order => order.revision_id === newest.id) && <>
-            <InterventionField member={member} owners={[...owner]} value={intervention} onChange={setIntervention} />
-            <button className="button primary sales-main" disabled={!!running} onClick={() => void quick('sale:' + newest.id, t('Sale and locked invoice recorded.', 'فروخت اور مقفل انوائس درج ہو گئی۔'), 'فروخت اور مقفل انوائس درج ہو گئی۔', () => salesPost('/sales', { id: (saleIds.current[newest.id] ??= crypto.randomUUID()), revisionId: newest.id, ...adminIntervention(intervention) }), 'invoices')}><Receipt size={18} aria-hidden="true" />{t('Note sale and issue invoice', 'فروخت درج کر کے انوائس جاری کریں')}</button>
+            <SaleFromQuote key={newest.id} revision={newest} buyerName={selected.buyer_name} taxRateBp={s.settings.tax_rate_bp} member={member} onIssue={issueFromQuote} />
           </>}
           {newest.status === 'sent' && <>
             {open !== 'withdraw:' + newest.id && <button className="button" onClick={() => setOpen('withdraw:' + newest.id)}><RotateCcw size={18} aria-hidden="true" />{t('Withdraw quotation', 'قیمت واپس لیں')}</button>}
@@ -306,7 +332,7 @@ export function SalesScreens({ member, section, tab, id, navigate }: Props) {
   };
 
   const invoicesView = () => {
-    if (open === 'new-invoice') return <div className="erp-workspace"><InvoiceGenerator member={member} buyers={s.buyers} products={s.products} currency={s.settings.currency} taxRateBp={s.settings.tax_rate_bp} prefill={regenPrefill}
+    if (open === 'new-invoice') return <div className="erp-workspace"><InvoiceGenerator member={member} buyers={s.buyers} products={s.products} currency={s.settings.currency} taxRateBp={s.settings.tax_rate_bp} prefill={regenPrefill} orders={s.orders} lines={s.saleLines}
         onCancel={() => { setOpen(''); setRegenerateFrom(''); }} onSave={issueInvoice} onSaveProductType={saveProductType} /></div>;
     const invoiceDetail = (invoice: Invoice) => {
       const doc = invoiceDocData(invoice, s.saleLines, s.buyers.find(buyer => buyer.id === invoice.buyer_id), s.factoryName, invoice.buyer_name);
@@ -324,9 +350,14 @@ export function SalesScreens({ member, section, tab, id, navigate }: Props) {
         </header>
         <SalesNote tone={invoice.status === 'overdue' ? 'bad' : owed ? 'warn' : 'ok'}>{invoice.status === 'void' ? t('This invoice is voided and not payable.', 'یہ انوائس منسوخ ہے اور قابلِ ادائیگی نہیں۔')
           : owed ? t('Record the payment when it arrives.', 'رقم ملنے پر ادائیگی درج کریں۔') : t('This invoice is paid in full.', 'یہ انوائس پوری ادا ہو چکی ہے۔')}</SalesNote>
-        <InvoiceDetail key={invoice.id} invoice={invoice} creditNotes={s.creditNotes.filter(note => note.invoice_id === invoice.id)} member={member} document={<InvoiceDocument doc={doc} />}
+        <InvoiceDetail key={invoice.id} invoice={invoice} buyer={s.buyers.find(buyer => buyer.id === invoice.buyer_id)} onOpenBuyer={() => navigate(`buyers/all/${invoice.buyer_id}`)} creditNotes={s.creditNotes.filter(note => note.invoice_id === invoice.id)} member={member} document={<InvoiceDocument doc={doc} />}
           payments={s.invoicePayments.filter(item => item.invoice_id === invoice.id)} orderStatus={s.orders.find(order => order.id === invoice.sales_order_id)?.status ?? ''}
-          onPayment={payload => act(t('Payment recorded.', 'ادائیگی درج ہو گئی۔'), 'ادائیگی درج ہو گئی۔', () => salesPost('/payments', payload))}
+          onPayment={payload => {
+            const paid = money(payload.amountMinor as number, invoice.currency), left = invoice.outstanding_minor - (payload.amountMinor as number);
+            const [en, ur] = left <= 0 ? [`Payment of ${paid} recorded. Invoice ${invoice.number} is paid in full.`, `${isolate(paid)} کی ادائیگی درج ہو گئی۔ انوائس ${isolate(invoice.number)} پوری ادا ہو گئی۔`]
+              : [`Payment of ${paid} recorded. ${money(left, invoice.currency)} is left to collect.`, `${isolate(paid)} کی ادائیگی درج ہو گئی۔ ${isolate(money(left, invoice.currency))} ابھی وصول کرنا ہے۔`];
+            return act(en, ur, () => salesPost('/payments', payload));
+          }}
           onCredit={payload => act(t('Credit note issued.', 'کریڈٹ نوٹ جاری ہو گیا۔'), 'کریڈٹ نوٹ جاری ہو گیا۔', () => salesPost('/credit-notes', payload))}
           onReversePayment={payload => act(t('Payment reversed. The balance is restored.', 'ادائیگی منسوخ ہو گئی۔ بقایا بحال ہو گیا۔'), 'ادائیگی منسوخ ہو گئی۔ بقایا بحال ہو گیا۔', () => salesPost('/payments/reverse', payload))}
           onVoid={payload => act(t('Invoice voided. Issue a corrected invoice when ready.', 'انوائس منسوخ ہو گئی۔ تیار ہونے پر درست شدہ انوائس جاری کریں۔'), 'انوائس منسوخ ہو گئی۔', () => salesPost('/invoices/void', payload))}
@@ -342,12 +373,18 @@ export function SalesScreens({ member, section, tab, id, navigate }: Props) {
     s.invoices.forEach(invoice => { if (invoice.outstanding_minor > 0) collectByCurrency.set(invoice.currency, (collectByCurrency.get(invoice.currency) ?? 0) + invoice.outstanding_minor); });
     const collectable = collectByCurrency.size ? [...collectByCurrency].map(([code, amount]) => moneyFigure(amount, code)).join(', ') : moneyFigure(0, s.settings.currency);
     const counts = (value: string) => s.invoices.filter(invoice => value === 'all' || (value === 'paid' ? invoice.status === 'paid' : invoice.outstanding_minor > 0)).length;
+    const acceptedQuotes = s.rfqs.filter(rfq => requestKey(rfq) === 'accepted').map(rfq => ({ rfq, quote: newestQuote(rfq.id)! }));
     return <div className="erp-workspace">
       <SplitView onRefresh={() => void load()} refreshing={loading} label={t('Invoices', 'انوائسز')} tabs={splitTabs('invoices', counts)} tab={currentTab} onTab={value => navigate('invoices/' + value)}
         head={<section className="live-panel sales-head">
           <div className="sales-head-figure"><span>{t('To collect', 'وصولی کے لیے')}</span><strong><bdi>{collectable}</bdi></strong></div>
           <button type="button" className="button primary" onClick={() => { setRegenerateFrom(''); setOpen('new-invoice'); }}><Plus size={18} aria-hidden="true" />{t('New invoice', 'نئی انوائس')}</button>
           <p className="sales-head-note">{t('Invoices are locked once issued.', 'جاری انوائس مقفل ہو جاتی ہے۔')}</p>
+          {/* Quotes a buyer accepted are the next invoices to issue (22 Dec): each opens its request, where one press issues it. */}
+          {acceptedQuotes.length > 0 && <div className="sales-head-accepted"><h3 className="sd-heading">{t('Accepted by the buyer, ready to invoice', 'خریدار نے قبول کیا، انوائس کے لیے تیار')}</h3>
+            <ul className="sd-accepted">{acceptedQuotes.map(({ rfq, quote }) => <li key={rfq.id}><a href={`#/buyer-rfqs/all/${rfq.id}`} onClick={event => { event.preventDefault(); navigate(`buyer-rfqs/all/${rfq.id}`); }}>
+              <span>{rfq.buyer_name}<br /><small><bdi>{[rfq.reference, quantity(quote.quantity_milli, quote.unit)].filter(Boolean).map(isolate).join('\u00a0· ')}</bdi></small></span>
+              <bdi>{moneyFigure(amountOf(quote.price_minor, quote.quantity_milli) ?? 0, quote.currency)}</bdi></a></li>)}</ul></div>}
         </section>}
         items={visibleInvoices.map(invoice => {
           const owed = invoice.outstanding_minor > 0, part = owed && invoice.outstanding_minor !== invoice.total_minor, due = dueWords(invoice);
@@ -363,26 +400,51 @@ export function SalesScreens({ member, section, tab, id, navigate }: Props) {
     </div>;
   };
 
+  // What a dispatch means for the money (22 Dec): what the buyer owes and has overdue, and what stays on the sale after
+  // this load, from the records the sales screen already holds.
+  const dispatchMoney = (item: DispatchRecord) => {
+    const order = s.orders.find(row => row.id === item.sales_order_id);
+    const invoices = order ? s.invoices.filter(invoice => invoice.buyer_id === order.buyer_id && invoice.status !== 'void') : [];
+    const currency = invoices[0]?.currency ?? s.settings.currency;
+    const late = invoices.filter(invoice => invoice.status === 'overdue' && invoice.currency === currency).sort((a, b) => (a.due_at ?? 0) - (b.due_at ?? 0));
+    let leftMilli: number | null = null;
+    try {
+      const terms = order ? JSON.parse(order.terms_snapshot) as { quantity_milli: number; unit: string } : null;
+      if (terms?.unit === 'kg') leftMilli = terms.quantity_milli - dispatches.filter(row => row.sales_order_id === item.sales_order_id && row.status !== 'on_hold').reduce((sum, row) => sum + row.quantity_milli, 0);
+    } catch { leftMilli = null; }
+    return { currency, leftMilli, owed: invoices.filter(invoice => invoice.currency === currency).reduce((sum, invoice) => sum + invoice.outstanding_minor, 0),
+      overdue: late.reduce((sum, invoice) => sum + invoice.outstanding_minor, 0), overdueInvoice: late[0]?.number ?? '' };
+  };
+  const approvedWords = (item: DispatchRecord): [string, string] => [`Approved. ${kg(item.grams)} of batch ${item.lot_batch} can now be loaded for ${item.buyer_name}.`,
+    `منظور ہو گیا۔ بیچ ${isolate(item.lot_batch)} کا ${isolate(kg(item.grams))} اب ${isolate(item.buyer_name)} کے لیے لوڈ ہو سکتا ہے۔`];
   const dispatchRequestsView = () => {
     const dispatchDetail = (selected: DispatchRecord) => {
       const formOpen = open === 'hold:' + selected.id || open === 'notice:' + selected.id;
       const current = selected.status === 'on_hold' ? 0 : dispatchSteps.indexOf(selected.status as typeof dispatchSteps[number]);
+      const money_ = dispatchMoney(selected);
+      // Waiting for approval, the summary below says what the load is, so the header keeps to who and which sale and
+      // Approve stays on the first screen of a phone (22 Dec).
+      const deciding = selected.status === 'pending_approval' && !!selected.approval_request_id && !formOpen;
       return <article className="split-record sales-record">
         <header className="live-panel">
           <div className="split-title"><h2>{selected.buyer_name}</h2><SalesStatus word={dispatchWords[selected.status]} fallback={selected.status} /></div>
           <p className="split-ref">{t('Sale', 'فروخت')} <bdi className="split-code">{selected.order_reference}</bdi></p>
-          <dl className="split-facts">
+          {!deciding && <dl className="split-facts">
             <div className="is-key"><dt>{t('Weight', 'وزن')}</dt><dd><bdi>{kg(selected.grams)}</bdi></dd></div>
             <div><dt>{t('Material', 'مٹیریل')}</dt><dd><bdi>{selected.product_name}</bdi></dd></div>
             <div><dt>{t('Batch', 'بیچ')}</dt><dd><bdi className="split-code">{selected.lot_batch}</bdi></dd></div>
-          </dl>
+          </dl>}
         </header>
-        {selected.status === 'on_hold' ? <SalesNote tone="bad"><strong>{t('On hold', 'روکی گئی')}:</strong> {selected.hold_reason}</SalesNote>
+        {deciding ? null : selected.status === 'on_hold' ? <SalesNote tone="bad"><strong>{t('On hold', 'روکی گئی')}:</strong> {selected.hold_reason}</SalesNote>
           : <SalesNote tone={selected.status === 'pending_approval' ? 'warn' : 'ok'}>{selected.status === 'pending_approval' ? t('Approve this dispatch or place it on hold.', 'ڈسپیچ منظور کریں یا روک دیں۔') : t('Follow the dispatch status until delivery.', 'پہنچانے تک ڈسپیچ کی حالت دیکھیں۔')}</SalesNote>}
         {selected.status === 'pending_approval' && selected.approval_request_id && <>
+          <DispatchSummary buyerName={selected.buyer_name} material={selected.product_name} grams={selected.grams} batch={selected.lot_batch} leftMilli={money_.leftMilli} owedMinor={money_.owed} overdueMinor={money_.overdue} overdueInvoice={money_.overdueInvoice} currency={money_.currency} />
           <InterventionField member={member} owners={[...owner]} value={intervention} onChange={setIntervention} />
-          {!formOpen && <ActionBar primary={{ label: t('Approve dispatch', 'ڈسپیچ منظور کریں'), icon: <BadgeCheck size={18} aria-hidden="true" />, disabled: !!running, onClick: () => void quick('approve:' + selected.id, t('Dispatch approved.', 'ڈسپیچ منظور ہو گیا۔'), 'ڈسپیچ منظور ہو گیا۔', () => dispatchPost('/requests/decide', { requestId: selected.approval_request_id, decision: 'approve', ...adminIntervention(intervention) })) }} secondary={{ label: t('More actions', 'مزید کام'), onClick: () => setOpen('more-dispatch:' + selected.id) }} />}
-          <Sheet open={open === 'more-dispatch:' + selected.id} title={t('More actions', 'مزید کام')} onClose={() => setOpen('')}><button className="button" onClick={() => setOpen('hold:' + selected.id)}><Ban size={18} aria-hidden="true" />{t('Hold dispatch', 'ڈسپیچ روکیں')}</button></Sheet>
+          {!formOpen && <div className="sd-decide">
+            <button type="button" className="button primary id-send" disabled={!!running} onClick={() => void quick('approve:' + selected.id, ...approvedWords(selected), () => dispatchPost('/requests/decide', { requestId: selected.approval_request_id, decision: 'approve', ...adminIntervention(intervention) }))}>{DispatchIcons.approve}{t('Approve dispatch', 'ڈسپیچ منظور کریں')}</button>
+            {money_.overdue > 0 && <button type="button" className="button" disabled={!!running} onClick={() => void quick('hold:' + selected.id, `On hold: payment overdue. The loading bay sees why.`, 'روک دی گئی: ادائیگی کی مدت گزر چکی ہے۔ لوڈنگ والے وجہ دیکھ سکتے ہیں۔', () => dispatchPost('/requests/decide', { requestId: selected.approval_request_id, decision: 'hold', term: 'payment_overdue', reason: t(`${money(money_.overdue, money_.currency)} overdue on invoice ${money_.overdueInvoice}`, `انوائس ${money_.overdueInvoice} پر ${money(money_.overdue, money_.currency)} کی مدت گزر گئی`), ...adminIntervention(intervention) }))}>{DispatchIcons.hold}{t('Hold: payment overdue', 'روکیں: ادائیگی واجب ہے')}</button>}
+            <button type="button" className="button id-again" onClick={() => setOpen('hold:' + selected.id)}>{t('Hold for another reason', 'کسی اور وجہ سے روکیں')}</button>
+          </div>}
         </>}
         {open === 'hold:' + selected.id && <DispatchHoldForm keepAs={`sales.hold:${selected.id}`} member={member} onCancel={() => setOpen('')} onSave={(term, reason, holdIntervention) => act(t('Dispatch placed on hold.', 'ڈسپیچ روک دی گئی۔'), 'ڈسپیچ روک دی گئی۔', () => dispatchPost('/requests/decide', { requestId: selected.approval_request_id, decision: 'hold', term, reason, ...(holdIntervention ? { interventionReason: holdIntervention } : {}) }))} />}
         {selected.status === 'approved' && !formOpen && <><button className="button" onClick={() => setOpen('more-dispatch:' + selected.id)}><ClipboardList size={18} aria-hidden="true" />{t('More actions', 'مزید کام')}</button><Sheet open={open === 'more-dispatch:' + selected.id} title={t('More actions', 'مزید کام')} onClose={() => setOpen('')}><button className="button" onClick={() => setOpen('notice:' + selected.id)}><Send size={18} aria-hidden="true" />{t('Send hold notice', 'ڈسپیچ کو روکنے کا نوٹس بھیجیں')}</button></Sheet></>}
@@ -461,7 +523,7 @@ export function SalesScreens({ member, section, tab, id, navigate }: Props) {
   const splitSection = ['buyers', 'buyer-rfqs', 'dispatch-requests'].includes(section) || section === 'invoices' && open !== 'new-invoice';
   return <div className="erp-workspace yf-sales-screens">
     {!online && <p role="status" className="live-warning">{t('Offline. Sales records cannot be changed until the connection returns.', 'آف لائن ہیں۔ رابطہ بحال ہونے تک فروخت کا ریکارڈ تبدیل نہیں ہو سکتا۔')}</p>}
-    {error && <p className="live-error" role="alert">{t(error, 'درخواست مکمل نہیں ہو سکی۔ رابطہ جانچ کر دوبارہ کوشش کریں۔')} <button className="live-text-button" onClick={() => void load()}>{t('Retry', 'دوبارہ کوشش کریں')}</button></p>}
+    {error && <p className="live-error" role="alert">{fromServer(error)} <button className="live-text-button" onClick={() => void load()}>{t('Retry', 'دوبارہ کوشش کریں')}</button></p>}
     {notice && <p role="status" className="live-success">{notice}</p>}
     {!splitSection && <div className="erp-toolbar"><span>{t('Sales records update from the shared factory records.', 'فروخت کا ریکارڈ فیکٹری کے مشترکہ ریکارڈ سے تازہ ہوتا ہے۔')}</span>
       <button className="button" onClick={() => void load()} disabled={loading}><RefreshCw size={18} aria-hidden="true" />{loading ? t('Loading…', 'لوڈ ہو رہا ہے…') : t('Refresh', 'تازہ کریں')}</button></div>}
@@ -574,21 +636,6 @@ function BuyerProfileForm({ buyer, member, onSave, onCancel }: { buyer: BuyerSum
   </AsyncForm>;
 }
 
-function QuoteForm({ rfq, currency, member, products, onSave, onCancel }: { rfq: Rfq; currency: string; member: Member; products: SalesState['products']; onSave: (data: unknown) => Promise<void>; onCancel: () => void }) {
-  const { t } = useLanguage(); const [requestId] = useKeptRequestId(`sales.quote:${rfq.id}/requestId`); const [price, setPrice] = useKeptDraft(`sales.quote:${rfq.id}/price`, ''), [specs, setSpecs] = useKeptDraft(`sales.quote:${rfq.id}/specs`, rfq.specifications), [terms, setTerms] = useKeptDraft(`sales.quote:${rfq.id}/terms`, rfq.payment_terms), [delivery, setDelivery] = useKeptDraft(`sales.quote:${rfq.id}/delivery`, dateInput(rfq.requested_delivery_at)), [creditDays, setCreditDays] = useKeptDraft(`sales.quote:${rfq.id}/creditDays`, '30'), [productId, setProductId] = useKeptDraft(`sales.quote:${rfq.id}/productId`, ''), [intervention, setIntervention] = useKeptDraft(`sales.quote:${rfq.id}/intervention`, '');
-  return <AsyncForm title={t('Quotation terms', 'قیمت کی شرائط')} detail={t('The factory currency is fixed by settings.', 'فیکٹری کی کرنسی سیٹنگز میں مقرر ہے۔')} submit={t('Save draft quotation', 'قیمت کا مسودہ محفوظ کریں')} kept={`sales.quote:${rfq.id}`} onCancel={onCancel}
-    onSubmit={async () => onSave({ id: requestId, poId: rfq.id, priceMinor: fixedInput(price, 2, 'Rate'), specifications: specs, requestedDeliveryAt: dateAtNoon(delivery), paymentTerms: terms, creditDays: Number(creditDays), ...(productId ? { productId } : {}), ...(intervention ? { interventionReason: intervention } : {}) })}>
-    <p><strong>{t('Currency', 'کرنسی')}: {currency}</strong></p>
-    <Field>{t('Rate per', 'فی شرح')} {rfq.unit}, {currency}<input inputMode="decimal" value={price} onChange={event => setPrice(event.target.value)} required /></Field>
-    <Field>{t('Specifications', 'تفصیلات')}<textarea value={specs} onChange={event => setSpecs(event.target.value)} minLength={5} maxLength={4000} required /></Field>
-    <Field>{t('Delivery date', 'ترسیل کی تاریخ')}<input type="date" value={delivery} onChange={event => setDelivery(event.target.value)} required /></Field>
-    <Field>{t('Payment terms', 'ادائیگی کی شرائط')}<input value={terms} onChange={event => setTerms(event.target.value)} minLength={3} maxLength={1000} required /></Field>
-    <Field>{t('Credit days', 'ادھار کے دن')}<input type="number" min="0" max="365" value={creditDays} onChange={event => setCreditDays(event.target.value)} required /></Field>
-    <Field>{t('Material, if specified', 'مواد، اگر طے ہو')}<select value={productId} onChange={event => setProductId(event.target.value)}><option value="">{t('Not assigned', 'مختص نہیں')}</option>{products.map(product => <option key={product.id} value={product.id}>{product.name}</option>)}</select></Field>
-    <InterventionField member={member} owners={[...owner]} value={intervention} onChange={setIntervention} />
-  </AsyncForm>;
-}
-
 function StockQueryForm({ rfq, products, member, onSave, onCancel }: { rfq: Rfq; products: SalesState['products']; member: Member; onSave: (data: unknown) => Promise<void>; onCancel: () => void }) {
   const { t } = useLanguage(); const [requestId] = useKeptRequestId(`sales.query:${rfq.id}/requestId`); const [productId, setProductId] = useKeptDraft(`sales.query:${rfq.id}/productId`, products[0]?.id ?? ''), [question, setQuestion] = useKeptDraft(`sales.query:${rfq.id}/question`, t('Please confirm stock availability for this buyer request.', 'براہ کرم اس خریدار کی درخواست کے لیے اسٹاک کی دستیابی کی تصدیق کریں۔')), [intervention, setIntervention] = useKeptDraft(`sales.query:${rfq.id}/intervention`, '');
   return <AsyncForm title={t('Stock availability question', 'اسٹاک کی دستیابی کا سوال')} submit={t('Send to supervisor', 'سپروائزر کو بھیجیں')} kept={`sales.query:${rfq.id}`} onCancel={onCancel}
@@ -599,9 +646,9 @@ function StockQueryForm({ rfq, products, member, onSave, onCancel }: { rfq: Rfq;
   </AsyncForm>;
 }
 
-function InvoiceDetail({ invoice, creditNotes, payments, orderStatus, member, document, onPayment, onCredit, onReversePayment, onVoid, onRegenerate }: {
-  invoice: Invoice; creditNotes: CreditNote[]; payments: InvoicePayment[]; orderStatus: string; member: Member; document: ReactNode; onPayment: (data: unknown) => Promise<void>; onCredit: (data: unknown) => Promise<void>;
-  onReversePayment: (data: unknown) => Promise<void>; onVoid: (data: unknown) => Promise<void>; onRegenerate: () => void;
+function InvoiceDetail({ invoice, buyer, creditNotes, payments, orderStatus, member, document, onPayment, onCredit, onReversePayment, onVoid, onRegenerate, onOpenBuyer }: {
+  invoice: Invoice; buyer: Buyer | undefined; creditNotes: CreditNote[]; payments: InvoicePayment[]; orderStatus: string; member: Member; document: ReactNode; onPayment: (data: Record<string, unknown>) => Promise<void>; onCredit: (data: unknown) => Promise<void>;
+  onReversePayment: (data: unknown) => Promise<void>; onVoid: (data: unknown) => Promise<void>; onRegenerate: () => void; onOpenBuyer: () => void;
 }) {
   const { t } = useLanguage(); const [open, setOpen] = useKeptDraft(`sales.invoice:${invoice.id}/open`, '');
   const voided = invoice.status === 'void';
@@ -615,8 +662,11 @@ function InvoiceDetail({ invoice, creditNotes, payments, orderStatus, member, do
       <p>{invoice.voided_at ? factoryTime(invoice.voided_at) : ''}{invoice.void_reason ? `, ${invoice.void_reason}` : ''}</p>
       <p>{t('This invoice is not payable. Issue a corrected invoice in its place; the voided number stays on record.', 'یہ انوائس قابلِ ادائیگی نہیں۔ اس کی جگہ درست شدہ انوائس جاری کریں؛ منسوخ شدہ نمبر ریکارڈ میں رہے گا۔')}</p>
       <button className="button primary sales-main" onClick={onRegenerate}><Receipt size={18} aria-hidden="true" />{t('Issue corrected invoice', 'درست شدہ انوائس جاری کریں')}</button></section>}
-    {invoice.outstanding_minor > 0 && open !== 'payment' && <button className="button primary sales-main" onClick={() => setOpen('payment')}><Banknote size={18} aria-hidden="true" />{t('Record payment', 'ادائیگی درج کریں')}</button>}
-    {open === 'payment' && <PaymentForm invoice={invoice} member={member} onCancel={() => setOpen('')} onSave={async data => { await onPayment(data); setOpen(''); }} />}
+    {/* Money still owed (22 Dec): the payment form is open on the first screen with the full balance chosen; an overdue
+        invoice leads with the follow-up (call, WhatsApp reminder), then the payment. */}
+    {invoice.outstanding_minor > 0 && !voided && invoice.status === 'overdue' && <FollowUp buyer={buyer} invoice={invoice} onOpenBuyer={onOpenBuyer} />}
+    {invoice.outstanding_minor > 0 && !voided && <PaymentPanel key={invoice.id + ':' + invoice.outstanding_minor} invoice={invoice} payments={payments} buyerName={buyer?.name ?? invoice.buyer_name ?? ''} member={member} onSave={onPayment} />}
+    {invoice.outstanding_minor > 0 && !voided && invoice.status !== 'overdue' && <FollowUp buyer={buyer} invoice={invoice} onOpenBuyer={onOpenBuyer} />}
     <section className="live-panel"><h3>{t('Payment tracking', 'ادائیگی کا ریکارڈ')}</h3>
       <p>{t('Due', 'آخری تاریخ')}: <bdi>{dueDate(invoice.due_at)}</bdi>{t(', ', '، ')}{t('Outstanding', 'بقایا')}: <bdi>{money(invoice.outstanding_minor, invoice.currency)}</bdi></p>
       {payments.length ? <ul className="invoice-payments">{payments.map(item => <li key={item.id}>
@@ -662,19 +712,6 @@ function CreditNoteForm({ invoice, member, onSave, onCancel }: { invoice: Invoic
     onSubmit={() => onSave({ id: requestId, invoiceId: invoice.id, amountMinor: fixedInput(credit, 2, 'Credit amount'), reason: creditReason, ...(intervention ? { interventionReason: intervention } : {}) })}>
     <Field>{t('Credit amount', 'کریڈٹ کی رقم')}, {invoice.currency}<input inputMode="decimal" value={credit} onChange={event => setCredit(event.target.value)} required /></Field>
     <ReasonField label={t('Reason', 'وجہ')} value={creditReason} onChange={setCreditReason} />
-    <InterventionField member={member} owners={[...owner]} value={intervention} onChange={setIntervention} />
-  </AsyncForm>;
-}
-
-/** A payment received on one invoice, kept under `sales.invoice:<id>/payment` with its own request id. */
-function PaymentForm({ invoice, member, onSave, onCancel }: { invoice: Invoice; member: Member; onSave: (data: unknown) => Promise<void>; onCancel: () => void }) {
-  const { t } = useLanguage(); const keep = `sales.invoice:${invoice.id}/payment`;
-  const [requestId] = useKeptRequestId(`${keep}/requestId`), [payment, setPayment] = useKeptDraft(`${keep}/amount`, amountInput(invoice.outstanding_minor)), [received, setReceived] = useKeptDraft(`${keep}/received`, today()), [paymentNote, setPaymentNote] = useKeptDraft(`${keep}/note`, ''), [intervention, setIntervention] = useKeptDraft(`${keep}/intervention`, '');
-  return <AsyncForm title={t('Record payment', 'ادائیگی درج کریں')} submit={t('Save payment', 'ادائیگی محفوظ کریں')} kept={keep} onCancel={onCancel}
-    onSubmit={() => onSave({ id: requestId, invoiceId: invoice.id, amountMinor: fixedInput(payment, 2, 'Payment amount'), receivedAt: dateAtNoon(received), note: paymentNote, ...(intervention ? { interventionReason: intervention } : {}) })}>
-    <Field>{t('Amount received', 'وصول شدہ رقم')}, {invoice.currency}<input inputMode="decimal" value={payment} onChange={event => setPayment(event.target.value)} required /></Field>
-    <Field>{t('Received on', 'وصولی کی تاریخ')}<input type="date" value={received} onChange={event => setReceived(event.target.value)} required /></Field>
-    <Field>{t('Note', 'نوٹ')}<input value={paymentNote} onChange={event => setPaymentNote(event.target.value)} maxLength={2000} /></Field>
     <InterventionField member={member} owners={[...owner]} value={intervention} onChange={setIntervention} />
   </AsyncForm>;
 }
@@ -767,9 +804,11 @@ function BuyerRecord({ buyer, sales, dispatches, member, open, setOpen, navigate
     {open === profileKey && <BuyerProfileForm buyer={buyer} member={member} onCancel={() => setOpen('')} onSave={onProfile} />}
     {open === rateKey && <RateBuyer member={member} buyerId={buyer.id} onCancel={() => setOpen('')}
       onSaved={async message => { setOpen(''); setRatingNotice(message ?? ''); setRatingVersion(version => version + 1); }} />}
-    {!formOpen && <ActionBar primary={{ label: move ? t(move.en, move.ur) : t('Edit profile', 'پروفائل میں ترمیم'), icon: <BadgeCheck size={18} aria-hidden="true" />, onClick: () => setOpen(move ? decisionKey : profileKey) }} secondary={{ label: t('More actions', 'مزید کام'), onClick: () => setOpen('more:' + buyer.id) }} />}
+    {/* An active buyer's everyday step is a rating after an order or a follow-up (22 Dec); suspending them moves under More actions. */}
+    {!formOpen && <ActionBar primary={canRate ? { label: t('Rate buyer', 'خریدار کی ریٹنگ دیں'), icon: <Star size={18} aria-hidden="true" />, onClick: () => setOpen(rateKey) }
+      : { label: move ? t(move.en, move.ur) : t('Edit profile', 'پروفائل میں ترمیم'), icon: <BadgeCheck size={18} aria-hidden="true" />, onClick: () => setOpen(move ? decisionKey : profileKey) }} secondary={{ label: t('More actions', 'مزید کام'), onClick: () => setOpen('more:' + buyer.id) }} />}
     <Sheet open={open === 'more:' + buyer.id} title={t('More actions', 'مزید کام')} onClose={() => setOpen('')}>
-      {canRate && <button className="button" onClick={() => setOpen(rateKey)}><Star size={18} aria-hidden="true" />{t('Rate buyer', 'خریدار کی ریٹنگ دیں')}</button>}
+      {canRate && move && <button className="button" onClick={() => setOpen(decisionKey)}><Ban size={18} aria-hidden="true" />{t(move.en, move.ur)}</button>}
       {buyer.status === 'rejected' && member.admin && <button className="button" onClick={() => setOpen(reopenKey)}><RotateCcw size={18} aria-hidden="true" />{t('Reopen buyer', 'خریدار دوبارہ کھولیں')}</button>}
       <button className="button" onClick={() => setOpen(profileKey)}><Pencil size={18} aria-hidden="true" />{t('Edit profile', 'پروفائل میں ترمیم')}</button>
       <button className="button" aria-expanded={open === detailKey} onClick={() => setOpen(detailKey)}><ClipboardList size={18} aria-hidden="true" />{t('Buyer details', 'خریدار کی تفصیلات')}</button>

@@ -89,7 +89,7 @@ function BillCorrection({ member, shipment, onSaved }: { member: Member; shipmen
   </Correction>;
 }
 function ShipmentCard({ shipment, error, busy, moved, onCheck, member, onChanged, target = false }: { shipment: Shipment; error: string; busy: boolean; moved: TrackingStage | null; onCheck: () => void; member?: Member; onChanged: () => void; target?: boolean }) {
-  const { t } = useLanguage(); const [open, setOpen] = useState(false);
+  const { t, fromServer } = useLanguage(); const [open, setOpen] = useState(false);
   const view = trackingView(shipment);
   const note = error || shipment.last_error || '';
   // Provider returned nothing for this bill of lading: the stage stays unknown (see trackingView).
@@ -106,7 +106,7 @@ function ShipmentCard({ shipment, error, busy, moved, onCheck, member, onChanged
       {view.containers.map(c => <li className="trk-chip trk-mono" key={c}>{c}</li>)}
     </ul>
     <p className="trk-updated">{view.lastEvent?.at ? t('Last update', 'آخری اطلاع') + ': ' + factoryTime(view.lastEvent.at) : shipment.last_checked_at ? t('Last checked', 'آخری بار چیک کیا گیا') + ': ' + factoryTime(shipment.last_checked_at) : t('No update time yet', 'اطلاع کا وقت موجود نہیں')}</p>
-    {note && <p className="trk-error" role="alert">{t('Tracking check failed.', 'ٹریکنگ چیک ناکام رہی۔')} {note}</p>}
+    {note && <p className="trk-error" role="alert">{t('Tracking check failed.', 'ٹریکنگ چیک ناکام رہی۔')} {fromServer(note)}</p>}
     {!error && shipment.last_error && <p className="trk-muted">{t('Last check failed. Showing the last known status.', 'آخری چیک ناکام رہا۔ آخری معلوم حیثیت دکھائی جا رہی ہے۔')}</p>}
     <div className="trk-actions">
       <button type="button" className="trk-btn" disabled={busy} onClick={onCheck}><RefreshCw size={16} aria-hidden="true" className={busy ? 'trk-spin' : undefined} />{t('Check tracking', 'ٹریکنگ چیک کریں')}</button>
@@ -120,7 +120,7 @@ function ShipmentCard({ shipment, error, busy, moved, onCheck, member, onChanged
 /** `member` comes from LiveApp (`workspace.member`); without it the page is read-only for settings. */
 /** `focusId` (from #/procurement/tracking/<shipment id>) scrolls to and marks that shipment; `onMissing` runs when it is not in the list. */
 export function ShipmentTracking({ member, focusId = '', onMissing }: { member?: Member; focusId?: string; onMissing?: () => void } = {}) {
-  const { language, t } = useLanguage();
+  const { language, t, fromServer } = useLanguage();
   const { data, setData, forbidden, error: loadError, retry } = useShipments();
   const [filter, setFilter] = useState('all'), [busy, setBusy] = useState(''), [errors, setErrors] = useState<Record<string, string>>({});
   const [moved, setMoved] = useState<{ id: string; stage: TrackingStage } | null>(null);
@@ -158,7 +158,7 @@ export function ShipmentTracking({ member, focusId = '', onMissing }: { member?:
     <div className="yf-head"><div><h2>{t('Shipment tracking', 'شپمنٹ ٹریکنگ')}</h2><p>{t('Where each bill of lading is on its route, from the carrier’s latest update.', 'کیریئر کی تازہ ترین اطلاع کے مطابق ہر بل آف لیڈنگ کی راستے میں موجودہ حالت۔')}{data?.tracking.enabled && <span className="trk-auto">, {t(`Updates every ${data.tracking.refreshHours} hours`,`ہر ${data.tracking.refreshHours} گھنٹے میں خودکار تازہ کاری`)}</span>}</p></div></div>
     <TrackingSettings isAdmin={member?.admin === true} onStatus={status => setData(prev => prev && { ...prev, tracking: status })} />
     {data && !data.tracking.configured && <p className="trk-banner" role="status">{t('Tracking is off. Ask an admin to add the tracking key.', 'ٹریکنگ بند ہے۔ ایڈمن سے ٹریکنگ کی چابی درج کرنے کو کہیں۔')}</p>}
-    {loadError && <p className="live-error" role="alert">{t('Shipments could not load.', 'شپمنٹس لوڈ نہیں ہو سکیں۔')} {loadError} <button type="button" className="trk-btn" onClick={retry}><RefreshCw size={16} aria-hidden="true" />{t('Retry', 'دوبارہ کوشش کریں')}</button></p>}
+    {loadError && <p className="live-error" role="alert">{t('Shipments could not load.', 'شپمنٹس لوڈ نہیں ہو سکیں۔')} {fromServer(loadError)} <button type="button" className="trk-btn" onClick={retry}><RefreshCw size={16} aria-hidden="true" />{t('Retry', 'دوبارہ کوشش کریں')}</button></p>}
     {!data && !loadError && <LoadingCards label={t('Loading shipments…', 'شپمنٹس لوڈ ہو رہی ہیں…')} />}
     {data && data.shipments.length > 0 && <div className="trk-filters live-segments" role="group" aria-label={t('Filter shipments', 'شپمنٹس فلٹر کریں')}>
       {FILTERS.map(f => <button type="button" key={f.id} aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>{t(f.en, f.ur)}</button>)}
