@@ -61,10 +61,11 @@ test('supplier registers, admin approves, RFQ is bid and awarded, and supplier r
   await page.getByLabel('Required quantity', { exact: true }).fill('100');
   await page.getByLabel('Delivery location', { exact: true }).fill('FAZ Textile Factory Karachi');
   await page.getByLabel('Why you are acting for this role').fill('Purchase manager not set up yet');
-  // 22 Dec: one press saves and publishes; the summary above it names who gets it.
+  // 22 Dec: one press saves and publishes; the summary above it names who gets it. The saved notice says it went
+  // (the price request's own note says the same, so the notice is named by its role).
   await expect(page.locator('.id-summary')).toContainText('To1 approved supplierTest supplier mill');
   await page.getByRole('button', { name: 'Send to 1 supplier', exact: true }).click();
-  await expect(page.getByText('Sent to 1 supplier', { exact: false })).toBeVisible();
+  await expect(page.locator('.live-success[role="status"]').filter({ hasText: 'Sent to 1 supplier. Their bids come in under Bids.' })).toBeVisible();
   // The portal session lasts 12 hours: after a reload the supplier is usually still signed in.
   await supplier.reload();
   await expect(supplier.getByRole('button', { name: 'Sign out' }).or(supplier.getByLabel('Password', { exact: true }))).toBeVisible();
@@ -225,7 +226,7 @@ test('admin legacy purchasing forms require intervention on every mutation, and 
  expect((await (await page.request.get('/api/erp/procurement')).json()).rfqs).toHaveLength(0);
  await page.getByLabel('Why you are acting for this role').fill('Purchase manager not set up yet');
  await page.getByRole('button', { name: 'Send to 1 supplier', exact: true }).click();
- await expect(page.getByText('Sent to 1 supplier', { exact: false })).toBeVisible();
+ await expect(page.locator('.live-success[role="status"]').filter({ hasText: 'Sent to 1 supplier. Their bids come in under Bids.' })).toBeVisible();
  expect((await (await page.request.get('/api/erp/procurement')).json()).rfqs[0].status).toBe('open');
  expect((await post('/portal/login', { email: 'gate@factory.test', password: supplierPassword })).status).toBe(200);
  const rfq = (await (await page.request.get('/api/erp/procurement')).json()).rfqs[0];
