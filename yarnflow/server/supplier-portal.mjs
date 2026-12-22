@@ -19,6 +19,17 @@ export async function passwordHash(value, salt) {
  * password and while the account is not locked (SECURITY.md 3.11). Shared with the buyer sign-up. */
 export const REPLAY_WINDOW_MS = 15 * 60_000;
 export const retryable = (u, now) => !u.signed_in && u.failed_attempts === 0 && u.locked_until <= now && now - u.created_at <= REPLAY_WINDOW_MS;
+/** Portal sign-in lock: 5 wrong passwords, then 15 minutes. Counts one attempt before the password is compared, in a
+ * single statement that also checks the lock, so parallel guesses cannot share a count (as staff `countAttempt`).
+ * Returns the new count, or null while the account is locked. A correct password resets the count afterwards.
+ * Shared with the buyer sign-in (SECURITY.md 3.2a). */
+export const PORTAL_LOCK_AFTER = 5, PORTAL_LOCK_MS = 15 * 60_000;
+export function countPortalAttempt(db, table, userId, now) {
+  if (table !== 'buyer_users' && table !== 'supplier_users') throw new Error('Unknown portal table');
+  return query(db, `UPDATE ${table} SET failed_attempts=failed_attempts+1,
+    locked_until=CASE WHEN failed_attempts+1>=? THEN ? ELSE locked_until END
+    WHERE id=? AND locked_until<=? RETURNING failed_attempts`, PORTAL_LOCK_AFTER, now + PORTAL_LOCK_MS, userId, now).first();
+}
 function equal(a,b) { if(a.length!==b.length)return false; let diff=0;for(let i=0;i<a.length;i++)diff|=a.charCodeAt(i)^b.charCodeAt(i);return diff===0; }
 async function throttle(db,request,kind,limit,windowMs) {
   const now=Date.now(); const key=await sha256(`${kind}:${request.headers.get('CF-Connecting-IP')??'local'}`);
@@ -69,13 +80,11 @@ export async function supplierPortal(request,env,path) {
     keys(data,['email','password']);await throttle(db,request,'login',30,15*60_000);
     const address=email(data.email);const pw=password(data.password);
     const u=await one(db,'SELECT * FROM supplier_users WHERE email=?',address);
-    if(u?.locked_until>now)fail(429,'Too many incorrect passwords. Try again in 15 minutes.');
+    // Counted before the password is compared, atomically with the lock check (SECURITY.md 3.2a); reset only on success.
+    if(u&&!await countPortalAttempt(db,'supplier_users',u.id,now))fail(429,'Too many incorrect passwords. Try again in 15 minutes.');
     // Derive even for unknown emails to avoid a cheap timing-based user lookup.
     const derived=await passwordHash(pw,u?.password_salt??'unregistered-supplier');
-    if(!u||!equal(derived,u.password_hash)) {
-      if(u)await query(db,'UPDATE supplier_users SET failed_attempts=failed_attempts+1,locked_until=CASE WHEN failed_attempts>=4 THEN ? ELSE locked_until END WHERE id=?',now+15*60_000,u.id).run();
-      fail(401,'Email and password do not match.');
-    }
+    if(!u||!equal(derived,u.password_hash))fail(401,'Email and password do not match.');
     const token=randomHex(32);
     const old=tokenOf(request);
     await db.batch([query(db,'UPDATE supplier_users SET failed_attempts=0,locked_until=0 WHERE id=?',u.id),

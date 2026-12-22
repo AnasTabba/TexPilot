@@ -77,6 +77,14 @@ The app runs as one Cloudflare Worker (`server/cloudflare.mjs`) with a D1 (SQLit
 - The cookie is `HttpOnly`, so scripts cannot read it. It is `SameSite=Strict`, so it is not sent on requests from other sites, and `Secure` on HTTPS.
 - Sessions expire after 30 days on the server. Signing out deletes the session row. Deactivating a person or resetting their PIN deletes all their sessions; changing their own PIN deletes their sessions on other devices.
 
+### 3.2a Buyer and supplier portal sign-in (`server/buyer-portal.mjs`, `server/supplier-portal.mjs`)
+
+- Email and password (12 to 128 characters), PBKDF2-SHA256 with 100,000 iterations and a per-account salt, compared in constant time. A password is derived even for an unknown email, so the answer time does not say whether the email is registered.
+- **Lock: 5 wrong passwords, then 15 minutes.** After the lock ends, each further wrong password locks again until a correct one. A correct password clears the count.
+- **The attempt is counted before the password is compared (fixed 22 Dec 2026).** One atomic `UPDATE ... WHERE locked_until<=now RETURNING` (`countPortalAttempt` in `server/supplier-portal.mjs`, shared with the buyer portal) adds the attempt and sets the lock when it is the fifth; no row back means locked (429) and no password is checked. Before, the lock was read, then the password derived, then the failure counted, so guesses sent at the same moment all passed the read: 29 wrong passwords and the right one sent at once got 29 × 401 and **200** for the right one. Now the same burst gets at most 5 × 401 and the right one is 429. `tests/portal-lock.test.mjs`.
+- Per network address: 30 sign-in attempts per 15 minutes per portal, and 10 sign-ups per hour (`portal_rate_limits`, unchanged).
+- Honest limit: the password rule is length only, so a weak 12-character password is accepted; the lock limits online guessing to 5 per 15 minutes per account.
+
 ### 3.3 Authorisation
 
 - Every staff API loads the person from the session (`currentMember`) and checks the role and permissions for that action (`role()`, `allow()`, `viewer()` in `server/erp-utils.mjs`). An admin who steps into another role's work must give an "intervention reason", which is audited.

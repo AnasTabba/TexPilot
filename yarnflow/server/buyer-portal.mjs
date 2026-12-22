@@ -3,7 +3,7 @@
  * The integration worker routes `/api/buyer/*` here next to the supplier portal. */
 import { all, one, query, json, fail, text, multiline, keys, email, recordId, readJson, audit, date } from './erp-utils.mjs';
 import { randomHex, sha256 } from './auth.mjs';
-import { passwordHash, retryable } from './supplier-portal.mjs';
+import { countPortalAttempt, passwordHash, retryable } from './supplier-portal.mjs';
 import { recordAcceptance, invoiceFileResponse, buyerData, buyerRfqData } from './sales.mjs';
 import { notifyRole } from './notify.mjs';
 import { confirmDelivery } from './delivery.mjs';
@@ -93,13 +93,12 @@ export async function buyerPortalApi(request, env, path) {
     keys(data, ['email', 'password']); await throttle(db, request, 'buyer-login', 30, 15 * 60_000);
     const address = email(data.email); const pw = password(data.password);
     const u = await one(db, 'SELECT * FROM buyer_users WHERE email=?', address);
-    if (u?.locked_until > now) fail(429, 'Too many incorrect passwords. Try again in 15 minutes.');
+    // The attempt is counted before the password is compared, in one statement that also checks the lock, so parallel
+    // guesses cannot share a count (SECURITY.md 3.2a). Only a correct password resets it, below.
+    if (u && !await countPortalAttempt(db, 'buyer_users', u.id, now)) fail(429, 'Too many incorrect passwords. Try again in 15 minutes.');
     // Derive even for unknown emails to avoid a cheap timing-based user lookup.
     const derived = await passwordHash(pw, u?.password_salt ?? 'unregistered-buyer');
-    if (!u || !equal(derived, u.password_hash)) {
-      if (u) await query(db, 'UPDATE buyer_users SET failed_attempts=failed_attempts+1,locked_until=CASE WHEN failed_attempts>=4 THEN ? ELSE locked_until END WHERE id=?', now + 15 * 60_000, u.id).run();
-      fail(401, 'Email and password do not match.');
-    }
+    if (!u || !equal(derived, u.password_hash)) fail(401, 'Email and password do not match.');
     const token = randomHex(32); const old = tokenOf(request);
     await db.batch([query(db, 'UPDATE buyer_users SET failed_attempts=0,locked_until=0 WHERE id=?', u.id),
       query(db, 'DELETE FROM buyer_sessions WHERE expires_at<=? OR token_hash=?', now, old ? await sha256(old) : ''),
