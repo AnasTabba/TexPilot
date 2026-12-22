@@ -61,10 +61,9 @@ test('supplier registers, admin approves, RFQ is bid and awarded, and supplier r
   await page.getByLabel('Required quantity', { exact: true }).fill('100');
   await page.getByLabel('Delivery location', { exact: true }).fill('FAZ Textile Factory Karachi');
   await page.getByLabel('Why you are acting for this role').fill('Purchase manager not set up yet');
-  await page.getByRole('button', { name: 'Save draft price request' }).click();
-  await page.getByRole('checkbox', { name: 'I checked the specifications' }).check();
-  await page.getByLabel('Why you are acting for this role').fill('Purchase manager not set up yet');
-  await page.getByRole('button', { name: 'Publish price request', exact: true }).click();
+  // 22 Dec: one press saves and publishes; the summary above it names who gets it.
+  await expect(page.locator('.id-summary')).toContainText('To1 approved supplierTest supplier mill');
+  await page.getByRole('button', { name: 'Send to 1 supplier', exact: true }).click();
   await expect(page.getByText('Sent to 1 supplier', { exact: false })).toBeVisible();
   // The portal session lasts 12 hours: after a reload the supplier is usually still signed in.
   await supplier.reload();
@@ -80,10 +79,11 @@ test('supplier registers, admin approves, RFQ is bid and awarded, and supplier r
   await refresh(page);
   await stageButton(page, /^Bids\b/).click();
   await row(page, 'Bids', /Test supplier mill/).click();
-  await page.getByRole('button', { name: 'Review and accept bid' }).click();
-  await page.getByRole('checkbox', { name: 'I accept this bid revision' }).check();
+  // 22 Dec: the bid opens with what accepting it orders and one Accept and order (no separate review and tick).
+  await expect(page.locator('.pd-standing')).toHaveText('The only bid on offer so far.');
+  await expect(page.locator('.id-summary')).toContainText('RatePKR 1,250.50 / kg');
   await page.getByLabel('Why you are acting for this role').fill('Purchase manager not set up yet');
-  await page.getByRole('button', { name: 'Accept and create purchase order' }).click();
+  await page.getByRole('button', { name: 'Accept and order', exact: true }).click();
   await expect(page.locator('.split-record .ui-status').filter({ hasText: /^Accepted$/ })).toBeVisible();
   await supplier.getByRole('button', { name: 'Refresh', exact: true }).click();
   const backToList = supplier.getByRole('button', { name: 'Back to list' });
@@ -110,12 +110,16 @@ test('supplier registers, admin approves, RFQ is bid and awarded, and supplier r
   await closeSheetOnPhone(page);
   // The supplier's dispatch notice already carries the bill of lading, so the purchase manager has nothing left to attach.
   await row(page, 'Arriving', /Test supplier mill/).click();
-  await page.getByRole('button', { name: 'Register arrival', exact: true }).click();
-  await page.getByLabel('Lot reference', { exact: true }).fill('ERP-RCV-001');
-  await page.getByLabel('Supplier lot reference (optional)', { exact: true }).fill('SUP-LOT-001');
-  await page.getByLabel('Why you are acting for this role').fill('Purchase manager not set up yet');
-  await page.getByRole('button', { name: 'Review entry', exact: true }).click();
-  await page.getByRole('button', { name: 'Register arrival for inspection', exact: true }).click();
+  // 22 Dec: the arrival form is open on the order. With no arrival yet there is no material or number to start from.
+  const arrival = page.getByRole('form', { name: 'Register arrival' });
+  await expect(arrival.getByLabel('Material', { exact: true })).toHaveValue('');
+  await arrival.getByLabel('Material', { exact: true }).selectOption({ index: 1 });
+  await arrival.getByLabel('Lot reference', { exact: true }).fill('ERP-RCV-001');
+  await arrival.getByText('Change other details', { exact: true }).click();
+  await arrival.getByLabel('Supplier lot reference (optional)', { exact: true }).fill('SUP-LOT-001');
+  await arrival.getByLabel('Why you are acting for this role').fill('Purchase manager not set up yet');
+  await expect(arrival.locator('.id-summary')).toContainText('ArrivalERP-RCV-001');
+  await arrival.getByRole('button', { name: 'Register arrival', exact: true }).click();
   await expect(page.getByText('ERP-RCV-001,').first()).toBeVisible();
   await expect(page.getByText('Awaiting inspection').first()).toBeVisible();
   // Registering an arrival adds nothing to stock: the inspector's report, then the supervisor, decide that.
@@ -215,17 +219,14 @@ test('admin legacy purchasing forms require intervention on every mutation, and 
  await page.getByLabel('Specifications (count, composition, quality)', { exact: true }).fill('Combed cotton 20/1 for the gate test');
  await page.getByLabel('Required quantity', { exact: true }).fill('10');
  await page.getByLabel('Delivery location', { exact: true }).fill('FAZ Textile Factory');
- await page.getByRole('button', { name: 'Save draft price request' }).click();
+ // Without the admin's reason nothing is saved or sent; with it, one press saves and publishes.
+ await page.getByRole('button', { name: 'Send to 1 supplier', exact: true }).click();
+ await expect(page.locator('.pb-form-summary')).toContainText('Why you are acting for this role');
  expect((await (await page.request.get('/api/erp/procurement')).json()).rfqs).toHaveLength(0);
  await page.getByLabel('Why you are acting for this role').fill('Purchase manager not set up yet');
- await page.getByRole('button', { name: 'Save draft price request' }).click();
- await expect(page.getByText('Saved.')).toBeVisible();
- await page.getByRole('checkbox', { name: 'I checked the specifications' }).check();
- await page.getByRole('button', { name: 'Publish price request', exact: true }).click();
- expect((await (await page.request.get('/api/erp/procurement')).json()).rfqs[0].status).toBe('draft');
- await page.getByLabel('Why you are acting for this role').fill('Purchase manager not set up yet');
- await page.getByRole('button', { name: 'Publish price request', exact: true }).click();
+ await page.getByRole('button', { name: 'Send to 1 supplier', exact: true }).click();
  await expect(page.getByText('Sent to 1 supplier', { exact: false })).toBeVisible();
+ expect((await (await page.request.get('/api/erp/procurement')).json()).rfqs[0].status).toBe('open');
  expect((await post('/portal/login', { email: 'gate@factory.test', password: supplierPassword })).status).toBe(200);
  const rfq = (await (await page.request.get('/api/erp/procurement')).json()).rfqs[0];
  const bid = await post('/portal/bids', { id: crypto.randomUUID(), rfqId: rfq.id, version: 0, quantityMilli: rfq.quantity_milli, priceMinor: 125000, currency: 'PKR', paymentTerms: 'Net 30 after delivery', deliveryAt: Date.now() + 7 * 86400000, validUntil: Date.now() + 3 * 86400000, note: '' });
@@ -233,11 +234,11 @@ test('admin legacy purchasing forms require intervention on every mutation, and 
  await refresh(page);
  await stageButton(page, /^Bids\b/).click();
  await row(page, 'Bids', /Gate mill/).click();
- await page.getByRole('button', { name: 'Review and accept bid' }).click();
- await page.getByRole('checkbox', { name: 'I accept this bid revision' }).check();
+ await page.getByRole('button', { name: 'Accept and order', exact: true }).click();
+ await expect(page.getByRole('form', { name: 'Accept this bid' }).getByRole('alert')).toBeVisible();
  await page.getByLabel('Why you are acting for this role').fill('Purchase manager not set up yet');
- await page.getByRole('button', { name: 'Accept and create purchase order' }).click();
- await expect(page.getByText('Sent to the admin for approval. The purchase order is created once approved.')).toBeVisible();
+ await page.getByRole('button', { name: 'Accept and order', exact: true }).click();
+ await expect(page.getByText('Sent to the admin for approval. The purchase order is made once they approve it.')).toBeVisible();
  await expect(page.getByText('Waiting for admin approval.', { exact: false })).toBeVisible();
  await expect(page.locator('.split-record .ui-status').filter({ hasText: /^Waiting for admin$/ })).toBeVisible();
 });
