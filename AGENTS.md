@@ -10,11 +10,11 @@ branches (`claude/fyp-upgrades` and the others) were merged into `main` and dele
 create branches; commit small, tested changes straight to `main`.
 
 Exception: while `claude/fyp-upgrades` is ahead of `main`, it holds tested work that waits for
-Anas's yes to go live. `main` went live on 20 Dec (version ba1ca8d7); since then the branch adds
-(21 Dec): Analytics rebuilt around six owner questions with CSV downloads, a one-screen inspector
-flow (about half the taps per delivery), rebuilt buyer and supplier portals, buyers seeing the
-payments staff recorded, and a fix for a flaky PIN check in `tests/security-log.test.mjs`. To try it,
-`git fetch origin claude/fyp-upgrades && git checkout claude/fyp-upgrades`.
+Anas's yes to go live. `main` went live on 22 Dec (version 650af00e) with everything the branch held:
+Analytics, the one-screen inspector check, the rebuilt portals with buyers' payments, the supervisor,
+sales manager, purchase manager, dispatch clerk and admin "day" screens, claims that settle again, and
+the 22 Dec security fixes (see `yarnflow/SECURITY.md` 3.1, 3.4, 3.11). Anything newer on the branch
+waits for his next yes. To try it, `git fetch origin claude/fyp-upgrades && git checkout claude/fyp-upgrades`.
 Don't push to it; it is folded into `main` when Anas says yes.
 
 Where each version runs:
@@ -92,6 +92,7 @@ New since 15 Dec:
 | Factory admin's day: each approval request on one card with what is asked, "If you approve" and what rejecting does, tappable reject reasons, PIN kept; a decision pressed again after a lost answer says how and by whom it was decided; claims settled on one screen (money back, return or replacement, a changed amount with its reason); a person added on one screen with "Make one for me" for the starting PIN; a locked person's new PIN in the first sheet; "Who did what today" on Activity; the newest supervisor report open with its note and flags | `yarnflow/src/admin-day.tsx`, `src/admin-day-rules.ts`, `src/AdminScreens.tsx`, `src/Team.tsx`, `tests/admin-day.test.ts`, `e2e/admin-day.spec.ts`, `e2e/admin-seed.ts` |
 | Buyer and supplier portals: shared frame with the factory name, password Show/Hide, session-expiry message, split list and record, printable invoice and purchase order; buyers see payments from `invoice_payments` (not reversed) | `yarnflow/src/portal-shell.tsx`, `src/portal.css`, `src/BuyerPortal.tsx`, `src/SupplierPortal.tsx`, `server/buyer-portal.mjs`, `e2e/portals.spec.ts` |
 | Notices clear themselves: when the inbox is read, each notice that asks for work is checked against the records and marked handled (nothing written). Server errors shown to people go through `fromServer`/`errorMessage`, which has Urdu for every server sentence (a test fails if one is missing) | `yarnflow/server/notify.mjs`, `src/Notifications.tsx`, `src/shared/server-urdu.ts`, `tests/notices-handled.test.mjs`, `tests/server-errors-urdu.test.ts` |
+| Resends can't be used to test secrets: an "add person" resend checks the PIN only while it is still the starting PIN; a portal sign-up resend checks the password only within 15 minutes, before any sign-in and while unlocked; an admin's own PIN changes only through Change PIN (asks the current PIN) | `yarnflow/server/admin.mjs`, `server/supplier-portal.mjs` (`retryable`), `server/buyer-portal.mjs`, `src/Team.tsx`, `tests/replay-oracles.test.mjs`, `SECURITY.md` 3.1, 3.4, 3.11 |
 | Access audit: a second factory's records are refused on every route; buyers never see draft quotes | `yarnflow/tests/idor.test.mjs`, `server/buyer-portal.mjs`, `SECURITY.md` 3.10 |
 | Roll saves always build on the latest roll, so a late grade can't drop a photo | `yarnflow/src/scanner/roll/roll-keeper.ts`, `tests/roll-keeper.test.ts` |
 | Fabric names for people ("Denim 3/1"), chosen per scan | `yarnflow/src/scanner/fault-fabric.ts`, `FabricChoice.tsx` |
