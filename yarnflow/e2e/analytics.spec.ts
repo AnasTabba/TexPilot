@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { origin } from './helpers';
 import { seedAnalytics, type AnalyticsSeed } from './analytics-seed';
+import { ownerWindow } from '../src/owner-analytics';
 
 // The owner's Analytics (#/analytics) on a laptop and a phone, English and Urdu. Data is entered through the app's own
 // routes (e2e/analytics-seed.ts) on the in-memory test database, then the browser's clock is set ten days ahead: the
@@ -32,6 +33,16 @@ async function openAnalytics(page: Page, { urdu = false, seed = true } = {}): Pr
   return data;
 }
 const question = (page: Page, id: string) => page.locator(`#ak-q-${id}`);
+// In the last ten days of a month the jump lands in the next month (factory time), where "This month" rightly holds
+// none of the seeded checks. Then the empty month is checked as it stands, and the seeded figures are read under
+// "Last 3 months", which holds every record either way.
+const monthTurned = () => ownerWindow('month', Date.now() + LATER).from > Date.now();
+async function showSeededChecks(page: Page, urdu = false) {
+  if (!monthTurned()) return;
+  await expect(question(page, 'quality').locator('.ak-figure')).toHaveCount(0);
+  await page.getByRole('button', { name: urdu ? 'پچھلے 3 مہینے' : 'Last 3 months', exact: true }).click();
+  await expect(page.locator('.ak-q[aria-busy="true"]')).toHaveCount(0);
+}
 async function noSideways(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), 'page is wider than the screen').toBeLessThanOrEqual(0);
   const width = page.viewportSize()!.width;
@@ -63,6 +74,7 @@ test.describe('laptop (1366 x 768)', () => {
   test('figures match the seeded month; each CSV holds the rows shown; the period switch changes the figures', async ({ page }) => {
     const seed = (await openAnalytics(page))!;
     await expect(page.getByRole('button', { name: 'This month', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await showSeededChecks(page);
 
     // Quality: the server's settled lots; 2,830 kg passed, 270 kg rejected; RCV-3103's 30 kg still waits.
     const quality = question(page, 'quality');
@@ -176,6 +188,7 @@ test.describe('phone (390 x 844)', () => {
 
   test('passed and rejected read apart without colour: rejected is hatched and much lighter, each with an icon and a word', async ({ page }) => {
     await openAnalytics(page);
+    await showSeededChecks(page);
     const quality = question(page, 'quality');
     const look = (selector: string) => quality.locator(selector).first().evaluate(element => {
       const style = getComputedStyle(element);
@@ -199,6 +212,7 @@ test.describe('phone (390 x 844)', () => {
   test('Urdu: every question reads in Urdu, numbers keep their order, nothing runs off the side', async ({ page }) => {
     const seed = (await openAnalytics(page, { urdu: true }))!;
     await expect(page.getByRole('button', { name: 'اس مہینے', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await showSeededChecks(page, true);
     await expect(question(page, 'quality').getByRole('heading', { level: 2 })).toHaveText('کتنا مال کوالٹی جانچ میں پاس ہوا؟');
     await expect(question(page, 'quality').locator('.ak-figure')).toHaveText('91% پاس');
     await expect(question(page, 'money').getByRole('heading', { level: 2 })).toHaveText('خریداروں پر کتنا بقایا ہے، اور کتنا واجب الادا ہے؟');
