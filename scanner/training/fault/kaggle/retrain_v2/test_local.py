@@ -673,7 +673,7 @@ def test_compare_mode_scores_two_exported_models_without_training(monkeypatch):
     for name in ("setup", "build", "train", "evaluate", "export", "report", "cleanup"):
         monkeypatch.setattr(pipe, name, lambda n=name: calls.append(n))
     monkeypatch.setattr(run, "torch_available", lambda: True)
-    monkeypatch.setattr(pipe, "reference_views", lambda: (["s"], ["u"]))
+    monkeypatch.setattr(pipe, "reference_views", lambda models=1: (["s"], ["u"]))
     scored = []
     monkeypatch.setattr(
         pipe, "score_exported", lambda name, u, h, seen, unseen: scored.append((name, u, h))
@@ -687,7 +687,7 @@ def test_compare_mode_scores_two_exported_models_without_training(monkeypatch):
     assert set(pipe.metrics["results"]["served_vs_new"]) == {"real", "held_out"}
 
     bad = run.Pipeline(run.load_config(env={}, baked={"mode": "compare"}))
-    monkeypatch.setattr(bad, "reference_views", lambda: ([], []))
+    monkeypatch.setattr(bad, "reference_views", lambda models=1: ([], []))
     with pytest.raises(ValueError, match="candidate"):
         bad.compare_models()
     ci = load("retrain_v2_ci_compare", HERE / "ci.py")
@@ -732,3 +732,141 @@ def test_daily_gate_can_be_paused(monkeypatch, tmp_path):
     monkeypatch.setattr(ci, "status", lambda strict=True: pytest.fail("no Kaggle call when paused"))
     ci.main(["daily", "--base", str(base), "--out", str(tmp_path / "x.json")])
     assert "go=false" in gh.read_text() and not (tmp_path / "x.json").exists()
+
+
+def test_training_length_and_tiles_per_photo_fit_the_budget():
+    run = load("retrain_v2_budget", HERE / "run.py")
+    # 1.5 h daily on two T4s, 35 min left after the build: a short fit, not the full 10,000
+    assert run.plan_iters(10 * 60, 2, 10000) == run.MIN_FIT_ITERS
+    assert run.plan_iters(60 * 60, 2, 10000) == 5500
+    assert run.plan_iters(10 * 3600, 2, 10000) == 10000
+    assert run.plan_iters(0, 1, 200) == 200  # smoke runs keep their own small count
+    picks = run.tile_pick(8, 3, "/d/a.jpg")
+    assert len(picks) == 3 and picks == sorted(set(picks)) and max(picks) < 8
+    assert picks == run.tile_pick(8, 3, "/d/a.jpg")  # seeded: the same tiles every run
+    assert run.tile_pick(2, 3, "/d/a.jpg") == [0, 1] and run.tile_pick(5, 0, "x") == list(range(5))
+    cfg = run.load_config(env={}, baked={"mode": "full"})
+    assert cfg.max_tiles_per_photo == 3
+    assert run.load_config(env={}, baked={"mode": "smoke"}).max_tiles_per_photo == 0
+    ci = load("retrain_v2_ci_tiles", HERE / "ci.py")
+    assert "max_tiles_per_photo" in ci.SETTINGS
+
+
+def _view(n_good_test, n_good_calib, cats=("wfdd__a", "wfdd__b")):
+    from training.fault.data import Sample
+
+    out = []
+    for c in cats:
+        out.append(Sample(f"/d/{c}/train/good/t.png", 0, None, c, "x", "train"))
+        out += [Sample(f"/d/{c}/c{i}.png", 0, None, c, "x", "calib") for i in range(n_good_calib)]
+        out += [Sample(f"/d/{c}/g{i}.png", 0, None, c, "x", "test") for i in range(n_good_test)]
+        out += [Sample(f"/d/{c}/d{i}.png", 1, "m", c, "x", "test") for i in range(5)]
+    return out
+
+
+def test_trim_view_cuts_clean_photos_first_and_keeps_every_defect():
+    run = load("retrain_v2_trim", HERE / "run.py")
+    view = _view(400, 60)
+    counts = {s.path: 2 for s in view}
+    total = run.view_tiles(view, counts)
+    assert run.trim_view(view, total, counts, "t") == (view, None)
+    kept, cap = run.trim_view(view, 500, counts, "t")
+    assert cap == (50, None) and run.view_tiles(kept, counts) <= 500
+    assert sum(s.label == 1 for s in kept) == 10  # defects all stay
+    assert sum(s.split == "calib" for s in kept) == 120
+    assert sum(s.split == "train" for s in kept) == 2
+    assert [s.path for s in kept] == [s.path for s in view if s in kept]  # order kept
+    kept, cap = run.trim_view(view, 150, counts, "t")
+    assert cap == (10, 20)
+    assert run.trim_view(view, 30, counts, "t") == (None, None)
+
+
+def test_evaluation_is_trimmed_to_the_time_left_and_reused_for_the_served_model(monkeypatch):
+    run = load("retrain_v2_evaltime", HERE / "run.py")
+    pipe = run.Pipeline(run.load_config(env={}, baked={"mode": "full", "budget_hours": 1.0}))
+    seen = _view(400, 60)
+    unseen = _view(100, 20, cats=("factory__x",))
+    pipe.samples = seen + unseen
+    monkeypatch.setattr(run, "tile_count", lambda path: 2)
+    monkeypatch.setattr(run, "Frozen", lambda model: model)
+    monkeypatch.setattr(pipe, "training_samples", lambda: [s for s in seen if s.split == "train"])
+    calib = sum(s.split == "calib" for s in pipe.samples) * run.MAX_SERVED_TILES  # 1 s a tile
+    # 10 min to spend after the export reserve and the export's own pass over calib photos
+    monkeypatch.setattr(pipe, "remaining", lambda: run.EXPORT_RESERVE + calib + 600)
+    pipe.eval_rate = 1.0  # one second a tile: 270 s for the new model's views
+    benched = []
+    monkeypatch.setattr(
+        pipe, "bench", lambda method, view, tag, mode: benched.append((tag, len(view)))
+    )
+    pipe.evaluate_dinomaly(object(), pipe.samples, "dinomaly_v2")
+    tags = [t for t, _ in benched]
+    assert tags[0] == "dinomaly_v2__real"  # real first; synthetic has no defects here
+    assert all(run.view_tiles(pipe.eval_views[v], {s.path: 2 for s in pipe.samples}) <= 162
+               for v in pipe.eval_views)  # fmt: skip
+    assert any("(part)" in s["what"] for s in pipe.metrics["skipped"])
+    assert "dinomaly_v2__real" in pipe.trimmed
+    # the served model is scored on exactly those photos
+    assert pipe.reference_views() == (
+        pipe.eval_views["real"],
+        pipe.eval_views.get("held_out_real", []),
+    )
+
+
+def test_a_packed_set_with_the_same_build_key_is_reused(monkeypatch, tmp_path):
+    import tarfile
+
+    run = load("retrain_v2_reuse", HERE / "run.py")
+    code = tmp_path / "code"
+    (code / "training" / "fault" / "dataset").mkdir(parents=True)
+    builder = code / "training" / "fault" / "dataset" / "build.py"
+    builder.write_text("SEED = 1\n")
+    args = ["--raw", run.RAW, "--out", run.BUILD / run.DATASET_DIR, "--seed", 2026]
+    key = run.build_key(args, code, True)
+    assert key == run.build_key(list(args), code, True)
+    assert key != run.build_key(args, code, False)
+    assert key != run.build_key([*args, "--no-source-caps"], code, True)
+    builder.write_text("SEED = 2\n")
+    assert key != run.build_key(args, code, True)  # the builder changed: build again
+
+    # an earlier run's output, attached as a notebook source: the tar and its key beside it
+    built = tmp_path / "old" / run.DATASET_DIR
+    built.mkdir(parents=True)
+    (built / "stats.json").write_text("{}")
+    (built / run.BUILD_KEY_FILE).write_text(key + "\n")
+    inputs = tmp_path / "input" / "texpilot-retrain-v2"
+    inputs.mkdir(parents=True)
+    with tarfile.open(inputs / f"{run.DATASET_DIR}.tar", "w") as tar:
+        tar.add(built, arcname=run.DATASET_DIR)
+    (inputs / f"{run.DATASET_DIR}.key").write_text(key + "\n")
+    assert run.find_prebuilt(tmp_path / "input", key) == inputs / f"{run.DATASET_DIR}.tar"
+    assert run.find_prebuilt(tmp_path / "input", "0" * 64) is None
+
+    monkeypatch.setattr(run, "INPUT", tmp_path / "input")
+    pipe = run.Pipeline(run.load_config(env={}, baked={"mode": "full"}))
+    pipe.out = tmp_path / "build" / run.DATASET_DIR
+    assert pipe.reuse_build(key) == str(inputs / f"{run.DATASET_DIR}.tar")
+    assert (pipe.out / "stats.json").is_file()
+    assert pipe.reuse_build("f" * 64) is None  # no tar with that key: build
+    off = run.Pipeline(run.load_config(env={}, baked={"mode": "full", "reuse_build": "0"}))
+    assert off.reuse_build(key) is None
+
+    ci = load("retrain_v2_ci_kernels", HERE / "ci.py")
+    dst = ci.bake(HERE, tmp_path / "baked", {}, [], ["anastabba/texpilot-retrain-v2-compare"])
+    meta = json.loads((dst / "kernel-metadata.json").read_text())
+    assert meta["kernel_sources"] == ["anastabba/texpilot-retrain-v2-compare"]
+    with pytest.raises(ValueError, match="notebook slug"):
+        ci.bake(HERE, tmp_path / "bad", {}, [], ["../etc"])
+    assert "reuse_build" in ci.SETTINGS
+
+
+def test_the_prepared_comparison_config_is_ready_to_run():
+    cfg_file = HERE.parents[4] / ".github" / "kaggle-compare.json"
+    cfg = json.loads(cfg_file.read_text())
+    run = load("retrain_v2_compare_cfg", HERE / "run.py")
+    ci = load("retrain_v2_ci_compare_cfg", HERE / "ci.py")
+    settings = {k: cfg[k] for k in ci.SETTINGS if k in cfg}
+    loaded = run.load_config(env={}, baked={**settings, "mode": cfg["mode"]})
+    assert loaded.mode == "compare" and loaded.iters == 0
+    assert loaded.candidate_url.startswith("https://github.com/AnasTabba/TexPilot/releases/")
+    assert len(loaded.candidate_sha256) == 64 and loaded.candidate_url != run.SERVED_URL
+    assert cfg["kernel"] != "texpilot-retrain-v2"  # the daily run keeps its own kernel

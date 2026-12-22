@@ -27,6 +27,8 @@ TILE = 392
 IMAGENET_MEAN = (0.485, 0.456, 0.406)
 IMAGENET_STD = (0.229, 0.224, 0.225)
 P_FINAL = 0.9
+#: Non-finite AMP losses dropped (no backward) before a fit gives up as diverged.
+MAX_BAD_LOSSES = 20
 
 
 @contextmanager
@@ -251,7 +253,7 @@ class Dinomaly:
             if self.device.type == "cuda":
                 torch.cuda.synchronize(self.device)
             fit_started = time.perf_counter()
-            it = attempts = skipped = 0
+            it = attempts = skipped = bad_losses = 0
             while it < self.iters:
                 attempts += 1
                 sampling_state = rng.bit_generator.state
@@ -273,7 +275,14 @@ class Dinomaly:
                     logged_loss /= world_size
                 value = logged_loss.item()
                 if not math.isfinite(value):
-                    raise RuntimeError(f"non-finite loss {value} at iteration {it}")
+                    # An fp16 forward overflow (a NaN at iteration 3155 ended the 21 Dec two-GPU
+                    # run): drop this batch with no backward pass and draw another. The value is
+                    # all-reduced, so every rank drops the same step. Repeats mean divergence.
+                    if not amp_on or bad_losses >= MAX_BAD_LOSSES:
+                        raise RuntimeError(f"non-finite loss {value} at iteration {it}")
+                    bad_losses += 1
+                    del loss, en, de
+                    continue
 
                 opt.zero_grad()
                 scaler.scale(loss).backward()
@@ -319,6 +328,7 @@ class Dinomaly:
                 "optimizer_steps": it,
                 "attempts": attempts,
                 "skipped_updates": skipped,
+                "dropped_nonfinite_losses": bad_losses,
                 "seed": self.seed,
                 "rank_dropout_seeds": [self.seed + r for r in range(world_size)],
                 "global_hard_mining": True,

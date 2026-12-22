@@ -76,7 +76,24 @@ KEEP_DATASET_BELOW = 12 * GIB
 # Measured on a Kaggle T4 with AMP, batch 16 (kaggle/full_a2.py pilot): 1.232 s per iteration,
 # 104 s per 1872 evaluation tiles. Rounded up for the estimates printed before each stage.
 SECONDS_PER_ITER = 1.3
-SECONDS_PER_EVAL_TILE = 0.06
+#: First guess at seconds per scored tile on a T4, before bench() measures the run's own rate.
+#: The 21 Dec run (20261220-234835-full) estimated 396 min for two passes at 0.06 and its real
+#: and synthetic views took 151 min, so the true rate was between about 0.023 and 0.046.
+SECONDS_PER_EVAL_TILE = 0.04
+#: Time kept back for export, the served view and the report after evaluation.
+EXPORT_RESERVE = 20 * 60
+#: Share of the time left after the build that training may use; evaluation (and the served
+#: model scored on the same photos) gets the rest. The 21 Dec daily run trained 228 min and
+#: evaluated 181 min on a 3.3 h budget because neither was bounded.
+TRAIN_SHARE = 0.5
+#: Fewest Dinomaly iterations worth exporting; a budget that buys fewer still trains this many.
+MIN_FIT_ITERS = 2000
+#: Share of the post-training evaluation time for the new model's own views; the served model
+#: is scored on the same photos afterwards and gets about as much.
+NEW_MODEL_EVAL_SHARE = 0.45
+#: Per-category caps tried, in order, when an evaluation view is too big for the time left:
+#: (test good photos, calib good photos); None keeps all. Defects always stay.
+VIEW_CAPS = ((200, None), (100, None), (50, None), (25, None), (10, None), (10, 50), (10, 20))
 #: The fault model the scanner serves (scanner/Makefile FAULT_V2_URL / FAULT_V2_SHA256; a test keeps
 #: them equal). Each run scores it on the same real photos as the new model, so a switch can be
 #: judged like for like.
@@ -134,6 +151,9 @@ MODE_DEFAULTS = {
         "memory_shots": "1,4,16",
         "baseline": "auto",
         "max_train_tiles": 24000,
+        # 3 random tiles of each photo (of ~8): the 24,000-tile cap then holds ~8,000 photos
+        # instead of the 2,898 of 30,746 clean photos the 21 Dec run trained on
+        "max_tiles_per_photo": 3,
         "budget_hours": 11.0,
         # the kernel's accelerator (NvidiaTeslaT4) is two T4s; DDP halves training, and a DDP
         # failure falls back to one GPU (fit_dinomaly)
@@ -207,10 +227,12 @@ class Config:
     memory_shots: list[int]
     baseline: str
     max_train_tiles: int
+    max_tiles_per_photo: int
     budget_hours: float
     clean_eval_max: int
     gpus: int
     download: bool
+    reuse_build: bool
     note: str
 
 
@@ -264,10 +286,13 @@ def load_config(env=None, baked=None) -> Config:
         memory_shots=ints(get("memory_shots", d["memory_shots"])),
         baseline=baseline,
         max_train_tiles=int(get("max_train_tiles", d["max_train_tiles"])),
+        max_tiles_per_photo=int(get("max_tiles_per_photo", d.get("max_tiles_per_photo", 0))),
         budget_hours=float(get("budget_hours", d["budget_hours"])),
         clean_eval_max=int(get("clean_eval_max", d["clean_eval_max"])),
         gpus=int(get("gpus", d.get("gpus", 1))),
         download=str(get("download", "1")).lower() not in ("0", "false", "no"),
+        # unpack an attached earlier run's set with the same build key instead of rebuilding
+        reuse_build=str(get("reuse_build", "1")).lower() not in ("0", "false", "no"),
         note=str(get("note", "")),
     )
 
@@ -344,6 +369,41 @@ def fix_phone_leak(samples):
     return out, moved
 
 
+BUILD_KEY_FILE = "build_key.txt"
+
+
+def build_key(args, code: Path | None, accept_changed: bool) -> str:
+    """What decides the built set: the builder's arguments (paths left out), the sources that
+    could be used, and the builder's own code. Equal keys build byte-for-byte the same set
+    (the builder is seeded), so a set packed by an earlier run with this key can be reused."""
+    import hashlib
+
+    paths = {str(RAW), str(BUILD / DATASET_DIR)}
+    parts = [str(a) for a in args if str(a) not in paths]
+    h = hashlib.sha256(json.dumps({"args": parts, "accept_changed": accept_changed}).encode())
+    root = (code / "training" / "fault" / "dataset") if code else None
+    if root and root.is_dir():
+        for f in sorted(root.rglob("*.py")):
+            h.update(f.relative_to(root).as_posix().encode())
+            h.update(f.read_bytes())
+    return h.hexdigest()
+
+
+def find_prebuilt(root: Path, key: str, depth: int = 4) -> Path | None:
+    """A ``<DATASET_DIR>.tar`` under ``root`` (an attached notebook's output) whose
+    ``<DATASET_DIR>.key`` beside it holds ``key``."""
+    if not root.is_dir():
+        return None
+    found = []
+    for level in range(depth + 1):
+        found += sorted(root.glob("*/" * level + f"{DATASET_DIR}.tar"))
+    for tar in found:
+        side = tar.with_suffix(".key")
+        if side.is_file() and side.read_text().strip() == key:
+            return tar
+    return None
+
+
 @functools.cache
 def tile_count(path: str) -> int:
     from PIL import Image
@@ -353,6 +413,26 @@ def tile_count(path: str) -> int:
     with Image.open(path) as img:
         w, h = img.size
     return len(tile_boxes(h, w))
+
+
+def tile_pick(n: int, k: int, key: str) -> list[int]:
+    """Indices of the ``k`` tiles (of ``n``) a photo gives to training, seeded by ``key``; all of
+    them when ``k`` is 0 or at least ``n``."""
+    if k <= 0 or k >= n:
+        return list(range(n))
+    return sorted(random.Random(f"{SEED}-tiles-{key}").sample(range(n), k))
+
+
+def train_tiles(samples, per_photo: int) -> list:
+    """Training tiles of ``samples``, at most ``per_photo`` from each photo (tile_pick)."""
+    from training.fault.bench import _tiles
+    from training.fault.tiles import load_rgb
+
+    out = []
+    for s in samples:
+        tiles = _tiles(load_rgb(s.path))[0]
+        out += [tiles[i] for i in tile_pick(len(tiles), per_photo, s.path)]
+    return out
 
 
 def cap_train(train, max_tiles: int, counts: dict[str, int]):
@@ -376,6 +456,39 @@ def cap_train(train, max_tiles: int, counts: dict[str, int]):
                 keep.append(s)
                 total += counts[s.path]
     return keep
+
+
+def plan_iters(seconds: float, gpus: int, wanted: int) -> int:
+    """Dinomaly iterations that fit ``seconds`` of training on ``gpus``: at most ``wanted``, at
+    least MIN_FIT_ITERS (or ``wanted`` when that is smaller), in whole hundreds."""
+    fits = int(max(0.0, seconds) * max(1, gpus) / SECONDS_PER_ITER) // 100 * 100
+    return max(min(wanted, MIN_FIT_ITERS), min(wanted, fits))
+
+
+def view_tiles(samples, counts) -> int:
+    return sum(counts[s.path] for s in samples if s.split in ("calib", "test"))
+
+
+def trim_view(samples, max_tiles: int, counts: dict[str, int], salt: str):
+    """``samples`` (an eval_view) cut to at most ``max_tiles`` scored tiles: test good photos
+    per category first, then calib good photos, by the caps in VIEW_CAPS; defects and train
+    photos all stay. Returns (samples, cap) with cap None when nothing was cut, or (None, None)
+    when even the smallest cap is too big."""
+    if view_tiles(samples, counts) <= max_tiles:
+        return list(samples), None
+    fixed = [s for s in samples if not (s.label == 0 and s.split in ("test", "calib"))]
+    good = {
+        split: [s for s in samples if s.label == 0 and s.split == split]
+        for split in ("test", "calib")
+    }
+    for test_cap, calib_cap in VIEW_CAPS:
+        kept = list(fixed)
+        kept += cap_per_category(good["test"], test_cap, f"{salt}-test")
+        kept += cap_per_category(good["calib"], calib_cap or 0, f"{salt}-calib")
+        if view_tiles(kept, counts) <= max_tiles:
+            order = {id(s): i for i, s in enumerate(samples)}
+            return sorted(kept, key=lambda s: order[id(s)]), (test_cap, calib_cap)
+    return None, None
 
 
 def eval_view(samples, keep_defect, trim_train=True):
@@ -701,6 +814,10 @@ class Pipeline:
         self.model = None
         self.dinomaly_repo: Path | None = None
         self._calib: dict[str, dict] = {}  # model name -> export.calibration_scores, per fabric
+        self.eval_rate = SECONDS_PER_EVAL_TILE  # seconds per scored tile, measured by bench()
+        self.eval_views: dict[str, list] = {}  # the (trimmed) views the new model was scored on
+        self.trimmed: set[str] = set()  # eval tags scored on fewer clean photos (fit_view)
+        self.build_key = ""
         self.metrics: dict = {
             "run_id": self.run_id,
             "kernel": KERNEL_ID,
@@ -917,7 +1034,11 @@ class Pipeline:
             self.metrics["disk_free_gb_before_build"] = free
             print("disk free (GB) before build:", free, flush=True)
             t0 = time.time()
-            self.run(*args, cwd=self.code)
+            self.build_key = build_key(args, self.code, cfg.accept_changed_downloads)
+            reused = self.reuse_build(self.build_key)
+            if not reused:
+                self.run(*args, cwd=self.code)
+                (self.out / BUILD_KEY_FILE).write_text(self.build_key + "\n")
             # Later stages read only the built set; drop downloads (inputs are only symlinks).
             shutil.rmtree(RAW, ignore_errors=True)
             stats_file = self.out / "stats.json"
@@ -927,8 +1048,42 @@ class Pipeline:
                 "stats": json.loads(stats_file.read_text()),
                 "build_minutes": round((time.time() - t0) / 60, 1),
                 "bytes": dir_size(self.out),
+                "build_key": self.build_key,
+                "reused_from": reused,
             }
             self.load_samples()
+
+    def reuse_build(self, key: str) -> str | None:
+        """Unpack an earlier run's packed set with the same build key, found among the attached
+        notebook outputs (kernel_sources in kaggle-run.json), instead of rebuilding it (46 of
+        the 55 build minutes on 21 Dec). Returns where it came from, or None to build."""
+        if not self.cfg.reuse_build:
+            return None
+        tar = find_prebuilt(INPUT, key)
+        if tar is None:
+            print("no earlier built set with this build key attached; building", flush=True)
+            return None
+        import tarfile
+
+        print("reusing the built set", tar, flush=True)
+        shutil.rmtree(self.out, ignore_errors=True)
+        self.out.parent.mkdir(parents=True, exist_ok=True)
+        with tarfile.open(tar) as archive:
+            members = [
+                m
+                for m in archive.getmembers()
+                if (m.isfile() or m.isdir())
+                and (m.name == DATASET_DIR or m.name.startswith(DATASET_DIR + "/"))
+                and ".." not in Path(m.name).parts
+            ]
+            safe = {"filter": "data"} if hasattr(tarfile, "data_filter") else {}  # Python 3.12+
+            archive.extractall(self.out.parent, members=members, **safe)
+        packed = self.out / BUILD_KEY_FILE
+        if not packed.is_file() or packed.read_text().strip() != key:
+            self.skip("reuse of the built set", f"{tar} holds another build key; rebuilding")
+            shutil.rmtree(self.out, ignore_errors=True)
+            return None
+        return str(tar)
 
     def load_samples(self) -> None:
         from training.fault.data import index_mvtec_layout
@@ -998,23 +1153,32 @@ class Pipeline:
         """Fit Dinomaly unified on ``train`` samples; returns the fitted method."""
         import torch
 
-        from training.fault.bench import _train_tiles
         from training.fault.methods.dinomaly import Dinomaly
 
         repo = self.dinomaly_repo or self.prepare_dinomaly()
-        counts = {s.path: tile_count(s.path) for s in train}
+        per_photo = self.cfg.max_tiles_per_photo
+        counts = {s.path: len(tile_pick(tile_count(s.path), per_photo, s.path)) for s in train}
         kept = cap_train(train, self.cfg.max_train_tiles, counts)
         n_tiles = sum(counts[s.path] for s in kept)
+        gpus = self.cfg.gpus
+        train_seconds = (self.remaining() - EXPORT_RESERVE) * TRAIN_SHARE
+        iters = plan_iters(train_seconds, gpus, self.cfg.iters)
+        if iters < self.cfg.iters:
+            self.skip(
+                "full training length",
+                f"{iters} of {self.cfg.iters} iterations fit {train_seconds / 60:.0f} min on "
+                f"{gpus} GPU(s)",
+            )
         info = {
             "model": name,
             "train_photos": len(train),
             "train_photos_used": len(kept),
             "train_tiles": n_tiles,
+            "max_tiles_per_photo": per_photo,
             "categories": len({s.category for s in kept}),
-            "iters": self.cfg.iters,
-            "estimated_fit_minutes": round(
-                self.cfg.iters * SECONDS_PER_ITER / max(1, self.cfg.gpus) / 60, 1
-            ),
+            "iters": iters,
+            "iters_wanted": self.cfg.iters,
+            "estimated_fit_minutes": round(iters * SECONDS_PER_ITER / max(1, gpus) / 60, 1),
         }
         if len(kept) < len(train):
             print(
@@ -1024,14 +1188,13 @@ class Pipeline:
             )
         print("TRAIN_PLAN", json.dumps(info), flush=True)
         t0 = time.time()
-        tiles = _train_tiles(kept)
-        gpus = self.cfg.gpus
+        tiles = train_tiles(kept, per_photo)
         if gpus == 2 and torch.cuda.device_count() < 2:
             self.skip("two-GPU training", "fewer than two CUDA devices; training on one")
             gpus = 1
         info["gpus"] = gpus
         model = Dinomaly(
-            str(repo), backbone="dinov2reg_vit_base_14", iters=self.cfg.iters, amp=True, gpus=gpus
+            str(repo), backbone="dinov2reg_vit_base_14", iters=iters, amp=True, gpus=gpus
         )
         if torch.cuda.is_available():
             torch.cuda.reset_peak_memory_stats()
@@ -1048,11 +1211,19 @@ class Pipeline:
         except Exception as e:  # noqa: BLE001 - two-GPU DDP is new on Kaggle; one GPU still works
             if gpus == 1:
                 raise
-            self.skip("two-GPU training", f"{type(e).__name__}: {e}; retrained on one GPU")
-            info["gpus"] = 1
+            # one GPU is half the speed and the failed attempt already spent time: retrain only
+            # as long as the training share still left allows (the 21 Dec run retrained the full
+            # 10,000 iterations here, 228 min on a 3.3 h budget)
+            left = train_seconds - (time.time() - t0)
+            iters = plan_iters(left, 1, iters)
+            self.skip(
+                "two-GPU training",
+                f"{type(e).__name__}: {e}; retrained on one GPU for {iters} iterations",
+            )
+            info.update(gpus=1, iters=iters)
             free_gpu()
             model = Dinomaly(
-                str(repo), backbone="dinov2reg_vit_base_14", iters=self.cfg.iters, amp=True, gpus=1
+                str(repo), backbone="dinov2reg_vit_base_14", iters=iters, amp=True, gpus=1
             )
             model.fit(tiles)
         del tiles
@@ -1091,7 +1262,11 @@ class Pipeline:
         out = WORK / "results" / f"{tag}.json"
         t0 = time.time()
         rows = run_benchmark(method, samples, out, mode=mode)["rows"]
-        minutes = round((time.time() - t0) / 60, 1)
+        seconds = time.time() - t0
+        minutes = round(seconds / 60, 1)
+        tiles = self.eval_tiles(samples)
+        if tiles >= 500 and mode == "unified":  # the next views' estimates use the measured rate
+            self.eval_rate = seconds / tiles
         groups = group_rows(rows, self.cfg.holdout_sources)
         block = {"minutes": minutes, "groups": {g: summarize(r) for g, r in groups.items()}}
         self.metrics["results"][tag] = block
@@ -1118,26 +1293,70 @@ class Pipeline:
     def eval_tiles(self, samples) -> int:
         return sum(tile_count(s.path) for s in samples if s.split in ("calib", "test"))
 
+    def fit_view(self, view, seconds: float, tag: str):
+        """``view`` trimmed to what ``seconds`` of scoring buys at the measured rate (trim_view),
+        with a note of what was cut; None when not even the smallest cap fits."""
+        if not view:
+            return view
+        counts = {s.path: tile_count(s.path) for s in view}
+        max_tiles = int(max(0.0, seconds) / max(self.eval_rate, 1e-6))
+        kept, cap = trim_view(view, max_tiles, counts, tag)
+        need = view_tiles(view, counts) * self.eval_rate / 60
+        if kept is None:
+            self.skip(tag, f"needs ~{need:.0f} min, {seconds / 60:.0f} min allowed")
+        elif cap is not None:
+            self.trimmed.add(tag)
+            self.skip(
+                f"{tag} (part)",
+                f"~{need:.0f} min for every photo, {seconds / 60:.0f} min allowed; at most "
+                f"{cap[0]} test and {cap[1] or 'all'} calib good photos per fabric",
+            )
+        return kept
+
     def evaluate_dinomaly(self, model, samples, name: str) -> None:
+        """Real defects on trained fabrics, then held-out fabrics, then synthetic defects, each
+        trimmed to the time left: the new model's views share NEW_MODEL_EVAL_SHARE of it, so the
+        served model can be scored on the same photos afterwards."""
         frozen = Frozen(model)
         trained = {s.category for s in self.training_samples()}
         seen = [s for s in samples if s.category in trained]
         unseen = [s for s in samples if s.category not in trained]
-        self.bench(frozen, eval_view(seen, is_real), f"{name}__real", "unified")
-        self.bench(frozen, eval_view(seen, is_synthetic), f"{name}__synthetic", "unified")
+        views = [("real", eval_view(seen, is_real), 0.6)]
         if unseen:  # fabric the model never saw (held-out sources): the scanner's real situation
-            view = eval_view(unseen, is_real)
-            self.bench(frozen, view, f"{name}__held_out_real", "unified")
+            views.append(("held_out_real", eval_view(unseen, is_real), 0.6))
+        views.append(("synthetic", eval_view(seen, is_synthetic), 1.0))
+        # the export calibration scores every calib good photo the scanner's way next: keep it
+        calib = sum(1 for s in self.samples if s.split == "calib" and s.label == 0)
+        export_calib = calib * MAX_SERVED_TILES * self.eval_rate
+        allowed = max(0.0, self.remaining() - EXPORT_RESERVE - export_calib) * NEW_MODEL_EVAL_SHARE
+        t0 = time.time()
+        for view_name, view, share in views:
+            tag = f"{name}__{view_name}"
+            if not view:
+                self.skip(tag, "no category with defects of this kind")
+                continue
+            view = self.fit_view(view, (allowed - (time.time() - t0)) * share, tag)
+            if view is None:
+                continue
+            self.eval_views[view_name] = view
+            self.bench(frozen, view, tag, "unified")
 
     def evaluate(self) -> None:
         with self.stage("evaluate"):
             if self.model is None:
                 raise RuntimeError("train() first")
-            est = self.eval_tiles(self.samples) * SECONDS_PER_EVAL_TILE * 2 / 60
-            print(f"estimated evaluation: {est:.0f} min (two passes over test good)", flush=True)
+            est = self.eval_tiles(self.samples) * self.eval_rate * 2 / 60
+            print(
+                f"evaluation of every photo would take ~{est:.0f} min; "
+                f"{self.remaining() / 60:.0f} min left",
+                flush=True,
+            )
             self.evaluate_dinomaly(self.model, self.samples, "dinomaly_v2")
             real, synth = (self.rows.get(f"dinomaly_v2__{v}", []) for v in ("real", "synthetic"))
-            if real and synth:
+            cut = {"dinomaly_v2__real", "dinomaly_v2__synthetic"} & self.trimmed
+            if cut:  # the two views no longer share their clean photos, so they cannot pool
+                self.skip("dinomaly_v2__real_plus_synthetic", "real or synthetic view was cut")
+            elif real and synth:
                 both = combine_views(real, synth)
                 self.metrics["results"]["dinomaly_v2__real_plus_synthetic"] = {
                     "note": "real and synthetic defects together; AUROC cannot be pooled",
@@ -1191,14 +1410,32 @@ class Pipeline:
         test = [s for s in self.samples if s.split == "test"]
         photos = [s for s in test if s.label == 0 or s.category in eval_only]
         cap = cfg.clean_eval_max
-        est = len(cap_per_category(photos, cap, name)) * MAX_SERVED_TILES * SECONDS_PER_EVAL_TILE
-        if est > self.remaining() - 1800 and (cap <= 0 or cap > 50):
-            cap = 50
-            self.skip(f"{name} served view (part)", f"~{est / 60:.0f} min; capped at 50 per fabric")
+        per_photo = MAX_SERVED_TILES * self.eval_rate
+        # leave the export and the served model's pass over the same eval views their time
+        reference = (
+            sum(self.eval_tiles(self.eval_views.get(v, [])) for v in ("real", "held_out_real"))
+            * self.eval_rate
+        )  # the synthetic view is not scored again
+        allowed = self.remaining() - EXPORT_RESERVE - reference
+        est = len(cap_per_category(photos, cap, name)) * per_photo
+        if est > allowed:
+            caps = [c for c in (50, 20, 10) if cap <= 0 or c < cap]
+            fits = [
+                c for c in caps if len(cap_per_category(photos, c, name)) * per_photo <= allowed
+            ]
+            if not fits:
+                self.skip(
+                    f"{name} served view", f"~{est / 60:.0f} min, {allowed / 60:.0f} min allowed"
+                )
+                return
+            cap = fits[0]
+            self.skip(
+                f"{name} served view (part)", f"~{est / 60:.0f} min; capped at {cap} per fabric"
+            )
         photos = cap_per_category(photos, cap, name)
         print(
             f"{name} served view: {len(photos)} photos ({len(eval_only)} eval-only fabrics), "
-            f"~{len(photos) * MAX_SERVED_TILES * SECONDS_PER_EVAL_TILE / 60:.0f} min at most",
+            f"~{len(photos) * per_photo / 60:.0f} min at most",
             flush=True,
         )
         t0 = time.time()
@@ -1284,18 +1521,26 @@ class Pipeline:
             raise RuntimeError(f"{name}: archive holds {len(folders)} model folders, not 1")
         return folders[0]
 
-    def reference_views(self):
-        """(seen, unseen) real-defect views: fabrics of the training sources, and the rest."""
+    def reference_views(self, models: int = 1):
+        """(seen, unseen) real-defect views: fabrics of the training sources, and the rest. The
+        very photos the new model was scored on when it ran (so the comparison is like for like);
+        otherwise built here and trimmed so ``models`` exported models fit the time left."""
+        if "real" in self.eval_views:
+            return self.eval_views["real"], self.eval_views.get("held_out_real", [])
         trained = {s.category for s in self.training_samples()}
         seen = eval_view([s for s in self.samples if s.category in trained], is_real)
         unseen = eval_view([s for s in self.samples if s.category not in trained], is_real)
+        allowed = max(0.0, self.remaining() - EXPORT_RESERVE) / max(1, models)
+        seen = self.fit_view(seen, allowed * 0.7, "reference__real") or []
+        spent = self.eval_tiles(seen) * self.eval_rate
+        unseen = self.fit_view(unseen, allowed - spent, "reference__held_out_real") or []
         return seen, unseen
 
     def score_exported(self, name: str, url: str, sha256: str, seen, unseen) -> bool:
         """Bench an exported model folder on ``seen`` (and ``unseen``) as ``<name>__real`` and
         ``<name>__held_out_real``; False when there is too little time left."""
-        est = (self.eval_tiles(seen) + self.eval_tiles(unseen)) * SECONDS_PER_EVAL_TILE
-        if est > self.remaining() - 600:
+        est = (self.eval_tiles(seen) + self.eval_tiles(unseen)) * self.eval_rate
+        if not seen or est > self.remaining() - 600:
             self.skip(name, f"needs ~{est / 60:.0f} min, {self.remaining() / 60:.0f} min left")
             return False
         import torch
@@ -1338,7 +1583,7 @@ class Pipeline:
             cfg = self.cfg
             if not cfg.candidate_url or not re.fullmatch(r"[0-9a-f]{64}", cfg.candidate_sha256):
                 raise ValueError("compare needs candidate_url and a 64-hex candidate_sha256")
-            seen, unseen = self.reference_views()
+            seen, unseen = self.reference_views(models=2)
             self.score_exported(SERVED_NAME, SERVED_URL, SERVED_SHA256, seen, unseen)
             self.score_exported(
                 CANDIDATE_NAME, cfg.candidate_url, cfg.candidate_sha256, seen, unseen
@@ -1536,6 +1781,9 @@ class Pipeline:
                     with tarfile.open(archive, "w") as tar:
                         tar.add(self.out, arcname=self.out.name)
                     self.metrics["dataset"]["archive"] = archive.name
+                    key = self.out / BUILD_KEY_FILE
+                    if key.is_file():  # beside the tar, so a later run can match it unpacked
+                        shutil.copy(key, archive.with_suffix(".key"))
                     note = f"packed into {archive.name} ({archive.stat().st_size / GIB:.1f} GB)"
                 else:
                     note = f"{size / GIB:.1f} GB is over the output limit; manifest kept"
