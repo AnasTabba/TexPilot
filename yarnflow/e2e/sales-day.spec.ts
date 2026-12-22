@@ -69,6 +69,8 @@ test('send a quote from Home: 2 taps, nothing typed; the rate is the buyer\'s la
   await expect(summary).toContainText('TotalPKR 2,78,480.00');
   await expect(summary).toContainText('PKR 2,36,000.00 + GST 18%');
   await expect(summary).toContainText('Credit45 days');
+  // 22 Dec review bug 4: the material is taken from the buyer's last order and sent, so the summary says it and where from.
+  await expect(summary).toContainText(`MaterialCombed cotton Ne 30/1From ${ALPHA.company}'s last order`);
   await tap(form.getByRole('button', { name: 'Send quote', exact: true }));
   await expect(page.getByRole('status').filter({ hasText: `Quote sent to ${ALPHA.company}: PKR 1,180.00 a kg, 45 days credit.` })).toBeVisible();
   expect(count).toEqual({ taps: 2, typed: 0 });

@@ -134,6 +134,10 @@ export function QuoteSend({ rfq, currency, taxRateBp, products, last, member, on
     {ready && <Summary title={t('You are sending', 'آپ بھیج رہے ہیں')} rows={[
       [t('Rate', 'شرح'), `${money(rateMinor!, currency)} / ${rfq.unit}`],
       [t('Quantity', 'مقدار'), quantityWords(rfq.quantity_milli, rfq.unit)],
+      // The material goes on the quote and then on the sale line (the dispatch offers only its batches), so it is said
+      // here even while it sits folded under "Change other terms", with where it came from when it was filled in.
+      [t('Material', 'مواد'), products.find(product => product.id === productId)?.name || t('Not assigned', 'مختص نہیں'),
+        usable && productId && productId === usable.productId ? t(`From ${rfq.buyer_name}'s last order ${usable.reference}`, `${v(rfq.buyer_name, language)} کے پچھلے آرڈر ${v(usable.reference, language)} سے`) : undefined],
       [t('Total', 'کل'), money(subtotal! + taxOf(subtotal!, taxRateBp), currency), t(`${money(subtotal!, currency)} + GST ${taxRateBp / 100}%`, `${v(money(subtotal!, currency), language)} + جی ایس ٹی ${v(`${taxRateBp / 100}%`, language)}`)],
       [t('Credit', 'ادھار'), t(`${days} days`, `${days} دن`), t(`Deliver by ${dateWords(deliveryAt, 'en')}`, `ترسیل ${dateWords(deliveryAt, 'ur')} تک`)],
     ]} note={t(`${rfq.buyer_name} sees this quote in the buyer portal and can accept it there.`, `${v(rfq.buyer_name, language)} یہ قیمت خریدار پورٹل میں دیکھ کر قبول کر سکتے ہیں۔`)} />}
