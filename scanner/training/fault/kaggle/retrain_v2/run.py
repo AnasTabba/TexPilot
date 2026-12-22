@@ -1076,7 +1076,8 @@ class Pipeline:
                 and (m.name == DATASET_DIR or m.name.startswith(DATASET_DIR + "/"))
                 and ".." not in Path(m.name).parts
             ]
-            archive.extractall(self.out.parent, members=members)
+            safe = {"filter": "data"} if hasattr(tarfile, "data_filter") else {}  # Python 3.12+
+            archive.extractall(self.out.parent, members=members, **safe)
         packed = self.out / BUILD_KEY_FILE
         if not packed.is_file() or packed.read_text().strip() != key:
             self.skip("reuse of the built set", f"{tar} holds another build key; rebuilding")
