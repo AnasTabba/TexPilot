@@ -146,6 +146,34 @@ test('record a payment: 3 taps with the full balance chosen; a lost answer saves
   await expect(page.getByRole('status').filter({ hasText: 'Payment of PKR 50,000.25 recorded. PKR 64,270.95 is left to collect.' })).toBeVisible();
 });
 
+// 22 Dec review bug 2: the payment panel's kept request id was forgotten only after a success. A part payment whose answer
+// was lost (it was saved), then a reload, brought the spent id back, and every later payment on that invoice was refused.
+test('after a lost answer on a part payment and a reload, the rest of the money is saved, not refused', async ({ page }) => {
+  const seed = await start(page);
+  await page.goto(`/#/invoices/owed/${seed.zeenatInvoice.id}`);
+  const part = page.getByRole('form', { name: 'Record payment' });
+  await part.locator('.ui-choice').filter({ hasText: 'Part of it' }).click();
+  await part.getByLabel('Amount received, PKR').fill('50000.25');
+  const ids: string[] = [];
+  await page.route('**/api/erp/sales/payments', async route => {
+    ids.push(JSON.parse(route.request().postData() || '{}').id);
+    if (ids.length === 1) { await route.fetch(); await route.abort('connectionreset'); } else await route.fallback();
+  });
+  await part.getByRole('button', { name: 'Save payment', exact: true }).click();
+  await expect(part.getByRole('alert')).toBeVisible();
+  // The page is read again (refresh, idle lock): the 50,000.25 shows as paid, and the panel says so. Later the rest comes in.
+  await page.reload();
+  await page.goto(`/#/invoices/owed/${seed.zeenatInvoice.id}`);
+  const next = page.getByRole('form', { name: 'Record payment' });
+  await expect(next.getByRole('status')).toContainText('A payment of PKR 50,000.25 was already saved on this invoice.');
+  await expect(next.locator('.ui-choice.is-selected')).toContainText('The full balance: PKR 64,270.95');
+  await next.getByRole('button', { name: 'Save payment', exact: true }).click();
+  await expect(page.getByRole('status').filter({ hasText: `Payment of PKR 64,270.95 recorded. Invoice ${seed.zeenatInvoice.number} is paid in full.` })).toBeVisible();
+  expect(ids).toHaveLength(2);
+  expect(ids[1]).not.toBe(ids[0]);
+  expect((await sales(page)).invoicePayments.filter(row => row.invoice_id === seed.zeenatInvoice.id).map(row => row.amount_minor).sort()).toEqual([5_000_025, 6_427_095]);
+});
+
 test('dispatch approval: the buyer\'s overdue money is in the summary; Hold is 2 taps and the PIN, Approve the same', async ({ page }) => {
   const seed = await start(page);
   let k = counter();

@@ -665,7 +665,7 @@ function InvoiceDetail({ invoice, buyer, creditNotes, payments, orderStatus, mem
     {/* Money still owed (22 Dec): the payment form is open on the first screen with the full balance chosen; an overdue
         invoice leads with the follow-up (call, WhatsApp reminder), then the payment. */}
     {invoice.outstanding_minor > 0 && !voided && invoice.status === 'overdue' && <FollowUp buyer={buyer} invoice={invoice} onOpenBuyer={onOpenBuyer} />}
-    {invoice.outstanding_minor > 0 && !voided && <PaymentPanel key={invoice.id + ':' + invoice.outstanding_minor} invoice={invoice} buyerName={buyer?.name ?? invoice.buyer_name ?? ''} member={member} onSave={onPayment} />}
+    {invoice.outstanding_minor > 0 && !voided && <PaymentPanel key={invoice.id + ':' + invoice.outstanding_minor} invoice={invoice} payments={payments} buyerName={buyer?.name ?? invoice.buyer_name ?? ''} member={member} onSave={onPayment} />}
     {invoice.outstanding_minor > 0 && !voided && invoice.status !== 'overdue' && <FollowUp buyer={buyer} invoice={invoice} onOpenBuyer={onOpenBuyer} />}
     <section className="live-panel"><h3>{t('Payment tracking', 'ادائیگی کا ریکارڈ')}</h3>
       <p>{t('Due', 'آخری تاریخ')}: <bdi>{dueDate(invoice.due_at)}</bdi>{t(', ', '، ')}{t('Outstanding', 'بقایا')}: <bdi>{money(invoice.outstanding_minor, invoice.currency)}</bdi></p>

@@ -1,8 +1,8 @@
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Banknote, BadgeCheck, Ban, CheckCheck, LoaderCircle, MessageCircle, Phone, Receipt, Send, TriangleAlert, UserRound } from 'lucide-react';
 import { isolate } from './shared/bidi';
 import { useForgetKept, useKeptDraft, useKeptRequestId } from './shared/kept-draft';
-import { errorMessage } from './shared/forms';
+import { errorMessage, refused } from './shared/forms';
 import { useLanguage } from './shared/i18n';
 import { ChoiceTiles } from './shared/ui';
 import { InterventionField, kg, money } from './PortalCommon';
@@ -180,18 +180,31 @@ export function SaleFromQuote({ revision, buyerName, taxRateBp, member, onIssue 
 
 /** Job 3: a payment on one invoice, open on the invoice's first screen. "The full balance" is chosen; a part payment
  * takes the amount on the number keypad. Received today unless another day is picked. */
-export function PaymentPanel({ invoice, buyerName, member, onSave }: {
+export function PaymentPanel({ invoice, payments = [], buyerName, member, onSave }: {
   invoice: { id: string; number: string; currency: string; outstanding_minor: number };
+  /** The invoice's payments so far: a payment's id is its request id, so a save whose answer was lost is found here. */
+  payments?: readonly { id: string; amount_minor: number }[];
   buyerName: string; member: Member; onSave: (payload: Record<string, unknown>) => Promise<void>;
 }) {
   const { t, language } = useLanguage();
   const keep = `sales.invoice:${invoice.id}/payment`;
   const forget = useForgetKept();
   const full = rateText(invoice.outstanding_minor);
-  const [requestId] = useKeptRequestId(`${keep}/requestId`);
+  const [requestId, renew] = useKeptRequestId(`${keep}/requestId`);
   const [amount, setAmount] = useKeptDraft(`${keep}/amount`, full), [received, setReceived] = useKeptDraft(`${keep}/received`, dateInput(Date.now()));
   const [note, setNote] = useKeptDraft(`${keep}/note`, ''), [intervention, setIntervention] = useKeptDraft(`${keep}/intervention`, '');
   const [busy, setBusy] = useState(false), [problem, setProblem] = useState<{ cause: unknown } | null>(null);
+  // A save whose answer was lost, then the page read again: the payment is on the invoice under the kept id. Say so and
+  // start the next payment from the new balance with a new id, instead of refusing every later payment on this invoice.
+  const [earlier, setEarlier] = useState<number | null>(null);
+  const before = payments.find(item => item.id === requestId);
+  useEffect(() => {
+    if (!before) return;
+    forget(keep); renew(); setEarlier(before.amount_minor); setProblem(null);
+    setAmount(full); setReceived(dateInput(Date.now())); setNote(''); setIntervention('');
+  }, [before?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Changed values are a new payment: the kept id goes with the old ones (a press again with nothing changed replays it).
+  const edit = <T,>(set: (value: T) => void) => (value: T) => { renew(); setEarlier(null); set(value); };
   const choice = amount === full ? 'full' : 'part';
   const minor = rateMinorOf(amount);
   const over = minor !== null && minor > invoice.outstanding_minor;
@@ -202,28 +215,29 @@ export function PaymentPanel({ invoice, buyerName, member, onSave }: {
     if (busy) return;
     if (minor === null || over || !Number.isFinite(at)) { setProblem({ cause: new Error(over ? t('This is more than the amount still owed.', 'یہ بقایا رقم سے زیادہ ہے۔') : t('Type the amount received.', 'وصول شدہ رقم درج کریں۔')) }); return; }
     setBusy(true); setProblem(null);
-    try { await onSave({ id: requestId, invoiceId: invoice.id, amountMinor: minor, receivedAt: at, note: note.trim(), ...(intervention ? { interventionReason: intervention } : {}) }); forget(keep); }
-    catch (cause) { setProblem({ cause }); } finally { setBusy(false); }
+    try { await onSave({ id: requestId, invoiceId: invoice.id, amountMinor: minor, receivedAt: at, note: note.trim(), ...(intervention ? { interventionReason: intervention } : {}) }); forget(keep); renew(); }
+    catch (cause) { if (refused(cause)) renew(); setProblem({ cause }); } finally { setBusy(false); }
   }
   const left = minor === null || over ? null : invoice.outstanding_minor - minor;
   return <form className="live-panel id-form sd-form" aria-label={t('Record payment', 'ادائیگی درج کریں')} onSubmit={event => void save(event)} noValidate>
+    {earlier !== null && <p className="live-success" role="status"><CheckCheck size={20} aria-hidden="true" /><span>{t(`A payment of ${money(earlier, invoice.currency)} was already saved on this invoice. Record the next one here.`, `اس انوائس پر ${v(money(earlier, invoice.currency), language)} کی ادائیگی پہلے ہی محفوظ ہو چکی ہے۔ اگلی ادائیگی یہاں درج کریں۔`)}</span></p>}
     <div className="id-outcome"><ChoiceTiles name={`sd-pay-${invoice.id}`} label={t('How much came in?', 'کتنی رقم آئی؟')} value={choice}
-      onChange={value => setAmount(value === 'full' ? full : '')}
+      onChange={value => { if (value !== choice) edit(setAmount)(value === 'full' ? full : ''); }}
       options={[{ value: 'full', title: t(`The full balance: ${money(invoice.outstanding_minor, invoice.currency)}`, `پورا بقایا: ${v(money(invoice.outstanding_minor, invoice.currency), language)}`), hint: t('The invoice is then paid in full', 'اس کے بعد انوائس پوری ادا ہو جائے گی'), icon: <CheckCheck aria-hidden="true" /> },
         { value: 'part', title: t('Part of it', 'اس کا کچھ حصہ'), hint: t('Type the amount', 'رقم درج کریں'), icon: <Banknote aria-hidden="true" /> }]} /></div>
     {choice === 'part' && <div className="live-field id-count"><label htmlFor={`sd-amount-${invoice.id}`}>{t(`Amount received, ${invoice.currency}`, `وصول شدہ رقم، ${invoice.currency}`)}</label>
-      <input id={`sd-amount-${invoice.id}`} name="amount" value={amount} onChange={event => setAmount(event.target.value)} inputMode="decimal" enterKeyHint="done" dir="ltr" autoComplete="off" placeholder="0.00" required /></div>}
+      <input id={`sd-amount-${invoice.id}`} name="amount" value={amount} onChange={event => edit(setAmount)(event.target.value)} inputMode="decimal" enterKeyHint="done" dir="ltr" autoComplete="off" placeholder="0.00" required /></div>}
     <div className="sd-chips" role="group" aria-label={t('Received on', 'وصولی کی تاریخ')}>
       <span className="id-label">{t('Received on', 'وصولی کی تاریخ')}</span>
       <div className="id-chips">
-        <button type="button" className="id-chip" aria-pressed={received === today} onClick={() => setReceived(today)}>{t('Today', 'آج')}</button>
-        <button type="button" className="id-chip" aria-pressed={received === yesterday} onClick={() => setReceived(yesterday)}>{t('Yesterday', 'گزشتہ کل')}</button>
-        <input className="sd-date" type="date" aria-label={t('Another day', 'کوئی اور دن')} value={received} max={today} onChange={event => setReceived(event.target.value)} />
+        <button type="button" className="id-chip" aria-pressed={received === today} onClick={() => { if (received !== today) edit(setReceived)(today); }}>{t('Today', 'آج')}</button>
+        <button type="button" className="id-chip" aria-pressed={received === yesterday} onClick={() => { if (received !== yesterday) edit(setReceived)(yesterday); }}>{t('Yesterday', 'گزشتہ کل')}</button>
+        <input className="sd-date" type="date" aria-label={t('Another day', 'کوئی اور دن')} value={received} max={today} onChange={event => edit(setReceived)(event.target.value)} />
       </div>
     </div>
     <details className="id-more" open={!!note || undefined}><summary>{t('Add a note (optional)', 'نوٹ شامل کریں (اختیاری)')}</summary>
-      <div className="id-fields"><div className="live-field"><label htmlFor={`sd-note-${invoice.id}`}>{t('Note', 'نوٹ')}</label><input id={`sd-note-${invoice.id}`} dir="auto" value={note} onChange={event => setNote(event.target.value)} maxLength={2000} placeholder={t('Cheque number, bank or who brought it', 'چیک نمبر، بینک یا کون لایا')} /></div>
-        <InterventionField member={member} owners={[...owner]} value={intervention} onChange={setIntervention} /></div>
+      <div className="id-fields"><div className="live-field"><label htmlFor={`sd-note-${invoice.id}`}>{t('Note', 'نوٹ')}</label><input id={`sd-note-${invoice.id}`} dir="auto" value={note} onChange={event => edit(setNote)(event.target.value)} maxLength={2000} placeholder={t('Cheque number, bank or who brought it', 'چیک نمبر، بینک یا کون لایا')} /></div>
+        <InterventionField member={member} owners={[...owner]} value={intervention} onChange={edit(setIntervention)} /></div>
     </details>
     {left !== null && minor !== null && <Summary title={t('You are recording', 'آپ درج کر رہے ہیں')} rows={[
       [t('Received', 'وصول'), money(minor, invoice.currency), Number.isFinite(at) ? dateWords(at, language) : undefined],
