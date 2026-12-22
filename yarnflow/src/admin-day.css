@@ -1,0 +1,36 @@
+/* The factory admin's day (src/admin-day.tsx, 22 Dec). Builds on the inspector's shared form styles
+   (inspect-delivery.css) and the sales summary (sales-day.css); only what the admin's cards add lives here. */
+.ad-card { gap: 14px; }
+.ad-headline { margin: 0; color: var(--ink); font-size: 18px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+.ad-reject { display: grid; gap: 12px; }
+.ad-reject textarea { width: 100%; min-height: 64px; box-sizing: border-box; font: inherit; font-size: 16px; }
+.ad-actions .id-again { width: 100%; }
+.ad-facts .ui-key-facts { margin: 0; }
+.ad-done { display: flex; align-items: flex-start; gap: 8px; margin: 0; }
+.ad-done svg { flex: none; margin-block-start: 2px; }
+.ad-subhead { margin: 16px 0 8px; font-size: 16px; line-height: 1.4; }
+.ad-claims { display: grid; gap: 12px; }
+.ad-claim-lines { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.ad-claim-line { display: grid; gap: 2px; min-height: 52px; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--r-row); background: var(--panel); }
+.ad-claim-line span, .ad-claim-line small { color: var(--ink-2); font-size: 14px; }
+.ad-link { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; margin-block-start: 8px; text-decoration: none; }
+.ad-fold { margin-inline-start: 6px; }
+.id-more[open] .ad-fold { transform: rotate(180deg); }
+/* Team: a starting PIN made for the admin, shown big once so it can be told to the person. */
+.ad-pin-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.ad-pin-row .button { min-height: 48px; }
+.ad-pin-made { margin: 0; font-size: 15px; line-height: 1.45; }
+.ad-pin-made strong { font-size: 22px; letter-spacing: .12em; font-variant-numeric: tabular-nums; }
+/* Activity: who did something today, one tap to their history. */
+.ad-people { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; padding: 0; list-style: none; }
+.ad-people a { text-decoration: none; }
+/* Reports: the newest report open on the page, its note first. */
+.ad-report { display: grid; gap: 14px; min-width: 0; }
+.ad-report-note { margin: 0; padding: 14px 16px; border-radius: var(--r-row); background: var(--raised); font-size: 16px; line-height: 1.5; overflow-wrap: anywhere; }
+.ad-report-note small { display: block; color: var(--ink-2); font-size: 14px; }
+.ad-report-items { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.ad-report-items li { display: grid; gap: 2px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-row); background: var(--panel); overflow-wrap: anywhere; }
+.ad-report-items li small { color: var(--ink-2); font-size: 14px; }
+.ad-report-items li .ad-flag { color: var(--bad); font-weight: 600; }
+.ad-report h3, .ad-report h4 { margin: 0; line-height: 1.4; }
+.ad-report h4 { font-size: 16px; }

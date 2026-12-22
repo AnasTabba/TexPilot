@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { useForgetKept, useKeptDraft, useKeptRequestId, usePeekKept } from './shared/kept-draft';
 import { KeyRound, Trash2, UserCheck, UserPlus } from 'lucide-react';
 import { AsyncForm, Field, errorMessage } from './shared/forms';
@@ -8,12 +8,14 @@ import { when } from './WorkspaceDashboard';
 import { inventoryRequest as api, roleLabel, type Role, type Member } from './inventory-client';
 import { translate, useLanguage } from './shared/i18n';
 import { kg, money } from './PortalCommon';
-import { ChoiceTiles, EmptyState, ErrorState, LoadingLines, RowCard, Sheet, StatusTag, Step, Steps, Tabs, LoadingCards } from './shared/ui';
+import { ChoiceTiles, EmptyState, ErrorState, LoadingLines, RowCard, Sheet, StatusTag, Tabs, LoadingCards } from './shared/ui';
 import './people-ui.css';
 
 interface Person { id: string; name: string; role: Role | null; status: 'active' | 'pending' | 'deactivated'; created_at: number; locked: boolean; needsPin?: boolean }
 
 import { permissionInfo } from './permission-info';
+import { makePin } from './admin-day-rules';
+import { Summary } from './sales-day';
 export { permissionInfo };
 export const accessSummary = (role: Role, language: 'en' | 'ur' = 'en') => translate(language, ...roleLabel[role]);
 function RolePicker({ value, onChange, disabled = false }: { value: Role; onChange: (value: Role) => void; disabled?: boolean }) {
@@ -101,7 +103,7 @@ export default function Team({ me, onChanged, openId = '', openPin = false }: { 
   const [error, setError] = useState(''); const [open, setOpen] = useKeptDraft('team.open', '');
   const [removedView, setRemovedView] = useState(false);
   useEffect(() => { if (openId) setOpen(openId); }, [openId]);
-  const [addNote, setAddNote] = useState('');
+  const [addNote, setAddNote] = useState(''), [addFailed, setAddFailed] = useState(false);
   const { factory, error: factoryError, retry: retryFactory } = useFactoryLimits();
   const load = useCallback(async () => {
     try { setPeople((await api<{ users: Person[] }>(removedView ? '/erp/admin/users?removed=1' : '/erp/admin/users')).users); setError(''); } catch (error) { setError(errorMessage(error)); }
@@ -118,10 +120,10 @@ export default function Team({ me, onChanged, openId = '', openPin = false }: { 
       <div className="yf-head"><h2 id="yf-waiting">{t('Waiting for you', 'آپ کی منظوری کا انتظار')}</h2><span>{t(waiting.length === 1 ? '1 request' : `${waiting.length} requests`, `${waiting.length} درخواست${waiting.length === 1 ? '' : 'یں'}`)}</span></div>
       <div className="yf-requests">{waiting.map(person => <Request key={person.id} person={person} onDone={changed} />)}</div>
     </section>}
-    {open === 'new' && <AddPerson factory={factory} onDone={async (openId, note) => { setOpen(openId ?? ''); setAddNote(note ?? ''); await changed(); }} onCancel={() => setOpen('')} />}
+    {open === 'new' && <AddPerson factory={factory} onDone={async (openId, note) => { setOpen(openId ?? ''); setAddNote(note ?? ''); setAddFailed(!!openId); await changed(); }} onCancel={() => setOpen('')} />}
     {people && <section className="yf-team-page" aria-label={t('Team', 'ٹیم')}>
       <div className="yf-head yf-team-actions"><Tabs label={t('Show', 'دکھائیں')} items={[{id:'team',label:t('Team','ٹیم')},{id:'removed',label:t('Removed','ہٹائے گئے') }]} value={removedView ? 'removed' : 'team'} onChange={value => setRemovedView(value === 'removed')} />{open !== 'new' && !removedView && <button className="button" onClick={() => { setAddNote(''); setOpen('new'); }}><UserPlus size={18} aria-hidden="true" />{t('Add a person', 'نیا فرد شامل کریں')}</button>}</div>
-      {addNote && <p className="live-error" role="alert">{addNote}</p>}
+      {addNote && (addFailed ? <p className="live-error" role="alert">{addNote}</p> : <p className="live-success" role="status"><span>{addNote}</span></p>)}
       {removedView
         ? <ul className="yf-team">{listed.map(person => <RemovedPerson key={person.id} person={person} me={me} onDone={changed} />)}</ul>
         : listed.length === 0 ? <EmptyState emptyIso="people" message={t('No one is on the team yet. Add a person to give them a name, role and PIN.', 'ابھی ٹیم میں کوئی نہیں۔ نام، کردار اور پن دینے کے لیے فرد شامل کریں۔')} action={<button className="button primary" onClick={() => setOpen('new')}><UserPlus size={18} aria-hidden="true" />{t('Add a person', 'نیا فرد شامل کریں')}</button>} />
@@ -161,9 +163,11 @@ function Member({ person, self, open, onToggle, onDone, canLimits, factory, pinF
   const { language, t, fromServer } = useLanguage();
   // Name, role and limits typed here are kept across an idle lock (kept-draft.ts). The PIN never is.
   const [role, setRole] = useKeptDraft<Role>(`team.person:${person.id}/role`, person.role ?? 'quality_inspector');
-  const [pin, setPin] = useState(''); const [name, setName] = useKeptDraft(`team.person:${person.id}/name`, person.name), [busy, setBusy] = useState(false);
+  const [pin, setPin] = useState(''), [made, setMade] = useState(false); const [name, setName] = useKeptDraft(`team.person:${person.id}/name`, person.name), [busy, setBusy] = useState(false);
+  const pinInput = useRef<HTMLInputElement>(null);
   const [moreOpen, setMoreOpen] = useKeptDraft(`team.person:${person.id}/more`, false);
-  useEffect(() => { if (pinFirst && open) setMoreOpen(true); }, [pinFirst, open]);
+  // The Security view's unlock link (#/team/<id>/pin) lands on the PIN field, now in the person's first sheet.
+  useEffect(() => { if (pinFirst && open) requestAnimationFrame(() => { pinInput.current?.scrollIntoView({ block: 'center' }); pinInput.current?.focus({ preventScroll: true }); }); }, [pinFirst, open]);
   // A saved change (or someone else's) replaces the fields; the first render keeps a restored draft.
   const seen = useRef({ name: person.name, role: person.role });
   useEffect(() => {
@@ -227,7 +231,19 @@ function Member({ person, self, open, onToggle, onDone, canLimits, factory, pinF
         <h3 id={`yf-profile-${person.id}`}>{t('Name and role', 'نام اور کردار')}</h3>
         <Field>{t('Name', 'نام')}<input value={name} onChange={e => setName(e.target.value)} minLength={2} maxLength={40} required disabled={busy} /></Field>
         <RolePicker value={role} onChange={setRole} disabled={busy} />
+        {self && person.role === 'admin' && role !== 'admin' && <p className="live-error" role="alert">{t('You would stop being an admin at once: Team, Approvals and Claims close for you, and only another admin can give it back.', 'آپ فوراً ایڈمن نہیں رہیں گے: ٹیم، منظوریاں اور دعوے آپ کے لیے بند ہو جائیں گے، اور صرف کوئی دوسرا ایڈمن یہ واپس دے سکتا ہے۔')}</p>}
         <div className="live-actions"><button className="button primary" disabled={busy || !dirty}>{t('Save changes', 'تبدیلیاں محفوظ کریں')}</button></div>
+      </form>
+      <form className="yf-sheet-section" aria-labelledby={`yf-pin-${person.id}`} onSubmit={event => { event.preventDefault(); if (busy) return; if (pin.length !== 4) { setError(t('Type 4 digits, or press Make one for me.', 'چار ہندسے لکھیں، یا "میرے لیے بنائیں" دبائیں۔')); return; } void act('/erp/admin/users/update', { id: person.id, pin }, [`New PIN set for ${person.name}${made ? `: ${pin}` : ''}. ${self ? 'Sign in again with it.' : `Tell ${person.name} the PIN; they choose their own when they sign in.`}`, `${person.name} کا نیا پن مقرر ہو گیا${made ? `: ${pin}` : ''}۔ ${self ? 'اس سے دوبارہ سائن اِن کریں۔' : `${person.name} کو پن بتا دیں؛ سائن اِن پر وہ اپنا پن چنیں گے۔`}`]).then(saved => { if (saved) { setPin(''); setMade(false); } }); }}>
+        <h3 id={`yf-pin-${person.id}`}>{t('PIN', 'پن')}</h3>
+        <div className="yf-pin-reset">
+          <Field>{person.locked ? t('Locked after wrong PINs. Set a new PIN to unlock', 'غلط پن سے اکاؤنٹ مقفل ہے۔ کھولنے کے لیے نیا پن مقرر کریں') : t('Set a new PIN', 'نیا پن مقرر کریں')}<input ref={pinInput} type={made ? 'text' : 'password'} dir="ltr" inputMode="numeric" pattern="[0-9]{4}" minLength={4} maxLength={4} autoComplete="new-password" value={pin} onChange={event => { setMade(false); setPin(event.target.value.replace(/\D/g, '')); }} /></Field>
+          <div className="ad-pin-row"><button type="button" className="button" disabled={busy} onClick={() => { setPin(makePin()); setMade(true); }}>{t('Make one for me', 'میرے لیے بنائیں')}</button></div>
+          {pin.length === 4 && <p className="ad-pin-made" role="status">{made ? <>{t('Starting PIN', 'ابتدائی پن')}: <strong dir="ltr">{pin}</strong>. </> : null}{self
+            ? t('You are signed out everywhere and sign in again with it.', 'آپ ہر جگہ سے سائن آؤٹ ہوں گے اور اسی سے دوبارہ سائن اِن کریں گے۔')
+            : t(`${person.name} is signed out everywhere${person.locked ? ', the lock is cleared,' : ''} and chooses their own PIN at the next sign-in.`, `${person.name} ہر جگہ سے سائن آؤٹ ہوں گے${person.locked ? '، لاک ختم ہو جائے گا،' : ''} اور اگلے سائن اِن پر اپنا پن چنیں گے۔`)}</p>}
+          <button className="button primary" disabled={busy}><KeyRound size={18} aria-hidden="true" />{t('Set PIN', 'پن مقرر کریں')}</button>
+        </div>
       </form>
       {!moreOpen && messages}
       <button className="button" type="button" onClick={() => setMoreOpen(true)}>{t('More actions', 'مزید کام')}</button>
@@ -237,13 +253,6 @@ function Member({ person, self, open, onToggle, onDone, canLimits, factory, pinF
         ? <><LimitFields draft={limits} onChange={setLimits} factory={factory} disabled={busy} /><div className="live-actions"><button className="button primary" disabled={busy || !factory} onClick={() => void saveLimitsNow()}>{t('Save approval limits', 'منظوری کی حدیں محفوظ کریں')}</button></div></>
         : limitsError ? <p className="live-error" role="alert">{fromServer(limitsError)}<button className="live-text-button" onClick={() => setLimitsAttempt(n => n + 1)}>{t('Retry', 'دوبارہ کوشش کریں')}</button></p>
         : <LoadingCards cards={2} label={t('Loading approval limits…', 'منظوری کی حدیں لوڈ ہو رہی ہیں…')} />}</section>}
-      <form className="yf-sheet-section" aria-labelledby={`yf-pin-${person.id}`} onSubmit={event => { event.preventDefault(); void act('/erp/admin/users/update', { id: person.id, pin }, [`New PIN set. ${self ? 'Sign in again with it.' : `Tell ${person.name} the new PIN.`}`, `نیا پن مقرر ہو گیا۔ ${self ? 'اس سے دوبارہ سائن اِن کریں۔' : `${person.name} کو نیا پن بتا دیں۔`}`]).then(saved => { if (saved) setPin(''); }); }}>
-        <h3 id={`yf-pin-${person.id}`}>{t('PIN', 'پن')}</h3>
-        <div className="yf-pin-reset">
-          <Field>{person.locked ? t('Locked after wrong PINs. Set a new PIN to unlock', 'غلط پن سے اکاؤنٹ مقفل ہے۔ کھولنے کے لیے نیا پن مقرر کریں') : t('Set a new PIN', 'نیا پن مقرر کریں')}<input type="password" dir="ltr" inputMode="numeric" pattern="[0-9]{4}" minLength={4} maxLength={4} autoComplete="new-password" value={pin} onChange={event => setPin(event.target.value.replace(/\D/g, ''))} required /></Field>
-          <button className="button" disabled={busy}><KeyRound size={18} aria-hidden="true" />{t('Set PIN', 'پن مقرر کریں')}</button>
-        </div>
-      </form>
       {moreOpen && messages}
       {!self && <section className="yf-danger-zone" aria-labelledby={`yf-danger-${person.id}`}>
         <h3 id={`yf-danger-${person.id}`}>{t('Danger zone', 'خطرناک کام')}</h3>
@@ -261,30 +270,40 @@ function Member({ person, self, open, onToggle, onDone, canLimits, factory, pinF
 
 function AddPerson({ factory, onDone, onCancel }: { factory: Factory | null; onDone: (openId?: string, note?: string) => Promise<void>; onCancel: () => void }) {
   const { t, language } = useLanguage();
-  // Name, role, limits and the step are kept across an idle lock; the PIN is never kept, so a restored form past the
-  // name and role asks for the PIN again. This multi-step form forgets its draft itself (AsyncForm's `kept` would
-  // forget it at every Next).
+  // One screen (22 Dec): name, role, a starting PIN (typed twice, or made by the app and shown once), a summary, one
+  // Add person. Name, role and limits are kept across an idle lock; the PIN never is, so it is asked again after a lock.
   const forget = useForgetKept();
-  const [step, setStep] = useKeptDraft('team.add/step', 0);
-  useLayoutEffect(() => { if (step > 2) setStep(2); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const [name, setName] = useKeptDraft('team.add/name', ''); const [pin, setPin] = useState('');
+  const [name, setName] = useKeptDraft('team.add/name', ''); const [pin, setPin] = useState(''), [made, setMade] = useState(false);
   const [role, setRole] = useKeptDraft<Role>('team.add/role', 'supervisor'); const [again, setAgain] = useState('');
   const [limits, setLimits] = useKeptDraft<Draft>('team.add/limits', blankDraft);
   // One request id per opening, kept with the draft: a resend after a lost answer gets the saved person, not "already taken".
   const [requestId] = useKeptRequestId('team.add/requestId');
-  return <AsyncForm title={t('Add a person', 'نیا فرد شامل کریں')} detail={t('They sign in with this name and PIN. Tell them the PIN yourself.', 'وہ اس نام اور پن سے سائن اِن کریں گے۔ پن آپ خود انہیں بتائیں۔')} submit={t(step < 3 ? 'Next' : 'Add person', step < 3 ? 'اگلا' : 'فرد شامل کریں')} note={t('PINs are stored scrambled. Nobody can read them back, not even an admin.', 'پن خفیہ شکل میں محفوظ ہوتے ہیں۔ انہیں ایڈمن بھی نہیں پڑھ سکتا۔')} review={step === 3 ? <p>{name}, {t(...roleLabel[role])}, {t('PIN entered twice', 'پن دو بار درج کیا گیا')}</p> : undefined} onCancel={() => { forget('team.add'); onCancel(); }} onSubmit={async () => {
-    if (step < 3) { if (step === 2 && pin !== again) throw new Error(t('The two PINs are different. Type the same 4 digits twice.', 'دونوں پن مختلف ہیں۔ ایک ہی چار ہندسے دو بار درج کریں۔')); setStep(step + 1); return; }
-    if (pin !== again) throw new Error(t('The two PINs are different. Type the same 4 digits twice.', 'دونوں پن مختلف ہیں۔ ایک ہی چار ہندسے دو بار درج کریں۔'));
+  const who = name.trim();
+  const ready = who.length >= 2 && pin.length === 4 && (made || again === pin);
+  return <AsyncForm title={t('Add a person', 'نیا فرد شامل کریں')} detail={t('They sign in with this name and PIN. Tell them the PIN yourself.', 'وہ اس نام اور پن سے سائن اِن کریں گے۔ پن آپ خود انہیں بتائیں۔')} submit={t('Add person', 'فرد شامل کریں')} note={t('PINs are stored scrambled. Nobody can read them back, not even an admin.', 'پن خفیہ شکل میں محفوظ ہوتے ہیں۔ انہیں ایڈمن بھی نہیں پڑھ سکتا۔')} onCancel={() => { forget('team.add'); onCancel(); }} onSubmit={async () => {
+    if (!made && pin !== again) throw new Error(t('The two PINs are different. Type the same 4 digits twice.', 'دونوں پن مختلف ہیں۔ ایک ہی چار ہندسے دو بار درج کریں۔'));
     // Limits are checked before the person exists, so a bad number never leaves a half-added person.
     // A limit save that fails after the person exists is reported, never retried: a retry would add the person twice.
     const changes = role === 'supervisor' ? limitChanges(limits, blankDraft(), factory?.currency ?? '', language) : [];
     const created = await api<{ id: string }>('/erp/admin/users', { id: requestId, name, pin, role });
     forget('team.add');
+    const told = made ? t(` Tell ${who} the PIN ${pin}.`, ` ${who} کو پن ${pin} بتا دیں۔`) : '';
     try { await saveLimitChanges(created.id, changes); }
-    catch { await onDone(created.id, t('Person added, but not all approval limits were saved. Set them from the list.', 'فرد شامل ہو گیا، مگر منظوری کی تمام حدیں محفوظ نہیں ہوئیں۔ فہرست سے مقرر کریں۔')); return; }
-    await onDone();
+    catch { await onDone(created.id, t('Person added, but not all approval limits were saved. Set them from the list.', 'فرد شامل ہو گیا، مگر منظوری کی تمام حدیں محفوظ نہیں ہوئیں۔ فہرست سے مقرر کریں۔') + told); return; }
+    await onDone(undefined, made ? t(`${who} is on the team.`, `${who} ٹیم میں شامل ہو گئے۔`) + told : undefined);
   }}>
-    <Steps label={t('Add a person', 'نیا فرد شامل کریں')}><Step title={t('Name', 'نام')} state={step === 0 ? 'current' : step > 0 ? 'done' : 'later'}>{step === 0 && <Field>{t('Name', 'نام')}<input value={name} onChange={e => setName(e.target.value)} minLength={2} maxLength={40} required /></Field>}</Step><Step title={t('Role', 'کردار')} state={step === 1 ? 'current' : step > 1 ? 'done' : 'later'}>{step === 1 && <RolePicker value={role} onChange={setRole} />}</Step><Step title={t('PIN', 'پن')} state={step === 2 ? 'current' : step > 2 ? 'done' : 'later'}>{step === 2 && <><Field>{t('4-digit PIN', 'چار ہندسوں کا پن')}<input type="password" dir="ltr" inputMode="numeric" pattern="[0-9]{4}" minLength={4} maxLength={4} autoComplete="new-password" value={pin} onChange={e => setPin(e.target.value.replace(/\D/g, ''))} required /></Field><Field>{t('Type it again', 'دوبارہ درج کریں')}<input type="password" dir="ltr" inputMode="numeric" pattern="[0-9]{4}" minLength={4} maxLength={4} autoComplete="new-password" value={again} onChange={e => setAgain(e.target.value.replace(/\D/g, ''))} required /></Field></>}</Step><Step title={t('Review', 'جائزہ')} state={step === 3 ? 'current' : 'later'}>{step === 3 && role === 'supervisor' && <details className="yf-optional-limits"><summary>{t('Set approval limits', 'منظوری کی حدیں مقرر کریں')} <span>{t('Optional', 'اختیاری')}</span></summary><LimitFields draft={limits} onChange={setLimits} factory={factory} disabled={false} /></details>}</Step></Steps>
-    {step > 0 && <button type="button" className="button" onClick={() => setStep(step - 1)}>{t('Back', 'واپس')}</button>}
+    <Field>{t('Name', 'نام')}<input value={name} onChange={e => setName(e.target.value)} minLength={2} maxLength={40} required autoComplete="off" /></Field>
+    <RolePicker value={role} onChange={setRole} />
+    <fieldset className="yf-limits ad-pin"><legend>{t('Starting PIN', 'ابتدائی پن')}</legend>
+      <div className="ad-pin-row"><button type="button" className="button" onClick={() => { setPin(makePin()); setAgain(''); setMade(true); }}>{t('Make one for me', 'میرے لیے بنائیں')}</button></div>
+      <Field>{t('4-digit PIN', 'چار ہندسوں کا پن')}<input type={made ? 'text' : 'password'} dir="ltr" inputMode="numeric" pattern="[0-9]{4}" minLength={4} maxLength={4} autoComplete="new-password" value={pin} onChange={e => { setMade(false); setPin(e.target.value.replace(/\D/g, '')); }} required /></Field>
+      {!made && <Field>{t('Type it again', 'دوبارہ درج کریں')}<input type="password" dir="ltr" inputMode="numeric" pattern="[0-9]{4}" minLength={4} maxLength={4} autoComplete="new-password" value={again} onChange={e => setAgain(e.target.value.replace(/\D/g, ''))} required /></Field>}
+    </fieldset>
+    {role === 'supervisor' && <details className="yf-optional-limits"><summary>{t('Set approval limits', 'منظوری کی حدیں مقرر کریں')} <span>{t('Optional', 'اختیاری')}</span></summary><LimitFields draft={limits} onChange={setLimits} factory={factory} disabled={false} /></details>}
+    {ready && <Summary title={t('You are adding', 'آپ شامل کر رہے ہیں')} rows={[
+      [t('Name', 'نام'), who],
+      [t('Role', 'کردار'), t(...roleLabel[role]), role === 'admin' ? t('Full access, including Team and Approvals', 'مکمل اختیار، ٹیم اور منظوریوں سمیت') : undefined],
+      [t('Starting PIN', 'ابتدائی پن'), made ? pin : t('Typed twice', 'دو بار درج'), t('They choose their own at the first sign-in', 'پہلے سائن اِن پر وہ اپنا پن چنیں گے')],
+    ]} />}
   </AsyncForm>;
 }

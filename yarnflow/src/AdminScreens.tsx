@@ -1,15 +1,14 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useForgetKept, useKeptDraft, usePeekKept } from './shared/kept-draft';
-import { ArrowLeft, BarChart3, Check, ChevronDown, ChevronRight, ClipboardCheck, Cog, FileText, Filter as FilterIcon, History, RotateCw, Save, UsersRound, X } from 'lucide-react';
+import { ArrowLeft, BarChart3, Check, ChevronDown, ChevronRight, Cog, FileText, Filter as FilterIcon, History, RotateCw, Save, UsersRound, X } from 'lucide-react';
 import { AdminAnalytics } from './AdminAnalytics';
 import SecurityView from './SecurityView';
 import { Field, errorMessage } from './shared/forms';
 import { useLanguage } from './shared/i18n';
 import { inventoryRequest as api, type Member, type WorkspaceState } from './inventory-client';
-import { InterventionField, ReasonField, SectionTabs, StatusTag, kg, money, portal } from './PortalCommon';
-import { Correction } from './CorrectionForm';
+import { SectionTabs, kg, money, portal } from './PortalCommon';
 import { when } from './WorkspaceDashboard';
-import { ActionBar, EmptyState, KeyFacts, RowCard, Sheet, Step, Steps, Tabs, LoadingCards } from './shared/ui';
+import { ActionBar, EmptyState, RowCard, Sheet, Step, Steps, Tabs, LoadingCards } from './shared/ui';
 import { AUDIT_KINDS, NO_AUDIT_FILTER, auditDestination, auditFilterFromHash, auditFilterToHash, auditQueries, mergeAuditPages, auditReason, auditSentence, isSystemActor, type AuditEvent, type AuditFilter, type AuditPage } from './audit-text';
 import './admin-screens.css';
 import './approvals-ui.css';
@@ -25,9 +24,14 @@ type ThresholdHistory = { type: string; old_value: number | null; new_value: num
 import { ADMIN_SECTIONS } from './screen-sections';
 import { factoryClock } from './shared/clock';
 import { joinParts } from './shared/bidi';
-import { approvalFacts, approvalRequester, approvalSentence } from './approval-text';
+import { approvalRequester } from './approval-text';
 import { displayText } from './shared/display-text';
 import { ItemBoundary } from './shared/render-boundary';
+import { Summary } from './sales-day';
+import { ApprovalCard, ClaimCard, ClaimLine, type Claim } from './admin-day';
+import { peopleIn } from './admin-day-rules';
+// The factory day (Pakistan time) as YYYY-MM-DD, the audit filter's own form.
+const factoryDay = (time: number) => new Date(time + 5 * 3_600_000).toISOString().slice(0, 10);
 export { ADMIN_SECTIONS };
 
 const types = ['purchase', 'inventory_adjustment', 'claim', 'dispatch_stock_issue'];
@@ -36,10 +40,6 @@ const thresholdName: Record<string, [string, string]> = { purchase: ['Purchase t
 const isAmount = (type: string) => ['purchase', 'claim'].includes(type);
 const scaleOf = (type: string) => (isAmount(type) ? 100 : 1000);
 const groups = [{ id: 'purchase', en: 'Purchase awards', ur: 'خریداری ایوارڈ', types: ['purchase_award', 'po_change'] }, { id: 'inventory', en: 'Inventory adjustments', ur: 'اسٹاک کی تبدیلی', types: ['inventory_adjustment'] }, { id: 'claims', en: 'Claims', ur: 'دعوے', types: ['claim'] }, { id: 'dispatch', en: 'Dispatch issues', ur: 'ڈسپیچ مسائل', types: ['dispatch_stock_issue'] }, { id: 'escalation', en: 'Escalations', ur: 'اضافہ شدہ معاملات', types: ['escalation'] }];
-const words: Record<string, [string, string]> = { purchase_award: ['Purchase award', 'خریداری ایوارڈ'], po_change: ['PO change', 'پی او تبدیلی'], inventory_adjustment: ['Inventory adjustment', 'اسٹاک کی تبدیلی'], claim: ['Claim', 'دعویٰ'], dispatch_stock_issue: ['Dispatch stock issue', 'ڈسپیچ اسٹاک مسئلہ'], escalation: ['Escalation', 'اضافہ شدہ معاملہ'] };
-const named = (type: string): [string, string] => words[type] || [type, type];
-const outcomes: [string, string, string][] = [['return', 'Return', 'واپسی'], ['replacement', 'Replacement', 'تبدیلی'], ['claim', 'Claim', 'دعویٰ']];
-const amountOf = (row: any, value: number, currency: string) => (row.unit === 'minor' ? money(value, row.currency || currency) : kg(value));
 const dateOnly = (value: number) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Karachi', dateStyle: 'medium' }).format(value);
 
 // The audit log filtered to one record: the place every record without its own admin screen opens.
@@ -93,24 +93,27 @@ export default function AdminScreens({ member, section, tab, id, navigate }: Pro
   </div>;
 }
 
-/** Approvals as a split view: groups filter the list, the chosen request sits beside it with one Approve action. */
-function Approvals({ member, currency, id }: { member: Member; currency: string; id: string }) {
+/** Approvals (22 Dec): the requests waiting for an admin, newest first, each on one card with what approving or
+ * rejecting means above its buttons (admin-day.tsx). A decision says what happened in a line at the top. */
+function Approvals({ currency, id }: { member: Member; currency: string; id: string }) {
   const { t } = useLanguage();
   const list = useLoad<{ approvals: any[] }>('/erp/approvals');
   // Who asked: the list sends the requester's id only, so the name comes from the team list (removed people included).
   const { names } = useTeamNames();
   const [group, setGroup] = useState('all');
+  const [done, setDone] = useState('');
   // A link to one request (from a notification) shows every kind, so that request is in the list to scroll to.
   useEffect(() => { if (id) setGroup('all'); }, [id]);
   return <Loaded res={list}>{data => {
     const rows = (data.approvals || []).filter((row: any) => row.status === 'pending');
-    const tabs = [{ id: 'all', label: t('All', 'سب'), count: rows.length }, ...groups.map(g => ({ id: g.id, label: t(g.en, g.ur), count: rows.filter((row: any) => g.types.includes(row.type)).length }))];
+    const tabs = [{ id: 'all', label: t('All', 'سب'), count: rows.length }, ...groups.filter(g => rows.some((row: any) => g.types.includes(row.type))).map(g => ({ id: g.id, label: t(g.en, g.ur), count: rows.filter((row: any) => g.types.includes(row.type)).length }))];
     const visible = rows.filter((row: any) => group === 'all' || !!groups.find(g => g.id === group)?.types.includes(row.type));
-    const gone = !!id && !rows.some((row: any) => row.id === id);
+    const gone = !!id && !done && !rows.some((row: any) => row.id === id);
     return <section className="yf-approval-queue">
+      {done && <p className="live-success ad-done" role="status"><Check size={20} aria-hidden="true" /><span>{done}</span></p>}
       {gone && <GoneNotice text={t('This request is no longer waiting: it was decided or withdrawn.', 'یہ درخواست اب منتظر نہیں: اس کا فیصلہ ہو چکا یا واپس لی گئی۔')} recordId={id} />}
-      <Tabs items={tabs} value={group} onChange={setGroup} label={t('Request kind', 'درخواست کی قسم')} className="yf-kind-tabs" />
-      {visible.length ? visible.map((row: any) => <ItemBoundary key={row.id} name="approval card"><ApprovalDetail member={member} row={row} names={names} currency={currency} reload={list.reload} target={row.id === id} /></ItemBoundary>) : <EmptyState emptyIso="inbox" message={t('Nothing to approve', 'منظوری کے لیے کچھ نہیں')} action={<button className="button" type="button" onClick={list.reload}><RotateCw size={18} aria-hidden="true" />{t('Refresh', 'تازہ کریں')}</button>} />}
+      {rows.length > 4 && tabs.length > 2 && <Tabs items={tabs} value={group} onChange={setGroup} label={t('Request kind', 'درخواست کی قسم')} className="yf-kind-tabs" />}
+      {visible.length ? visible.map((row: any) => <ItemBoundary key={row.id} name="approval card"><ApprovalDetail row={row} names={names} currency={currency} onDone={line => { setDone(line); list.reload(); }} target={row.id === id} /></ItemBoundary>) : <EmptyState emptyIso="inbox" message={t('Nothing to approve', 'منظوری کے لیے کچھ نہیں')} action={<button className="button" type="button" onClick={list.reload}><RotateCw size={18} aria-hidden="true" />{t('Refresh', 'تازہ کریں')}</button>} />}
     </section>;
   }}</Loaded>;
 }
@@ -132,44 +135,12 @@ function useTarget<T extends HTMLElement>(target: boolean) {
   return ref;
 }
 
-function ApprovalDetail({ member, row, names, currency, reload, target = false }: { member: Member; row: any; names: Record<string, string>; currency: string; reload: () => void; target?: boolean }) {
-  const { t, language, fromServer } = useLanguage();
+function ApprovalDetail({ row, names, currency, onDone, target = false }: { row: any; names: Record<string, string>; currency: string; onDone: (line: string) => void; target?: boolean }) {
+  const { fromServer } = useLanguage();
   const ref = useTarget<HTMLElement>(target);
   const detail = useLoad<any>(`/erp/approvals/${row.id}`);
-  const [reason, setReason] = useKeptDraft(`admin.approval:${row.id}/reason`, ''), [showReject, setShowReject] = useKeptDraft(`admin.approval:${row.id}/showReject`, false), [intervention, setIntervention] = useKeptDraft(`admin.approval:${row.id}/intervention`, ''), [error, setError] = useState(''), [busy, setBusy] = useState(false);
-  const forget = useForgetKept();
-  async function decide(decision: 'approve' | 'reject') {
-    setError(''); setBusy(true);
-    try { await portal('/approvals/decide', { id: row.id, decision, ...(decision === 'reject' ? { reason } : {}), ...(member.role === 'admin' ? { interventionReason: intervention } : {}) }); forget(`admin.approval:${row.id}`); reload(); }
-    catch (e) { setError(errorMessage(e)); setBusy(false); }
-  }
-  return <article className={`yf-approval-card${target ? ' is-target' : ''}`} ref={ref} tabIndex={target ? -1 : undefined}>
-    <div className="yf-request-head"><span className="yf-icon-chip" aria-hidden="true"><ClipboardCheck /></span>
-      <div className="yf-request-copy"><p className="yf-request-sentence">{approvalSentence(approvalRequester(row.requested_by, names), t(...named(row.type)), amountOf(row, row.amount, currency), language)}</p>
-      <p className="yf-request-meta">{when.format(row.created_at, language)}</p></div></div>
-    <Loaded res={detail}>{data => data.object ? <KeyFacts items={[
-      { label: t('Item', 'آئٹم'), value: displayText(data.object.label) },
-      // An escalation has no limit of its own (threshold null): it reaches the admin whatever the amount.
-      ...(row.threshold == null ? [] : [{ label: t('Request limit', 'درخواست کی حد'), value: amountOf(row, row.threshold, currency) }]),
-      ...approvalFacts(data.object.evidence, t, data.object.currency || currency),
-      ...approvalFacts(data.object.proposed, t, data.object.currency || currency),
-    ]} /> : <p className="live-empty">{t('Request details are unavailable.', 'درخواست کی تفصیل دستیاب نہیں۔')}</p>}</Loaded>
-    <InterventionField member={member} owners={['purchase_manager', 'supervisor', 'dispatch']} value={intervention} onChange={setIntervention} />
-    {showReject && <ReasonField label={t('Reason for rejection', 'مسترد کرنے کی وجہ')} value={reason} onChange={setReason} required />}
-    <div className="yf-approval-buttons">
-      <button className="button primary" disabled={busy} onClick={() => void decide('approve')}><Check size={20} aria-hidden="true" />{t('Approve', 'منظور کریں')}</button>
-      {showReject ? <button className="button" disabled={busy || reason.trim().length < 5} onClick={() => void decide('reject')}><X size={20} aria-hidden="true" />{t('Confirm reject', 'مسترد کریں')}</button> : <button className="button" disabled={busy} onClick={() => setShowReject(true)}><X size={20} aria-hidden="true" />{t('Reject', 'مسترد کریں')}</button>}
-    </div>
-    {row.status === 'approved' && row.undo && <UndoApproval member={member} row={row} reload={reload} />}
-    {error && <p role="alert" className="live-error">{fromServer(error)}</p>}
-  </article>;
-}
-
-/** Undo is offered only where the server can compensate (an award, undone by cancelling its order). Other decisions say they are final. */
-function UndoApproval({ member, row, reload }: { member: Member; row: any; reload: () => void }) {
-  const { t, fromServer } = useLanguage();
-  if (!row.undo.available) return <p className="live-muted" role="status">{fromServer(row.undo.message)}</p>;
-  return <Correction member={member} keepAs={`admin.undo:${row.id}`} label={t('Undo this approval', 'یہ منظوری واپس لیں')} title={t('Undo this approval', 'یہ منظوری واپس لیں')} effect={t('The purchase order this approval created is cancelled and the RFQ reopens for awarding. Only possible before dispatch, arrival or a bill of lading.', 'اس منظوری سے بنا خریداری آرڈر منسوخ ہوگا اور درخواست دوبارہ منظوری کے لیے کھل جائے گی۔ صرف روانگی، آمد یا بل آف لیڈنگ سے پہلے ممکن ہے۔')} submit={t('Undo approval', 'منظوری واپس لیں')} owners={['admin']} path="/erp/approvals/undo" requestField="requestId" payload={() => ({ id: row.id })} onSaved={async () => reload()} />;
+  const requester = approvalRequester(row.requested_by, names);
+  return <ApprovalCard row={row} object={detail.value?.object ?? null} objectError={detail.error ? fromServer(detail.error) : ''} requester={requester.kind === 'person' ? requester.name : ''} names={names} currency={currency} onDone={onDone} target={target} cardRef={ref} />;
 }
 
 export function Thresholds({ currency }: { currency: string }) {
@@ -286,13 +257,17 @@ function AuditMonitor({ navigate }: { navigate: Navigate }) {
     <Loaded res={audit}>{data => {
       const events = data.events || [];
       if (!events.length) return <EmptyState emptyIso="inbox" message={t('No activity recorded yet.', 'ابھی کوئی سرگرمی درج نہیں ہوئی۔')} />;
+      // Who did something today: one tap opens that person's work of today in the audit log.
+      const today = factoryDay(Date.now());
+      const people = peopleIn(events.filter(event => factoryDay(event.created_at) === today), names);
+      const chips = people.length > 0 && <nav aria-label={t('Who did what today', 'آج کس نے کیا کیا')}><h3 className="ad-subhead">{t('Who did what today', 'آج کس نے کیا کیا')}</h3><ul className="ad-people">{people.map(person => <li key={person.id}><a className="id-chip" href={`#/admin-activity/audit/${auditFilterToHash({ ...NO_AUDIT_FILTER, person: person.id, from: today, to: today })}`}>{person.name}<small>{person.count}</small></a></li>)}</ul></nav>;
       const days = new Map<string, AuditEvent[]>();
       for (const event of events) {
         const label = new Intl.DateTimeFormat(language === 'ur' ? 'ur-PK-u-nu-latn' : 'en-GB', { timeZone: 'Asia/Karachi', dateStyle: 'full' }).format(event.created_at);
         days.set(label, [...(days.get(label) || []), event]);
       }
       // The day heads each group, so a row shows its time once and nothing else.
-      return [...days].map(([day, rows]) => <section key={day}><h3>{day}</h3><ul className="yf-admin-list">{rows.map(event => <li key={event.id}><ItemBoundary name="activity row"><MonitorRow event={event} names={names} onOpen={open} /></ItemBoundary></li>)}</ul></section>);
+      return <>{chips}{[...days].map(([day, rows]) => <section key={day}><h3>{day}</h3><ul className="yf-admin-list">{rows.map(event => <li key={event.id}><ItemBoundary name="activity row"><MonitorRow event={event} names={names} onOpen={open} /></ItemBoundary></li>)}</ul></section>)}</>;
     }}</Loaded>
   </section>;
 }
@@ -359,8 +334,6 @@ function AuditLog({ filterHash, navigate }: { filterHash: string; navigate: Navi
   </section>;
 }
 
-/** A supervisor report's flag notes, one line; anything that is not a note is left out. */
-const flaggedNotes = (flagged: unknown) => (Array.isArray(flagged) ? flagged.map(item => displayText(item?.note).trim()).filter(Boolean).join(', ') : '');
 
 /** One Monitor row; its own component so a row that cannot be drawn says so alone (ItemBoundary). */
 function MonitorRow({ event, names, onOpen }: { event: AuditEvent; names: Record<string, string>; onOpen: (event: AuditEvent) => void }) {
@@ -394,29 +367,58 @@ function LoadingRows() {
   return <div className="yf-audit-skeleton" role="status" aria-label={t('Loading…', 'لوڈ ہو رہا ہے…')}>{[0, 1, 2].map(i => <span key={i} />)}</div>;
 }
 
+/** Supervisor reports (22 Dec): the newest one opens on the page with the supervisor's note first, what they flagged,
+ * and every rejection, item sent up and stock correction in it; older ones are listed under it. */
 function Reports({ id, navigate }: { id: string; navigate: Navigate }) {
   const { t, language } = useLanguage();
   const list = useLoad<{ reports: any[] }>('/erp/stock/reports');
-  return <section className="yf-section"><h2>{t('Supervisor reports', 'سپروائزر رپورٹیں')}</h2>
-    <p className="live-muted">{t('A supervisor sends a report for chosen dates from their Report page. Each one you receive is listed here.', 'سپروائزر اپنے رپورٹ صفحے سے منتخب تاریخوں کی رپورٹ بھیجتا ہے۔ آپ کو ملنے والی ہر رپورٹ یہاں درج ہوتی ہے۔')}</p>
+  return <section className="yf-section"><h2 className="ui-sr-only">{t('Supervisor reports', 'سپروائزر رپورٹیں')}</h2>
     <Loaded res={list}>{data => {
-    const rows = data.reports || [];
-    const report = id ? rows.find((item: any) => item.id === id) : undefined;
-    if (report) return <div className="yf-report-detail"><button className="live-text-button" onClick={() => navigate('reports')}><ArrowLeft size={18} aria-hidden="true" />{t('All reports', 'تمام رپورٹیں')}</button>
-      <h3>{dateOnly(report.period_from)} – {dateOnly(report.period_to)}</h3>
-      <KeyFacts items={[
-        { label: t('Created by', 'تیار کردہ'), value: displayText(report.created_by_name) },
-        { label: t('Created', 'تاریخ'), value: when.format(report.created_at, language) },
-        { label: t('Confirmed rejections', 'تصدیق شدہ مسترد مقداریں'), value: report.content?.confirmedRejections?.length ?? 0 },
-        { label: t('Escalations', 'ایڈمن کو بھیجی گئی'), value: report.content?.escalations?.length ?? 0 },
-        { label: t('Adjustments', 'درستگیاں'), value: report.content?.adjustments?.length ?? 0 },
-        { label: t('Flagged items', 'نشان زد آئٹمز'), value: flaggedNotes(report.flagged) || t('None', 'کوئی نہیں') },
-      ]} />
-    </div>;
-    const missing = id ? <GoneNotice text={t('This report is not in the list. It may have been voided and replaced.', 'یہ رپورٹ فہرست میں نہیں۔ ممکن ہے منسوخ کر کے بدل دی گئی ہو۔')} recordId={id} /> : null;
+    const rows = (data.reports || []).filter((item: any) => !item.voided);
+    const picked = id ? rows.find((item: any) => item.id === id) : undefined;
+    const missing = id && !picked ? <GoneNotice text={t('This report is not in the list. It may have been voided and replaced.', 'یہ رپورٹ فہرست میں نہیں۔ ممکن ہے منسوخ کر کے بدل دی گئی ہو۔')} recordId={id} /> : null;
     if (!rows.length) return <>{missing}<ReportsEmpty /></>;
-    return <>{missing}<div className="yf-admin-rows">{rows.map((r: any) => <RowCard key={r.id} title={`${dateOnly(r.period_from)} – ${dateOnly(r.period_to)}`} detail={joinParts([r.created_by_name, when.format(r.created_at, language)], language)} leading={<FileText aria-hidden="true" />} onClick={() => navigate('reports', r.id)} />)}</div></>;
+    const shown = picked ?? rows[0];
+    const others = rows.filter((item: any) => item.id !== shown.id);
+    return <>{missing}
+      {picked && <button className="live-text-button" onClick={() => navigate('reports')}><ArrowLeft size={18} aria-hidden="true" />{t('Newest report', 'تازہ ترین رپورٹ')}</button>}
+      <ItemBoundary name="report"><ReportView report={shown} newest={shown.id === rows[0].id} /></ItemBoundary>
+      {others.length > 0 && <section aria-labelledby="ad-older"><h3 id="ad-older" className="ad-subhead">{t('Earlier reports', 'پہلے کی رپورٹیں')}</h3>
+        <div className="yf-admin-rows">{others.map((r: any) => <RowCard key={r.id} title={`${dateOnly(r.period_from)} – ${dateOnly(r.period_to)}`} detail={joinParts([r.created_by_name, when.format(r.created_at, language)], language)} leading={<FileText aria-hidden="true" />} onClick={() => navigate('reports', r.id)} />)}</div></section>}
+    </>;
   }}</Loaded></section>;
+}
+
+/** One report: who sent it and for which days, their note, what they flagged, then each item. */
+function ReportView({ report, newest }: { report: any; newest: boolean }) {
+  const { t, language } = useLanguage();
+  const content = report.content || {};
+  const flagged: { objectType: string; objectId: string; note: string }[] = Array.isArray(report.flagged) ? report.flagged : [];
+  const flagOf = (objectId: string) => displayText(flagged.find(item => item?.objectId === objectId)?.note);
+  const by = displayText(report.created_by_name);
+  const list = (items: unknown) => (Array.isArray(items) ? items : []);
+  const rejection = (item: any) => <li key={item.id}><strong>{t(`${kg(item.rejected_milli)} rejected on ${displayText(item.lot_reference)}`, `${displayText(item.lot_reference)} پر ${kg(item.rejected_milli)} مسترد`)}</strong>
+    <small>{joinParts([displayText(item.product_name), displayText(list(item.issues)[0]?.description) || displayText(item.rejection_reason)], language)}</small>
+    {flagOf(item.id) && <small className="ad-flag">{t('Flagged', 'نشان زد')}: {flagOf(item.id)}</small>}</li>;
+  const adjustments = list(content.adjustments), confirmed = list(content.confirmedRejections), sent = list(content.escalations);
+  return <article className="ad-report live-panel" aria-labelledby={`ad-report-${report.id}`}>
+    <h3 id={`ad-report-${report.id}`}>{newest ? t('Newest report', 'تازہ ترین رپورٹ') : t('Report', 'رپورٹ')}: {dateOnly(report.period_from) === dateOnly(report.period_to) ? dateOnly(report.period_from) : `${dateOnly(report.period_from)} – ${dateOnly(report.period_to)}`}</h3>
+    <p className="live-muted">{t(`From ${by}, sent ${when.format(report.created_at, 'en')}`, `${by} کی طرف سے، ${when.format(report.created_at, 'ur')} کو بھیجی`)}</p>
+    {displayText(report.note).trim() && <p className="ad-report-note"><small>{t(`${by}’s note for you`, `آپ کے لیے ${by} کا نوٹ`)}</small><q dir="auto">{displayText(report.note)}</q></p>}
+    <Summary title={t('In this report', 'اس رپورٹ میں')} rows={[
+      [t('Flagged for you', 'آپ کے لیے نشان زد'), String(flagged.length), flagged.length ? undefined : t('Nothing flagged', 'کچھ نشان زد نہیں')],
+      [t('Rejections confirmed', 'تصدیق شدہ مسترد'), String(confirmed.length)],
+      [t('Sent up to you', 'آپ کو بھیجے گئے'), String(sent.length)],
+      [t('Stock corrections', 'اسٹاک کی درستگیاں'), String(adjustments.length)],
+    ]} />
+    {adjustments.length > 0 && <section><h4>{t('Stock corrections', 'اسٹاک کی درستگیاں')}</h4><ul className="ad-report-items">{adjustments.map((item: any) => <li key={item.id}>
+      <strong>{t(`${kg(Math.abs(item.delta_grams))} ${item.delta_grams < 0 ? 'off' : 'added to'} ${displayText(item.batch)}`, `${displayText(item.batch)} ${item.delta_grams < 0 ? 'سے' : 'میں'} ${kg(Math.abs(item.delta_grams))} ${item.delta_grams < 0 ? 'کم' : 'اضافہ'}`)}</strong>
+      <small>{joinParts([displayText(item.reason), item.status === 'pending_approval' ? t('waiting for your approval when sent', 'بھیجتے وقت آپ کی منظوری کی منتظر') : item.status === 'rejected' ? t('rejected', 'مسترد') : t('applied', 'لاگو')], language)}</small>
+      {flagOf(item.id) && <small className="ad-flag">{t('Flagged', 'نشان زد')}: {flagOf(item.id)}</small>}
+      {item.status === 'pending_approval' && <a className="live-text-button" href="#/approvals">{t('Decide it under Approvals', 'منظوریوں میں فیصلہ کریں')}</a>}</li>)}</ul></section>}
+    {confirmed.length > 0 && <section><h4>{t('Rejections confirmed', 'تصدیق شدہ مسترد')}</h4><ul className="ad-report-items">{confirmed.map(rejection)}</ul></section>}
+    {sent.length > 0 && <section><h4>{t('Sent up to you', 'آپ کو بھیجے گئے')}</h4><ul className="ad-report-items">{sent.map(rejection)}</ul></section>}
+  </article>;
 }
 
 /** No report yet: what a report is, how one is made today, and where to look in the meantime. */
@@ -441,54 +443,30 @@ function ReportsEmpty() {
   </div>;
 }
 
-function Claims({ member, id, currency, navigate }: { member: Member; id: string; currency: string; navigate: Navigate }) {
+/** Claims (22 Dec): the open ones to settle first, each on one card; then those waiting under Approvals; the settled
+ * ones folded under the list. A link to one claim shows that claim only. */
+function Claims({ id, currency, navigate }: { member: Member; id: string; currency: string; navigate: Navigate }) {
   const { t } = useLanguage();
-  const list = useLoad<{ claims: any[] }>('/erp/qc/claims');
+  const list = useLoad<{ claims: Claim[] }>('/erp/qc/claims');
+  const [done, setDone] = useState('');
   // The page title already says Claims; the section keeps its name for screen readers only.
-  return <section className="yf-section" aria-labelledby="claims-title"><h2 id="claims-title" className="ui-sr-only">{t('Claims', 'دعوے')}</h2>
+  return <section className="yf-section ad-claims" aria-labelledby="claims-title"><h2 id="claims-title" className="ui-sr-only">{t('Claims', 'دعوے')}</h2>
+    {done && <p className="live-success ad-done" role="status"><Check size={20} aria-hidden="true" /><span>{done}</span></p>}
     <Loaded res={list}>{data => {
       const rows = data.claims || [];
       const claim = id ? rows.find(c => c.id === id) : undefined;
-      const missing = id && !claim ? <GoneNotice text={t('This claim is not in the list any more.', 'یہ دعویٰ اب فہرست میں نہیں۔')} recordId={id} /> : null;
+      const missing = id && !claim && !done ? <GoneNotice text={t('This claim is not in the list any more.', 'یہ دعویٰ اب فہرست میں نہیں۔')} recordId={id} /> : null;
       if (!rows.length) return <>{missing}<EmptyState emptyIso="inbox" message={t('No claims yet. When an inspection rejects part of a delivery, the claim against the supplier waits here for your decision.', 'ابھی کوئی دعویٰ نہیں۔ جب معائنے میں کسی آمد کا کچھ حصہ مسترد ہو تو سپلائر کے خلاف دعویٰ یہاں آپ کے فیصلے کا منتظر ہوتا ہے۔')} /></>;
       const visible = claim ? [claim] : rows;
-      return <>{missing}<div className="yf-claim-queue">{visible.map((c: any) => <ItemBoundary key={c.id} name="claim card"><ClaimDetail member={member} claim={c} currency={currency} navigate={id ? navigate : undefined} reload={list.reload} /></ItemBoundary>)}</div></>;
+      const open = visible.filter(c => c.status === 'open'), waiting = visible.filter(c => c.status === 'pending_approval'), closed = visible.filter(c => c.status !== 'open' && c.status !== 'pending_approval');
+      const settled = (line: string) => { setDone(line); list.reload(); };
+      return <>{missing}
+        {claim && <button className="live-text-button" onClick={() => navigate('claims')}><ArrowLeft size={18} aria-hidden="true" />{t('All claims', 'تمام دعوے')}</button>}
+        {open.length > 0 ? <div className="yf-claim-queue">{open.map(c => <ItemBoundary key={c.id} name="claim card"><ClaimCard claim={c} currency={currency} onDone={settled} /></ItemBoundary>)}</div>
+          : !claim && <p className="live-muted">{t('No claim is waiting to be settled.', 'کوئی دعویٰ طے ہونے کا منتظر نہیں۔')}</p>}
+        {waiting.length > 0 && <section aria-labelledby="ad-claims-waiting"><h3 id="ad-claims-waiting" className="ad-subhead">{t('Waiting under Approvals', 'منظوریوں میں منتظر')}</h3><ul className="ad-claim-lines">{waiting.map(c => <ClaimLine key={c.id} claim={c} currency={currency} />)}</ul><a className="button ad-link" href="#/approvals">{t('Open Approvals', 'منظوریاں کھولیں')}</a></section>}
+        {closed.length > 0 && <details className="id-more" open={!!claim || undefined}><summary>{t(`Settled (${closed.length})`, `طے شدہ (${closed.length})`)}</summary><ul className="ad-claim-lines">{closed.map(c => <ClaimLine key={c.id} claim={c} currency={currency} />)}</ul></details>}
+      </>;
     }}</Loaded>
   </section>;
-}
-
-function ClaimDetail({ member, claim, currency, navigate, reload }: { member: Member; claim: any; currency: string; navigate?: Navigate; reload: () => void }) {
-  const { t, fromServer } = useLanguage();
-  const [outcome, setOutcome] = useKeptDraft(`admin.claim:${claim.id}/outcome`, 'claim'), [amount, setAmount] = useKeptDraft(`admin.claim:${claim.id}/amount`, ''), [reason, setReason] = useKeptDraft(`admin.claim:${claim.id}/reason`, ''), [intervention, setIntervention] = useKeptDraft(`admin.claim:${claim.id}/intervention`, ''), [error, setError] = useState(''), [busy, setBusy] = useState(false);
-  const forget = useForgetKept();
-  const facts: [string, string, ReactNode][] = [
-    ['Supplier', 'سپلائر', claim.supplier_name], ['Product', 'پروڈکٹ', claim.product_name], ['Rejected', 'رد شدہ', kg(claim.rejected_milli)],
-    ['Rate', 'ریٹ', money(claim.po_rate_minor, currency)], ['Calculated', 'حسابی رقم', money(claim.calculated_minor, currency)], ['Status', 'حالت', <StatusTag status={claim.status} />],
-  ];
-  async function decide(nextOutcome = outcome) {
-    setError('');
-    const adjusted = amount.trim();
-    if (adjusted && (!Number.isFinite(Number(adjusted)) || Number(adjusted) < 0)) { setError('Enter a valid adjusted amount.'); return; }
-    if (adjusted && reason.trim().length < 5) { setError('Give a reason of at least 5 characters for an adjusted amount.'); return; }
-    setBusy(true);
-    try {
-      await portal('/qc/claims/decide', { id: claim.id, outcome: nextOutcome, ...(adjusted ? { adjustedMinor: Math.round(Number(adjusted) * 100), reason } : {}), ...(member.role === 'admin' ? { interventionReason: intervention } : {}) });
-      forget(`admin.claim:${claim.id}`); reload();
-    } catch (e) { setError(errorMessage(e)); }
-    finally { setBusy(false); }
-  }
-  return <article className="yf-approval-card yf-claim-card">
-    {navigate && <button className="live-text-button" onClick={() => navigate('claims')}><ArrowLeft size={18} aria-hidden="true" />{t('All claims', 'تمام دعوے')}</button>}
-    <div className="yf-request-head"><span className="yf-icon-chip" aria-hidden="true"><ClipboardCheck /></span>
-      <div className="yf-request-copy"><p className="yf-request-sentence">{claim.supplier_name} {t('asks for a claim for', 'کا دعویٰ')} {claim.product_name}, {kg(claim.rejected_milli)} {t('rejected', 'رد شدہ')}, {money(claim.calculated_minor, currency)}.</p></div></div>
-    <dl className="yf-facts">{facts.map(([en, ur, value]) => <div key={en}><dt>{t(en, ur)}</dt><dd>{value}</dd></div>)}</dl>
-    {claim.status !== 'decided' && <>
-      <Field>{t('Outcome', 'نتیجہ')}<select value={outcome} onChange={e => setOutcome(e.target.value)}>{outcomes.map(([v, en, ur]) => <option key={v} value={v}>{t(en, ur)}</option>)}</select></Field>
-      <Field>{t('Adjusted amount (optional)', 'تبدیل شدہ رقم (اختیاری)')}<input value={amount} onChange={e => setAmount(e.target.value)} inputMode="decimal" /></Field>
-      <ReasonField label={t('Decision reason', 'فیصلے کی وجہ')} value={reason} onChange={setReason} required={!!amount.trim()} />
-      <InterventionField member={member} owners={['admin']} value={intervention} onChange={setIntervention} />
-      <div className="yf-approval-buttons"><button className="button primary" disabled={busy} onClick={() => void decide()}><Check size={20} aria-hidden="true" />{t('Approve', 'منظور کریں')}</button><button className="button" disabled={busy} onClick={() => void decide('return')}><X size={20} aria-hidden="true" />{t('Reject', 'مسترد کریں')}</button></div>
-    </>}
-    {error && <p role="alert" className="live-error">{fromServer(error)}</p>}
-  </article>;
 }
