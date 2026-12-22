@@ -3,6 +3,7 @@
 import { all, one, fail, json, integer, viewer } from './erp-utils.mjs';
 import { supplierPerformance } from './procurement.mjs';
 import { settingsOf } from './governance.mjs';
+import { cancellationsReady, liveDispatch } from './dispatch-cancel.mjs';
 
 export const reportingPeriod = (params, now = Date.now()) => {
   // Missing bounds mean all records through now, never an accidental [0, 0] epoch window.
@@ -119,7 +120,9 @@ const inventoryBlock = async (db, workspaceId, [from, to]) => {
 
 const dispatchBlock = async (db, workspaceId, range) => {
   const counts = Object.fromEntries(DISPATCH_STATUSES.map(status => [status, 0]));
-  for (const row of await all(db, 'SELECT status, COUNT(*) AS n FROM dispatches WHERE workspace_id=? AND created_at BETWEEN ? AND ? GROUP BY status', workspaceId, ...range)) {
+  // A cancelled dispatch (migration 0036) waits on nobody and never moved stock, so it is not counted.
+  const live = liveDispatch('dispatches', await cancellationsReady(db));
+  for (const row of await all(db, `SELECT status, COUNT(*) AS n FROM dispatches WHERE workspace_id=? AND created_at BETWEEN ? AND ?${live} GROUP BY status`, workspaceId, ...range)) {
     counts[row.status] = row.n;
   }
   return counts;

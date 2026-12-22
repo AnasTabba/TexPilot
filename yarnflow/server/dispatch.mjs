@@ -11,11 +11,17 @@ import { movementQueries, reversalQueries } from './stock-ledger.mjs';
 import { adjustmentGate, adjustmentQueries, underAdjustmentThreshold } from './stock.mjs';
 import { confirmDelivery } from './delivery.mjs';
 import { decisionPin } from './pin-check.mjs';
+import { cancellationsReady, cancelledDispatch, liveDispatch } from './dispatch-cancel.mjs';
 
 const MAX_GRAMS = 9_000_000_000_000;
 const STATUSES = ['pending_approval', 'approved', 'on_hold', 'dispatched', 'delivered'];
-// Dispatches that still claim their batch's finished stock: asked for, approved or held, not yet on the road.
+// Dispatches that still claim their batch's finished stock: asked for, approved or held, not yet on the road, and not
+// cancelled (a cancellation row, migration 0036; see dispatch-cancel.mjs). Always written with liveDispatch after it.
 const OPEN = "('pending_approval','approved','on_hold')";
+// Only a dispatch nobody has approved yet can be cancelled: once approved, the loading bay may already be loading it.
+const CANCELLABLE = ['pending_approval', 'on_hold'];
+const CANCELLED = 'This dispatch was cancelled. Nothing more can be done with it.';
+const CANCEL_NOT_READY = 'Cancelling a dispatch is not switched on yet: the database needs one more update. Nothing was changed.';
 const TERMS = ['payment_overdue', 'terms_not_met', 'other'];
 const REUSED = 'This request ID was already used for different values.';
 const HOLD_PENDING = 'A sales-manager hold notice is pending; acknowledge it before dispatching.';
@@ -40,29 +46,42 @@ const labelOf = async (db, dispatchId) => {
 };
 // A reversed sale dispatch no longer counts against the order (its movement reverses it).
 const liveSales = `sales_dispatches d WHERE d.sales_order_id=o.id AND NOT EXISTS(SELECT 1 FROM movements rm WHERE rm.reverses=d.movement_id)`;
-const remainingOf = line => `${line}.quantity_milli
+// A cancelled dispatch no longer counts against the order either (ready: the cancellation table exists).
+const remainingOf = (line, ready) => `${line}.quantity_milli
   - COALESCE((SELECT SUM(d.quantity_milli) FROM ${liveSales}),0)
-  - COALESCE((SELECT SUM(g.quantity_milli) FROM dispatches g WHERE g.sales_order_id=o.id AND g.status IN ('pending_approval','approved','on_hold')),0)`;
+  - COALESCE((SELECT SUM(g.quantity_milli) FROM dispatches g WHERE g.sales_order_id=o.id AND g.status IN ${OPEN}${liveDispatch('g', ready)}),0)`;
+const cancellationOf = (db, dispatchId, ready) => ready ? one(db, 'SELECT * FROM dispatch_cancellations WHERE dispatch_id=?', dispatchId) : null;
 
 export async function dispatchApi(request, env, member, path, data) {
   const db = env.DB, w = member.workspace_id, now = Date.now(), base = '/api/erp/dispatch';
+  // Whether this database has migration 0036 (dispatch cancellations). Without it every route below works as before.
+  const ready = await cancellationsReady(db);
+  const refuseCancelled = async dispatchId => { if (await cancellationOf(db, dispatchId, ready)) fail(409, CANCELLED, 'DISPATCH_CANCELLED'); };
+  // Inside a write batch: aborts it when the dispatch was cancelled meanwhile (nothing on a database without the table).
+  const notCancelledGuard = dispatchId => ready ? [guard(db, 'NOT EXISTS(SELECT 1 FROM dispatch_cancellations WHERE dispatch_id=?)', dispatchId)] : [];
 
   if (request.method === 'GET') {
+    const openOrders = () => all(db, `SELECT o.id,o.reference,o.status,b.name AS buyer_name,l.product_id,p.name AS product_name,l.quantity_milli,${remainingOf('l', ready)} AS remaining_milli
+        FROM sales_orders o JOIN sales_order_lines l ON l.sales_order_id=o.id JOIN buyers b ON b.id=o.buyer_id LEFT JOIN products p ON p.id=l.product_id
+        WHERE o.workspace_id=? AND o.status IN ('confirmed','partially_dispatched') ORDER BY o.created_at DESC,o.id DESC LIMIT 200`, w);
     if (path === base) {
       viewer(member, 'dispatch', 'sales_manager');
       const status = new URL(request.url).searchParams.get('status');
-      if (status !== null && !STATUSES.includes(status)) fail(422, 'Choose a valid dispatch status.');
-      const dispatches = await all(db, `SELECT d.*,l.batch AS lot_batch,p.name AS product_name,o.reference AS order_reference,b.name AS buyer_name,
-        lg.quantity_milli AS ordered_milli,${remainingOf('lg')} AS remaining_milli,
+      if (status !== null && !STATUSES.includes(status) && status !== 'cancelled') fail(422, 'Choose a valid dispatch status.');
+      // A cancelled dispatch lists as status "cancelled" (its row keeps the status it had), with no open request.
+      if (status === 'cancelled' && !ready) return json({ dispatches: [], orders: await openOrders() });
+      const filter = status === null ? '' : status === 'cancelled' ? ` AND ${cancelledDispatch('d')}` : ` AND d.status=?${liveDispatch('d', ready)}`;
+      const rows = await all(db, `SELECT d.*,l.batch AS lot_batch,p.name AS product_name,o.reference AS order_reference,b.name AS buyer_name,
+        ${ready ? 'dc.reason AS cancel_reason,dc.created_at AS cancelled_at,dc.cancelled_by AS cancelled_by,' : ''}
+        lg.quantity_milli AS ordered_milli,${remainingOf('lg', ready)} AS remaining_milli,
         (SELECT r.id FROM dispatch_requests r WHERE r.dispatch_id=d.id AND r.kind='approval' AND r.status='pending' LIMIT 1) AS approval_request_id,
         (SELECT r.id FROM dispatch_requests r WHERE r.dispatch_id=d.id AND r.kind='hold_notice' AND r.status='pending' LIMIT 1) AS hold_notice_id
         FROM dispatches d JOIN lots l ON l.id=d.lot_id JOIN products p ON p.id=l.product_id
         JOIN sales_orders o ON o.id=d.sales_order_id JOIN sales_order_lines lg ON lg.id=(SELECT MIN(l2.id) FROM sales_order_lines l2 WHERE l2.sales_order_id=o.id) JOIN buyers b ON b.id=o.buyer_id
-        WHERE d.workspace_id=?${status ? ' AND d.status=?' : ''} ORDER BY d.created_at DESC,d.id DESC LIMIT 200`, ...(status ? [w, status] : [w]));
-      const orders = await all(db, `SELECT o.id,o.reference,o.status,b.name AS buyer_name,l.product_id,p.name AS product_name,l.quantity_milli,${remainingOf('l')} AS remaining_milli
-        FROM sales_orders o JOIN sales_order_lines l ON l.sales_order_id=o.id JOIN buyers b ON b.id=o.buyer_id LEFT JOIN products p ON p.id=l.product_id
-        WHERE o.workspace_id=? AND o.status IN ('confirmed','partially_dispatched') ORDER BY o.created_at DESC,o.id DESC LIMIT 200`, w);
-      return json({ dispatches, orders });
+        ${ready ? 'LEFT JOIN dispatch_cancellations dc ON dc.dispatch_id=d.id' : ''}
+        WHERE d.workspace_id=?${filter} ORDER BY d.created_at DESC,d.id DESC LIMIT 200`, ...(status && status !== 'cancelled' ? [w, status] : [w]));
+      const dispatches = rows.map(row => row.cancelled_at == null ? row : { ...row, status: 'cancelled', approval_request_id: null, hold_notice_id: null });
+      return json({ dispatches, orders: await openOrders() });
     }
     if (path === base + '/stock-issues') {
       viewer(member, 'supervisor');
@@ -89,7 +108,7 @@ export async function dispatchApi(request, env, member, path, data) {
     const terms = { sales_order_id: orderId, lot_id: lotId, quantity_milli: quantityMilli, grams, cartons, cones, vehicle, transporter, created_by: member.user_id };
     const previous = await dispatchOf(db, id, w);
     if (previous) return sameAs(previous, terms) ? json({ dispatch: previous }) : fail(409, REUSED);
-    const order = await one(db, `SELECT o.reference,o.status,l.product_id,l.unit,${remainingOf('l')} AS remaining
+    const order = await one(db, `SELECT o.reference,o.status,l.product_id,l.unit,${remainingOf('l', ready)} AS remaining
       FROM sales_orders o JOIN sales_order_lines l ON l.sales_order_id=o.id WHERE o.id=? AND o.workspace_id=?`, orderId, w);
     if (!order) fail(404, 'Sale order not found.');
     if (!['confirmed', 'partially_dispatched'].includes(order.status)) fail(409, 'The sale order is not open for dispatch.');
@@ -109,17 +128,18 @@ export async function dispatchApi(request, env, member, path, data) {
     }
     if (order.product_id !== null && order.product_id !== lot.product_id) fail(422, 'The batch is not the material on this sale order.');
     // A request may claim only finished stock that no other open dispatch has claimed: one asked for beyond it could be
-    // approved and then never leave (the truck step refuses short stock, and a dispatch cannot be cut or cancelled).
-    const free = finishedGrams - ((await one(db, `SELECT COALESCE(SUM(grams),0) AS n FROM dispatches WHERE lot_id=? AND workspace_id=? AND status IN ${OPEN}`, lotId, w))?.n ?? 0);
+    // approved and then never leave (the truck step refuses short stock, and an approved dispatch cannot be cut or cancelled).
+    // A cancelled dispatch claims nothing.
+    const free = finishedGrams - ((await one(db, `SELECT COALESCE(SUM(grams),0) AS n FROM dispatches WHERE lot_id=? AND workspace_id=? AND status IN ${OPEN}${liveDispatch('dispatches', ready)}`, lotId, w))?.n ?? 0);
     if (free < grams) fail(409, `Only ${kg(Math.max(0, free))} kg of this batch is ready and not already on another dispatch.`);
     const requestId = crypto.randomUUID();
     const lotLabel = await one(db, 'SELECT l.batch,p.name FROM lots l JOIN products p ON p.id=l.product_id WHERE l.id=?', lotId);
     try {
       await db.batch([
         guard(db, `EXISTS(SELECT 1 FROM sales_orders o JOIN sales_order_lines l ON l.sales_order_id=o.id
-          WHERE o.id=? AND o.workspace_id=? AND o.status IN ('confirmed','partially_dispatched') AND l.unit='kg' AND ${remainingOf('l')} >= ?)`, orderId, w, quantityMilli),
+          WHERE o.id=? AND o.workspace_id=? AND o.status IN ('confirmed','partially_dispatched') AND l.unit='kg' AND ${remainingOf('l', ready)} >= ?)`, orderId, w, quantityMilli),
         guard(db, `COALESCE((SELECT grams FROM balances WHERE lot_id=? AND stage='finished'),0)
-          - COALESCE((SELECT SUM(grams) FROM dispatches WHERE lot_id=? AND workspace_id=? AND status IN ${OPEN}),0) >= ?`, lotId, lotId, w, grams),
+          - COALESCE((SELECT SUM(grams) FROM dispatches WHERE lot_id=? AND workspace_id=? AND status IN ${OPEN}${liveDispatch('dispatches', ready)}),0) >= ?`, lotId, lotId, w, grams),
         query(db, `INSERT INTO dispatches(id,workspace_id,sales_order_id,lot_id,quantity_milli,grams,cartons,cones,status,vehicle,transporter,version,created_by,created_at,updated_at)
           VALUES(?,?,?,?,?,?,?,?,'pending_approval',?,?,1,?,?,?)`, id, w, orderId, lotId, quantityMilli, grams, cartons, cones, vehicle, transporter, member.user_id, now, now),
         query(db, `INSERT INTO dispatch_requests(id,workspace_id,dispatch_id,kind,status,message,requested_by,created_by,created_at,updated_at)
@@ -141,10 +161,12 @@ export async function dispatchApi(request, env, member, path, data) {
     const dispatchId = recordId(data.dispatchId);
     const row = await dispatchOf(db, dispatchId, w);
     if (!row) fail(404, 'This dispatch was not found in your workspace.');
+    await refuseCancelled(dispatchId);
     if (row.status === 'approved') fail(409, 'This dispatch is already approved.');
     if (row.status !== 'on_hold') fail(409, 'Only an on-hold dispatch can be re-requested.');
     try {
       await db.batch([
+        ...notCancelledGuard(dispatchId),
         query(db, "UPDATE dispatches SET status='pending_approval',updated_at=? WHERE id=? AND workspace_id=?", now, dispatchId, w),
         query(db, `INSERT INTO dispatch_requests(id,workspace_id,dispatch_id,kind,status,message,requested_by,created_by,created_at,updated_at)
           VALUES(?,?,?,'approval','pending','',?,?,?,?)`, crypto.randomUUID(), w, dispatchId, member.user_id, member.user_id, now, now),
@@ -152,6 +174,7 @@ export async function dispatchApi(request, env, member, path, data) {
         audit(db, member, 'dispatch.re_requested', dispatchId, {}, 'staff', { objectType: 'dispatch', intervention }),
       ]);
     } catch {
+      await refuseCancelled(dispatchId);
       const raced = await dispatchOf(db, dispatchId, w);
       if (raced?.status === 'pending_approval') return json({ dispatch: raced });
       fail(409, 'This dispatch already waits for a decision. Refresh and try again.');
@@ -167,6 +190,7 @@ export async function dispatchApi(request, env, member, path, data) {
     const message = multiline(data.message, 'Message', 1, 1000);
     const row = await dispatchOf(db, dispatchId, w);
     if (!row) fail(404, 'This dispatch was not found in your workspace.');
+    await refuseCancelled(dispatchId);
     if (!['pending_approval', 'approved'].includes(row.status)) fail(409, 'Only an open dispatch can receive a hold notice.');
     const pendingNotice = await one(db, "SELECT * FROM dispatch_requests WHERE dispatch_id=? AND workspace_id=? AND kind='hold_notice' AND status='pending'", dispatchId, w);
     if (pendingNotice) {
@@ -177,12 +201,14 @@ export async function dispatchApi(request, env, member, path, data) {
     const label = await labelOf(db, dispatchId), id = crypto.randomUUID();
     try {
       await db.batch([
+        ...notCancelledGuard(dispatchId),
         query(db, `INSERT INTO dispatch_requests(id,workspace_id,dispatch_id,kind,status,term,message,requested_by,created_by,created_at,updated_at)
           VALUES(?,?,?,'hold_notice','pending',?,?,?,?,?,?)`, id, w, dispatchId, data.term, message, member.user_id, member.user_id, now, now),
         notifyUser(db, w, row.created_by, 'dispatch.hold_notice', 'dispatch', dispatchId, `${label} · ${data.term.replace(/_/g, ' ')}`),
         audit(db, member, 'dispatch.hold_notice', dispatchId, { term: data.term, notice: id }, 'staff', { objectType: 'dispatch', intervention }),
       ]);
     } catch {
+      await refuseCancelled(dispatchId);
       const raced = await one(db, "SELECT * FROM dispatch_requests WHERE dispatch_id=? AND workspace_id=? AND kind='hold_notice' AND status='pending'", dispatchId, w);
       if (raced?.term === data.term && raced.message === message && raced.requested_by === member.user_id) return json({ dispatch: row, noticeId: raced.id });
       fail(409, 'The hold notice could not be sent. Refresh and try again.');
@@ -200,6 +226,7 @@ export async function dispatchApi(request, env, member, path, data) {
     if (request.status !== 'pending') fail(409, DECIDED);
     const row = await dispatchOf(db, request.dispatch_id, w);
     if (!row) fail(404, 'This dispatch was not found in your workspace.');
+    await refuseCancelled(request.dispatch_id);
     if (row.status !== 'pending_approval') fail(409, DECIDED);
     if (data.decision === 'hold' && !TERMS.includes(data.term)) fail(422, 'Choose payment_overdue, terms_not_met or other.');
     let why = null;
@@ -209,8 +236,10 @@ export async function dispatchApi(request, env, member, path, data) {
     await decisionPin(db, member, data, now);
     const label = await labelOf(db, request.dispatch_id), decided = data.decision === 'approve', term = decided ? null : data.term;
     try {
-      // No status filter: the decision triggers abort the whole batch when somebody decided first.
+      // No status filter: the decision triggers abort the whole batch when somebody decided first; a cancel sent at the
+      // same moment aborts it too (the guard), so a cancelled dispatch is never approved or held.
       await db.batch([
+        ...notCancelledGuard(request.dispatch_id),
         query(db, "UPDATE dispatch_requests SET status=?,term=?,reason=?,decided_by=?,decided_at=?,updated_at=? WHERE id=? AND workspace_id=?",
           decided ? 'approved' : 'held', term, why, member.user_id, now, now, requestId, w),
         decided
@@ -219,9 +248,49 @@ export async function dispatchApi(request, env, member, path, data) {
         notifyUser(db, w, row.created_by, `dispatch.${decided ? 'approved' : 'held'}`, 'dispatch', request.dispatch_id, label),
         audit(db, member, `dispatch.${decided ? 'approved' : 'held'}`, request.dispatch_id, { request: requestId, ...(decided ? {} : { term }), reason: why }, 'staff', { objectType: 'dispatch', reason: why, intervention }),
       ]);
-    } catch { fail(409, DECIDED); }
+    } catch { await refuseCancelled(request.dispatch_id); fail(409, DECIDED); }
     const done = await dispatchOf(db, request.dispatch_id, w);
     return json({ request: { ...request, status: decided ? 'approved' : 'held' }, dispatch: done });
+  }
+
+  // Cancel a dispatch nobody has approved yet (waiting for approval, or on hold), with a reason and the PIN again. The
+  // dispatch keeps its row; the cancellation row frees its batch's stock and its order's quantity for everyone else.
+  // Idempotent by request id: a resend after a lost answer returns the first cancellation.
+  if (path === base + '/cancel' && request.method === 'POST') {
+    const intervention = role(member, data, 'sales_manager');
+    if (!ready) fail(503, CANCEL_NOT_READY, 'CANCEL_NOT_READY');
+    keys(data, ['id', 'dispatchId', 'reason', 'interventionReason', 'pin']);
+    const id = recordId(data.id), dispatchId = recordId(data.dispatchId), why = reasonOf(data.reason, 'Cancel reason');
+    const previous = await one(db, 'SELECT * FROM dispatch_cancellations WHERE id=? AND workspace_id=?', id, w);
+    if (previous) {
+      if (!sameAs(previous, { dispatch_id: dispatchId, reason: why, cancelled_by: member.user_id })) fail(409, REUSED);
+      return json({ dispatch: { ...await dispatchOf(db, dispatchId, w), status: 'cancelled' }, cancellation: previous });
+    }
+    const row = await dispatchOf(db, dispatchId, w);
+    if (!row) fail(404, 'This dispatch was not found in your workspace.');
+    if (await cancellationOf(db, dispatchId, ready)) fail(409, 'This dispatch was already cancelled.', 'DISPATCH_CANCELLED');
+    if (!CANCELLABLE.includes(row.status)) fail(409, row.status === 'approved'
+      ? 'An approved dispatch cannot be cancelled: the loading bay may already be loading it. Send a hold notice instead.'
+      : 'This dispatch has left the factory and cannot be cancelled.');
+    // PIN re-entry, as for approve and hold (SECURITY.md 3.4): a wrong PIN counts toward the sign-in lock.
+    await decisionPin(db, member, data, now);
+    const label = await labelOf(db, dispatchId);
+    try {
+      await db.batch([
+        // The insert trigger checks the same; this guard makes a race with an approval read as "decided first".
+        guard(db, `EXISTS(SELECT 1 FROM dispatches WHERE id=? AND workspace_id=? AND status IN ('pending_approval','on_hold'))`, dispatchId, w),
+        query(db, 'INSERT INTO dispatch_cancellations(id,workspace_id,dispatch_id,reason,cancelled_by,created_at) VALUES(?,?,?,?,?,?)', id, w, dispatchId, why, member.user_id, now),
+        notifyRole(db, w, 'dispatch', 'dispatch.cancelled', 'dispatch', dispatchId, label, member.user_id),
+        audit(db, member, 'dispatch.cancelled', dispatchId, { cancellation: id, status: row.status, lot: row.lot_id, grams: row.grams }, 'staff', { objectType: 'dispatch', reason: why, intervention }),
+      ]);
+    } catch {
+      const raced = await one(db, 'SELECT * FROM dispatch_cancellations WHERE id=? AND workspace_id=?', id, w);
+      if (raced && sameAs(raced, { dispatch_id: dispatchId, reason: why, cancelled_by: member.user_id })) return json({ dispatch: { ...await dispatchOf(db, dispatchId, w), status: 'cancelled' }, cancellation: raced });
+      if (raced || await one(db, 'SELECT 1 AS n FROM dispatch_cancellations WHERE id=?', id)) fail(409, REUSED);
+      if (await cancellationOf(db, dispatchId, ready)) fail(409, 'This dispatch was already cancelled.', 'DISPATCH_CANCELLED');
+      fail(409, 'This dispatch was decided while you were cancelling it. Refresh and try again.');
+    }
+    return json({ dispatch: { ...await dispatchOf(db, dispatchId, w), status: 'cancelled' }, cancellation: await one(db, 'SELECT * FROM dispatch_cancellations WHERE id=?', id) }, 201);
   }
 
   if (path === base + '/hold' && request.method === 'POST') {
@@ -231,12 +300,14 @@ export async function dispatchApi(request, env, member, path, data) {
     const why = reasonOf(data.reason, 'Hold reason');
     const row = await dispatchOf(db, dispatchId, w);
     if (!row) fail(404, 'This dispatch was not found in your workspace.');
+    await refuseCancelled(dispatchId);
     const notice = data.noticeId === undefined ? null
       : await one(db, "SELECT * FROM dispatch_requests WHERE id=? AND dispatch_id=? AND workspace_id=? AND kind='hold_notice' AND status='pending'", recordId(data.noticeId), dispatchId, w);
     if (!notice) fail(409, NO_NOTICE);
     const label = await labelOf(db, dispatchId);
     try {
       await db.batch([
+        ...notCancelledGuard(dispatchId),
         query(db, "UPDATE dispatches SET status='on_hold',hold_reason=?,updated_at=? WHERE id=? AND workspace_id=?", why, now, dispatchId, w),
         query(db, "UPDATE dispatch_requests SET status='held',term=?,reason=?,decided_by=?,decided_at=?,updated_at=? WHERE dispatch_id=? AND workspace_id=? AND kind='approval' AND status='pending'",
           notice.term, why, member.user_id, now, now, dispatchId, w),
@@ -245,6 +316,7 @@ export async function dispatchApi(request, env, member, path, data) {
         audit(db, member, 'dispatch.held', dispatchId, { notice: notice.id, term: notice.term }, 'staff', { objectType: 'dispatch', reason: why, intervention }),
       ]);
     } catch (error) {
+      await refuseCancelled(dispatchId);
       const raced = await dispatchOf(db, dispatchId, w);
       if (raced?.status === 'on_hold') return json({ dispatch: raced });
       fail(409, 'The dispatch cannot be held right now. Refresh and try again.');
@@ -259,6 +331,7 @@ export async function dispatchApi(request, env, member, path, data) {
     const row = await dispatchOf(db, dispatchId, w);
     if (!row) fail(404, 'This dispatch was not found in your workspace.');
     if (row.status === 'dispatched' || row.status === 'delivered') return json({ dispatch: row });
+    await refuseCancelled(dispatchId);
     if (row.status !== 'approved') fail(409, APPROVED_ONLY);
     if (await one(db, "SELECT 1 AS n FROM dispatch_requests WHERE dispatch_id=? AND kind='hold_notice' AND status='pending'", dispatchId)) fail(409, HOLD_PENDING);
     const available = await balanceOf(db, row.lot_id, 'finished');
@@ -274,6 +347,7 @@ export async function dispatchApi(request, env, member, path, data) {
       deltaGrams: -row.grams, cartons: row.cartons, cones: row.cones, note: `Dispatch ${order.reference}`, sourceId: `dispatch:${dispatchId}` }, now);
     try {
       await db.batch([
+        ...notCancelledGuard(dispatchId),
         guard(db, `EXISTS(SELECT 1 FROM dispatches d JOIN sales_orders o ON o.id=d.sales_order_id JOIN sales_order_lines l ON l.sales_order_id=o.id
           JOIN lots lt ON lt.id=d.lot_id WHERE d.id=? AND d.workspace_id=? AND d.status='approved' AND lt.quality='approved'
           AND NOT EXISTS(SELECT 1 FROM dispatch_requests hr WHERE hr.dispatch_id=d.id AND hr.kind='hold_notice' AND hr.status='pending')

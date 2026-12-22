@@ -1,8 +1,9 @@
 import { all, one, query, json, fail, keys, recordId, role, viewer } from './erp-utils.mjs';
 import { settingsOf } from './governance.mjs';
 import { ROLES } from './auth.mjs';
+import { cancellationsReady, liveDispatch } from './dispatch-cancel.mjs';
 
-export const EVENTS = ['shipment.stage_changed','supplier.pending','buyer.pending','buyer_rfq.received','bid.received','bidding.closed','award.pending_approval','lot.ready','inspection.submitted','inspection.decided','approval.pending','approval.decided','claim.created','claim.decided','stock_query.created','stock_issue.raised','payment.due_soon','payment.due_today','payment.overdue','dispatch.approval_requested','dispatch.approved','dispatch.delivered','dispatch.held','dispatch.hold_notice','reminder','shipment.dispatched','po.created','stock.received','stock.adjusted','stock.to_production','stock.finished','stock.ready_for_production','qc.report_waiting','user.added','user.removed','user.locked','supplier.rated'];
+export const EVENTS = ['shipment.stage_changed','supplier.pending','buyer.pending','buyer_rfq.received','bid.received','bidding.closed','award.pending_approval','lot.ready','inspection.submitted','inspection.decided','approval.pending','approval.decided','claim.created','claim.decided','stock_query.created','stock_issue.raised','payment.due_soon','payment.due_today','payment.overdue','dispatch.approval_requested','dispatch.approved','dispatch.delivered','dispatch.held','dispatch.hold_notice','dispatch.cancelled','reminder','shipment.dispatched','po.created','stock.received','stock.adjusted','stock.to_production','stock.finished','stock.ready_for_production','qc.report_waiting','user.added','user.removed','user.locked','supplier.rated'];
 // SQL generates a different UUID for every recipient of an INSERT SELECT.
 const UUID = "lower(hex(randomblob(4))||'-'||hex(randomblob(2))||'-4'||substr(hex(randomblob(2)),2)||'-8'||substr(hex(randomblob(2)),2)||'-'||hex(randomblob(6)))";
 const COLUMNS = 'id,workspace_id,user_id,role,event,object_type,object_id,label,status,created_by,created_at,updated_at,read_at,since';
@@ -43,6 +44,12 @@ export async function notificationsApi(request, env, member, path, data) {
   fail(404, 'Notification route not found.');
 }
 
+function dispatchApprovalSql(ready) {
+  return `SELECT d.id, d.workspace_id, p.name || ' · ' || l.batch AS label, d.created_at AS since FROM dispatches d JOIN lots l ON l.id=d.lot_id JOIN products p ON p.id=l.product_id WHERE d.status='pending_approval'${liveDispatch('d', ready)} AND d.created_at <= ?`;
+}
+function holdNoticeSql(ready) {
+  return `SELECT r.id, r.workspace_id, p.name || ' · ' || l.batch AS label, r.created_at AS since FROM dispatch_requests r JOIN dispatches d ON d.id=r.dispatch_id JOIN lots l ON l.id=d.lot_id JOIN products p ON p.id=l.product_id WHERE r.kind='hold_notice' AND r.status='pending' AND d.status IN ('approved','on_hold')${liveDispatch('d', ready)} AND r.created_at <= ?`;
+}
 export const PENDING_SOURCES = [{ objectType: 'approval', role: 'admin', sql: "SELECT id, workspace_id, type AS label, created_at AS since FROM approval_requests WHERE status='pending' AND created_at <= ?" },
   { objectType: 'supplier', role: 'purchase_manager', sql: "SELECT id, workspace_id, name AS label, created_at AS since FROM suppliers WHERE status='pending' AND created_at <= ?" },
   { objectType: 'buyer', role: 'sales_manager', sql: "SELECT id, workspace_id, name AS label, created_at AS since FROM buyers WHERE status='pending' AND created_at <= ?" },
@@ -55,23 +62,27 @@ export const PENDING_SOURCES = [{ objectType: 'approval', role: 'admin', sql: "S
   { objectType: 'qc_rejection', role: 'supervisor', sql: "SELECT i.id, i.workspace_id, l.reference AS label, i.submitted_at AS since FROM qc_inspections i JOIN qc_lots l ON l.id=i.lot_id WHERE i.rejection_status='pending' AND i.submitted_at <= ?" },
   { objectType: 'claim', role: 'admin', sql: "SELECT c.id, c.workspace_id, l.reference AS label, c.updated_at AS since FROM claims c JOIN qc_lots l ON l.id=c.lot_id WHERE c.status='open' AND c.updated_at <= ?" },
   { objectType: 'stock_query', role: 'supervisor', sql: "SELECT q.id, q.workspace_id, p.name AS label, q.created_at AS since FROM stock_queries q JOIN products p ON p.id=q.product_id WHERE q.status='open' AND q.created_at <= ?" },
-  { objectType: 'dispatch_approval', role: 'sales_manager', sql: `SELECT d.id, d.workspace_id, p.name || ' · ' || l.batch AS label, d.created_at AS since FROM dispatches d JOIN lots l ON l.id=d.lot_id JOIN products p ON p.id=l.product_id WHERE d.status='pending_approval' AND d.created_at <= ?` },
+  { objectType: 'dispatch_approval', role: 'sales_manager', sql: dispatchApprovalSql(false), readySql: dispatchApprovalSql(true) },
   { objectType: 'stock_issue', role: 'supervisor', sql: `SELECT i.id, i.workspace_id, p.name || ' · ' || l.batch AS label, i.created_at AS since FROM stock_issues i JOIN lots l ON l.id=i.lot_id JOIN products p ON p.id=l.product_id WHERE i.status='open' AND i.created_at <= ?` },
-  { objectType: 'dispatch_hold_notice', role: 'dispatch', sql: `SELECT r.id, r.workspace_id, p.name || ' · ' || l.batch AS label, r.created_at AS since FROM dispatch_requests r JOIN dispatches d ON d.id=r.dispatch_id JOIN lots l ON l.id=d.lot_id JOIN products p ON p.id=l.product_id WHERE r.kind='hold_notice' AND r.status='pending' AND d.status IN ('approved','on_hold') AND r.created_at <= ?` }];
+  { objectType: 'dispatch_hold_notice', role: 'dispatch', sql: holdNoticeSql(false), readySql: holdNoticeSql(true) }];
+// A source with readySql uses it once the database has the dispatch cancellation table (migration 0036): a cancelled
+// dispatch waits on nobody. Without the table, sql is exactly what it was before.
+const sourceSql = (source, ready) => (ready && source.readySql) || source.sql;
 export async function remindersScheduled(env, now = Date.now()) {
-  const db = env.DB;
+  const db = env.DB, ready = await cancellationsReady(db);
   let checked = 0, created = 0;
   for (const workspace of await all(db, 'SELECT id FROM workspaces')) {
     const { reminder_hours } = await settingsOf(db, workspace.id), cutoff = now - reminder_hours * 3600000;
     for (const source of PENDING_SOURCES) {
-      const pending = await all(db, `SELECT * FROM (${source.sql}) WHERE workspace_id=?`, cutoff, workspace.id);
+      const sql = sourceSql(source, ready);
+      const pending = await all(db, `SELECT * FROM (${sql}) WHERE workspace_id=?`, cutoff, workspace.id);
       checked += pending.length;
       for (const item of pending) {
         // Re-read the pending episode inside the insert, so a decision or re-pend
         // between selection and insertion cannot emit a stale reminder.
         const [result] = await db.batch([query(db, `INSERT INTO notifications(${COLUMNS})
           SELECT ${UUID},u.workspace_id,u.id,u.portal_role,'reminder',?,p.id,p.label,'unread','system:reminders',?,?,NULL,p.since
-          FROM (${source.sql}) p JOIN users u ON u.workspace_id=p.workspace_id
+          FROM (${sql}) p JOIN users u ON u.workspace_id=p.workspace_id
           WHERE p.workspace_id=? AND p.id=? AND p.since=? AND u.portal_role=? AND u.status='active' AND u.deactivated_at IS NULL
           ON CONFLICT(object_type,object_id,since,user_id) WHERE event='reminder' DO NOTHING`,
           source.objectType, now, now, cutoff, workspace.id, item.id, item.since, source.role)]);
@@ -88,6 +99,11 @@ export async function remindersScheduled(env, now = Date.now()) {
 // Each entry lists, among the given ids, the objects of this factory that still wait; `?` is the factory, then a JSON
 // array of ids (json_each keeps the statement to two bound values, under D1's limit, for any number of notices).
 const IDS = 'id IN (SELECT value FROM json_each(?))';
+// A third entry, where present, is the check once the database has the dispatch cancellation table (migration 0036).
+function holdNoticeWaiting(ready) {
+  return `SELECT id FROM dispatches d WHERE workspace_id=? AND ${IDS} AND status IN ('pending_approval','approved','on_hold')${liveDispatch('d', ready)}
+    AND EXISTS (SELECT 1 FROM dispatch_requests r WHERE r.dispatch_id=d.id AND r.workspace_id=d.workspace_id AND r.kind='hold_notice' AND r.status='pending')`;
+}
 const STILL_WAITING = {
   'supplier.pending': ['supplier', `SELECT id FROM suppliers WHERE workspace_id=? AND ${IDS} AND status='pending'`],
   'buyer.pending': ['buyer', `SELECT id FROM buyers WHERE workspace_id=? AND ${IDS} AND status='pending'`],
@@ -115,11 +131,10 @@ const STILL_WAITING = {
   'payment.due_soon': ['invoice', `SELECT id FROM invoice_balances WHERE workspace_id=? AND ${IDS} AND total_minor>credited_minor+paid_minor`],
   'payment.due_today': ['invoice', `SELECT id FROM invoice_balances WHERE workspace_id=? AND ${IDS} AND total_minor>credited_minor+paid_minor`],
   'payment.overdue': ['invoice', `SELECT id FROM invoice_balances WHERE workspace_id=? AND ${IDS} AND total_minor>credited_minor+paid_minor`],
-  'dispatch.approval_requested': ['dispatch', `SELECT id FROM dispatches WHERE workspace_id=? AND ${IDS} AND status='pending_approval'`],
+  'dispatch.approval_requested': ['dispatch', `SELECT id FROM dispatches WHERE workspace_id=? AND ${IDS} AND status='pending_approval'`, `SELECT id FROM dispatches WHERE workspace_id=? AND ${IDS} AND status='pending_approval'${liveDispatch('dispatches', true)}`],
   // Approved: the loading bay still has to send it. Held, sent or delivered: nothing left for them on this notice.
   'dispatch.approved': ['dispatch', `SELECT id FROM dispatches WHERE workspace_id=? AND ${IDS} AND status='approved'`],
-  'dispatch.hold_notice': ['dispatch', `SELECT id FROM dispatches d WHERE workspace_id=? AND ${IDS} AND status IN ('pending_approval','approved','on_hold')
-    AND EXISTS (SELECT 1 FROM dispatch_requests r WHERE r.dispatch_id=d.id AND r.workspace_id=d.workspace_id AND r.kind='hold_notice' AND r.status='pending')`],
+  'dispatch.hold_notice': ['dispatch', holdNoticeWaiting(false), holdNoticeWaiting(true)],
   // The same rule as the supervisor's "Ready for production" queue (GET /api/erp/stock/attention).
   'stock.ready_for_production': ['lot', `SELECT l.id FROM lots l JOIN balances b ON b.lot_id=l.id AND b.stage='raw' WHERE l.workspace_id=? AND l.${IDS}
     AND l.quality='approved' AND b.grams>0 AND NOT EXISTS (SELECT 1 FROM balances x WHERE x.lot_id=l.id AND x.stage!='raw' AND x.grams>0)`],
@@ -129,17 +144,17 @@ export const HANDLED_EVENTS = [...Object.keys(STILL_WAITING), 'reminder'];
 /** Adds handled: true/false to each notice that asks for work; other notices are returned as they were. Reads only
  * this factory's records; `since` is used for reminders and never sent. */
 export async function withHandled(db, workspaceId, rows) {
-  const groups = new Map();
+  const groups = new Map(), ready = await cancellationsReady(db);
   const add = (key, sql, notice, args) => { if (!groups.has(key)) groups.set(key, { sql, args, notices: [] }); groups.get(key).notices.push(notice); };
   for (const notice of rows) {
     if (notice.event === 'reminder') {
       // A reminder is for one pending episode: it is done once that episode is no longer pending (decided, or re-pended since).
       const source = PENDING_SOURCES.find(s => s.objectType === notice.object_type);
-      if (source && notice.since !== null) add(`reminder:${source.objectType}`, `SELECT id, since FROM (${source.sql}) WHERE workspace_id=? AND ${IDS}`, notice, [Number.MAX_SAFE_INTEGER]);
+      if (source && notice.since !== null) add(`reminder:${source.objectType}`, `SELECT id, since FROM (${sourceSql(source, ready)}) WHERE workspace_id=? AND ${IDS}`, notice, [Number.MAX_SAFE_INTEGER]);
       continue;
     }
     const check = STILL_WAITING[notice.event];
-    if (check && check[0] === notice.object_type) add(notice.event, check[1], notice, []);
+    if (check && check[0] === notice.object_type) add(notice.event, (ready && check[2]) || check[1], notice, []);
   }
   const waiting = new Set();
   await Promise.all([...groups].map(async ([key, group]) => {
