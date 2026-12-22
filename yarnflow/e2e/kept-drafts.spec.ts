@@ -314,13 +314,16 @@ test('a new dispatch sent again after an idle lock is requested once', async ({ 
   await signIn(page, 'Danish');
   await page.goto('/#/new-dispatch');
   const form = page.getByRole('form', { name: 'New dispatch request' });
-  await form.getByLabel('Confirmed sale').selectOption(orderId);
-  await form.getByLabel('Finished goods batch').selectOption(lot.id);
-  await form.getByLabel('Quantity (kg)').fill('40');
+  // The sale is a big choice; the batch with free finished stock is picked for it (22 Dec). Part of it: 40 kg.
+  await form.locator('.ui-choice').first().click();
+  await expect(form).toContainText(`From batch ${lot.batch}`);
+  await form.locator('.ui-choice').filter({ hasText: 'Part of it' }).click();
+  await form.getByLabel('Kg on this load').fill('40');
   const id = await lostThenResent(page, '**/api/erp/dispatch', () => form.getByRole('button', { name: 'Request approval', exact: true }).click(),
     () => expect(page).toHaveURL(/#\/dispatches/));
-  const dispatches = (await (await page.request.get('/api/erp/dispatch')).json()).dispatches as { id: string; sales_order_id: string }[];
+  const dispatches = (await (await page.request.get('/api/erp/dispatch')).json()).dispatches as { id: string; sales_order_id: string; lot_id: string; grams: number }[];
   expect(dispatches.filter(row => row.sales_order_id === orderId).map(row => row.id)).toEqual([id]);
+  expect(dispatches.find(row => row.id === id)).toEqual(expect.objectContaining({ lot_id: lot.id, grams: 40000 }));
 });
 
 test('a stock issue sent again after an idle lock is raised once, and the next issue is a new one', async ({ page }) => {

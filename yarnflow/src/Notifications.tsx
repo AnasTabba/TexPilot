@@ -18,12 +18,15 @@ import { HomeBatches } from './home-batches';
 import { HomeRolls } from './home-rolls';
 // The first-run card's code loads only while a new factory still needs it (home-setup-needed.ts); its CSS stays here.
 import './home-setup?styles';
+import './home-loads?styles';
 import { setupNeeded } from './home-setup-needed';
 import { lazyScreen } from './shared/lazy-screen';
 import './people-ui.css';
 import './WorkspaceDashboard.css';
 import './home-dashboard.css';
 const HomeSetup = lazyScreen(() => import('./home-setup').then(module => ({ default: module.HomeSetup })), { quiet: true });
+// The dispatch clerk's trucks on the road and loads on hold (22 Dec); loaded only for that role.
+const HomeLoads = lazyScreen(() => import('./home-loads').then(module => ({ default: module.HomeLoads })), { quiet: true });
 
 /** handled: the server found the work this notice asked for already done (an inspection sent, an approval decided...);
  * absent on notices that ask for nothing. A handled notice stays listed as history but no longer needs anyone. */
@@ -249,6 +252,7 @@ export function Dashboard({ member, inbox, reload, state, onChanged, onProduce }
       <AttentionWidget member={member} onChanged={onChanged} queue={queue} state={state} onProduce={onProduce} />
       {nothing && <div className="home-clear"><CheckCircle2 size={24} aria-hidden="true" /><p>{t('Nothing needs you right now.', 'اس وقت آپ کے لیے کوئی کام منتظر نہیں۔')}</p></div>}
     </section>
+    {member.role === 'dispatch' && <HomeLoads />}
     <HomeRolls />
     <StockMix state={state} />
     <WeekChart state={state} />

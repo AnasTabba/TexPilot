@@ -1,0 +1,6 @@
+/* The dispatch clerk's loads on Home (src/home-loads.tsx): after the work waiting, before the batches. */
+.wh > .home-loads { order: 3; }
+.home-loads { display: grid; gap: 12px; min-width: 0; }
+.home-loads-none { margin: 0; color: var(--ink-2); font-size: 15px; line-height: 1.45; }
+.home-loads-new { justify-content: center; min-height: 52px; font-size: 17px; }
+@media (min-width: 720px) { .home-loads-new { justify-self: start; } }
