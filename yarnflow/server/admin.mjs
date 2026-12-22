@@ -212,6 +212,9 @@ export async function adminApi(request, env, member, path, data) {
   if (!target) fail(404, 'This person was not found.');
   if (data.active !== undefined && typeof data.active !== 'boolean') fail(422, 'Choose active or deactivated.');
   if (data.active === false && target.id === member.user_id) fail(409, "You can't deactivate yourself.");
+  // A removed person comes back only through Restore, which clears the old PIN, needs a reason and is reversible on the
+  // record (SECURITY.md 3.2). Reactivating here would bring them back with their old PIN and keep them off the Team list.
+  if (data.active === true && target.removed_at !== null) fail(409, 'This person was removed. Use Restore in the Removed list to bring them back.');
   // Your own PIN changes only where the current PIN is asked (POST /auth/pin), so someone holding an unlocked admin
   // phone cannot take the account over here (SECURITY.md 3.1). Another admin may still reset it.
   if (data.pin !== undefined && target.id === member.user_id) fail(403, 'Change your own PIN in My profile > Change PIN. It asks for your current PIN.');

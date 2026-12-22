@@ -18,6 +18,8 @@ export const serverUrdu: Record<string, string> = {
   "You can't remove yourself.": "آپ خود کو نہیں ہٹا سکتے۔",
   "Admins cannot be removed.": "ایڈمن کو ہٹایا نہیں جا سکتا۔",
   "This person was already removed.": "یہ شخص پہلے ہی ہٹایا جا چکا ہے۔",
+  "This person was removed. Use Restore in the Removed list to bring them back.": "یہ فرد ہٹایا جا چکا ہے۔ واپس لانے کے لیے «ہٹائے گئے» فہرست میں «فرد بحال کریں» استعمال کریں۔",
+  "This account was removed. Ask an admin to restore it.": "یہ اکاؤنٹ ہٹایا جا چکا ہے۔ ایڈمن سے کہیں کہ اسے بحال کرے۔",
   "Choose active or deactivated.": "فعال یا غیر فعال منتخب کریں۔",
   "You can't deactivate yourself.": "آپ خود کو غیر فعال نہیں کر سکتے۔",
   "Change your own PIN in My profile > Change PIN. It asks for your current PIN.": "اپنا پن میری پروفائل میں «پن بدلیں» سے بدلیں۔ وہاں آپ کا موجودہ پن پوچھا جاتا ہے۔",

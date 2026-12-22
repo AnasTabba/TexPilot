@@ -129,7 +129,7 @@ export async function reviewOnlyPolicy() {
 }
 
 /** The initiating session must still be the same live session of the same active person in the same role, at commit time. */
-export const authGuard = (db, ctx, now) => guard(db, `SELECT 1 FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>? AND u.id=? AND u.workspace_id=? AND u.status='active' AND u.deactivated_at IS NULL AND u.portal_role=? AND u.pin_hash=?`,
+export const authGuard = (db, ctx, now) => guard(db, `SELECT 1 FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>? AND u.id=? AND u.workspace_id=? AND u.status='active' AND u.deactivated_at IS NULL AND u.removed_at IS NULL AND u.portal_role=? AND u.pin_hash=?`,
   ctx.session_hash, now, ctx.user_id, ctx.workspace_id, ctx.role, ctx.auth_epoch);
 export const event = (db, ctx, name, recordId, { sampleId = null, detail = {}, reason = null, intervention = null, requestId = null } = {}, now) =>
   query(db, 'INSERT INTO qc_decision_events(id,workspace_id,sample_id,record_id,event,actor_id,actor_role,request_id,detail_json,reason,intervention_reason,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',

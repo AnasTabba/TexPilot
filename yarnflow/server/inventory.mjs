@@ -269,7 +269,7 @@ async function sessionUser(db, request, { chosenPin = true } = {}) {
   const token = sessionToken(request);
   if (!token) return null;
   const hash = await sha256(token);
-  const user = await first(db, `SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>? AND u.status='active' AND u.deactivated_at IS NULL AND u.portal_role IS NOT NULL${chosenPin ? ` AND ${CHOSEN_PIN_SQL}` : ''}`, hash, Date.now());
+  const user = await first(db, `SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>? AND u.status='active' AND u.deactivated_at IS NULL AND u.removed_at IS NULL AND u.portal_role IS NOT NULL${chosenPin ? ` AND ${CHOSEN_PIN_SQL}` : ''}`, hash, Date.now());
   return user ? { user, hash } : null;
 }
 async function currentMember(db, request) {
@@ -288,7 +288,7 @@ async function authRoute(request, env, path) {
     return json({ name: member.name, role: member.role });
   }
   if (path === '/api/auth/people' && request.method === 'GET') {
-    const [workspace, people] = await Promise.all([first(db, 'SELECT name FROM workspaces ORDER BY created_at LIMIT 1'), rows(db, "SELECT name,portal_role AS role FROM users WHERE status='active' AND deactivated_at IS NULL AND portal_role IS NOT NULL ORDER BY name COLLATE NOCASE")]);
+    const [workspace, people] = await Promise.all([first(db, 'SELECT name FROM workspaces ORDER BY created_at LIMIT 1'), rows(db, "SELECT name,portal_role AS role FROM users WHERE status='active' AND deactivated_at IS NULL AND removed_at IS NULL AND portal_role IS NOT NULL ORDER BY name COLLATE NOCASE")]);
     return json({ workspace: workspace?.name ?? 'Yarnflow', people });
   }
   if (path === '/api/auth/logout' && request.method === 'POST') {
@@ -315,6 +315,7 @@ async function authRoute(request, env, path) {
     // The wrong PIN's row carries the coarse device hint (phone or computer, browser family), never the address.
     const check = await checkStaffPin(db, user, pin, now, 'sign-in', deviceHint(request));
     if (!check.ok) { await failed(); fail(check.locked ? 429 : 401, check.message); }
+    if (user.removed_at !== null) fail(403, 'This account was removed. Ask an admin to restore it.');
     if (user.deactivated_at !== null) fail(403, 'This account is deactivated. Ask an admin.');
     if (user.portal_role === null) fail(403, 'An admin must assign your role first.');
     if (user.status !== 'active') fail(403, 'An admin still needs to approve your account.');
@@ -371,7 +372,7 @@ export async function inventoryApi(request, env) {
     if (!env.DB) throw Object.assign(new Error('QC unavailable'), { code: 'SERVICE_UNAVAILABLE' });
     const token = sessionToken(request), sessionHash = token ? await sha256(token) : null;
     const now = typeof env.QC_NOW === 'function' ? env.QC_NOW() : Date.now();
-    const row = sessionHash ? await first(env.DB, `SELECT u.*,s.expires_at AS session_expires_at FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>? AND u.status='active' AND u.deactivated_at IS NULL AND u.portal_role IS NOT NULL AND ${CHOSEN_PIN_SQL}`, sessionHash, now) : null;
+    const row = sessionHash ? await first(env.DB, `SELECT u.*,s.expires_at AS session_expires_at FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>? AND u.status='active' AND u.deactivated_at IS NULL AND u.removed_at IS NULL AND u.portal_role IS NOT NULL AND ${CHOSEN_PIN_SQL}`, sessionHash, now) : null;
     const auth = row ? { user_id: row.id, workspace_id: row.workspace_id, name: row.name, role: row.portal_role, session_hash: sessionHash, session_expires_at: row.session_expires_at, auth_epoch: row.pin_hash } : null;
     const qcEnv = !env.BUCKET ? { ...env, BUCKET: d1Bucket(env.DB) } : env;
     return handleQC(request, qcEnv, auth);
