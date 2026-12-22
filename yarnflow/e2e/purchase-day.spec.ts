@@ -74,6 +74,8 @@ test('ask suppliers for prices again: 3 taps, nothing typed; the last request fi
   await expect(summary).toContainText('You are sending');
   await expect(summary).toContainText('YarnCombed cotton Ne 30/1, top-upPure Cotton');
   await expect(summary).toContainText('Quantity800 kg');
+  // 22 Dec review bug 6: the specifications copied from the last request go to every supplier, so the summary says them.
+  await expect(summary).toContainText('SpecificationsCombed ring-spun cotton, count 30/1, 2% moisture at most');
   await expect(summary).toContainText(`To3 approved suppliers${ALNOOR.company}, ${FAISALABAD.company}, ${LAHORE.company}`);
   await tap(page.getByRole('button', { name: 'Send to 3 suppliers', exact: true }));
   await expect(notice(page, 'Sent to 3 suppliers. Their bids come in under Bids.')).toBeVisible();

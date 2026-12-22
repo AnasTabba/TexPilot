@@ -103,6 +103,7 @@ export function RfqForm({ member, categories, labelledBy, onSaved, onCancel, rfq
  const category = categories.find(c => c.id === values.categoryId);
  const deadlineAt = factoryDate(values.deadline), deliveryAt = factoryDate(values.delivery);
  const unit = values.unit === 'kg' ? t('kg', 'کلو') : t('tonne', 'ٹن');
+ const specLines = values.specifications.split('\n').map(line => line.trim()).filter(Boolean);
  return <form className="live-form pb-rfq-form id-form sd-form" onSubmit={event => void save(reach.length > 0, event)} noValidate aria-labelledby={labelledBy}>
   {showRestored && <p className="pb-draft-note" role="status">{t('Your unsaved entries are back.', 'آپ کے غیر محفوظ اندراجات واپس آ گئے ہیں۔')}<button type="button" className="live-text-button" onClick={startAgain}>{t('Start again', 'دوبارہ شروع کریں')}</button></p>}
   {fromLast && last && <p className="pd-from" role="status"><span>{t(`Filled in from your last price request, ${last.reference} (${dateWords(last.created_at ?? Date.now(), 'en')}). Change what is different.`, `آپ کی پچھلی قیمت کی درخواست ${v(last.reference, language)} (${dateWords(last.created_at ?? Date.now(), 'ur')}) سے بھرا گیا۔ جو مختلف ہو وہ بدلیں۔`)}</span><button type="button" className="live-text-button" onClick={startAgain}>{t('Start empty', 'خالی شروع کریں')}</button></p>}
@@ -130,6 +131,8 @@ export function RfqForm({ member, categories, labelledBy, onSaved, onCancel, rfq
   {!listed.length && <Summary title={t('You are sending', 'آپ بھیج رہے ہیں')} rows={[
    [t('Yarn', 'دھاگا'), values.title.trim(), language === 'ur' ? category?.urdu_name : category?.name],
    [t('Quantity', 'مقدار'), `${quantity(Math.round(Number(values.qty) * 1000))} ${values.unit}`],
+   // What every supplier is asked to quote for, though it may be folded under "Change the details": its first line.
+   [t('Specifications', 'تفصیلات'), specLines[0] ?? '', specLines.length > 1 ? t(`and ${specLines.length - 1} more line${specLines.length === 2 ? '' : 's'}`, `اور ${specLines.length - 1} مزید ${specLines.length === 2 ? 'سطر' : 'سطریں'}`) : undefined],
    [t('Bids by', 'بولی کی آخری تاریخ'), deadlineAt ? dateWords(deadlineAt, language) : ''],
    [t('Delivery', 'ترسیل'), deliveryAt ? dateWords(deliveryAt, language) : '', values.deliveryLocation.trim()],
    [t('To', 'کسے'), reach.length ? t(`${reach.length} approved supplier${reach.length === 1 ? '' : 's'}`, `${reach.length} منظور شدہ سپلائرز`) : t('No approved supplier yet', 'ابھی کوئی منظور شدہ سپلائر نہیں'), reach.length ? reach.map(s => s.name).join(t(', ', '، ')) : t('Approve a supplier of this yarn under Suppliers first. You can save it as a draft now.', 'پہلے سپلائرز میں اس دھاگے کا سپلائر منظور کریں۔ ابھی مسودہ محفوظ کر سکتے ہیں۔'), reach.length ? undefined : 'bad'],
