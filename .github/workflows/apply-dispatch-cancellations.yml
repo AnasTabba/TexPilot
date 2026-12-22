@@ -1,0 +1,29 @@
+name: Add the dispatch cancellations table to the live database
+# By hand only. Applies yarnflow/drizzle/0036_dispatch_cancellations.sql to the live D1 (yarnflow-db).
+# The file is additive and uses IF NOT EXISTS throughout, so running it again changes nothing.
+# Run it only after Anas says yes to adding this table (plan: .orca/DISPATCH_CANCEL_PLAN.md).
+on:
+  workflow_dispatch:
+
+jobs:
+  apply:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: yarnflow
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: yarnflow/package-lock.json
+      - run: npm ci
+      - name: Apply 0036 (dispatch cancellations)
+        run: npx wrangler d1 execute yarnflow-db --remote --file drizzle/0036_dispatch_cancellations.sql -y
+      - name: Check the table and its guards exist
+        run: npx wrangler d1 execute yarnflow-db --remote --command "SELECT type, name FROM sqlite_master WHERE tbl_name = 'dispatch_cancellations' ORDER BY type, name"

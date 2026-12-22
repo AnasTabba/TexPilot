@@ -50,6 +50,7 @@ const PHRASES: Record<string, [string, string]> = {
   'dispatch.approved': ['{actor} approved a dispatch', '{actor} نے ڈسپیچ منظور کی'],
   'dispatch.held': ['{actor} put a dispatch on hold', '{actor} نے ڈسپیچ روک دی'],
   'dispatch.hold_notice': ['{actor} sent a hold notice for a dispatch', '{actor} نے ڈسپیچ روکنے کا نوٹس بھیجا'],
+  'dispatch.cancelled': ['{actor} cancelled a dispatch', '{actor} نے ڈسپیچ منسوخ کر دی'],
   'dispatch.dispatched': ['{actor} dispatched order{ref}', '{actor} نے آرڈر{ref} روانہ کیا'],
   'dispatch.delivered': ['{actor} confirmed a delivery', '{actor} نے ترسیل کی تصدیق کی'],
   'dispatch.undone': ['{actor} undid a dispatch', '{actor} نے ڈسپیچ واپس لی'],

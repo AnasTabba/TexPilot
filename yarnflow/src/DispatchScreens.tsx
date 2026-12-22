@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { isolate } from './shared/bidi';
 import { useKeptDraft, useKeptRequestId } from './shared/kept-draft';
 import { LoadingCards, StatusTag as KitStatusTag, type StatusTone } from './shared/ui';
-import { CheckCircle2, ChevronDown, Clock3, PackageCheck, Plus, RefreshCw, TriangleAlert, Truck, type LucideIcon } from 'lucide-react';
+import { Ban, CheckCircle2, ChevronDown, Clock3, PackageCheck, Plus, RefreshCw, TriangleAlert, Truck, type LucideIcon } from 'lucide-react';
 import { AsyncForm, Field } from './shared/forms';
 import { useLanguage } from './shared/i18n';
 import { inventoryRequest, type Member, type StockBalance, type WorkspaceState } from './inventory-client';
@@ -38,9 +38,9 @@ function DispatchDetail({ row, rows, balances, member, factory, call }: { row: D
   // A stock issue typed before an idle lock opens its section again.
   const [issueOpen] = useState(() => !!(issueDescription || issueGrams));
   // Steps up to the current one are reached. A held dispatch shows only its request time; the later steps wait.
-  const current = row.status === 'on_hold' ? 0 : steps.indexOf(row.status as typeof steps[number]);
+  const current = row.status === 'on_hold' || row.status === 'cancelled' ? 0 : steps.indexOf(row.status as typeof steps[number]);
   const stepTimes = [row.created_at, null, row.dispatched_at, row.delivered_at];
-  const stepNote = (i: number) => row.status === 'on_hold' && i === 1 ? t('On hold', 'روکی گئی')
+  const stepNote = (i: number) => row.status === 'on_hold' && i === 1 ? t('On hold', 'روکی گئی') : row.status === 'cancelled' && i === 1 ? t('Cancelled', 'منسوخ')
     : i > current ? t('Waiting', 'منتظر') : stepTimes[i] != null ? shortWhen(stepTimes[i]) : t('Done', 'مکمل');
   const open = ['pending_approval', 'approved', 'on_hold'].includes(row.status);
   // The thing to do comes first: the weight and the form for this status, then the steps, then the rarer actions.
@@ -60,6 +60,7 @@ function DispatchDetail({ row, rows, balances, member, factory, call }: { row: D
       {gatePassReady(row.status) && <div className="yf-dispatch-print"><PrintButton primary={row.status === 'dispatched'} onPrint={() => void gatePass.print()} label={t('Print gate pass', 'گیٹ پاس پرنٹ کریں')} /><GatePassMessage row={row} factory={factory} /></div>}
       {gatePassReady(row.status) && gatePass.sheet(<DispatchGatePass row={row} factory={factory} status={t(statusWords[row.status].en, statusWords[row.status].ur)} />)}
     </header>
+    {row.status === 'cancelled' && <p className="split-note"><Ban size={20} aria-hidden="true" /><span><strong>{t('Cancelled by the sales manager', 'سیلز مینیجر نے منسوخ کر دی')}:</strong> <span dir="auto">{row.cancel_reason}</span> {t('Do not load it.', 'اسے لوڈ نہ کریں۔')}</span></p>}
     {row.status === 'on_hold' && <p className="live-warning split-note"><TriangleAlert size={20} aria-hidden="true" /><span><strong>{t('On hold', 'روکی گئی')}:</strong> {row.hold_reason}</span></p>}
     {row.status === 'pending_approval' && row.hold_notice_id && <p className="live-warning split-note"><TriangleAlert size={20} aria-hidden="true" /><span>{t('The sales manager sent a hold notice. Review it before proceeding.', 'سیلز مینیجر نے روکنے کا نوٹس بھیجا ہے۔ پہلے اسے دیکھیں۔')}</span></p>}
     {row.status === 'pending_approval' && <p className="split-note"><Clock3 size={20} aria-hidden="true" /><span>{t('Waiting for the sales manager to approve this request.', 'سیلز مینیجر کی منظوری کا انتظار ہے۔')}</span></p>}
@@ -110,6 +111,7 @@ const statusWords: Record<string, { en: string; ur: string; tone: StatusTone; ic
   pending_approval: { en: 'Waiting for approval', ur: 'منظوری کا انتظار', tone: 'warn', icon: Clock3 },
   dispatched: { en: 'On the way', ur: 'راستے میں', tone: 'neutral', icon: Truck },
   delivered: { en: 'Delivered', ur: 'پہنچ گئی', tone: 'done', icon: CheckCircle2 },
+  cancelled: { en: 'Cancelled', ur: 'منسوخ', tone: 'neutral', icon: Ban },
 };
 function DispatchStatus({ status }: { status: string }) {
   const { t } = useLanguage();

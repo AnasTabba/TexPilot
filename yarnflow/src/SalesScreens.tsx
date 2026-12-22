@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { isolate } from './shared/bidi';
-import { useKeptDraft, useKeptRequestId } from './shared/kept-draft';
+import { useForgetKept, useKeptDraft, useKeptRequestId } from './shared/kept-draft';
 import { BadgeCheck, MessageCircle, Ban, ChartNoAxesCombined, CheckCheck, CheckCircle2, ClipboardList, Clock3, ExternalLink, FileText, PackageCheck, Pencil, Plus, Receipt, RefreshCw, RotateCcw, Send, Star, TriangleAlert, Truck, type LucideIcon } from 'lucide-react';
 import { AnalyticsSection, BarList, ReportingPeriodLabel, StackedBar, firstCurrency, type BarRow, type ReportingPeriod, type Tone } from './AnalyticsKit';
-import { AsyncForm, Field } from './shared/forms';
+import { AsyncForm, Field, errorMessage } from './shared/forms';
 import { useLanguage } from './shared/i18n';
 import { InterventionField, NextStep, ReasonField, SectionTabs, StatusTag, kg, money, moneyFigure } from './PortalCommon';
 import { type StageIconName } from './iso/StageIcons';
@@ -15,7 +15,7 @@ import { InvoiceGenerator } from './InvoiceGenerator';
 import { BuyerRatingHistory, BuyerRatingSummary, RateBuyer } from './BuyerRating';
 import { InvoiceDocument } from './InvoiceDocument';
 import { invoiceDocData } from './invoice-pdf';
-import { DispatchIcons, DispatchSummary, FollowUp, PaymentPanel, QuoteSend, SaleFromQuote, amountOf, lastSale } from './sales-day';
+import { DispatchIcons, DispatchSummary, FollowUp, PaymentPanel, QuoteSend, SaleFromQuote, Summary, amountOf, lastSale } from './sales-day';
 import './sales.css';
 import './sales-screens.css';
 import './sales-ui.css';
@@ -29,7 +29,7 @@ type InvoicePayment = { id: string; invoice_id: string; amount_minor: number; re
 type SalesOrder = { id: string; revision_id: string; buyer_id: string; reference: string; status: string; terms_snapshot: string; created_at: number };
 type SalesState = { buyers: Buyer[]; rfqs: Rfq[]; revisions: Revision[]; orders: SalesOrder[]; invoices: Invoice[]; creditNotes: CreditNote[]; products: { id: string; sku: string; name: string; product_type: string | null }[]; settings: { currency: string; tax_rate_bp: number };
   saleLines: { sales_order_id: string; product_id: string | null; product_name: string | null }[]; invoicePayments: InvoicePayment[]; factoryName: string };
-type DispatchRecord = { id: string; sales_order_id: string; status: 'pending_approval' | 'approved' | 'on_hold' | 'dispatched' | 'delivered'; order_reference: string; buyer_name: string; product_name: string; lot_batch: string; quantity_milli: number; grams: number; hold_reason: string | null; approval_request_id: string | null; hold_notice_id: string | null; created_at: number; dispatched_at: number | null; delivered_at: number | null };
+type DispatchRecord = { id: string; sales_order_id: string; status: 'pending_approval' | 'approved' | 'on_hold' | 'dispatched' | 'delivered' | 'cancelled'; cancel_reason?: string | null; cancelled_at?: number | null; order_reference: string; buyer_name: string; product_name: string; lot_batch: string; quantity_milli: number; grams: number; hold_reason: string | null; approval_request_id: string | null; hold_notice_id: string | null; created_at: number; dispatched_at: number | null; delivered_at: number | null };
 type StockQuery = { id: string; product_id: string; product_name: string; quantity_milli: number | null; buyer_rfq_id: string | null; question: string; status: string; available_grams: number | null; answer: string | null; created_at: number };
 type Props = { member: Member; section: string; tab: string; id: string; navigate: (to: string) => void };
 type BuyerSummary = { id: string; name: string; contact_name: string; email: string; phone: string; city: string; notes: string; version: number; status: string; credit_limit_minor: number | null; credit_limit_currency: string | null; sold: { unit: string; quantity_milli: number }[]; invoiced: { currency: string; total_minor: number; invoices: number }[]; outstanding: { currency: string; outstanding_minor: number }[]; overdue: { currency: string; overdue_minor: number }[]; next_due_at: number | null; days_left: number | null; credit_used_minor: number | null; over_limit: boolean };
@@ -410,7 +410,7 @@ export function SalesScreens({ member, section, tab, id, navigate }: Props) {
     let leftMilli: number | null = null;
     try {
       const terms = order ? JSON.parse(order.terms_snapshot) as { quantity_milli: number; unit: string } : null;
-      if (terms?.unit === 'kg') leftMilli = terms.quantity_milli - dispatches.filter(row => row.sales_order_id === item.sales_order_id && row.status !== 'on_hold').reduce((sum, row) => sum + row.quantity_milli, 0);
+      if (terms?.unit === 'kg') leftMilli = terms.quantity_milli - dispatches.filter(row => row.sales_order_id === item.sales_order_id && row.status !== 'on_hold' && row.status !== 'cancelled').reduce((sum, row) => sum + row.quantity_milli, 0);
     } catch { leftMilli = null; }
     return { currency, leftMilli, owed: invoices.filter(invoice => invoice.currency === currency).reduce((sum, invoice) => sum + invoice.outstanding_minor, 0),
       overdue: late.reduce((sum, invoice) => sum + invoice.outstanding_minor, 0), overdueInvoice: late[0]?.number ?? '' };
@@ -419,8 +419,11 @@ export function SalesScreens({ member, section, tab, id, navigate }: Props) {
     `منظور ہو گیا۔ بیچ ${isolate(item.lot_batch)} کا ${isolate(kg(item.grams))} اب ${isolate(item.buyer_name)} کے لیے لوڈ ہو سکتا ہے۔`];
   const dispatchRequestsView = () => {
     const dispatchDetail = (selected: DispatchRecord) => {
-      const formOpen = open === 'hold:' + selected.id || open === 'notice:' + selected.id;
-      const current = selected.status === 'on_hold' ? 0 : dispatchSteps.indexOf(selected.status as typeof dispatchSteps[number]);
+      const formOpen = open === 'hold:' + selected.id || open === 'notice:' + selected.id || open === 'cancel:' + selected.id;
+      const current = selected.status === 'on_hold' || selected.status === 'cancelled' ? 0 : dispatchSteps.indexOf(selected.status as typeof dispatchSteps[number]);
+      // Nobody has approved it yet, so the sales manager may cancel it with a reason and the PIN (22 Dec): its stock is freed.
+      const cancellable = (selected.status === 'pending_approval' || selected.status === 'on_hold') && !formOpen;
+      const cancelButton = cancellable && <button type="button" className="button id-again" onClick={() => setOpen('cancel:' + selected.id)}><Ban size={18} aria-hidden="true" />{t('Cancel load', 'لوڈ منسوخ کریں')}</button>;
       const money_ = dispatchMoney(selected);
       // Waiting for approval, the summary below says what the load is, so the header keeps to who and which sale and
       // Approve stays on the first screen of a phone (22 Dec).
@@ -435,7 +438,8 @@ export function SalesScreens({ member, section, tab, id, navigate }: Props) {
             <div><dt>{t('Batch', 'بیچ')}</dt><dd><bdi className="split-code">{selected.lot_batch}</bdi></dd></div>
           </dl>}
         </header>
-        {deciding ? null : selected.status === 'on_hold' ? <SalesNote tone="bad"><strong>{t('On hold', 'روکی گئی')}:</strong> {selected.hold_reason}</SalesNote>
+        {deciding ? null : selected.status === 'cancelled' ? <SalesNote tone="neutral"><strong>{t('Cancelled', 'منسوخ')}:</strong> <span dir="auto">{selected.cancel_reason}</span> {t('Its stock is free for other orders.', 'اس کا اسٹاک دوسرے آرڈرز کے لیے آزاد ہے۔')}</SalesNote>
+          : selected.status === 'on_hold' ? <SalesNote tone="bad"><strong>{t('On hold', 'روکی گئی')}:</strong> {selected.hold_reason}</SalesNote>
           : <SalesNote tone={selected.status === 'pending_approval' ? 'warn' : 'ok'}>{selected.status === 'pending_approval' ? t('Approve this dispatch or place it on hold.', 'ڈسپیچ منظور کریں یا روک دیں۔') : t('Follow the dispatch status until delivery.', 'پہنچانے تک ڈسپیچ کی حالت دیکھیں۔')}</SalesNote>}
         {selected.status === 'pending_approval' && selected.approval_request_id && <>
           <DispatchSummary buyerName={selected.buyer_name} material={selected.product_name} grams={selected.grams} batch={selected.lot_batch} leftMilli={money_.leftMilli} owedMinor={money_.owed} overdueMinor={money_.overdue} overdueInvoice={money_.overdueInvoice} currency={money_.currency} />
@@ -444,14 +448,19 @@ export function SalesScreens({ member, section, tab, id, navigate }: Props) {
             <button type="button" className="button primary id-send" disabled={!!running} onClick={() => void quick('approve:' + selected.id, ...approvedWords(selected), () => dispatchPost('/requests/decide', { requestId: selected.approval_request_id, decision: 'approve', ...adminIntervention(intervention) }))}>{DispatchIcons.approve}{t('Approve dispatch', 'ڈسپیچ منظور کریں')}</button>
             {money_.overdue > 0 && <button type="button" className="button" disabled={!!running} onClick={() => void quick('hold:' + selected.id, `On hold: payment overdue. The loading bay sees why.`, 'روک دی گئی: ادائیگی کی مدت گزر چکی ہے۔ لوڈنگ والے وجہ دیکھ سکتے ہیں۔', () => dispatchPost('/requests/decide', { requestId: selected.approval_request_id, decision: 'hold', term: 'payment_overdue', reason: t(`${money(money_.overdue, money_.currency)} overdue on invoice ${money_.overdueInvoice}`, `انوائس ${money_.overdueInvoice} پر ${money(money_.overdue, money_.currency)} کی مدت گزر گئی`), ...adminIntervention(intervention) }))}>{DispatchIcons.hold}{t('Hold: payment overdue', 'روکیں: ادائیگی واجب ہے')}</button>}
             <button type="button" className="button id-again" onClick={() => setOpen('hold:' + selected.id)}>{t('Hold for another reason', 'کسی اور وجہ سے روکیں')}</button>
+            {cancelButton}
           </div>}
         </>}
+        {selected.status === 'on_hold' && cancelButton}
+        {open === 'cancel:' + selected.id && <DispatchCancelForm key={selected.id} item={selected} keepAs={`sales.cancel:${selected.id}`} member={member} onClose={() => setOpen('')}
+          onSave={(requestId, reason, cancelIntervention) => act(`Load cancelled. ${kg(selected.grams)} of batch ${selected.lot_batch} is free for other orders.`, `لوڈ منسوخ ہو گیا۔ بیچ ${isolate(selected.lot_batch)} کا ${isolate(kg(selected.grams))} دوسرے آرڈرز کے لیے آزاد ہے۔`,
+            () => dispatchPost('/cancel', { id: requestId, dispatchId: selected.id, reason, ...(cancelIntervention ? { interventionReason: cancelIntervention } : {}) }))} />}
         {open === 'hold:' + selected.id && <DispatchHoldForm keepAs={`sales.hold:${selected.id}`} member={member} onCancel={() => setOpen('')} onSave={(term, reason, holdIntervention) => act(t('Dispatch placed on hold.', 'ڈسپیچ روک دی گئی۔'), 'ڈسپیچ روک دی گئی۔', () => dispatchPost('/requests/decide', { requestId: selected.approval_request_id, decision: 'hold', term, reason, ...(holdIntervention ? { interventionReason: holdIntervention } : {}) }))} />}
         {selected.status === 'approved' && !formOpen && <><button className="button" onClick={() => setOpen('more-dispatch:' + selected.id)}><ClipboardList size={18} aria-hidden="true" />{t('More actions', 'مزید کام')}</button><Sheet open={open === 'more-dispatch:' + selected.id} title={t('More actions', 'مزید کام')} onClose={() => setOpen('')}><button className="button" onClick={() => setOpen('notice:' + selected.id)}><Send size={18} aria-hidden="true" />{t('Send hold notice', 'ڈسپیچ کو روکنے کا نوٹس بھیجیں')}</button></Sheet></>}
         {open === 'notice:' + selected.id && <HoldNoticeForm keepAs={`sales.notice:${selected.id}`} member={member} onCancel={() => setOpen('')} onSave={(term, message, noticeIntervention) => act(t('Hold notice sent to dispatch.', 'ڈسپیچ کو روکنے کا نوٹس بھیج دیا گیا۔'), 'ڈسپیچ کو روکنے کا نوٹس بھیج دیا گیا۔', () => dispatchPost('/hold-notices', { dispatchId: selected.id, term, message, ...(noticeIntervention ? { interventionReason: noticeIntervention } : {}) }))} />}
         <section className="live-panel sales-progress"><h3>{t('Progress', 'پیش رفت')}</h3>
           <StepFlow label={t('Dispatch status history', 'ڈسپیچ کی حالت کی تاریخ')} current={current}
-            steps={dispatchStepWords.map(([en, ur], i) => ({ icon: dispatchIcons[i], label: t(en, ur), note: selected.status === 'on_hold' && i === 1 ? t('On hold', 'روکی گئی') : undefined }))} /></section>
+            steps={dispatchStepWords.map(([en, ur], i) => ({ icon: dispatchIcons[i], label: t(en, ur), note: selected.status === 'on_hold' && i === 1 ? t('On hold', 'روکی گئی') : selected.status === 'cancelled' && i === 1 ? t('Cancelled', 'منسوخ') : undefined }))} /></section>
       </article>;
     };
     const counts = (value: string) => dispatches.filter(item => value === 'all' || item.status === value).length;
@@ -544,9 +553,9 @@ function SalesStatus({ word, fallback }: { word?: SalesWord; fallback: string })
   return word ? <KitStatusTag tone={word.tone} label={t(word.en, word.ur)} icon={word.icon} /> : <StatusTag status={fallback} />;
 }
 /** One plain line under a record's header: what to do next, or why it waits. */
-function SalesNote({ tone, children }: { tone: 'ok' | 'warn' | 'bad'; children: ReactNode }) {
-  const Icon = tone === 'ok' ? CheckCircle2 : tone === 'bad' ? TriangleAlert : Clock3;
-  return <p className={`split-note${tone === 'ok' ? '' : ' live-warning'}${tone === 'bad' ? ' is-bad' : ''}`}><Icon size={20} aria-hidden="true" /><span>{children}</span></p>;
+function SalesNote({ tone, children }: { tone: 'ok' | 'warn' | 'bad' | 'neutral'; children: ReactNode }) {
+  const Icon = tone === 'ok' ? CheckCircle2 : tone === 'bad' ? TriangleAlert : tone === 'neutral' ? Ban : Clock3;
+  return <p className={`split-note${tone === 'ok' || tone === 'neutral' ? '' : ' live-warning'}${tone === 'bad' ? ' is-bad' : ''}`}><Icon size={20} aria-hidden="true" /><span>{children}</span></p>;
 }
 const invoiceWords: Record<string, SalesWord> = {
   overdue: { en: 'Overdue', ur: 'مدت گزر گئی', tone: 'bad', icon: TriangleAlert },
@@ -570,6 +579,7 @@ const dispatchWords: Record<string, SalesWord> = {
   approved: { en: 'Ready to load', ur: 'لوڈ کے لیے تیار', tone: 'ok', icon: PackageCheck },
   dispatched: { en: 'On the way', ur: 'راستے میں', tone: 'neutral', icon: Truck },
   delivered: { en: 'Delivered', ur: 'پہنچ گئی', tone: 'done', icon: CheckCheck },
+  cancelled: { en: 'Cancelled', ur: 'منسوخ', tone: 'neutral', icon: Ban },
 };
 const buyerWords: Record<string, SalesWord> = {
   pending: { en: 'To approve', ur: 'منظوری کے لیے', tone: 'warn', icon: Clock3 },
@@ -580,7 +590,7 @@ const buyerWords: Record<string, SalesWord> = {
 // What needs doing first comes first in each list.
 const invoiceOrder = ['overdue', 'partially_paid', 'unpaid', 'paid', 'void'];
 const requestOrder = ['accepted', 'draft', 'open', 'awaiting_buyer_approval', 'quoted', 'sold', 'closed'];
-const dispatchOrder = ['pending_approval', 'on_hold', 'approved', 'dispatched', 'delivered'];
+const dispatchOrder = ['pending_approval', 'on_hold', 'approved', 'dispatched', 'delivered', 'cancelled'];
 const buyerOrder = ['pending', 'active', 'suspended', 'rejected'];
 const rankOf = (order: string[], key: string) => { const at = order.indexOf(key); return at < 0 ? order.length : at; };
 const invoiceEmpty: Record<string, [string, string]> = {
@@ -753,6 +763,47 @@ function HoldNoticeForm({ member, onSave, onCancel, keepAs }: { keepAs: string; 
 }
 
 const dispatchIcons: StageIconName[] = ['request', 'approve', 'dispatch', 'deliver'];
+
+const cancelReasons: [string, string][] = [
+  ['Buyer cancelled the order', 'خریدار نے آرڈر منسوخ کر دیا'],
+  ['Payment is still overdue', 'ادائیگی ابھی تک واجب ہے'],
+  ['Wrong batch or weight asked for', 'غلط بیچ یا وزن مانگا گیا'],
+  ['Stock is needed for another order', 'اسٹاک دوسرے آرڈر کے لیے درکار ہے'],
+];
+/** Cancel a load nobody has approved yet: a reason (a chip or typed), what it means, then the PIN sheet. The request id
+ * is kept across an idle lock, so a press whose answer was lost cancels once when pressed again. */
+function DispatchCancelForm({ item, member, keepAs, onSave, onClose }: { item: DispatchRecord; member: Member; keepAs: string; onSave: (requestId: string, reason: string, intervention: string) => Promise<void>; onClose: () => void }) {
+  const { t, language } = useLanguage();
+  const forget = useForgetKept();
+  const [requestId] = useKeptRequestId(`${keepAs}/requestId`);
+  const [reason, setReason] = useKeptDraft(`${keepAs}/reason`, ''), [intervention, setIntervention] = useKeptDraft(`${keepAs}/intervention`, '');
+  const [busy, setBusy] = useState(false), [problem, setProblem] = useState<{ cause: unknown } | null>(null);
+  const reasonOk = reason.trim().length >= 5, interventionOk = member.role !== 'admin' || intervention.trim().length >= 5;
+  const close = () => { forget(keepAs); onClose(); };
+  async function send(event: FormEvent) {
+    event.preventDefault();
+    if (busy) return;
+    if (!reasonOk || !interventionOk) { setProblem({ cause: new Error(t('Choose or type a reason of at least 5 letters.', 'کم از کم 5 حروف کی وجہ منتخب کریں یا لکھیں۔')) }); return; }
+    setBusy(true); setProblem(null);
+    try { await onSave(requestId, reason.trim(), intervention.trim()); forget(keepAs); } catch (cause) { setProblem({ cause }); } finally { setBusy(false); }
+  }
+  return <form className="live-panel id-form sd-cancel" onSubmit={event => void send(event)} aria-label={t('Cancel this load', 'یہ لوڈ منسوخ کریں')}>
+    <h3>{t('Cancel this load', 'یہ لوڈ منسوخ کریں')}</h3>
+    <div className="id-chips" role="group" aria-label={t('Common reasons', 'عام وجوہات')}>{cancelReasons.map(pair => <button key={pair[0]} type="button" className="id-chip" aria-pressed={reason === t(...pair)} onClick={() => setReason(t(...pair))}>{t(...pair)}</button>)}</div>
+    <Field>{t('Reason', 'وجہ')}<textarea dir="auto" value={reason} onChange={event => setReason(event.target.value)} rows={2} minLength={5} maxLength={1000} required /></Field>
+    <InterventionField member={member} owners={[...owner]} value={intervention} onChange={setIntervention} />
+    <Summary title={t('You are cancelling', 'آپ منسوخ کر رہے ہیں')} rows={[
+      [t('Load', 'لوڈ'), kg(item.grams), t(`${item.product_name}, batch ${item.lot_batch}`, `${isolate(item.product_name)}، بیچ ${isolate(item.lot_batch)}`)],
+      [t('For', 'کس کے لیے'), item.buyer_name, t(`Sale ${item.order_reference}`, `فروخت ${isolate(item.order_reference)}`)],
+    ]} note={t(`The ${kg(item.grams)} of batch ${item.lot_batch} becomes free for other orders and the loading bay is told. This cannot be undone. Your PIN is asked next.`,
+      `بیچ ${isolate(item.lot_batch)} کا ${isolate(kg(item.grams))} دوسرے آرڈرز کے لیے آزاد ہو جائے گا اور لوڈنگ والوں کو بتا دیا جائے گا۔ یہ واپس نہیں ہو سکتا۔ اس کے بعد آپ کا پن پوچھا جائے گا۔`)} />
+    {problem && <p className="live-error" role="alert"><TriangleAlert size={20} aria-hidden="true" />{errorMessage(problem.cause, language)}</p>}
+    <div className="id-actions">
+      <button type="submit" className="button primary id-send" disabled={busy || !reasonOk || !interventionOk}>{busy ? <RefreshCw className="live-spinning" size={20} aria-hidden="true" /> : <Ban size={20} aria-hidden="true" />}{t('Cancel load', 'لوڈ منسوخ کریں')}</button>
+      <button type="button" className="button" disabled={busy} onClick={close}>{t('Keep the load', 'لوڈ رہنے دیں')}</button>
+    </div>
+  </form>;
+}
 
 function BuyerRecord({ buyer, sales, dispatches, member, open, setOpen, navigate, onDecide, onProfile, onReopen }: {
   buyer: BuyerSummary; sales: SalesState; dispatches: DispatchRecord[]; member: Member; open: string; setOpen: (key: string) => void; navigate: (to: string) => void;
