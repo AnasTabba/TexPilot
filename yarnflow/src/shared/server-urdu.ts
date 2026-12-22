@@ -462,6 +462,7 @@ export const serverPatterns: readonly (readonly [RegExp, (match: RegExpMatchArra
   [/^(.+) must be in the future\.$/, ([, label], word) => `${word(label)} آنے والے وقت کی ہو۔`],
   [/^(.+) must be exactly 4 digits\.$/, ([, label], word) => `${word(label)} ٹھیک 4 ہندسوں کا ہو۔`],
   [/^Only ([\d.,]+) kg remain on this order\.$/, ([, kg]) => `اس آرڈر پر صرف ${iso(`${kg} kg`)} باقی ہے۔`],
+  [/^Only ([\d.,]+) kg of this batch is ready and not already on another dispatch\.$/, ([, kg]) => `اس بیچ میں صرف ${iso(`${kg} kg`)} تیار ہے جو کسی اور ڈسپیچ میں شامل نہیں۔`],
   [/^The (supplier|buyer) portal connection is not configured\.$/, ([, kind]) => `${kind === 'supplier' ? 'سپلائر' : 'خریدار'} پورٹل کا رابطہ ترتیب نہیں دیا گیا۔`],
   [/^You don't have permission to (.+)\. Ask an admin\.$/, () => 'آپ کو اس کام کی اجازت نہیں۔ ایڈمن سے کہیں۔'],
   [/^(.+) now goes through the lot inspection flow\. The old stock record is read-only for your role\.$/, () => 'یہ کام اب لاٹ کے معائنے کے ذریعے ہوتا ہے۔ پرانا اسٹاک ریکارڈ آپ کے کردار کے لیے صرف دیکھنے کو ہے۔'],

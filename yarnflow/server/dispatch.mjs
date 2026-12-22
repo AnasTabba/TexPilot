@@ -14,6 +14,8 @@ import { decisionPin } from './pin-check.mjs';
 
 const MAX_GRAMS = 9_000_000_000_000;
 const STATUSES = ['pending_approval', 'approved', 'on_hold', 'dispatched', 'delivered'];
+// Dispatches that still claim their batch's finished stock: asked for, approved or held, not yet on the road.
+const OPEN = "('pending_approval','approved','on_hold')";
 const TERMS = ['payment_overdue', 'terms_not_met', 'other'];
 const REUSED = 'This request ID was already used for different values.';
 const HOLD_PENDING = 'A sales-manager hold notice is pending; acknowledge it before dispatching.';
@@ -106,12 +108,18 @@ export async function dispatchApi(request, env, member, path, data) {
       fail(422, FINISHED_ONLY);
     }
     if (order.product_id !== null && order.product_id !== lot.product_id) fail(422, 'The batch is not the material on this sale order.');
+    // A request may claim only finished stock that no other open dispatch has claimed: one asked for beyond it could be
+    // approved and then never leave (the truck step refuses short stock, and a dispatch cannot be cut or cancelled).
+    const free = finishedGrams - ((await one(db, `SELECT COALESCE(SUM(grams),0) AS n FROM dispatches WHERE lot_id=? AND workspace_id=? AND status IN ${OPEN}`, lotId, w))?.n ?? 0);
+    if (free < grams) fail(409, `Only ${kg(Math.max(0, free))} kg of this batch is ready and not already on another dispatch.`);
     const requestId = crypto.randomUUID();
     const lotLabel = await one(db, 'SELECT l.batch,p.name FROM lots l JOIN products p ON p.id=l.product_id WHERE l.id=?', lotId);
     try {
       await db.batch([
         guard(db, `EXISTS(SELECT 1 FROM sales_orders o JOIN sales_order_lines l ON l.sales_order_id=o.id
           WHERE o.id=? AND o.workspace_id=? AND o.status IN ('confirmed','partially_dispatched') AND l.unit='kg' AND ${remainingOf('l')} >= ?)`, orderId, w, quantityMilli),
+        guard(db, `COALESCE((SELECT grams FROM balances WHERE lot_id=? AND stage='finished'),0)
+          - COALESCE((SELECT SUM(grams) FROM dispatches WHERE lot_id=? AND workspace_id=? AND status IN ${OPEN}),0) >= ?`, lotId, lotId, w, grams),
         query(db, `INSERT INTO dispatches(id,workspace_id,sales_order_id,lot_id,quantity_milli,grams,cartons,cones,status,vehicle,transporter,version,created_by,created_at,updated_at)
           VALUES(?,?,?,?,?,?,?,?,'pending_approval',?,?,1,?,?,?)`, id, w, orderId, lotId, quantityMilli, grams, cartons, cones, vehicle, transporter, member.user_id, now, now),
         query(db, `INSERT INTO dispatch_requests(id,workspace_id,dispatch_id,kind,status,message,requested_by,created_by,created_at,updated_at)
