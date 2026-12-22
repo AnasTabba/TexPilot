@@ -16,25 +16,53 @@ const adjustmentOf = (db, id, workspaceId) => one(db, 'SELECT * FROM inventory_a
 
 /**
  * The movement and delta of an adjustment (waste when negative, receive when positive), the adjustment made applied, and its audit row.
- * A pending adjustment is decided by the same upsert, so the one statement list serves both the immediate and the approved path.
+ * `pending: true` is the approval path: it applies an adjustment of this factory that is still pending_approval. Otherwise the row
+ * is new: a plain insert, so an id already taken (by another factory, or by a pending row) fails the batch instead of applying
+ * that row. Either way the guard after it fails the batch unless the row now carries this movement.
  */
-export function adjustmentQueries(db, member, { id, lotId, stage, kind = undefined, deltaGrams, reason, source = 'supervisor', compensatesId = null, intervention = null, createdBy = member.user_id, createdAt }, now) {
+export function adjustmentQueries(db, member, { id, lotId, stage, kind = undefined, deltaGrams, reason, source = 'supervisor', compensatesId = null, intervention = null, createdBy = member.user_id, createdAt, pending = false }, now) {
   const movementId = crypto.randomUUID();
   return [...movementQueries(db, member, { id: movementId, lotId, action: deltaGrams < 0 ? 'waste' : 'receive', stage, deltaGrams, note: reason, sourceId: id }, now),
-    query(db, `INSERT INTO inventory_adjustments(id,workspace_id,lot_id,stage,kind,delta_grams,reason,status,source,compensates_id,movement_id,created_by,created_at,updated_at,decided_by,decided_at) VALUES(?,?,?,?,?,?,?,'applied',?,?,?,?,?,?,?,?)
-      ON CONFLICT(id) DO UPDATE SET status='applied',movement_id=excluded.movement_id,decided_by=excluded.decided_by,decided_at=excluded.decided_at,updated_at=excluded.updated_at`,
+    query(db, `INSERT INTO inventory_adjustments(id,workspace_id,lot_id,stage,kind,delta_grams,reason,status,source,compensates_id,movement_id,created_by,created_at,updated_at,decided_by,decided_at) VALUES(?,?,?,?,?,?,?,'applied',?,?,?,?,?,?,?,?)${pending ? `
+      ON CONFLICT(id) DO UPDATE SET status='applied',movement_id=excluded.movement_id,decided_by=excluded.decided_by,decided_at=excluded.decided_at,updated_at=excluded.updated_at
+      WHERE inventory_adjustments.workspace_id=excluded.workspace_id AND inventory_adjustments.status='pending_approval'` : ''}`,
       id, member.workspace_id, lotId, stage, kind ?? (deltaGrams < 0 ? 'write_off' : 'adjustment'), deltaGrams, reason, source, compensatesId, movementId, createdBy, createdAt ?? now, now, member.user_id, now),
+    query(db, "SELECT json('!') WHERE NOT EXISTS(SELECT 1 FROM inventory_adjustments WHERE id=? AND workspace_id=? AND status='applied' AND movement_id=?)", id, member.workspace_id, movementId),
     notifyRole(db, member.workspace_id, 'supervisor', 'stock.adjusted', 'inventory_adjustment', id, `${deltaGrams > 0 ? '+' : ''}${deltaGrams} g · ${stage}`, member.user_id),
     notifyRole(db, member.workspace_id, 'admin', 'stock.adjusted', 'inventory_adjustment', id, `${deltaGrams > 0 ? '+' : ''}${deltaGrams} g · ${stage}`, member.user_id),
     audit(db, member, 'inventory.adjusted', id, { lot: lotId, stage, deltaGrams, movement: movementId, ...(compensatesId ? { compensates: compensatesId } : {}) }, 'staff', { objectType: 'inventory', reason, intervention })];
 }
+
+/**
+ * Maker-checker on adjustments counts one person's recent work, not one request (SECURITY.md 3.4): the grams of their
+ * applied and pending adjustments on the same lot and stage in the last 24 hours, from this route and from stock-issue
+ * corrections alike, are added to the new one before the threshold is compared, so a write-off split into pieces under
+ * the threshold still goes to an admin. Rejected requests do not count.
+ */
+export const ADJUSTMENT_WINDOW_MS = 24 * 60 * 60 * 1000;
+const RECENT_ADJUSTMENTS = `SELECT COALESCE(SUM(ABS(delta_grams)),0) FROM inventory_adjustments WHERE workspace_id=? AND created_by=? AND lot_id=? AND stage=?
+  AND status IN ('applied','pending_approval') AND created_at>?`;
+const recentArgs = (member, lotId, stage, now) => [member.workspace_id, member.user_id, lotId, stage, now - ADJUSTMENT_WINDOW_MS];
+/** The adjustment gate for `grams` more on this lot and stage by this person: needsApproval on the 24-hour total, which is
+ * also the amount an approval request records (the figure that met the threshold). */
+export async function adjustmentGate(db, member, lotId, stage, grams, now) {
+  const amount = Math.abs(grams) + (await one(db, `SELECT (${RECENT_ADJUSTMENTS}) AS grams`, ...recentArgs(member, lotId, stage, now))).grams;
+  return { ...await needsApproval(db, member.workspace_id, 'inventory_adjustment', amount, member.user_id), amount };
+}
+/**
+ * The same count inside the batch that applies an adjustment without approval: it fails the batch (malformed JSON) if the
+ * total has reached the threshold meanwhile, so two pieces sent at the same moment cannot both skip the admin.
+ * Put it before the adjustment's own insert. No statement when the factory has no threshold.
+ */
+export const underAdjustmentThreshold = (db, member, lotId, stage, grams, threshold, now) => threshold === null ? []
+  : [query(db, `SELECT json('!') WHERE (${RECENT_ADJUSTMENTS})+?>=?`, ...recentArgs(member, lotId, stage, now), Math.abs(grams), threshold)];
 
 export const approvalHandlers = {
   inventory_adjustment: {
     async approve(db, member, request, { now }) {
       const a = await adjustmentOf(db, request.object_id, request.workspace_id);
       if (a?.status !== 'pending_approval') throw new Error('adjustment changed');
-      return adjustmentQueries(db, member, { id: a.id, lotId: a.lot_id, stage: a.stage, kind: a.kind, deltaGrams: a.delta_grams, reason: a.reason, source: a.source, compensatesId: a.compensates_id, intervention: request.payload.intervention ?? null, createdBy: a.created_by, createdAt: a.created_at }, now);
+      return adjustmentQueries(db, member, { id: a.id, lotId: a.lot_id, stage: a.stage, kind: a.kind, deltaGrams: a.delta_grams, reason: a.reason, source: a.source, compensatesId: a.compensates_id, intervention: request.payload.intervention ?? null, createdBy: a.created_by, createdAt: a.created_at, pending: true }, now);
     },
     async reject(db, member, request, { now }) {
       return [query(db, "UPDATE inventory_adjustments SET status='rejected',decided_by=?,decided_at=?,updated_at=? WHERE id=? AND workspace_id=?", member.user_id, now, now, request.object_id, request.workspace_id)];
@@ -312,6 +340,8 @@ export async function stockApi(request, env, member, path, data) {
     const terms = { lot_id: lotId, stage: data.stage, kind: data.kind, delta_grams: deltaGrams, reason: why, compensates_id: compensatesId, created_by: member.user_id };
     const previous = await adjustmentOf(db, id, w);
     if (previous) return sameAs(previous, terms) ? adjustmentReply(db, previous) : fail(409, REUSED);
+    // An id that another factory already used is never this person's retry (SECURITY.md 3.10, 3.11).
+    if (await one(db, 'SELECT id FROM inventory_adjustments WHERE id=?', id)) fail(409, REUSED);
     // Stock decides by balances, not by the lot's origin (inventory_type): a raw batch that was produced has finished stock.
     if (!await one(db, 'SELECT id FROM lots WHERE id=? AND workspace_id=?', lotId, w)) fail(404, 'This lot was not found in your workspace.');
     if (deltaGrams < 0 && await balanceOf(db, lotId, data.stage) === 0) fail(422, `This batch holds no ${data.stage} stock to adjust.`);
@@ -324,19 +354,26 @@ export async function stockApi(request, env, member, path, data) {
       if (deltaGrams === -original.delta_grams && await one(db, "SELECT id FROM inventory_adjustments WHERE compensates_id=? AND delta_grams=? AND status!='rejected'", compensatesId, deltaGrams)) fail(409, REVERSED);
     }
     if (deltaGrams < 0 && await balanceOf(db, lotId, data.stage) + deltaGrams < 0) fail(409, NEGATIVE);
-    const approval = await needsApproval(db, w, 'inventory_adjustment', Math.abs(deltaGrams), member.user_id), approvalId = crypto.randomUUID();
-    const statements = approval.required
-      ? [query(db, "INSERT INTO inventory_adjustments(id,workspace_id,lot_id,stage,kind,delta_grams,reason,status,source,compensates_id,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,'pending_approval','supervisor',?,?,?,?)", id, w, lotId, data.stage, data.kind, deltaGrams, why, compensatesId, member.user_id, now, now),
-        ...approvalQueries(db, member, { id: approvalId, type: 'inventory_adjustment', objectType: 'inventory_adjustment', objectId: id, amount: Math.abs(deltaGrams), threshold: approval.threshold, unit: 'grams', payload: { adjustmentId: id, intervention } }, now),
-        audit(db, member, 'inventory.adjustment_requested', id, { lot: lotId, stage: data.stage, deltaGrams, approval: approvalId, ...(compensatesId ? { compensates: compensatesId } : {}) }, 'staff', { objectType: 'inventory', reason: why, intervention })]
-      : adjustmentQueries(db, member, { id, lotId, stage: data.stage, kind: data.kind, deltaGrams, reason: why, compensatesId, intervention }, now);
-    try { await db.batch(statements); } catch (error) {
-      const raced = await adjustmentOf(db, id, w);
-      if (raced) return sameAs(raced, terms) ? adjustmentReply(db, raced) : fail(409, REUSED);
-      fail(409, /CHECK constraint/i.test(String(error)) ? NEGATIVE : 'Stock changed. Refresh and try again.');
+    // Twice at most: if the batch that applies at once fails because this person's other adjustments reached the threshold
+    // meanwhile (sent at the same moment), the gate is worked out again and the adjustment goes to an admin.
+    for (let attempt = 0; ; attempt++) {
+      const approval = await adjustmentGate(db, member, lotId, data.stage, deltaGrams, now), approvalId = crypto.randomUUID();
+      const statements = approval.required
+        ? [query(db, "INSERT INTO inventory_adjustments(id,workspace_id,lot_id,stage,kind,delta_grams,reason,status,source,compensates_id,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,'pending_approval','supervisor',?,?,?,?)", id, w, lotId, data.stage, data.kind, deltaGrams, why, compensatesId, member.user_id, now, now),
+          ...approvalQueries(db, member, { id: approvalId, type: 'inventory_adjustment', objectType: 'inventory_adjustment', objectId: id, amount: approval.amount, threshold: approval.threshold, unit: 'grams', payload: { adjustmentId: id, intervention } }, now),
+          audit(db, member, 'inventory.adjustment_requested', id, { lot: lotId, stage: data.stage, deltaGrams, approval: approvalId, ...(compensatesId ? { compensates: compensatesId } : {}) }, 'staff', { objectType: 'inventory', reason: why, intervention })]
+        : [...underAdjustmentThreshold(db, member, lotId, data.stage, deltaGrams, approval.threshold, now),
+          ...adjustmentQueries(db, member, { id, lotId, stage: data.stage, kind: data.kind, deltaGrams, reason: why, compensatesId, intervention }, now)];
+      try { await db.batch(statements); } catch (error) {
+        const raced = await adjustmentOf(db, id, w);
+        if (raced) return sameAs(raced, terms) ? adjustmentReply(db, raced) : fail(409, REUSED);
+        if (await one(db, 'SELECT id FROM inventory_adjustments WHERE id=?', id)) fail(409, REUSED);
+        if (!approval.required && attempt === 0) continue;
+        fail(409, /CHECK constraint/i.test(String(error)) ? NEGATIVE : 'Stock changed. Refresh and try again.');
+      }
+      const saved = await adjustmentOf(db, id, w);
+      return approval.required ? json({ pendingApproval: true, approvalId, adjustment: saved }, 202) : json({ adjustment: saved }, 201);
     }
-    const saved = await adjustmentOf(db, id, w);
-    return approval.required ? json({ pendingApproval: true, approvalId, adjustment: saved }, 202) : json({ adjustment: saved }, 201);
   }
 
   if (path === base + '/queries') {

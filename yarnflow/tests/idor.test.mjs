@@ -94,6 +94,10 @@ async function factoryA() {
   a.rollBody = rollRequest({ lot: { id: a.finishedLotId, code: a.finishedBatch } });
   ok(await f.call('/rolls', a.rollBody, 'Qasim'), 'roll saved'); a.rollId = a.rollBody.id;
   a.notificationIds = f.sql.prepare('SELECT id FROM notifications WHERE workspace_id=?').all(f.workspaceId).map(r => r.id);
+  // A write-off over the threshold, waiting for factory A's admin. Factory B reuses its id below (money audit 22 Dec, finding 4).
+  f.setThreshold('inventory_adjustment', 5000); a.pendingAdjustmentId = uuid();
+  const parked = await f.call('/erp/stock/adjustments', { id: a.pendingAdjustmentId, lotId: a.finishedLotId, stage: 'finished', kind: 'write_off', deltaGrams: -6000, reason: 'Water damage in store' }, 'Saima');
+  assert.equal(parked.status, 202, parked.text);
   return { f, a };
 }
 
@@ -179,6 +183,8 @@ function probes(a) {
     P('Babar', '/erp/stock/production', { id: uuid(), lotId: a.rawLotId, grams: 1000 }),
     P('Babar', '/erp/stock/finish', { id: uuid(), lotId: a.rawLotId, grams: 1000 }),
     P('Babar', '/erp/stock/adjustments', { id: uuid(), lotId: a.finishedLotId, stage: 'finished', kind: 'adjustment', deltaGrams: -1000, reason }),
+    // Factory A's pending adjustment id on factory B's own batch: refused, never applied (A's row stays pending, B's stock stays).
+    P('Babar', '/erp/stock/adjustments', { id: a.pendingAdjustmentId, lotId: a.lotIdB, stage: 'finished', kind: 'write_off', deltaGrams: -1000, reason }, { expect: [409], control: false }),
     P('Benish', '/erp/stock/queries', { id: uuid(), productId: a.productId, question: 'How much is in stock?', quantityMilli: 1000 }),
     P('Benish', '/erp/stock/queries', { id: uuid(), productId: a.productIdB, question: 'How much is in stock?', quantityMilli: 1000, buyerRfqId: a.buyerPoId }, { control: false }),
     P('Babar', '/erp/stock/queries/answer', { id: a.stockQueryId, availableGrams: 1000, answer: 'Plenty' }),
@@ -260,6 +266,8 @@ test('factory B gets 404 for every factory A record id on every staff route, and
   const { f, a } = await factoryA();
   const { workspaceB, productIdB } = await factoryB(f); a.productIdB = productIdB;
   const teamB = (await f.call('/erp/chat', undefined, 'Benish')).data.threads[0].id;
+  const finishedB = await f.call('/erp/stock/finished', { id: uuid(), productId: productIdB, batch: 'FIN-B', grams: 20000 }, 'Babar'); ok(finishedB, 'factory B batch');
+  a.lotIdB = finishedB.data.lotId;
   const list = probes(a), before = snapshot(f.sql), refused = [];
   for (const p of list) {
     const body = p.body?.threadId === 'TEAM_B' ? { ...p.body, threadId: teamB } : p.body;
@@ -424,6 +432,7 @@ test('RBAC: every write route that takes a record id admits its owning role only
   const { f, a } = await factoryA();
   const { workspaceB, productIdB } = await factoryB(f); a.productIdB = productIdB;
   const teamB = (await f.call('/erp/chat', undefined, 'Benish')).data.threads[0].id;
+  a.lotIdB = (await f.call('/erp/stock/finished', { id: uuid(), productId: productIdB, batch: 'FIN-B', grams: 20000 }, 'Babar')).data.lotId;
   const before = snapshot(f.sql), covered = new Set();
   // Sharing a record into chat has its own per-type role rule (tests/chat.test.mjs), so that probe is left out here.
   for (const p of probes(a).filter(p => p.body && !p.body.ref)) {

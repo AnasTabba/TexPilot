@@ -359,6 +359,7 @@ export const serverUrdu: Record<string, string> = {
   "Quantity must be more than zero, with up to three decimal places.": "مقدار صفر سے زیادہ ہو، زیادہ سے زیادہ تین اعشاریہ تک۔",
   "The credit is more than what is left on this invoice.": "کریڈٹ اس انوائس پر باقی رقم سے زیادہ ہے۔",
   "The credit is more than what is left on this invoice, or the invoice changed. Reload first.": "کریڈٹ اس انوائس پر باقی رقم سے زیادہ ہے، یا انوائس بدل گئی ہے۔ پہلے صفحہ دوبارہ لوڈ کریں۔",
+  "This invoice was voided. It takes no credit note.": "یہ انوائس منسوخ ہو چکی ہے۔ اس پر کریڈٹ نوٹ جاری نہیں ہو سکتا۔",
   "Choose a valid filter.": "درست فلٹر منتخب کریں۔",
   "Use a valid page cursor.": "اگلا صفحہ نہیں مل سکا۔ ریفریش کر کے دوبارہ کوشش کریں۔",
   "The period must end after it starts.": "مدت کا اختتام اس کے آغاز کے بعد ہونا چاہیے۔",

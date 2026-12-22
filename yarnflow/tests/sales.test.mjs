@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { portalFixture, liveShapedRows, migrate, legacyMigrations } from './portal-fixture.mjs';
+import { portalFixture, liveShapedRows, migrate, legacyMigrations, PIN } from './portal-fixture.mjs';
 import { dueAt, karachiDate, noteSale, recordAcceptance, PKT_OFFSET_MS } from '../server/sales.mjs';
 import { settingsOf } from '../server/governance.mjs';
 import { remindersScheduled } from '../server/notify.mjs';
@@ -135,14 +135,14 @@ test('admin-edited format and tax rate apply to the next invoice; currency follo
   assert.deepEqual([pkr.tax_rate_bp, pkr.tax_minor, pkr.total_minor, pkr.currency], [1700, 2125000, 14625000, 'PKR']);
   const blocked = await f.call(settings, { key: 'currency', value: 'USD' });
   assert.equal(blocked.status, 409, 'unpaid invoice blocks the switch');
-  const credit = amountMinor => f.call(`${sales}/credit-notes`, { id: uuid(), invoiceId: pkr.id, amountMinor, reason: 'Settled by agreement' }, 'Sana');
+  const credit = amountMinor => f.call(`${sales}/credit-notes`, { pin: PIN, id: uuid(), invoiceId: pkr.id, amountMinor, reason: 'Settled by agreement' }, 'Sana');
   assert.equal((await credit(pkr.total_minor)).status, 201);
   assert.equal((await f.call(settings, { key: 'currency', value: 'USD' })).status, 200);
   const second = await f.acceptedQuote(), { invoice: usd } = await noteSale(db, f.sana, { id: uuid(), revisionId: second.revisionId });
   assert.equal(one(f, 'SELECT currency FROM sales_quote_revisions WHERE id=?', second.revisionId).currency, 'USD');
   assert.deepEqual([usd.number, usd.currency, usd.tax_minor], [`FAZ-${year}-0002`, 'USD', 2125000]);
   assert.equal((await f.call(settings, { key: 'currency', value: 'PKR' })).status, 409, 'unpaid USD invoice blocks the switch back');
-  await f.call(`${sales}/credit-notes`, { id: uuid(), invoiceId: usd.id, amountMinor: usd.total_minor, reason: 'Settled by agreement' }, 'Sana');
+  await f.call(`${sales}/credit-notes`, { pin: PIN, id: uuid(), invoiceId: usd.id, amountMinor: usd.total_minor, reason: 'Settled by agreement' }, 'Sana');
   assert.equal((await f.call(settings, { key: 'currency', value: 'PKR' })).status, 200);
   assert.equal((await settingsOf(db, f.workspaceId)).currency, 'PKR');
   assert.equal(one(f, 'SELECT currency FROM invoices WHERE id=?', usd.id).currency, 'USD', 'a later setting never relabels an issued invoice');
@@ -155,11 +155,11 @@ test('issued invoices are locked; corrections are credit notes with a reason', a
   assert.throws(() => f.sql.exec('UPDATE invoices SET total_minor=1'), /invoices are immutable/);
   assert.throws(() => f.sql.exec('DELETE FROM invoices'), /invoices are immutable/);
   assert.deepEqual(one(f, 'SELECT * FROM invoices WHERE id=?', invoice.id), snapshot);
-  const note = (extra = {}) => f.call(`${sales}/credit-notes`, { id: uuid(), invoiceId: invoice.id, amountMinor: 1000000, reason: 'Two cones short on delivery', ...extra }, 'Sana');
+  const note = (extra = {}) => f.call(`${sales}/credit-notes`, { pin: PIN, id: uuid(), invoiceId: invoice.id, amountMinor: 1000000, reason: 'Two cones short on delivery', ...extra }, 'Sana');
   assert.equal((await note({ reason: undefined })).status, 422);
   assert.equal((await note({ reason: 'bad' })).status, 422);
   assert.equal(count(f, 'SELECT 1 FROM credit_notes'), 0);
-  const body = { id: uuid(), invoiceId: invoice.id, amountMinor: 1000000, reason: 'Two cones short on delivery' };
+  const body = { id: uuid(), invoiceId: invoice.id, amountMinor: 1000000, reason: 'Two cones short on delivery', pin: PIN };
   const created = await f.call(`${sales}/credit-notes`, body, 'Sana');
   assert.equal(created.status, 201, JSON.stringify(created.data));
   assert.equal(created.data.creditNote.number, `CN-${invoice.number}-1`);
@@ -180,14 +180,14 @@ test('only sales managers quote and note sales; dispatch cannot change invoices,
   await f.person('Danish', 'dispatch');
   const rfqId = await f.insertBuyerRfq({ buyerId: await f.insertBuyer({ status: 'active' }) });
   for (const [path, body] of [['/quotes', quoteBody(rfqId)], ['/quotes/send', { id: uuid() }], ['/sales', { id: uuid(), revisionId: q.revisionId }],
-    ['/credit-notes', { id: uuid(), invoiceId: invoice.id, amountMinor: 100, reason: 'Short delivery' }], ['/buyers/review', { id: q.buyerId, status: 'suspended', version: 1, reason: 'Review needed' }]])
+    ['/credit-notes', { pin: PIN, id: uuid(), invoiceId: invoice.id, amountMinor: 100, reason: 'Short delivery' }], ['/buyers/review', { id: q.buyerId, status: 'suspended', version: 1, reason: 'Review needed' }]])
     assert.equal((await f.call(sales + path, body, 'Danish')).status, 403, path);
   assert.equal((await f.call(sales, undefined, 'Danish')).status, 403);
   assert.equal((await f.call(`${sales}/invoices/${invoice.id}`, undefined, 'Danish')).status, 403);
   assert.equal(count(f, 'SELECT 1 FROM credit_notes'), 0);
-  const withoutReason = await f.call(`${sales}/credit-notes`, { id: uuid(), invoiceId: invoice.id, amountMinor: 100, reason: 'Short delivery' });
+  const withoutReason = await f.call(`${sales}/credit-notes`, { pin: PIN, id: uuid(), invoiceId: invoice.id, amountMinor: 100, reason: 'Short delivery' });
   assert.equal(withoutReason.status, 422, 'an admin must give an intervention reason');
-  const intervened = await f.call(`${sales}/credit-notes`, { id: uuid(), invoiceId: invoice.id, amountMinor: 100, reason: 'Short delivery', interventionReason: 'Sana is away today' });
+  const intervened = await f.call(`${sales}/credit-notes`, { pin: PIN, id: uuid(), invoiceId: invoice.id, amountMinor: 100, reason: 'Short delivery', interventionReason: 'Sana is away today' });
   assert.equal(intervened.status, 201);
   assert.equal(audits(f, 'invoice.credited')[0].intervention_reason, 'Sana is away today');
 });
@@ -283,7 +283,7 @@ test('a skipped draft on a sold RFQ does not lock the factory currency', async (
   await accept(f, buyerId, v1);
   const { invoice } = await noteSale(f.env.DB, f.sana, { id: uuid(), revisionId: v1.id });
   assert.equal((await f.call(settings, { key: 'currency', value: 'USD' })).status, 409, 'the unpaid invoice blocks');
-  assert.equal((await f.call(`${sales}/credit-notes`, { id: uuid(), invoiceId: invoice.id, amountMinor: invoice.total_minor, reason: 'Settled by agreement' }, 'Sana')).status, 201);
+  assert.equal((await f.call(`${sales}/credit-notes`, { pin: PIN, id: uuid(), invoiceId: invoice.id, amountMinor: invoice.total_minor, reason: 'Settled by agreement' }, 'Sana')).status, 201);
   assert.equal((await f.call(settings, { key: 'currency', value: 'USD' })).status, 200);
 });
 

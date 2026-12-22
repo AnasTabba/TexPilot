@@ -690,7 +690,7 @@ function InvoiceDetail({ invoice, buyer, creditNotes, payments, orderStatus, mem
       </dl></section>
     <section className="live-panel"><h3>{t('Credit notes', 'کریڈٹ نوٹس')}</h3>
       {creditNotes.length ? creditNotes.map(note => <article className="erp-record" key={note.id}><strong><bdi>{note.number}</bdi>, <bdi>{money(note.amount_minor, invoice.currency)}</bdi></strong><p>{note.reason}, <bdi>{dueDate(note.created_at)}</bdi></p></article>) : <p>{t('No credit notes.', 'کوئی کریڈٹ نوٹ نہیں۔')}</p>}
-      {invoice.outstanding_minor > 0 && open !== 'credit' && <button className="button" onClick={() => setOpen('credit')}><FileText size={18} aria-hidden="true" />{t('Issue credit note', 'کریڈٹ نوٹ جاری کریں')}</button>}
+      {invoice.outstanding_minor > 0 && !voided && open !== 'credit' && <button className="button" onClick={() => setOpen('credit')}><FileText size={18} aria-hidden="true" />{t('Issue credit note', 'کریڈٹ نوٹ جاری کریں')}</button>}
       {open === 'credit' && <CreditNoteForm invoice={invoice} member={member} onCancel={() => setOpen('')} onSave={async data => { await onCredit(data); setOpen(''); }} />}
     </section>
     {!voided && <section className="live-panel"><h3>{t('Void invoice', 'انوائس منسوخ کریں')}</h3>
@@ -708,7 +708,10 @@ function InvoiceDetail({ invoice, buyer, creditNotes, payments, orderStatus, mem
 function CreditNoteForm({ invoice, member, onSave, onCancel }: { invoice: Invoice; member: Member; onSave: (data: unknown) => Promise<void>; onCancel: () => void }) {
   const { t } = useLanguage(); const keep = `sales.invoice:${invoice.id}/credit`;
   const [requestId] = useKeptRequestId(`${keep}/requestId`), [credit, setCredit] = useKeptDraft(`${keep}/amount`, ''), [creditReason, setCreditReason] = useKeptDraft(`${keep}/reason`, ''), [intervention, setIntervention] = useKeptDraft(`${keep}/intervention`, '');
+  // The server caps a credit at what is still owed (payments count) and asks for the PIN again (PIN sheet, SECURITY.md 3.4).
+  const most = money(invoice.outstanding_minor, invoice.currency);
   return <AsyncForm title={t('Credit note', 'کریڈٹ نوٹ')} submit={t('Issue credit note', 'کریڈٹ نوٹ جاری کریں')} kept={keep} onCancel={onCancel}
+    detail={t(`At most ${most}, what is still owed. You confirm with your PIN.`, `زیادہ سے زیادہ ${isolate(most)}، یعنی جتنی رقم ابھی باقی ہے۔ آپ اپنے پن سے تصدیق کریں گے۔`)}
     onSubmit={() => onSave({ id: requestId, invoiceId: invoice.id, amountMinor: fixedInput(credit, 2, 'Credit amount'), reason: creditReason, ...(intervention ? { interventionReason: intervention } : {}) })}>
     <Field>{t('Credit amount', 'کریڈٹ کی رقم')}, {invoice.currency}<input inputMode="decimal" value={credit} onChange={event => setCredit(event.target.value)} required /></Field>
     <ReasonField label={t('Reason', 'وجہ')} value={creditReason} onChange={setCreditReason} />
