@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { CheckCheck, LoaderCircle, MessageCircle, PackageCheck, Scale, Send, TriangleAlert, Truck } from 'lucide-react';
 import { isolate } from './shared/bidi';
 import { useForgetKept, useKeptDraft, useKeptRequestId } from './shared/kept-draft';
@@ -87,17 +87,13 @@ export function NewDispatchForm({ orders, lots, balances, products, rows, member
   const [vehicle, setVehicle] = useKeptDraft(`${keep}/vehicle`, ''), [transporter, setTransporter] = useKeptDraft(`${keep}/transporter`, '');
   const [intervention, setIntervention] = useKeptDraft(`${keep}/intervention`, '');
   const [busy, setBusy] = useState(false), [problem, setProblem] = useState<{ cause: unknown } | null>(null);
-  // A press whose answer was lost: the load is on the list under this request id (a dispatch's id is its request id).
-  // Say so and start the next load with a new id, instead of sending every later load with the spent one.
-  const [earlier, setEarlier] = useState<Dispatch | null>(null);
+  // A press whose answer was lost, and the list read again since (another screen, a reload, the idle lock): the load is on
+  // the list under this request id (a dispatch's id is its request id). The form says so; pressing again sends that saved
+  // load's own values with the same id, so the server answers with it instead of refusing figures worked out afresh
+  // ("All" is counted again from rows that now hold it). Choosing a sale or changing anything starts the next load.
   const before = rows.find(row => row.id === requestId);
-  useEffect(() => {
-    if (!before) return;
-    forget(keep); renew(); setEarlier(before); setProblem(null);
-    setOrderId(''); setLotId(''); setAmount('all'); setQuantity(''); setVehicle(''); setTransporter(''); setIntervention('');
-  }, [before?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   // A changed load is a new request: the kept id goes with the old values (a press again with nothing changed replays it).
-  const edit = <T,>(set: (value: T) => void) => (value: T) => { renew(); setEarlier(null); set(value); };
+  const edit = <T,>(set: (value: T) => void) => (value: T) => { renew(); set(value); };
   // A kept sale that is no longer open for dispatch is not restored.
   const order = open.find(item => item.id === keptOrder);
   const orderId = order ? order.id : '';
@@ -118,8 +114,8 @@ export function NewDispatchForm({ orders, lots, balances, products, rows, member
   const truck = order ? lastTruck(rows, order.buyer_name) : null;
 
   function choose(id: string) {
-    if (id === orderId) return;
-    renew(); setEarlier(null);
+    if (id === orderId && !before) return;
+    renew();
     setOrderId(id); setLotId(''); setAmount('all'); setQuantity('');
     const next = open.find(item => item.id === id);
     const last = next ? lastTruck(rows, next.buyer_name) : null;
@@ -128,6 +124,15 @@ export function NewDispatchForm({ orders, lots, balances, products, rows, member
   async function send(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
+    if (before) {
+      setBusy(true); setProblem(null);
+      try {
+        await onRequest({ id: before.id, orderId: before.sales_order_id, lotId: before.lot_id, quantityMilli: before.quantity_milli, grams: before.grams, vehicle: before.vehicle, transporter: before.transporter, ...(intervention ? { interventionReason: intervention } : {}) },
+          [`Already sent for approval: ${kg(before.grams)} for ${before.buyer_name}.`, `منظوری کے لیے پہلے ہی بھیج دیا گیا تھا: ${v(before.buyer_name, 'ur')} کے لیے ${v(kg(before.grams), 'ur')}۔`]);
+        forget(keep); renew();
+      } catch (cause) { if (refused(cause)) renew(); setProblem({ cause }); } finally { setBusy(false); }
+      return;
+    }
     if (!ready) {
       setProblem({ cause: new Error(!order ? t('Choose the sale this load is for.', 'پہلے وہ فروخت منتخب کریں جس کا یہ مال ہے۔')
         : !chosen ? t('No finished batch of this material is free to send.', 'اس مٹیریل کا کوئی تیار بیچ بھیجنے کے لیے دستیاب نہیں۔')
@@ -146,7 +151,7 @@ export function NewDispatchForm({ orders, lots, balances, products, rows, member
   if (!open.length) return null;
   const left = order && grams !== null ? order.remaining_milli - grams : null;
   return <form className="live-panel id-form sd-form dd-form" aria-label={t('New dispatch request', 'نئی ڈسپیچ درخواست')} onSubmit={event => void send(event)} noValidate>
-    {earlier && <p className="live-success" role="status"><CheckCheck size={20} aria-hidden="true" /><span>{t(`Already sent for approval: ${kg(earlier.grams)} for ${earlier.buyer_name}. It is on the list; choose the next load here.`, `منظوری کے لیے پہلے ہی بھیج دیا گیا: ${v(earlier.buyer_name, language)} کے لیے ${v(kg(earlier.grams), language)}۔ یہ فہرست میں ہے؛ اگلا مال یہاں منتخب کریں۔`)}</span></p>}
+    {before && <p className="live-success" role="status"><CheckCheck size={20} aria-hidden="true" /><span>{t(`Already sent for approval: ${kg(before.grams)} for ${before.buyer_name}. Request approval opens it; choose a sale for the next load.`, `منظوری کے لیے پہلے ہی بھیج دیا گیا: ${v(before.buyer_name, language)} کے لیے ${v(kg(before.grams), language)}۔ "منظوری مانگیں" اسے کھولے گا؛ اگلے مال کے لیے فروخت منتخب کریں۔`)}</span></p>}
     <div className="id-outcome dd-sales"><ChoiceTiles name="dd-sale" label={t('Which sale is this load for?', 'یہ مال کس فروخت کا ہے؟')} value={orderId} onChange={choose}
       options={open.map(item => ({ value: item.id, icon: <Truck aria-hidden="true" />,
         title: t(`${item.buyer_name}: ${kg(item.remaining_milli)} to send`, `${v(item.buyer_name, language)}: ${v(kg(item.remaining_milli), language)} بھیجنا ہے`),
@@ -175,7 +180,7 @@ export function NewDispatchForm({ orders, lots, balances, products, rows, member
           ? t(`Same truck as the last load for ${order.buyer_name} (${when(truck.at)}). Change it if another comes.`, `${v(order.buyer_name, language)} کی پچھلی گاڑی (${v(when(truck.at), language)})۔ دوسری آئے تو بدل دیں۔`)
           : t('Not known yet? Leave it empty and write it on the gate pass.', 'ابھی معلوم نہیں؟ خالی چھوڑ دیں اور گیٹ پاس پر لکھ دیں۔')} />
       <InterventionField member={member} owners={[...owner]} value={intervention} onChange={edit(setIntervention)} />
-      {ready && <Summary title={t('You are sending', 'آپ بھیج رہے ہیں')} rows={[
+      {ready && !before && <Summary title={t('You are sending', 'آپ بھیج رہے ہیں')} rows={[
         [t('Load', 'مال'), kg(grams!), t(`${productName(chosen.lot.product_id) || order.product_name || ''}, batch ${chosen.lot.batch}`, `${v(productName(chosen.lot.product_id) || order.product_name || '', language)}، بیچ ${v(chosen.lot.batch, language)}`)],
         [t('To', 'بنام'), order.buyer_name, left === 0 ? t(`Sale ${order.reference}: nothing left after it`, `فروخت ${v(order.reference, language)}: اس کے بعد کچھ باقی نہیں`) : t(`Sale ${order.reference}: ${kg(left!)} left after it`, `فروخت ${v(order.reference, language)}: اس کے بعد ${v(kg(left!), language)} باقی`)],
         [t('Truck', 'گاڑی'), vehicle.trim() || t('Not named yet', 'ابھی درج نہیں'), transporter.trim() || undefined],

@@ -166,8 +166,9 @@ test('after a lost answer the load already on the list is said, and the next loa
   await page.goto('/#/dispatches');
   await page.goto('/#/new-dispatch');
   const again = page.getByRole('form', { name: 'New dispatch request' });
-  await expect(again.getByRole('status')).toContainText(`Already sent for approval: 50 kg for ${ALPHA.company}.`);
+  await expect(again.getByRole('status')).toContainText(`Already sent for approval: 50 kg for ${ALPHA.company}. Request approval opens it; choose a sale for the next load.`);
   await again.locator('.ui-choice').filter({ hasText: seed.saleZ.reference }).click();
+  await expect(again.getByRole('status')).toHaveCount(0);
   await again.getByRole('button', { name: 'Request approval', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: `Sent for approval: 50 kg for ${ZEENAT.company}.` })).toBeVisible();
   expect(ids).toHaveLength(2);
