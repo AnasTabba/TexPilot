@@ -81,13 +81,20 @@ export function InvoiceGenerator({ member, buyers, products, currency, taxRateBp
   // The chosen buyer's last order fills in what usually repeats: rate, unit, material and terms. Everything stays editable.
   const last = lastSale(orders, lines, buyerId);
   const useLast = (next: ReturnType<typeof lastSale>) => {
-    if (!next || next.currency !== invoiceCurrency) return;
+    if (!next || next.currency !== invoiceCurrency) return false;
     setRate(rateText(next.priceMinor)); setUnit(next.unit);
     if (next.productId && products.some(product => product.id === next.productId)) chooseProduct(next.productId);
     const known = termPresets.find(item => item.terms === next.paymentTerms && item.days === next.creditDays);
     setPreset(known?.id ?? 'other'); setTerms(next.paymentTerms); setCreditDays(String(next.creditDays));
+    return true;
   };
-  const chooseBuyer = (value: string) => { setBuyerId(value); if (!prefill) useLast(lastSale(orders, lines, value)); };
+  // A buyer with no usable last order starts from the form's own defaults: the previous buyer's rate, material and terms
+  // would otherwise stay, with no "start from" line, and look like the form's own.
+  const useDefaults = () => {
+    setRate(''); setUnit('kg'); setPreset('net30'); setTerms('Net 30 days'); setCreditDays('30');
+    if (products[0]) chooseProduct(products[0].id);
+  };
+  const chooseBuyer = (value: string) => { setBuyerId(value); if (!prefill && !useLast(lastSale(orders, lines, value))) useDefaults(); };
   // A new invoice for the buyer already chosen starts from their last order too, unless something was typed.
   const started = useRef(false);
   useEffect(() => { if (started.current) return; started.current = true; if (!prefill && !rate && !quantity) useLast(last); }, []); // eslint-disable-line react-hooks/exhaustive-deps

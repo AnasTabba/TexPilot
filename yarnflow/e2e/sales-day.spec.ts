@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { origin } from './helpers';
-import { ALPHA, overdueInBrowser, seedSalesDay, type SalesSeed } from './sales-seed';
+import { ALPHA, ZEENAT, overdueInBrowser, seedSalesDay, type SalesSeed } from './sales-seed';
 
 // The sales manager's day on a phone (22 Dec), counted from Home the way a person works, on the seeded morning of
 // e2e/sales-seed.ts. Before (the 21 Dec build, same seed): a quote took 5 taps and the rate typed, with credit days left
@@ -257,6 +257,33 @@ test('a new invoice for a returning buyer starts from their last order: 5 taps, 
   expect(count).toEqual({ taps: 5, typed: 1 });
   const issued = (await sales(page)).invoices.find(row => row.buyer_id === seed.alphaId && row.total_minor === 3_481_000)!;
   expect(issued.credit_days).toBe(45);
+});
+
+// 22 Dec review bug 3: switching to a buyer with no past orders kept the previous buyer's rate and credit terms, with no
+// "start from" line, so they looked like the form's own and an invoice to the new buyer went out at them.
+test('a new invoice: switching to a buyer with no orders clears the last buyer\'s rate and terms', async ({ page }) => {
+  await seedSalesDay(page.request, origin);
+  await page.request.post('/api/buyer/register', { data: { id: crypto.randomUUID(), company: 'New Buyer Co', contactName: 'Nadia', email: 'nb@example.com', phone: '+923001110000', city: 'Lahore', password: 'Nb-pass-2026-xx' }, ...staff });
+  expect((await page.request.post('/api/auth/login', { data: { name: 'Sana', pin: '2468' }, ...staff })).ok()).toBeTruthy();
+  const row = ((await (await page.request.get('/api/erp/sales/buyers/summary')).json()).buyers as { id: string; name: string; version: number }[]).find(b => b.name === 'New Buyer Co')!;
+  expect((await page.request.post('/api/erp/sales/buyers/review', { data: { id: row.id, status: 'active', version: row.version }, ...staff })).ok()).toBeTruthy();
+  await page.request.post('/api/auth/logout', staff);
+  await signInAs(page);
+  await navTab(page, 'Invoices').click();
+  await page.getByRole('button', { name: 'New invoice', exact: true }).click();
+  const form = page.getByRole('form', { name: 'New invoice' });
+  await form.getByLabel('Buyer', { exact: true }).selectOption({ label: ZEENAT.company });
+  await expect(form.getByLabel(/^Rate per unit/)).toHaveValue('1210.50');
+  await form.getByLabel('Buyer', { exact: true }).selectOption({ label: 'New Buyer Co' });
+  await expect(form).not.toContainText('start from');
+  await expect(form.getByLabel(/^Rate per unit/)).toHaveValue('');
+  await expect(form.getByLabel('Terms text', { exact: true })).toHaveValue('Net 30 days');
+  await expect(form.getByLabel('Credit days', { exact: true })).toHaveValue('30');
+  await form.getByLabel('Quantity', { exact: true }).fill('10');
+  await form.getByLabel(/^Rate per unit/).fill('1000');
+  await expect(form.locator('.id-summary')).toContainText('New Buyer Co');
+  await expect(form.locator('.id-summary')).toContainText('PKR 1,000.00 / kg');
+  await expect(form.locator('.id-summary')).toContainText('30 days credit');
 });
 
 test('in Urdu: summaries in Urdu with figures kept whole, 14 px minimum, nothing sideways', async ({ page }) => {
