@@ -804,6 +804,7 @@ def test_evaluation_is_trimmed_to_the_time_left_and_reused_for_the_served_model(
     assert all(run.view_tiles(pipe.eval_views[v], {s.path: 2 for s in pipe.samples}) <= 162
                for v in pipe.eval_views)  # fmt: skip
     assert any("(part)" in s["what"] for s in pipe.metrics["skipped"])
+    assert "dinomaly_v2__real" in pipe.trimmed
     # the served model is scored on exactly those photos
     assert pipe.reference_views() == (
         pipe.eval_views["real"],

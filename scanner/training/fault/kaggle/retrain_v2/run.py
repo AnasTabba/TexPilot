@@ -76,7 +76,10 @@ KEEP_DATASET_BELOW = 12 * GIB
 # Measured on a Kaggle T4 with AMP, batch 16 (kaggle/full_a2.py pilot): 1.232 s per iteration,
 # 104 s per 1872 evaluation tiles. Rounded up for the estimates printed before each stage.
 SECONDS_PER_ITER = 1.3
-SECONDS_PER_EVAL_TILE = 0.06
+#: First guess at seconds per scored tile on a T4, before bench() measures the run's own rate.
+#: The 21 Dec run (20261220-234835-full) estimated 396 min for two passes at 0.06 and its real
+#: and synthetic views took 151 min, so the true rate was between about 0.023 and 0.046.
+SECONDS_PER_EVAL_TILE = 0.04
 #: Time kept back for export, the served view and the report after evaluation.
 EXPORT_RESERVE = 20 * 60
 #: Share of the time left after the build that training may use; evaluation (and the served
@@ -775,6 +778,7 @@ class Pipeline:
         self._calib: dict[str, dict] = {}  # model name -> export.calibration_scores, per fabric
         self.eval_rate = SECONDS_PER_EVAL_TILE  # seconds per scored tile, measured by bench()
         self.eval_views: dict[str, list] = {}  # the (trimmed) views the new model was scored on
+        self.trimmed: set[str] = set()  # eval tags scored on fewer clean photos (fit_view)
         self.metrics: dict = {
             "run_id": self.run_id,
             "kernel": KERNEL_ID,
@@ -1224,6 +1228,7 @@ class Pipeline:
         if kept is None:
             self.skip(tag, f"needs ~{need:.0f} min, {seconds / 60:.0f} min allowed")
         elif cap is not None:
+            self.trimmed.add(tag)
             self.skip(
                 f"{tag} (part)",
                 f"~{need:.0f} min for every photo, {seconds / 60:.0f} min allowed; at most "
@@ -1271,7 +1276,10 @@ class Pipeline:
             )
             self.evaluate_dinomaly(self.model, self.samples, "dinomaly_v2")
             real, synth = (self.rows.get(f"dinomaly_v2__{v}", []) for v in ("real", "synthetic"))
-            if real and synth:
+            cut = {"dinomaly_v2__real", "dinomaly_v2__synthetic"} & self.trimmed
+            if cut:  # the two views no longer share their clean photos, so they cannot pool
+                self.skip("dinomaly_v2__real_plus_synthetic", "real or synthetic view was cut")
+            elif real and synth:
                 both = combine_views(real, synth)
                 self.metrics["results"]["dinomaly_v2__real_plus_synthetic"] = {
                     "note": "real and synthetic defects together; AUROC cannot be pooled",
