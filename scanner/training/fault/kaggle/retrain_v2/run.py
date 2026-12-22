@@ -232,6 +232,7 @@ class Config:
     clean_eval_max: int
     gpus: int
     download: bool
+    reuse_build: bool
     note: str
 
 
@@ -290,6 +291,8 @@ def load_config(env=None, baked=None) -> Config:
         clean_eval_max=int(get("clean_eval_max", d["clean_eval_max"])),
         gpus=int(get("gpus", d.get("gpus", 1))),
         download=str(get("download", "1")).lower() not in ("0", "false", "no"),
+        # unpack an attached earlier run's set with the same build key instead of rebuilding
+        reuse_build=str(get("reuse_build", "1")).lower() not in ("0", "false", "no"),
         note=str(get("note", "")),
     )
 
@@ -364,6 +367,41 @@ def fix_phone_leak(samples):
                 out[i] = dataclasses.replace(out[i], split=split)
                 moved += 1
     return out, moved
+
+
+BUILD_KEY_FILE = "build_key.txt"
+
+
+def build_key(args, code: Path | None, accept_changed: bool) -> str:
+    """What decides the built set: the builder's arguments (paths left out), the sources that
+    could be used, and the builder's own code. Equal keys build byte-for-byte the same set
+    (the builder is seeded), so a set packed by an earlier run with this key can be reused."""
+    import hashlib
+
+    paths = {str(RAW), str(BUILD / DATASET_DIR)}
+    parts = [str(a) for a in args if str(a) not in paths]
+    h = hashlib.sha256(json.dumps({"args": parts, "accept_changed": accept_changed}).encode())
+    root = (code / "training" / "fault" / "dataset") if code else None
+    if root and root.is_dir():
+        for f in sorted(root.rglob("*.py")):
+            h.update(f.relative_to(root).as_posix().encode())
+            h.update(f.read_bytes())
+    return h.hexdigest()
+
+
+def find_prebuilt(root: Path, key: str, depth: int = 4) -> Path | None:
+    """A ``<DATASET_DIR>.tar`` under ``root`` (an attached notebook's output) whose
+    ``<DATASET_DIR>.key`` beside it holds ``key``."""
+    if not root.is_dir():
+        return None
+    found = []
+    for level in range(depth + 1):
+        found += sorted(root.glob("*/" * level + f"{DATASET_DIR}.tar"))
+    for tar in found:
+        side = tar.with_suffix(".key")
+        if side.is_file() and side.read_text().strip() == key:
+            return tar
+    return None
 
 
 @functools.cache
@@ -779,6 +817,7 @@ class Pipeline:
         self.eval_rate = SECONDS_PER_EVAL_TILE  # seconds per scored tile, measured by bench()
         self.eval_views: dict[str, list] = {}  # the (trimmed) views the new model was scored on
         self.trimmed: set[str] = set()  # eval tags scored on fewer clean photos (fit_view)
+        self.build_key = ""
         self.metrics: dict = {
             "run_id": self.run_id,
             "kernel": KERNEL_ID,
@@ -995,7 +1034,11 @@ class Pipeline:
             self.metrics["disk_free_gb_before_build"] = free
             print("disk free (GB) before build:", free, flush=True)
             t0 = time.time()
-            self.run(*args, cwd=self.code)
+            self.build_key = build_key(args, self.code, cfg.accept_changed_downloads)
+            reused = self.reuse_build(self.build_key)
+            if not reused:
+                self.run(*args, cwd=self.code)
+                (self.out / BUILD_KEY_FILE).write_text(self.build_key + "\n")
             # Later stages read only the built set; drop downloads (inputs are only symlinks).
             shutil.rmtree(RAW, ignore_errors=True)
             stats_file = self.out / "stats.json"
@@ -1005,8 +1048,41 @@ class Pipeline:
                 "stats": json.loads(stats_file.read_text()),
                 "build_minutes": round((time.time() - t0) / 60, 1),
                 "bytes": dir_size(self.out),
+                "build_key": self.build_key,
+                "reused_from": reused,
             }
             self.load_samples()
+
+    def reuse_build(self, key: str) -> str | None:
+        """Unpack an earlier run's packed set with the same build key, found among the attached
+        notebook outputs (kernel_sources in kaggle-run.json), instead of rebuilding it (46 of
+        the 55 build minutes on 21 Dec). Returns where it came from, or None to build."""
+        if not self.cfg.reuse_build:
+            return None
+        tar = find_prebuilt(INPUT, key)
+        if tar is None:
+            print("no earlier built set with this build key attached; building", flush=True)
+            return None
+        import tarfile
+
+        print("reusing the built set", tar, flush=True)
+        shutil.rmtree(self.out, ignore_errors=True)
+        self.out.parent.mkdir(parents=True, exist_ok=True)
+        with tarfile.open(tar) as archive:
+            members = [
+                m
+                for m in archive.getmembers()
+                if (m.isfile() or m.isdir())
+                and (m.name == DATASET_DIR or m.name.startswith(DATASET_DIR + "/"))
+                and ".." not in Path(m.name).parts
+            ]
+            archive.extractall(self.out.parent, members=members)
+        packed = self.out / BUILD_KEY_FILE
+        if not packed.is_file() or packed.read_text().strip() != key:
+            self.skip("reuse of the built set", f"{tar} holds another build key; rebuilding")
+            shutil.rmtree(self.out, ignore_errors=True)
+            return None
+        return str(tar)
 
     def load_samples(self) -> None:
         from training.fault.data import index_mvtec_layout
@@ -1704,6 +1780,9 @@ class Pipeline:
                     with tarfile.open(archive, "w") as tar:
                         tar.add(self.out, arcname=self.out.name)
                     self.metrics["dataset"]["archive"] = archive.name
+                    key = self.out / BUILD_KEY_FILE
+                    if key.is_file():  # beside the tar, so a later run can match it unpacked
+                        shutil.copy(key, archive.with_suffix(".key"))
                     note = f"packed into {archive.name} ({archive.stat().st_size / GIB:.1f} GB)"
                 else:
                     note = f"{size / GIB:.1f} GB is over the output limit; manifest kept"

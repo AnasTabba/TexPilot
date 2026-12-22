@@ -810,3 +810,50 @@ def test_evaluation_is_trimmed_to_the_time_left_and_reused_for_the_served_model(
         pipe.eval_views["real"],
         pipe.eval_views.get("held_out_real", []),
     )
+
+
+def test_a_packed_set_with_the_same_build_key_is_reused(monkeypatch, tmp_path):
+    import tarfile
+
+    run = load("retrain_v2_reuse", HERE / "run.py")
+    code = tmp_path / "code"
+    (code / "training" / "fault" / "dataset").mkdir(parents=True)
+    builder = code / "training" / "fault" / "dataset" / "build.py"
+    builder.write_text("SEED = 1\n")
+    args = ["--raw", run.RAW, "--out", run.BUILD / run.DATASET_DIR, "--seed", 2026]
+    key = run.build_key(args, code, True)
+    assert key == run.build_key(list(args), code, True)
+    assert key != run.build_key(args, code, False)
+    assert key != run.build_key([*args, "--no-source-caps"], code, True)
+    builder.write_text("SEED = 2\n")
+    assert key != run.build_key(args, code, True)  # the builder changed: build again
+
+    # an earlier run's output, attached as a notebook source: the tar and its key beside it
+    built = tmp_path / "old" / run.DATASET_DIR
+    built.mkdir(parents=True)
+    (built / "stats.json").write_text("{}")
+    (built / run.BUILD_KEY_FILE).write_text(key + "\n")
+    inputs = tmp_path / "input" / "texpilot-retrain-v2"
+    inputs.mkdir(parents=True)
+    with tarfile.open(inputs / f"{run.DATASET_DIR}.tar", "w") as tar:
+        tar.add(built, arcname=run.DATASET_DIR)
+    (inputs / f"{run.DATASET_DIR}.key").write_text(key + "\n")
+    assert run.find_prebuilt(tmp_path / "input", key) == inputs / f"{run.DATASET_DIR}.tar"
+    assert run.find_prebuilt(tmp_path / "input", "0" * 64) is None
+
+    monkeypatch.setattr(run, "INPUT", tmp_path / "input")
+    pipe = run.Pipeline(run.load_config(env={}, baked={"mode": "full"}))
+    pipe.out = tmp_path / "build" / run.DATASET_DIR
+    assert pipe.reuse_build(key) == str(inputs / f"{run.DATASET_DIR}.tar")
+    assert (pipe.out / "stats.json").is_file()
+    assert pipe.reuse_build("f" * 64) is None  # no tar with that key: build
+    off = run.Pipeline(run.load_config(env={}, baked={"mode": "full", "reuse_build": "0"}))
+    assert off.reuse_build(key) is None
+
+    ci = load("retrain_v2_ci_kernels", HERE / "ci.py")
+    dst = ci.bake(HERE, tmp_path / "baked", {}, [], ["anastabba/texpilot-retrain-v2-compare"])
+    meta = json.loads((dst / "kernel-metadata.json").read_text())
+    assert meta["kernel_sources"] == ["anastabba/texpilot-retrain-v2-compare"]
+    with pytest.raises(ValueError, match="notebook slug"):
+        ci.bake(HERE, tmp_path / "bad", {}, [], ["../etc"])
+    assert "reuse_build" in ci.SETTINGS

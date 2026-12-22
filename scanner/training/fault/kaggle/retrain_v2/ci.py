@@ -80,6 +80,7 @@ SETTINGS = (
     "budget_hours",
     "gpus",
     "download",
+    "reuse_build",
 )
 DATASET_SLUG = re.compile(r"^[a-z0-9][a-z0-9-]*/[a-z0-9][a-z0-9-]*(/\d+)?$")
 
@@ -322,7 +323,9 @@ def cmd_daily(a) -> None:
     output(go="true", config=a.out, budget=hours)
 
 
-def bake(src: Path, dst: Path, settings: dict, datasets: list[str]) -> Path:
+def bake(
+    src: Path, dst: Path, settings: dict, datasets: list[str], kernels: list[str] = ()
+) -> Path:
     """Copy the kernel folder with ``settings`` baked into run.py's BAKED line (a kernel cannot
     read GitHub's environment) and any extra Kaggle datasets added to the metadata."""
     dst.mkdir(parents=True, exist_ok=True)
@@ -342,6 +345,11 @@ def bake(src: Path, dst: Path, settings: dict, datasets: list[str]) -> Path:
             raise ValueError(f"not a Kaggle dataset slug: {slug!r}")
         if slug not in meta["dataset_sources"]:
             meta["dataset_sources"].append(slug)
+    for slug in kernels:  # notebook outputs, e.g. an earlier run's packed set (reuse_build)
+        if not DATASET_SLUG.match(slug):
+            raise ValueError(f"not a Kaggle notebook slug: {slug!r}")
+        if slug not in meta.setdefault("kernel_sources", []):
+            meta["kernel_sources"].append(slug)
     (dst / "kernel-metadata.json").write_text(json.dumps(meta, indent=2) + "\n")
     return dst
 
@@ -352,10 +360,11 @@ def cmd_bake(a) -> None:
     settings.update(mode=a.mode, branch=a.branch, commit=a.commit, note=str(cfg.get("note", "")))
     settings["kernel"] = KERNEL
     datasets = cfg.get("datasets", [])
-    if not isinstance(datasets, list):
-        fail("'datasets' in kaggle-run.json must be a list of owner/slug strings")
+    kernels = cfg.get("kernel_sources", [])
+    if not isinstance(datasets, list) or not isinstance(kernels, list):
+        fail("'datasets' and 'kernel_sources' in kaggle-run.json must be lists of owner/slug")
     try:
-        bake(HERE, Path(a.dst), settings, [str(d) for d in datasets])
+        bake(HERE, Path(a.dst), settings, [str(d) for d in datasets], [str(k) for k in kernels])
     except ValueError as exc:
         fail(str(exc))
     print("baked settings:", json.dumps(settings))
