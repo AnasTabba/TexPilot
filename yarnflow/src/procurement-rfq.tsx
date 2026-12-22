@@ -1,12 +1,14 @@
 import { cloneElement, useContext, useEffect, useId, useRef, useState, type FormEvent, type ReactElement } from 'react';
 import { KeptDraftOwner, keptKey, type DraftOwner } from './shared/kept-draft';
-import { CheckCheck, LoaderCircle, TriangleAlert } from 'lucide-react';
+import { CheckCheck, LoaderCircle, Send, TriangleAlert } from 'lucide-react';
 import { inventoryRequest as api, type Member } from './inventory-client';
 import { afterPress, errorMessage } from './shared/forms';
 import { useLanguage } from './shared/i18n';
-import { ActionBar } from './shared/ui';
-import { factoryInput, fixedInput, localFactoryInput, type SupplierCategory } from './erp-client';
-import { RFQ_FIELDS, rfqProblems, type Msg, type RfqField, type RfqValues } from './procurement-rules';
+import { factoryInput, fixedInput, localFactoryInput, quantity, type Supplier, type SupplierCategory } from './erp-client';
+import { lastRequest, repeatValues, type RfqRow } from './purchase-day-rules';
+import { Summary, dateWords } from './sales-day';
+import { v } from './purchase-day';
+import { RFQ_FIELDS, factoryDate, rfqProblems, type Msg, type RfqField, type RfqValues } from './procurement-rules';
 import './procurement-layout.css';
 
 /** One labelled control with its hint and its error, wired for screen readers. */
@@ -46,18 +48,24 @@ const writeDraft = (owner: DraftOwner | null, draft: Draft | null) => { const ke
 /**
  * New price request. The record page around it carries the heading; Cancel (and Back on a phone) closes it.
  * Every field is checked with the server's own rules at once, so one save shows every problem.
+ * 22 Dec: it starts from the newest price request (same yarn, quantity and place, dates moved to today) with the
+ * fields folded away under "Change the details", and a "You are sending" summary above one Send button that saves
+ * and publishes to the approved suppliers of that yarn with the same kept request id. Save as draft stays.
  */
-export function RfqForm({ member, categories, labelledBy, onSaved, onCancel }: { member: Member; categories: SupplierCategory[]; labelledBy: string; onSaved: (id: string) => Promise<void>; onCancel?: () => void }) {
+export function RfqForm({ member, categories, labelledBy, onSaved, onCancel, rfqs = [], suppliers = [] }: { member: Member; categories: SupplierCategory[]; labelledBy: string; onSaved: (id: string, sentTo: number | null) => Promise<void>; onCancel?: () => void; rfqs?: readonly RfqRow[]; suppliers?: readonly Supplier[] }) {
  const { language, t } = useLanguage();
  const owner = useContext(KeptDraftOwner);
  const [restored] = useState(() => readDraft(owner));
+ const [last] = useState(() => restored ? null : lastRequest(rfqs));
  const [id, setId] = useState(() => restored?.id ?? crypto.randomUUID());
- const [values, setValues] = useState<RfqValues>(() => restored?.values ?? blank(categories));
+ const [values, setValues] = useState<RfqValues>(() => restored?.values ?? (last ? repeatValues(last, Date.now(), categories.map(c => c.id)) : blank(categories)));
+ const [fromLast, setFromLast] = useState(!!last);
+ const [editing, setEditing] = useState(!last);
  const [showRestored, setShowRestored] = useState(!!restored);
- const [edited, setEdited] = useState<ReadonlySet<RfqField>>(() => new Set(restored ? RFQ_FIELDS : []));
+ const [edited, setEdited] = useState<ReadonlySet<RfqField>>(() => new Set(restored || last ? RFQ_FIELDS : []));
  const [touched, setTouched] = useState<ReadonlySet<RfqField>>(() => new Set());
  const [sent, setSent] = useState(() => restored?.sent ?? false);
- const [submitted, setSubmitted] = useState(false), [busy, setBusy] = useState(false), [serverError, setServerError] = useState('');
+ const [submitted, setSubmitted] = useState(false), [busy, setBusy] = useState<'' | 'send' | 'draft'>(''), [serverError, setServerError] = useState('');
  const summary = useRef<HTMLDivElement>(null), base = useId();
  const needsIntervention = member.role === 'admin';
  const problems = rfqProblems(values, { now: Date.now(), needsIntervention, categoryIds: categories.map(c => c.id), retry: sent });
@@ -75,26 +83,35 @@ export function RfqForm({ member, categories, labelledBy, onSaved, onCancel }: {
   deadline: t('Bid deadline (PKT)', 'بولی کی آخری تاریخ (پاکستان)'), delivery: t('Requested delivery (PKT)', 'مطلوبہ ترسیل (پاکستان)'), intervention: t('Why you are acting for this role', 'آپ اس کردار کی جگہ کیوں کام کر رہے ہیں'),
  };
  const listed = RFQ_FIELDS.filter(field => problems[field] && (field !== 'intervention' || needsIntervention));
- function startAgain() { const fresh = blank(categories); setValues(fresh); setEdited(new Set()); setTouched(new Set()); setSubmitted(false); setServerError(''); setShowRestored(false); setSent(false); setId(crypto.randomUUID()); writeDraft(owner, null); }
- async function save(event: FormEvent) {
-  event.preventDefault(); if (busy) return;
+ function startAgain() { const fresh = blank(categories); setValues(fresh); setEdited(new Set()); setTouched(new Set()); setSubmitted(false); setServerError(''); setShowRestored(false); setFromLast(false); setEditing(true); setSent(false); setId(crypto.randomUUID()); writeDraft(owner, null); }
+ // The approved suppliers of the chosen yarn: the price request reaches them when it is published.
+ const reach = suppliers.filter(s => s.status === 'approved' && s.categories.includes(values.categoryId));
+ async function save(publish: boolean, event?: FormEvent) {
+  event?.preventDefault(); if (busy) return;
   setSubmitted(true); setServerError('');
-  if (listed.length) { requestAnimationFrame(() => summary.current?.focus()); return; }
-  setBusy(true); setSent(true);
+  if (listed.length) { setEditing(true); requestAnimationFrame(() => summary.current?.focus()); return; }
+  setBusy(publish ? 'send' : 'draft'); setSent(true);
   try {
+   // The same request id every time: a send whose answer was lost returns the stored request, and publishing again is a no-op.
    await api('/erp/rfqs', { id, title: values.title, categoryId: values.categoryId, specifications: values.specifications, quantityMilli: fixedInput(values.qty, 3, 'Quantity'), unit: values.unit, deliveryLocation: values.deliveryLocation, deadlineAt: factoryInput(values.deadline), requestedDeliveryAt: factoryInput(values.delivery), ...(values.intervention ? { interventionReason: values.intervention } : {}) });
+   const published = publish ? await api<{ recipients: number }>('/erp/rfqs/publish', { id, ...(values.intervention ? { interventionReason: values.intervention } : {}) }) : null;
    writeDraft(owner, null);
-   await onSaved(id);
-  } catch (error) { setServerError(errorMessage(error, language)); } finally { setBusy(false); }
+   await onSaved(id, published ? published.recipients : null);
+  } catch (error) { setServerError(errorMessage(error, language)); } finally { setBusy(''); }
  }
  const now = localFactoryInput(Date.now());
- return <form className="live-form pb-rfq-form" onSubmit={save} noValidate aria-labelledby={labelledBy}>
+ const category = categories.find(c => c.id === values.categoryId);
+ const deadlineAt = factoryDate(values.deadline), deliveryAt = factoryDate(values.delivery);
+ const unit = values.unit === 'kg' ? t('kg', 'کلو') : t('tonne', 'ٹن');
+ return <form className="live-form pb-rfq-form id-form sd-form" onSubmit={event => void save(reach.length > 0, event)} noValidate aria-labelledby={labelledBy}>
   {showRestored && <p className="pb-draft-note" role="status">{t('Your unsaved entries are back.', 'آپ کے غیر محفوظ اندراجات واپس آ گئے ہیں۔')}<button type="button" className="live-text-button" onClick={startAgain}>{t('Start again', 'دوبارہ شروع کریں')}</button></p>}
+  {fromLast && last && <p className="pd-from" role="status"><span>{t(`Filled in from your last price request, ${last.reference} (${dateWords(last.created_at ?? Date.now(), 'en')}). Change what is different.`, `آپ کی پچھلی قیمت کی درخواست ${v(last.reference, language)} (${dateWords(last.created_at ?? Date.now(), 'ur')}) سے بھرا گیا۔ جو مختلف ہو وہ بدلیں۔`)}</span><button type="button" className="live-text-button" onClick={startAgain}>{t('Start empty', 'خالی شروع کریں')}</button></p>}
   {submitted && listed.length > 0 && <div className="pb-form-summary" role="alert" tabIndex={-1} ref={summary}>
    <p><TriangleAlert size={20} aria-hidden="true" />{listed.length === 1 ? t('Fix 1 thing before saving:', 'محفوظ کرنے سے پہلے 1 چیز درست کریں:') : t(`Fix ${listed.length} things before saving:`, `محفوظ کرنے سے پہلے ${listed.length} چیزیں درست کریں:`)}</p>
    <ul>{listed.map(field => <li key={field}><button type="button" className="live-text-button" onClick={() => document.getElementById(fieldId(field))?.focus()}>{labels[field]}</button>: {message(problems[field])}</li>)}</ul>
   </div>}
-  <fieldset disabled={busy}>
+  <details className="id-more pd-details" open={editing} onToggle={event => setEditing(event.currentTarget.open)}><summary>{t('Change the details', 'تفصیلات بدلیں')}</summary>
+  <fieldset disabled={!!busy}>
    <CheckedField id={fieldId('title')} label={labels.title} error={shown('title')}><input {...bind('title')} maxLength={120} required autoComplete="off" /></CheckedField>
    <CheckedField id={fieldId('categoryId')} label={labels.categoryId} error={shown('categoryId')}><select {...bind('categoryId')} required>{!categories.length && <option value="">{t('No yarn categories yet', 'ابھی دھاگے کی کوئی قسم نہیں')}</option>}{categories.map(c => <option value={c.id} key={c.id}>{language === 'ur' ? c.urdu_name : c.name}</option>)}</select></CheckedField>
    <CheckedField id={fieldId('specifications')} label={labels.specifications} error={shown('specifications')}><textarea {...bind('specifications')} maxLength={4000} required /></CheckedField>
@@ -109,8 +126,21 @@ export function RfqForm({ member, categories, labelledBy, onSaved, onCancel }: {
    </div>
    {needsIntervention && <CheckedField id={fieldId('intervention')} label={labels.intervention} error={shown('intervention')}><textarea {...bind('intervention')} maxLength={1000} required /></CheckedField>}
   </fieldset>
+  </details>
+  {!listed.length && <Summary title={t('You are sending', 'آپ بھیج رہے ہیں')} rows={[
+   [t('Yarn', 'دھاگا'), values.title.trim(), language === 'ur' ? category?.urdu_name : category?.name],
+   [t('Quantity', 'مقدار'), `${quantity(Math.round(Number(values.qty) * 1000))} ${values.unit}`],
+   [t('Bids by', 'بولی کی آخری تاریخ'), deadlineAt ? dateWords(deadlineAt, language) : ''],
+   [t('Delivery', 'ترسیل'), deliveryAt ? dateWords(deliveryAt, language) : '', values.deliveryLocation.trim()],
+   [t('To', 'کسے'), reach.length ? t(`${reach.length} approved supplier${reach.length === 1 ? '' : 's'}`, `${reach.length} منظور شدہ سپلائرز`) : t('No approved supplier yet', 'ابھی کوئی منظور شدہ سپلائر نہیں'), reach.length ? reach.map(s => s.name).join(t(', ', '، ')) : t('Approve a supplier of this yarn under Suppliers first. You can save it as a draft now.', 'پہلے سپلائرز میں اس دھاگے کا سپلائر منظور کریں۔ ابھی مسودہ محفوظ کر سکتے ہیں۔'), reach.length ? undefined : 'bad'],
+  ]} note={t(`They see it in the supplier portal and bid there until the deadline, per ${values.unit}. A sent price request cannot be changed.`, `وہ اسے سپلائر پورٹل میں دیکھ کر آخری تاریخ تک فی ${unit} بولی دیتے ہیں۔ بھیجی گئی درخواست بدلی نہیں جا سکتی۔`)} />}
   {serverError && <p className="live-error" role="alert"><TriangleAlert size={20} aria-hidden="true" />{serverError}</p>}
-  <ActionBar primary={{ label: busy ? t('Saving…', 'محفوظ ہو رہا ہے…') : t('Save draft price request', 'قیمت کی درخواست کا مسودہ محفوظ کریں'), icon: busy ? <LoaderCircle className="live-spinning" size={20} aria-hidden="true" /> : <CheckCheck size={20} aria-hidden="true" />, onClick: () => {}, type: 'submit', disabled: busy }} secondary={onCancel ? { label: t('Cancel', 'منسوخ کریں'), onClick: onCancel, disabled: busy } : undefined} />
-  <p className="live-form-note">{t('Saving a draft does not send it. Publish after reviewing the requirements.', 'مسودہ محفوظ کرنے سے نہیں بھیجا جائے گا۔ ضروریات کا جائزہ لے کر شائع کریں۔')} {t('Your entries stay in this tab until you save, so closing this form does not lose them.', 'محفوظ کرنے تک آپ کے اندراجات اسی ٹیب میں رہتے ہیں، اس لیے یہ فارم بند کرنے سے ضائع نہیں ہوتے۔')}</p>
+  <div className="id-actions">
+   {reach.length > 0 && <button type="submit" className="button primary id-send" disabled={!!busy}>{busy === 'send' ? <LoaderCircle className="live-spinning" size={20} aria-hidden="true" /> : <Send size={20} aria-hidden="true" />}{t(`Send to ${reach.length} supplier${reach.length === 1 ? '' : 's'}`, `${reach.length} سپلائرز کو بھیجیں`)}</button>}
+   {/* Always type="button": a button never changes its type, so a press can never become a submit halfway (21 Dec bug). */}
+   <button type="button" className={`button id-again${reach.length ? '' : ' primary'}`} disabled={!!busy} onClick={() => void save(false)}>{busy === 'draft' ? <LoaderCircle className="live-spinning" size={20} aria-hidden="true" /> : <CheckCheck size={20} aria-hidden="true" />}{t('Save as draft, send later', 'مسودہ محفوظ کریں، بعد میں بھیجیں')}</button>
+   {onCancel && <button type="button" className="button id-again" disabled={!!busy} onClick={onCancel}>{t('Cancel', 'منسوخ کریں')}</button>}
+  </div>
+  <p className="live-form-note">{t('Your entries stay in this tab until you send or save them, so closing this form does not lose them.', 'بھیجنے یا محفوظ کرنے تک آپ کے اندراجات اسی ٹیب میں رہتے ہیں، اس لیے یہ فارم بند کرنے سے ضائع نہیں ہوتے۔')}</p>
  </form>;
 }

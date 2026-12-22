@@ -1,0 +1,24 @@
+/* The purchase manager's day (src/purchase-day.tsx, 22 Dec). Builds on the inspector's shared form styles
+   (inspect-delivery.css) and the sales manager's (sales-day.css): big choices, chips, the summary and full-width
+   buttons. Only what purchasing adds lives here. */
+.pd-standing { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 12px 14px; border-radius: var(--r-row); font-size: 16px; font-weight: 600; line-height: 1.45; }
+.pd-standing svg { flex: none; margin-top: 2px; }
+.pd-standing.is-good { background: var(--ok-bg); color: var(--ok); }
+.pd-standing.is-warn { background: var(--warn-bg); color: var(--warn); }
+.pd-quiet { justify-self: start; min-height: 48px; }
+.pd-facts { display: grid; gap: 10px; margin: 0; }
+.pd-facts > div { display: grid; gap: 2px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.pd-facts > div:last-child { padding-bottom: 0; border-bottom: 0; }
+.pd-facts dt { color: var(--ink-2); font-size: 14px; font-weight: 500; }
+.pd-facts dd { display: grid; gap: 2px; margin: 0; color: var(--ink); font-size: 16px; font-weight: 600; min-width: 0; }
+.pd-facts dd small { display: inline-flex; align-items: center; gap: 4px; color: var(--ink-2); font-size: 14px; font-weight: 500; }
+.pd-facts dd small.sd-bad { color: var(--bad); font-weight: 600; }
+.pd-word { min-height: 22px; margin: 2px 0 0; color: var(--ink-2); font-size: 15px; font-weight: 600; }
+.pd-rate .erp-star-button { min-width: 48px; min-height: 48px; }
+.pd-follow .button.primary { color: var(--on-ink); }
+.pd-from { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0; color: var(--ink-2); font-size: 15px; line-height: 1.45; }
+.pd-from .live-text-button { min-height: 44px; }
+.pd-actions-row { display: flex; flex-wrap: wrap; gap: 10px; }
+/* Inside a record card (erp.css breaks long words anywhere) a summary's labels stay whole words. */
+.erp-record .id-summary dt { flex: none; max-width: 45%; overflow-wrap: normal; }
+.erp-record .pd-arrival { padding: 0; }
