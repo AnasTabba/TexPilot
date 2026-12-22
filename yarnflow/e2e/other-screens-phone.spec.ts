@@ -46,17 +46,6 @@ async function noSideways(page: Page, hash: string) {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow, `#/${hash} is wider than the phone`).toBeLessThanOrEqual(0);
 }
-// Every tab of the strip sits fully on the screen.
-async function tabsOnScreen(strip: Locator, count: number) {
-  const tabs = strip.getByRole('tab');
-  await expect(tabs).toHaveCount(count);
-  for (let i = 0; i < count; i++) {
-    const box = (await tabs.nth(i).boundingBox())!;
-    expect(box.x).toBeGreaterThanOrEqual(0);
-    expect(box.x + box.width).toBeLessThanOrEqual(390);
-    expect(box.height).toBeGreaterThanOrEqual(44);
-  }
-}
 async function topBarBottom(page: Page) { const bar = (await page.locator('.live-topbar').boundingBox())!; return bar.y + bar.height; }
 async function navTop(page: Page) { return (await page.locator('nav.live-bottom-nav').boundingBox())!.y; }
 async function expectReachable(page: Page, target: Locator) {
@@ -67,11 +56,14 @@ async function expectReachable(page: Page, target: Locator) {
   expect(await target.evaluate(element => { const r = element.getBoundingClientRect(); return element.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); })).toBeTruthy();
 }
 
-test('admin screens fit the phone; every approval tab shows; the chat send button shows its icon', async ({ page }) => {
+test('admin screens fit the phone; an empty approvals queue has no tabs; the chat send button shows its icon', async ({ page }) => {
   await signIn(page, 'Anas');
   for (const hash of ['approvals', 'claims', 'team', 'admin-activity', 'admin-activity/audit', 'security', 'security/locks', 'reports', 'analytics', 'notifications', 'chat', 'profile', 'app-settings', 'help', 'buyers/settings']) await noSideways(page, hash);
+  // Since 22 Dec the kind tabs show only past four waiting requests, and only the kinds that are waiting
+  // (e2e/admin-day.spec.ts checks the cards on this screen); an empty queue says so with no tabs above it.
   await page.goto('/#/approvals');
-  await tabsOnScreen(page.getByRole('tablist').first(), 6);
+  await expect(page.getByText('Nothing to approve')).toBeVisible();
+  await expect(page.locator('#live-main').getByRole('tablist')).toHaveCount(0);
   await page.goto('/#/chat');
   const send = page.getByRole('button', { name: 'Send', exact: true });
   await expect(send).toBeVisible();

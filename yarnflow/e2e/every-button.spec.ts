@@ -74,16 +74,13 @@ test.describe("desktop", () => {
     await page.goto("/#/team");
     await page.getByRole("button", { name: "Add a person" }).click();
     await page.getByRole("form", { name: "Add a person" }).getByLabel("Name", { exact: true }).fill("Bilal");
-    await page.getByRole("button", { name: "Next", exact: true }).click();
+    // One screen since 22 Dec: name, role and the PIN typed twice, then Add person (a summary sits above it).
     await page.getByRole("form", { name: "Add a person" }).locator(".ui-choice", { hasText: /^Supervisor/ }).click();
-    await page.getByRole("button", { name: "Next", exact: true }).click();
     await page.getByLabel("4-digit PIN", { exact: true }).fill("1357");
     await page.getByLabel("Type it again").fill("1375");
-    await page.getByRole("button", { name: "Next", exact: true }).click();
+    await page.getByRole("button", { name: "Add person", exact: true }).click();
     await expect(page.getByRole("alert")).toContainText("The two PINs are different.");
     await page.getByLabel("Type it again").fill("1357");
-    await page.getByRole("button", { name: "Next", exact: true }).click();
-    await page.getByRole("button", { name: "Review entry", exact: true }).click();
     await page.getByRole("button", { name: "Add person", exact: true }).click();
     await expect(page.locator(".yf-member", { hasText: "Bilal" })).toContainText("Supervisor");
     const other = await browser.newContext({ ...options.contextOptions, baseURL: info.project.use.baseURL, viewport: { width: 1440, height: 900 }, serviceWorkers: "block" });

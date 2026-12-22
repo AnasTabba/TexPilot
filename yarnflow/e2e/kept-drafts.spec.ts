@@ -50,8 +50,7 @@ test('a PIN typed into an open form is never kept', async ({ page }) => {
   await page.clock.install();
   await signIn(page);
   await startAddPerson(page, 'Bilal Draft');
-  await page.getByRole('button', { name: 'Next', exact: true }).click();
-  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  // One screen since 22 Dec: the PIN fields sit under the name and role.
   await addPerson(page).getByLabel('4-digit PIN', { exact: true }).fill('1357');
   await addPerson(page).getByLabel('Type it again').fill('1357');
   const stored = await kept(page);
