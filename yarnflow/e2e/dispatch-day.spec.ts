@@ -147,6 +147,64 @@ test('a load never asks for more than the batch has free; a request whose answer
   expect((await dispatches(page)).filter(row => row.sales_order_id === big.order.id).map(row => row.grams)).toEqual([1_200_000]);
 });
 
+// 22 Dec review bug 1: the kept request id was cleared only after a success. After a lost answer, leaving the screen (or
+// a reload, or the idle lock) and coming back sent every later load with the spent id, and the server refused each one.
+test('after a lost answer the load already on the list is said, and the next load is not refused', async ({ page }) => {
+  const seed = await start(page);
+  await page.goto('/#/new-dispatch');
+  const form = page.getByRole('form', { name: 'New dispatch request' });
+  await form.locator('.ui-choice').filter({ hasText: seed.saleB.reference }).click();
+  const ids: string[] = [];
+  await page.route('**/api/erp/dispatch', async route => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    ids.push(JSON.parse(route.request().postData() || '{}').id);
+    if (ids.length === 1) { await route.fetch(); await route.abort('connectionreset'); } else await route.fallback();
+  });
+  await form.getByRole('button', { name: 'Request approval', exact: true }).click();
+  await expect(form.getByRole('alert')).toBeVisible();
+  // The clerk looks at the list (the load is there), then comes back for Zeenat's sale.
+  await page.goto('/#/dispatches');
+  await page.goto('/#/new-dispatch');
+  const again = page.getByRole('form', { name: 'New dispatch request' });
+  await expect(again.getByRole('status')).toContainText(`Already sent for approval: 50 kg for ${ALPHA.company}.`);
+  await again.locator('.ui-choice').filter({ hasText: seed.saleZ.reference }).click();
+  await again.getByRole('button', { name: 'Request approval', exact: true }).click();
+  await expect(page.getByRole('status').filter({ hasText: `Sent for approval: 50 kg for ${ZEENAT.company}.` })).toBeVisible();
+  expect(ids).toHaveLength(2);
+  expect(ids[1]).not.toBe(ids[0]);
+  const made = await dispatches(page);
+  expect(made.filter(row => row.sales_order_id === seed.saleB.id).map(row => row.id)).toEqual([ids[0]]);
+  expect(made.find(row => row.id === ids[1])).toEqual(expect.objectContaining({ sales_order_id: seed.saleZ.id, grams: 50_000, status: 'pending_approval' }));
+  // A full reload of the tab keeps nothing spent either: the next load goes out with a new id.
+  await page.reload();
+  await page.goto('/#/new-dispatch');
+  const third = page.getByRole('form', { name: 'New dispatch request' });
+  await third.locator('.ui-choice').filter({ hasText: seed.saleA.reference }).click();
+  await third.getByRole('button', { name: 'Request approval', exact: true }).click();
+  await expect(page.getByRole('status').filter({ hasText: `Sent for approval:` })).toBeVisible();
+  expect(new Set(ids).size).toBe(3);
+});
+
+test('after a lost answer, choosing another sale sends a new request instead of the spent one', async ({ page }) => {
+  const seed = await start(page);
+  await page.goto('/#/new-dispatch');
+  const form = page.getByRole('form', { name: 'New dispatch request' });
+  await form.locator('.ui-choice').filter({ hasText: seed.saleB.reference }).click();
+  const ids: string[] = [];
+  await page.route('**/api/erp/dispatch', async route => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    ids.push(JSON.parse(route.request().postData() || '{}').id);
+    if (ids.length === 1) { await route.fetch(); await route.abort('connectionreset'); } else await route.fallback();
+  });
+  await form.getByRole('button', { name: 'Request approval', exact: true }).click();
+  await expect(form.getByRole('alert')).toBeVisible();
+  await form.locator('.ui-choice').filter({ hasText: seed.saleZ.reference }).click();
+  await form.getByRole('button', { name: 'Request approval', exact: true }).click();
+  await expect(page.getByRole('status').filter({ hasText: `Sent for approval: 50 kg for ${ZEENAT.company}.` })).toBeVisible();
+  expect(ids).toHaveLength(2);
+  expect(ids[1]).not.toBe(ids[0]);
+});
+
 test('load the truck from Home: 2 taps, nothing typed; the gate pass is the next tap, or a WhatsApp message', async ({ page }) => {
   const seed = await start(page);
   const { count, tap } = counter();

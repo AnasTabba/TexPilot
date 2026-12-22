@@ -25,6 +25,12 @@ export const errorMessage = (error: unknown, language: 'en' | 'ur' = 'en') => {
   if (error instanceof Error && error.message) return serverText(language, error.message);
   return translate(language, 'This could not be saved. Try again.', 'محفوظ نہیں ہو سکا۔ دوبارہ کوشش کریں۔');
 };
+/** True when the server answered and refused the save (a 4xx): nothing was stored under its request id, so a form may draw
+ * a new one. A lost answer (no status) or a server error (5xx) may have saved it, so the kept id stays for the retry. */
+export const refused = (error: unknown) => {
+  const status = (error as { status?: unknown } | null)?.status;
+  return typeof status === 'number' && status >= 400 && status < 500;
+};
 /** [English, Urdu, control name?]. With a name, the problem is also shown under that control and links to it. */
 export type FormProblem = readonly [string, string, string?];
 /** Problems the surrounding form found with its own rules; a Field shows the one for its control's `name`. */
