@@ -119,11 +119,20 @@ export function InvoiceGenerator({ member, buyers, products, currency, taxRateBp
       if (typeChoice === 'other' && !typeText.trim()) throw new Error(t('Enter the material type, or choose a preset.', 'مواد کی قسم درج کریں، یا کوئی پری سیٹ چنیں۔'));
       // The type is saved to the material first, so the invoice line takes it at issue time. Changing it is audited.
       if (selectedProduct && nextType !== (selectedProduct.product_type || null)) await onSaveProductType(productId, nextType, intervention);
-      await onSave({
-        id, buyerId, productId, quantity: Number(quantity), unit, rateMinor: fixedInput(rate, 2, 'Rate'), currency: invoiceCurrency,
-        paymentTerms: terms, creditDays: Number(creditDays), ...(specifications.trim() ? { specifications: specifications.trim() } : {}),
-        ...(delivery ? { deliveryAt: factoryDateValue(delivery) } : {}), ...(intervention ? { interventionReason: intervention } : {}),
-      });
+      try {
+        await onSave({
+          id, buyerId, productId, quantity: Number(quantity), unit, rateMinor: fixedInput(rate, 2, 'Rate'), currency: invoiceCurrency,
+          paymentTerms: terms, creditDays: Number(creditDays), ...(specifications.trim() ? { specifications: specifications.trim() } : {}),
+          ...(delivery ? { deliveryAt: factoryDateValue(delivery) } : {}), ...(intervention ? { interventionReason: intervention } : {}),
+        });
+      } catch (error) {
+        // The answer to an earlier press was lost but the invoice was issued; the values were changed since. Saying so,
+        // not issuing a second invoice under a new id: the person checks Invoices, and Cancel starts a fresh one.
+        if (error instanceof Error && /used for different invoice values/.test(error.message)) throw new Error(t(
+          'An invoice from this form was already issued when the connection dropped, with the values from before your change. Check it under Invoices; to issue another, press Cancel and start a new one.',
+          'رابطہ ٹوٹنے پر اس فارم سے ایک انوائس پہلے ہی جاری ہو چکی ہے، آپ کی تبدیلی سے پہلے والی قدروں کے ساتھ۔ اسے انوائسز میں دیکھیں؛ دوسری جاری کرنے کے لیے منسوخ دبائیں اور نئی شروع کریں۔'));
+        throw error;
+      }
     }}>
     {prefill && <p className="invoice-prefill-note">{t(`Corrected invoice: values start from the voided invoice ${prefill.voidedNumber}. Check each one before issuing.`, `درست شدہ انوائس: قدریں منسوخ انوائس ${prefill.voidedNumber} سے شروع ہوئیں۔ جاری کرنے سے پہلے ہر ایک چیک کریں۔`)}</p>}
     {!approved.length && <p className="live-warning">{t('No approved buyers yet. Approve a buyer before issuing an invoice.', 'ابھی کوئی منظور شدہ خریدار نہیں۔ انوائس جاری کرنے سے پہلے خریدار منظور کریں۔')}</p>}

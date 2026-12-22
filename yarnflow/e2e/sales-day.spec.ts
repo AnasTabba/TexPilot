@@ -261,6 +261,30 @@ test('a new invoice for a returning buyer starts from their last order: 5 taps, 
   expect(issued.credit_days).toBe(45);
 });
 
+// After a lost answer the invoice was issued; changing the quantity and pressing again must not issue a second one, and
+// the refusal must say what happened, not "request ID".
+test('a new invoice whose answer was lost, changed and pressed again, says it was already issued and issues no second', async ({ page }) => {
+  const seed = await start(page);
+  await navTab(page, 'Invoices').click();
+  await page.getByRole('button', { name: 'New invoice', exact: true }).click();
+  const form = page.getByRole('form', { name: 'New invoice' });
+  await form.getByLabel('Buyer', { exact: true }).selectOption({ label: ALPHA.company });
+  await form.getByLabel('Quantity', { exact: true }).fill('25');
+  let calls = 0;
+  await page.route('**/api/erp/sales/invoices/generate', async route => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    calls++;
+    if (calls === 1) { await route.fetch(); await route.abort('connectionreset'); } else await route.fallback();
+  });
+  await form.getByRole('button', { name: 'Issue invoice', exact: true }).click();
+  await expect(form.getByRole('alert')).toBeVisible();
+  await form.getByLabel('Quantity', { exact: true }).fill('30');
+  await form.getByRole('button', { name: 'Issue invoice', exact: true }).click();
+  await expect(form.getByRole('alert')).toContainText('An invoice from this form was already issued when the connection dropped');
+  expect(calls).toBe(2);
+  expect((await sales(page)).invoices.filter(row => row.buyer_id === seed.alphaId && [2_950_000 * 1.18, 3_540_000 * 1.18].map(Math.round).includes(row.total_minor))).toHaveLength(1);
+});
+
 // 22 Dec review bug 3: switching to a buyer with no past orders kept the previous buyer's rate and credit terms, with no
 // "start from" line, so they looked like the form's own and an invoice to the new buyer went out at them.
 test('a new invoice: switching to a buyer with no orders clears the last buyer\'s rate and terms', async ({ page }) => {
