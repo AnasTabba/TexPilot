@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { BadgeCheck, CheckCircle2, LoaderCircle, MessageCircle, Phone, Star, TriangleAlert } from 'lucide-react';
 import { inventoryRequest as api, type Member } from './inventory-client';
 import { useForgetKept, useKeptDraft, useKeptRequestId } from './shared/kept-draft';
-import { errorMessage } from './shared/forms';
+import { errorMessage, refused } from './shared/forms';
 import { useLanguage } from './shared/i18n';
 import { isolate } from './shared/bidi';
 import { InterventionField } from './PortalCommon';
@@ -131,9 +131,13 @@ export function RateDelivery({ member, order, supplier, lots, onSaved }: { membe
   const { t, language } = useLanguage();
   const keep = `procurement.rate-order:${order.id}`;
   const forget = useForgetKept();
-  const [requestId] = useKeptRequestId(`${keep}/requestId`);
-  const [scores, setScores] = useKeptDraft<Record<Criterion, number>>(`${keep}/scores`, { delivery: 0, quality: 0, terms: 0 });
-  const [intervention, setIntervention] = useKeptDraft(`${keep}/intervention`, '');
+  // The form stays open after a save (a later arrival gets its own rating), so a save, a refusal or changed stars draw a new
+  // id; a press again after a lost answer with nothing changed replays the same one.
+  const [requestId, renew] = useKeptRequestId(`${keep}/requestId`);
+  const [scores, setStars] = useKeptDraft<Record<Criterion, number>>(`${keep}/scores`, { delivery: 0, quality: 0, terms: 0 });
+  const setScores = (next: Record<Criterion, number>) => { if (CRITERIA.some(c => next[c.key] !== scores[c.key])) renew(); setStars(next); };
+  const [intervention, setKeptIntervention] = useKeptDraft(`${keep}/intervention`, '');
+  const setIntervention = (value: string) => { renew(); setKeptIntervention(value); };
   const [busy, setBusy] = useState(false), [problem, setProblem] = useState<{ cause: unknown } | null>(null);
   const [previous, setPrevious] = useState<ReturnType<typeof lastRating>>(null);
   useEffect(() => {
@@ -159,7 +163,7 @@ export function RateDelivery({ member, order, supplier, lots, onSaved }: { membe
       await api('/erp/suppliers/ratings', { id: requestId, supplierId: supplier.id, orderId: order.id, ...scores, comment: '', ...(intervention ? { interventionReason: intervention } : {}) });
       forget(keep); setScores({ delivery: 0, quality: 0, terms: 0 });
       await onSaved(t(`Rating saved for ${supplier.name} on ${order.reference}.`, `${v(supplier.name, language)} کی ریٹنگ ${v(order.reference, language)} پر محفوظ ہو گئی۔`));
-    } catch (cause) { setProblem({ cause }); } finally { setBusy(false); }
+    } catch (cause) { if (refused(cause)) renew(); setProblem({ cause }); } finally { setBusy(false); }
   }
   return <form className="live-panel id-form sd-form pd-rate" aria-label={t('Rate this delivery', 'اس ترسیل کی ریٹنگ دیں')} onSubmit={event => void save(event)} noValidate>
     <h3 className="sd-heading">{t(`How did ${supplier.name} do?`, `${v(supplier.name, language)} کی کارکردگی کیسی رہی؟`)}</h3>
@@ -171,7 +175,7 @@ export function RateDelivery({ member, order, supplier, lots, onSaved }: { membe
       {t('Same as last time', 'پچھلی بار جیسی')} <small dir="ltr">{CRITERIA.map(c => previous[c.key]).join(' · ')}</small></button>}
     {CRITERIA.map(c => <fieldset className="erp-rating-row" key={c.key}>
       <legend>{t(c.en, c.ur)}</legend>
-      <div className="erp-rating-stars">{[1, 2, 3, 4, 5].map(n => <button type="button" key={n} className={`erp-star-button${n <= scores[c.key] ? ' is-on' : ''}`} aria-label={t(`${n} of 5 stars`, `5 میں سے ${n} ستارے`)} aria-pressed={scores[c.key] === n} onClick={() => setScores(s => ({ ...s, [c.key]: n }))}><Star size={32} /></button>)}</div>
+      <div className="erp-rating-stars">{[1, 2, 3, 4, 5].map(n => <button type="button" key={n} className={`erp-star-button${n <= scores[c.key] ? ' is-on' : ''}`} aria-label={t(`${n} of 5 stars`, `5 میں سے ${n} ستارے`)} aria-pressed={scores[c.key] === n} onClick={() => setScores({ ...scores, [c.key]: n })}><Star size={32} /></button>)}</div>
       <p className="pd-word" aria-live="polite">{word(scores[c.key])}</p>
     </fieldset>)}
     <InterventionField member={member} owners={[...owners]} value={intervention} onChange={setIntervention} />

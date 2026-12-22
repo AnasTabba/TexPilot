@@ -277,6 +277,31 @@ test('rate a delivery from its order: arrivals and inspections beside the stars,
   await expect(page.getByRole('form', { name: 'Rate this delivery' })).toBeVisible();
 });
 
+// 22 Dec review bug 5: after a save the form cleared the stars but kept the saved rating's id, so a second rating on the
+// same order page was refused ("already used for a different rating"), or, with the same stars, said saved and saved nothing.
+test('a second rating on the same order page is saved as its own rating', async ({ page }) => {
+  const seed = await start(page);
+  await navTab(page, 'Buying').click();
+  await stage(page, /^Arriving/).click();
+  await rowIn(page, 'Arriving', '2,500 kg').click();
+  const form = page.getByRole('form', { name: 'Rate this delivery' });
+  const ids: string[] = [];
+  page.on('request', r => { if (r.method() === 'POST' && r.url().endsWith('/api/erp/suppliers/ratings')) ids.push(JSON.parse(r.postData() || '{}').id); });
+  const star = (row: number, n: number) => form.locator('fieldset.erp-rating-row').nth(row).getByRole('button', { name: `${n} of 5 stars` });
+  for (const r of [0, 1, 2]) await star(r, 3).click();
+  await form.getByRole('button', { name: 'Save rating', exact: true }).click();
+  await expect(notice(page, /^Rating saved/)).toBeVisible();
+  // Same page, a second rating for the same order (a later arrival), different stars.
+  for (const r of [0, 1, 2]) await star(r, 2).click();
+  await form.getByRole('button', { name: 'Save rating', exact: true }).click();
+  await expect(form.locator('.id-summary')).toHaveCount(0);
+  await expect(form.getByRole('alert')).toHaveCount(0);
+  expect(ids).toHaveLength(2);
+  expect(ids[1]).not.toBe(ids[0]);
+  const ratings = (await (await page.request.get(`/api/erp/suppliers/${seed.alnoorId}`)).json()).ratings as { delivery: number; quality: number; terms: number }[];
+  expect(ratings.map(r => [r.delivery, r.quality, r.terms])).toEqual(expect.arrayContaining([[3, 3, 3], [2, 2, 2]]));
+});
+
 test('in Urdu: summaries in Urdu with figures kept whole, 14 px minimum, nothing sideways', async ({ page }) => {
   const seed = await start(page, 'ur');
   for (const [route, title] of [['procurement/buying/price-requests', 'آپ بھیج رہے ہیں'], [`procurement/buying/bids/bid:${seed.january.bids.lahore}`, 'آپ آرڈر دے رہے ہیں'], [`procurement/buying/arriving/order:${seed.topUp.id}`, 'آپ درج کر رہے ہیں']] as const) {
