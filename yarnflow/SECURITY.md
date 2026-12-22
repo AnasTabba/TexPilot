@@ -201,6 +201,7 @@ every roll route before writing anything; the phone keeps the roll queued. Tests
 | A roll id of another factory | 409, never its row. Ids are global keys, so another factory that reads a label could take an id first and block that roll's save; only matters once the app hosts several factories (section 3.10) |
 | Text in the report and PDF | Fine: React escapes text, jsPDF writes text only, links use server-built paths and `encodeURIComponent`, photos come back as base64 data URLs |
 | Sample rolls; a database without the table | Fine: a sample is refused (and never queued by the phone); 503 before any read or write that matters |
+| The lists (`GET /api/rolls`, `?lot=`) read every roll's full body (up to 1 MB each, 1000 rows) and threw it away; rolls cannot be deleted, so about 150 large valid rolls from one inspector account would make every later list read pull over 128 MB into the Worker and fail Home and the batch page for the whole factory (review, 22 Dec 2026) | **Fixed:** both lists select only the columns the list shows (`LIST_COLUMNS`); the output is unchanged. `tests/roll-list-columns.test.mjs` saves rolls of about 800 KB and checks that no list row carries a body and that each list item equals the single-roll view's |
 
 Still open: one inspector can fill photo storage with many rolls (as with other uploads; no per-person quota); the phone's
 finished time is taken as given. Record tables guarded only by delete and update triggers (for example

@@ -52,13 +52,13 @@ async function route(request, env, member, path, url) {
       const found = await db.prepare('SELECT id,batch FROM lots WHERE id=? AND workspace_id=?').bind(lotId, w).first();
       if (!found) fail(404, 'This batch was not found in your workspace.');
       // Picked from the stock list (same lot id), or typed by hand with the batch's own number.
-      const { results } = await db.prepare(`SELECT r.*,u.name AS inspector_name FROM roll_inspections r LEFT JOIN users u ON u.id=r.inspector_user_id
+      const { results } = await db.prepare(`SELECT ${LIST_COLUMNS} FROM roll_inspections r LEFT JOIN users u ON u.id=r.inspector_user_id
         WHERE r.workspace_id=? AND r.superseded_by IS NULL AND (r.lot_id=? OR (r.lot_id IS NULL AND r.lot_code<>'' AND lower(trim(r.lot_code))=lower(trim(?))))
         ORDER BY r.finished_at DESC,r.id LIMIT 500`).bind(w, lotId, found.batch ?? '').all();
       return json({ rolls: results.map(item) });
     }
     const from = time(url.searchParams.get('from'), 0), to = time(url.searchParams.get('to'), 8_640_000_000_000_000);
-    const { results } = await db.prepare(`SELECT r.*,u.name AS inspector_name FROM roll_inspections r LEFT JOIN users u ON u.id=r.inspector_user_id
+    const { results } = await db.prepare(`SELECT ${LIST_COLUMNS} FROM roll_inspections r LEFT JOIN users u ON u.id=r.inspector_user_id
       WHERE r.workspace_id=? AND r.superseded_by IS NULL AND r.finished_at>=? AND r.finished_at<=? ORDER BY r.finished_at DESC,r.id LIMIT 1000`).bind(w, from, to).all();
     return json({ rolls: results.map(item) });
   }
@@ -105,6 +105,10 @@ function rollId(value) {
   return value;
 }
 
+// The lists select only what `item` shows: a body may be close to 1 MB and rolls are never deleted, so reading bodies
+// here would pull every roll's body into the Worker on each Home or batch page load (SECURITY.md 3.9a).
+const LIST_COLUMNS = 'r.id,r.lot_id,r.lot_code,r.roll_no,r.fabric,r.length_m,r.inspected_m,r.points_per_100m2,r.points_per_100yd2,'
+  + 'r.grade,r.defect_count,r.flagged_m,r.finished_at,r.created_at,r.supersedes,r.superseded_by,u.name AS inspector_name';
 /** The list shape: what the batch page and Home show, without the body. */
 function item(row) {
   return {
