@@ -1,6 +1,7 @@
 name: Add the dispatch cancellations table to the live database
 # By hand only. Applies yarnflow/drizzle/0036_dispatch_cancellations.sql to the live D1 (yarnflow-db).
-# The file is additive and uses IF NOT EXISTS throughout, so running it again changes nothing.
+# The file adds one table (IF NOT EXISTS) and replaces one trigger, validate_invoice_void (dropped and created again
+# identically), so running it again changes nothing.
 # Run it only after Anas says yes to adding this table (plan: .orca/DISPATCH_CANCEL_PLAN.md).
 on:
   workflow_dispatch:
@@ -25,5 +26,5 @@ jobs:
       - run: npm ci
       - name: Apply 0036 (dispatch cancellations)
         run: npx wrangler d1 execute yarnflow-db --remote --file drizzle/0036_dispatch_cancellations.sql -y
-      - name: Check the table and its guards exist
-        run: npx wrangler d1 execute yarnflow-db --remote --command "SELECT type, name FROM sqlite_master WHERE tbl_name = 'dispatch_cancellations' ORDER BY type, name"
+      - name: Check the table, its guards and the replaced invoice void trigger exist
+        run: npx wrangler d1 execute yarnflow-db --remote --command "SELECT type, name FROM sqlite_master WHERE tbl_name = 'dispatch_cancellations' OR name = 'validate_invoice_void' ORDER BY type, name"

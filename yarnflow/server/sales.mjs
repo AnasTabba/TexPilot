@@ -8,6 +8,7 @@ import { sha256 } from './auth.mjs';
 import { DEFAULT_SETTINGS, settingsOf, settingValue } from './governance.mjs';
 import { notifyRole } from './notify.mjs';
 import { decisionPin } from './pin-check.mjs';
+import { cancellationsReady, liveDispatch } from './dispatch-cancel.mjs';
 
 /** Asia/Karachi due-date arithmetic assumes Pakistan's fixed UTC+5 offset with no daylight
  * saving; a future timezone-library switch must keep due dates stable for existing receivables. */
@@ -410,7 +411,8 @@ export async function salesApi(request, env, member, path, data) {
       fail(409, 'A payment stands on this invoice, so it cannot be voided. Reverse the payment first, or issue a credit note.');
     if (await one(db, 'SELECT 1 FROM credit_notes WHERE invoice_id=?', invoiceId)) fail(409, 'This invoice has a credit note, so it cannot be voided. Credit notes stay on record.');
     const order = await one(db, 'SELECT id,status,buyer_po_id FROM sales_orders WHERE id=? AND workspace_id=?', invoice.sales_order_id, w);
-    if (!order || order.status !== 'confirmed' || await one(db, 'SELECT 1 FROM dispatches WHERE sales_order_id=? UNION ALL SELECT 1 FROM sales_dispatches WHERE sales_order_id=? UNION ALL SELECT 1 FROM receivables WHERE invoice_id=?', order.id, order.id, invoiceId))
+    // A cancelled load (dispatch_cancellations, 0036) was never dispatched, so it does not count; without the table, every dispatch does.
+    if (!order || order.status !== 'confirmed' || await one(db, `SELECT 1 FROM dispatches d WHERE d.sales_order_id=?${liveDispatch('d', await cancellationsReady(db))} UNION ALL SELECT 1 FROM sales_dispatches WHERE sales_order_id=? UNION ALL SELECT 1 FROM receivables WHERE invoice_id=?`, order.id, order.id, invoiceId))
       fail(409, 'Goods were dispatched for this order, so the invoice cannot be voided. Issue a credit note instead.');
     try {
       await db.batch([

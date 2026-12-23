@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { portalFixture, PIN } from './portal-fixture.mjs';
 import { userRow } from '../server/auth.mjs';
 import { remindersScheduled } from '../server/notify.mjs';
+import { readFileSync } from 'node:fs';
 
 const uuid = () => crypto.randomUUID();
 const WHY = 'Buyer cancelled this load by phone';
@@ -22,7 +23,7 @@ async function setup({ dropTable = false } = {}) {
   const request = async (qty = 6000) => f.call('/erp/dispatch', { id: uuid(), orderId, lotId, quantityMilli: qty, grams: qty, cartons: 0, cones: 0 }, 'Danish');
   const cancel = (dispatchId, extra = {}, as = 'Sana') => f.call('/erp/dispatch/cancel', { id: uuid(), dispatchId, reason: WHY, pin: PIN, ...extra }, as);
   const hold = requestId => f.call('/erp/dispatch/requests/decide', { pin: PIN, requestId, decision: 'hold', term: 'payment_overdue', reason: 'Invoice is overdue by a month' }, 'Sana');
-  return { f, orderId, lotId, request, cancel, hold };
+  return { f, orderId, lotId, invoiceId: sale.data.invoice.id, request, cancel, hold };
 }
 const one = (f, sql, ...args) => f.sql.prepare(sql).get(...args);
 const cancellations = f => one(f, 'SELECT COUNT(*) AS n FROM dispatch_cancellations').n;
@@ -183,4 +184,59 @@ test('an approval and a cancel sent at the same moment: exactly one wins', async
     const status = one(f, 'SELECT status FROM dispatches WHERE id=?', first.data.dispatch.id).status;
     assert.equal(cancellations(f), status === 'approved' ? 0 : 1);
   }
+});
+
+// Voiding an invoice is refused while goods were dispatched for its order. A cancelled load was never dispatched, so it no
+// longer blocks the void, in the route and in the validate_invoice_void trigger that 0036 recreates.
+const voidInvoice = (f, invoiceId) => f.call('/erp/sales/invoices/void', { id: uuid(), invoiceId, reason: 'Buyer cancelled the order' }, 'Sana');
+const voidRow = (f, invoiceId, orderId) => f.sql.prepare('INSERT INTO invoice_voids(id,workspace_id,invoice_id,sales_order_id,reason,created_by,created_at) VALUES(?,?,?,?,?,?,?)')
+  .run(uuid(), f.workspaceId, invoiceId, orderId, 'Direct insert', 'test', Date.now());
+const triggerIn = file => readFileSync(new URL(`../drizzle/${file}`, import.meta.url), 'utf8').match(/CREATE TRIGGER validate_invoice_void[\s\S]*?\nEND;/)[0];
+
+test('an invoice can be voided once its only load is cancelled; a load that is not cancelled still blocks it', async () => {
+  const { f, orderId, invoiceId, request, cancel } = await setup();
+  const first = await request();
+  assert.equal((await cancel(first.data.dispatch.id)).status, 201);
+  const live = await request();
+  assert.equal(live.status, 201, live.text);
+  // A live load stands: the route and the trigger both refuse.
+  const refused = await voidInvoice(f, invoiceId);
+  assert.equal(refused.status, 409, refused.text);
+  assert.match(refused.data.error, /Goods were dispatched/);
+  assert.throws(() => voidRow(f, invoiceId, orderId), /cannot be voided/);
+  // Once that load is cancelled too, nothing was dispatched: the void goes through and the order is cancelled.
+  assert.equal((await cancel(live.data.dispatch.id)).status, 201);
+  const voided = await voidInvoice(f, invoiceId);
+  assert.equal(voided.status, 201, voided.text);
+  assert.equal(one(f, 'SELECT status FROM sales_orders WHERE id=?', orderId).status, 'cancelled');
+});
+
+test('the trigger itself lets a void through past a cancelled load only', async () => {
+  const { f, orderId, invoiceId, request, cancel } = await setup();
+  const first = await request();
+  assert.equal((await cancel(first.data.dispatch.id)).status, 201);
+  voidRow(f, invoiceId, orderId);
+  assert.equal(one(f, 'SELECT COUNT(*) AS n FROM invoice_voids WHERE invoice_id=?', invoiceId).n, 1);
+});
+
+test('0036 recreates validate_invoice_void unchanged except that it skips cancelled dispatches', () => {
+  const before = triggerIn('0028_sales_corrections.sql'), after = triggerIn('0036_dispatch_cancellations.sql');
+  const line = 'OR EXISTS (SELECT 1 FROM dispatches d WHERE d.sales_order_id=NEW.sales_order_id)';
+  assert.ok(before.includes(line));
+  assert.equal(after, before.replace(line, 'OR EXISTS (SELECT 1 FROM dispatches d WHERE d.sales_order_id=NEW.sales_order_id\n   AND NOT EXISTS (SELECT 1 FROM dispatch_cancellations c WHERE c.dispatch_id=d.id))'));
+});
+
+test('without the cancellation table (0036 not applied), voiding works as before: any dispatch blocks it', async () => {
+  // A database without 0036 still has the trigger from 0028.
+  const restore = f => { f.sql.exec('DROP TRIGGER validate_invoice_void'); f.sql.exec(triggerIn('0028_sales_corrections.sql')); };
+  const plain = await setup({ dropTable: true });
+  restore(plain.f);
+  assert.equal((await voidInvoice(plain.f, plain.invoiceId)).status, 201, 'no dispatch: the void goes through');
+  const { f, orderId, invoiceId, request } = await setup({ dropTable: true });
+  restore(f);
+  assert.equal((await request()).status, 201);
+  const refused = await voidInvoice(f, invoiceId);
+  assert.equal(refused.status, 409, refused.text);
+  assert.match(refused.data.error, /Goods were dispatched/);
+  assert.throws(() => voidRow(f, invoiceId, orderId), /cannot be voided/);
 });
