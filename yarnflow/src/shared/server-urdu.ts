@@ -6,6 +6,12 @@
 
 export const serverUrdu: Record<string, string> = {
   "Choose a valid role.": "درست کردار منتخب کریں۔",
+  // Bring in your lists (server/import-lists.mjs).
+  "Not found.": "یہ صفحہ یا ریکارڈ نہیں ملا۔",
+  "You added 500 buyers from lists in the last hour. Wait an hour, then bring in the rest.": "آپ نے پچھلے ایک گھنٹے میں فہرستوں سے 500 خریدار شامل کیے ہیں۔ ایک گھنٹہ انتظار کریں، پھر باقی لائیں۔",
+  "You added 500 suppliers from lists in the last hour. Wait an hour, then bring in the rest.": "آپ نے پچھلے ایک گھنٹے میں فہرستوں سے 500 سپلائرز شامل کیے ہیں۔ ایک گھنٹہ انتظار کریں، پھر باقی لائیں۔",
+  "A buyer with this name is already in TexPilot.": "اس نام کا خریدار پہلے سے ٹیکس پائلٹ میں موجود ہے۔",
+  "A supplier with this name is already in TexPilot.": "اس نام کا سپلائر پہلے سے ٹیکس پائلٹ میں موجود ہے۔",
   "Use an epoch millisecond timestamp.": "وقت درست شکل میں بھیجیں۔ ایپ ریفریش کر کے دوبارہ کوشش کریں۔",
   "Use a valid audit cursor.": "آڈٹ کی فہرست کا اگلا صفحہ نہیں مل سکا۔ ریفریش کر کے دوبارہ کوشش کریں۔",
   "This person was not found.": "یہ شخص نہیں ملا۔",
