@@ -24,6 +24,9 @@
 .erp-workspace.pb .pb-bid-list .split-row { border-color: var(--line); background: var(--panel); }
 .erp-workspace.pb .pb-record > .live-actions { margin: 0; }
 .erp-workspace.pb .pb-record > .pb-quiet { justify-self: start; min-height: 48px; }
+/* A price request's own steps (Close bidding, Cancel price request) sit at their own width, like the quiet links,
+   instead of stretching into full-width bars on a laptop (23 Dec). Phones keep them full width below. */
+.erp-workspace.pb .pb-record > .button { justify-self: start; min-height: 48px; }
 .erp-workspace.pb .po-block { display: grid; gap: 8px; }
 .erp-workspace.pb .po-block h3 { margin: 0; font: 600 16px/1.4 var(--font); }
 
@@ -35,6 +38,7 @@
  .erp-workspace.pb .pb-head .pb-head-actions { flex: 1 1 100%; }
  .erp-workspace.pb .pb-head .pb-head-actions .button.primary { flex: 1 1 auto; justify-content: center; }
  .erp-workspace.pb .pb-record > .live-actions > .button { flex: 1 1 100%; justify-content: center; }
+ .erp-workspace.pb .pb-record > .button { justify-self: stretch; justify-content: center; }
 }
 
 /* One field: label above, hint and error under the control. */
