@@ -26,6 +26,10 @@
 .hsu-steps li[data-done] .hsu-copy strong { color: var(--ink-2); font-weight: 500; }
 .hsu-steps li[data-done] .hsu-copy small { color: var(--ok); font-weight: 600; }
 .hsu-note { margin: 0; color: var(--ink-3); font-size: 14px; line-height: 1.4; }
+/* "Bring in your lists": not a step to tick off, so it sits under the steps with a dashed edge. */
+.hsu-import { display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; align-items: center; column-gap: 12px; min-height: 72px; padding: 12px 14px; border: 2px dashed var(--line); border-radius: 20px; color: var(--ink); text-decoration: none; }
+.hsu-import:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.hsu-import .hsu-go { background: var(--ground); }
 @media (prefers-reduced-motion: reduce) { .hsu-steps a { transition: none; } }
 
 /* Phone order: after the three counts, before the work waiting and the batches. */

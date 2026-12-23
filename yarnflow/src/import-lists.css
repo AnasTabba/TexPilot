@@ -1,0 +1,89 @@
+/* Stock's link to it is a pill like "Add a material" (LiveApp.tsx). */
+a.ws-add { text-decoration: none; }
+
+/* "Bring in your lists" (ImportLists.tsx). TexPilot Warm: white cards on the grey ground, one peach accent. Phone first. */
+.imp { display: grid; gap: 14px; min-width: 0; max-width: 860px; }
+.imp-step { display: grid; gap: 12px; min-width: 0; }
+.imp-step h2 { margin: 0; font-size: 19px; font-weight: 600; line-height: 1.3; }
+.imp-lead, .imp-small { margin: 0; color: var(--ink-2); font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
+.imp-small { color: var(--ink-3); font-size: 14px; }
+
+.imp-kinds { display: grid; gap: 10px; }
+.imp-kind { display: grid; grid-template-columns: 48px minmax(0, 1fr); align-items: center; gap: 12px; min-height: 72px; padding: 12px 14px; border: 2px solid transparent; border-radius: var(--r-row); background: var(--ground); color: var(--ink); text-align: start; font: inherit; cursor: pointer; }
+.imp-kind[aria-pressed="true"] { border-color: var(--peach); background: var(--panel); }
+.imp-kind:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.imp-kind-icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 16px; background: color-mix(in srgb, var(--peach) 30%, var(--panel)); color: var(--peach-ink); }
+.imp-kind-copy { display: grid; gap: 2px; min-width: 0; }
+.imp-kind-copy strong { font-size: 16px; font-weight: 600; }
+.imp-kind-copy small { color: var(--ink-2); font-size: 14px; line-height: 1.4; }
+
+.imp-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; }
+.imp-head p { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; margin: 0; }
+.imp-kind-chip { display: inline-flex; align-items: center; min-height: 32px; padding: 4px 12px; border-radius: var(--r-pill); background: var(--panel); box-shadow: var(--shadow-card); font-size: 15px; font-weight: 600; }
+.imp-file { color: var(--ink-2); font-size: 14px; overflow-wrap: anywhere; }
+
+.imp-source { display: grid; gap: 12px; }
+.imp-way { display: grid; gap: 8px; min-width: 0; padding: 14px; border-radius: var(--r-row); background: var(--ground); }
+.imp-way h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 16px; font-weight: 600; }
+.imp-way p { margin: 0; color: var(--ink-2); font-size: 14px; line-height: 1.45; }
+.imp-way .button, .imp-actions .button, .imp-go .button, .imp-more { min-height: 48px; }
+.imp-file-button { justify-self: start; cursor: pointer; }
+.imp-file-button:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
+.imp-paste { display: grid; gap: 6px; color: var(--ink-2); font-size: 14px; line-height: 1.45; }
+.imp-paste textarea, .imp-copy textarea { width: 100%; min-height: 120px; padding: 12px; border: 1px solid var(--line-strong); border-radius: var(--r-control); background: var(--panel); color: var(--ink); font: 15px/1.4 var(--font); resize: vertical; }
+.imp-way > .button { justify-self: start; }
+
+.imp-columns > summary { display: grid; gap: 2px; min-height: 44px; cursor: pointer; list-style: none; }
+.imp-columns > summary::-webkit-details-marker { display: none; }
+.imp-columns > summary span { color: var(--ink-2); font-size: 14px; }
+.imp-columns[open] > summary { margin-bottom: 10px; }
+.imp-check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 15px; }
+.imp-check input { width: 22px; height: 22px; flex: none; }
+.imp-map { display: grid; gap: 10px; }
+.imp .live-field { display: grid; gap: 6px; min-width: 0; font-size: 15px; font-weight: 600; }
+.imp .live-field select { width: 100%; min-width: 0; min-height: 48px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: var(--r-control); background: var(--panel); color: var(--ink); font: 16px var(--font); }
+
+.imp-tally { display: flex; flex-wrap: wrap; gap: 8px; }
+.imp-tally span { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 12px; border-radius: var(--r-pill); background: var(--ground); font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.imp-tally [data-tone="add"] { background: var(--ok-bg); color: var(--ok); }
+.imp-tally [data-tone="problem"] { background: var(--warn-bg); color: var(--warn); }
+
+.imp-group { display: grid; gap: 8px; min-width: 0; }
+.imp-group h3 { margin: 0; padding-inline: 4px; font-size: 16px; font-weight: 600; }
+.imp-rows { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.imp-row { display: grid; gap: 3px; min-width: 0; padding: 12px 14px; border-radius: var(--r-row); background: var(--panel); box-shadow: var(--shadow-card); border-inline-start: 4px solid var(--ok); }
+.imp-rows[data-tone="skip"] .imp-row { border-inline-start-color: var(--line-strong); }
+.imp-rows[data-tone="problem"] .imp-row { border-inline-start-color: var(--warn); }
+.imp-line { color: var(--ink-3); font-size: 14px; font-variant-numeric: tabular-nums; }
+.imp-name { font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
+.imp-detail { color: var(--ink-2); font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
+.imp-reason { display: flex; align-items: flex-start; gap: 6px; color: var(--ink); font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+.imp-reason svg { flex: none; margin-top: 2px; color: var(--warn); }
+.imp-rows[data-tone="skip"] .imp-reason svg { color: var(--ink-3); }
+.imp-note { color: var(--ink-3); font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
+.imp-more { justify-self: center; }
+
+.imp-progress { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; }
+.imp-count { color: var(--ink-2); font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.imp-bar { display: flex; height: 8px; overflow: hidden; border-radius: var(--r-pill); background: var(--sunken); }
+.imp-bar > span { display: block; border-radius: inherit; background: var(--peach); transition: inline-size .2s var(--ease-out); }
+.imp-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.imp-actions .imp-lead { flex-basis: 100%; }
+.imp-copy { display: grid; gap: 6px; font-size: 14px; color: var(--ink-2); }
+
+/* The one button, with what it will do, stays in reach above the phone bar. */
+.imp-go { position: sticky; bottom: calc(84px + var(--safe-bottom)); z-index: 2; display: grid; gap: 10px; padding: 14px; border-radius: var(--r-row); background: var(--panel); box-shadow: var(--shadow-float); }
+.imp-go p { margin: 0; color: var(--ink-2); font-size: 15px; line-height: 1.45; }
+.imp-go .button { width: 100%; }
+
+@media (min-width: 720px) {
+  .imp-kinds { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .imp-kind { grid-template-columns: 1fr; align-content: start; }
+  .imp-source { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .imp-map { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .imp-go { grid-template-columns: minmax(0, 1fr) auto; align-items: center; bottom: 16px; }
+  .imp-go .button { width: auto; }
+}
+@media (prefers-reduced-motion: reduce) { .imp-bar > span { transition: none; } }
+/* Sentences stay a comfortable reading width on a laptop (desktop-sweep: at most 42 em). */
+.imp :is(.imp-lead, .imp-small, .imp-go p, .imp-reason, .imp-note, .imp-detail, .imp-way p, .imp-paste) { max-width: 40em; }

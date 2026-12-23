@@ -1,4 +1,4 @@
-import { Bell, Boxes, ChartNoAxesCombined, MessageCircle, CircleHelp, ClipboardCheck, ClipboardList, CircleUserRound, FileText, House, History, ListChecks, PackagePlus, Settings, ShieldAlert, ShieldCheck, Truck, UsersRound, type LucideIcon } from 'lucide-react';
+import { Bell, Boxes, ChartNoAxesCombined, FileSpreadsheet, MessageCircle, CircleHelp, ClipboardCheck, ClipboardList, CircleUserRound, FileText, House, History, ListChecks, PackagePlus, Settings, ShieldAlert, ShieldCheck, Truck, UsersRound, type LucideIcon } from 'lucide-react';
 import type { Role } from './inventory-client';
 import { objectRoute as route } from './routes.ts';
 export { eventTitle, parseHash } from './routes.ts';
@@ -48,14 +48,17 @@ export const CHAT: Section = { id: 'chat', en: 'Chat', ur: 'چیٹ', icon: Messa
 /** Not in the sidebar: profile opens from your name, app settings from the top-right gear. */
 export const PROFILE: Section = { id: 'profile', en: 'My profile', ur: 'میری پروفائل', icon: CircleUserRound };
 export const APP_SETTINGS: Section = { id: 'app-settings', en: 'Settings', ur: 'ترتیبات', icon: Settings };
+/** Admins only, not in the sidebar: opened from "Set up your factory" on Home and from the buyer, supplier and material
+ * lists (ImportLists.tsx). The tabs say which list to start with. */
+export const IMPORT_LISTS: Section = { id: 'import', en: 'Bring in your lists', ur: 'اپنی فہرستیں لائیں', icon: FileSpreadsheet, tabs: [{ id: 'buyers', en: 'Buyers', ur: 'خریدار' }, { id: 'suppliers', en: 'Suppliers', ur: 'سپلائرز' }, { id: 'materials', en: 'Materials', ur: 'مٹیریل' }] };
 
 /**
  * Every page a role can open: its own sections, Stock (everyone can read it), chat, notifications, help, profile
- * and app settings. The shell's sidebar, phone bar and routing read this; e2e/phone-sweep.spec.ts walks it.
+ * and app settings, and for admins "Bring in your lists". The shell's sidebar, phone bar and routing read this; e2e/phone-sweep.spec.ts walks it.
  */
 export function pagesFor(role: Role): Section[] {
   const own = NAV[role];
-  return [...own, ...(own.some(section => section.id === 'inventory') ? [] : [stock]), CHAT, ...COMMON, PROFILE, APP_SETTINGS];
+  return [...own, ...(own.some(section => section.id === 'inventory') ? [] : [stock]), CHAT, ...COMMON, PROFILE, APP_SETTINGS, ...(role === 'admin' ? [IMPORT_LISTS] : [])];
 }
 
 // Old pages that were filtered copies of the stock list (or of Home) now open Stock with that filter.

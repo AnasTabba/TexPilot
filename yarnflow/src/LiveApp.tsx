@@ -2,7 +2,7 @@ import { useLanguage } from './shared/i18n';
 import { clearReportingCache } from './AnalyticsKit';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AsyncForm, Field, errorMessage, type FormProblem } from './shared/forms';
-import { ArrowRight, ScanLine, Boxes, CheckCheck, ClipboardList, Factory, Plus, Printer, RefreshCw, ShieldCheck, WifiOff, X, CheckCircle2, TriangleAlert, Bell, Settings, Menu, Truck, Search, ChevronLeft, ChevronRight, ArrowRightLeft, ClipboardCheck, ScanBarcode, LogOut } from 'lucide-react';
+import { ArrowRight, FileSpreadsheet, ScanLine, Boxes, CheckCheck, ClipboardList, Factory, Plus, Printer, RefreshCw, ShieldCheck, WifiOff, X, CheckCircle2, TriangleAlert, Bell, Settings, Menu, Truck, Search, ChevronLeft, ChevronRight, ArrowRightLeft, ClipboardCheck, ScanBarcode, LogOut } from 'lucide-react';
 import { QualityBadge, movedName, when, yarnName } from './WorkspaceDashboard';
 import { isolate, listComma } from './shared/bidi';
 import { moveIcon } from './icons';
@@ -12,7 +12,7 @@ import './Profile?styles';
 import AppSettings from './AppSettings';
 import { portal } from './PortalCommon';
 import { EmptyIso } from './shared/iso/EmptyIso';
-import { APP_SETTINGS, CHAT, COMMON, NAV, PROFILE, ROUTE_ALIASES, pagesFor, type Section, type StockView } from './roles';
+import { APP_SETTINGS, CHAT, COMMON, IMPORT_LISTS, NAV, PROFILE, ROUTE_ALIASES, pagesFor, type Section, type StockView } from './roles';
 // The screens below load their code when first opened (see lazyScreen further down). Each `?styles` import
 // keeps that screen's CSS in the first download, at the place its import always stood, so the override
 // layers (warm-*.css, polish.css) still come last and win (vite-screen-styles.ts).
@@ -36,6 +36,7 @@ import { IdleWarning, useIdleLock } from './shared/IdleLock';
 import { forgetAllKept, forgetKept, keepOnly, KeptDrafts, keptStorage, readKept, writeKept, type DraftOwner } from './shared/kept-draft';
 import './Team?styles';
 import './Procurement?styles';
+import './ImportLists?styles';
 import { permissionInfo } from './permission-info';
 import CommandPalette, { type PaletteItem } from './CommandPalette';
 import './BarcodeScanner?styles';
@@ -71,6 +72,7 @@ const SupervisorScreens = lazyScreen(() => import('./SupervisorScreens').then(mo
 const Review = lazyScreen(() => import('./Review'));
 const Team = lazyScreen(() => import('./Team'));
 const Procurement = lazyScreen(() => import('./Procurement'));
+const ImportLists = lazyScreen(() => import('./ImportLists'));
 const BarcodeScanner = lazyScreen(() => import('./BarcodeScanner'));
 // Opened from a person's name, and the photo check inside the inspection form: neither is on the first screen.
 const Profile = lazyScreen(() => import('./Profile'));
@@ -80,7 +82,7 @@ type FormType = 'product' | 'finished' | 'adjust' | 'inspection';
 type Action = { type: FormType; lotId?: string; productId?: string };
 type View = StockView;
 const aliases = ROUTE_ALIASES;
-const sections = [...new Set([...Object.values(NAV).flat(), CHAT, ...COMMON, PROFILE, APP_SETTINGS])];
+const sections = [...new Set([...Object.values(NAV).flat(), CHAT, ...COMMON, PROFILE, APP_SETTINGS, IMPORT_LISTS])];
 /**
  * Sidebar groups by the job a person comes to do. A section with no group lands under Work.
  * The breadcrumb and the search palette read the same groups, so "Group › Page" always matches the sidebar
@@ -659,7 +661,8 @@ export default function LiveApp() {
   const stockSection = sections.find(section => section.id === 'inventory')!;
   // Profile and app settings are reachable by route and from the name and the gear, but not listed in the sidebar.
   const pages = pagesFor(me.role);
-  const shown = pages.filter(section => section !== PROFILE && section !== APP_SETTINGS);
+  // "Bring in your lists" opens from Home's setup card and the lists, and from search; it is not a sidebar page.
+  const shown = pages.filter(section => section !== PROFILE && section !== APP_SETTINGS && section !== IMPORT_LISTS);
   const page = pages.some(section => section.id === route) ? route : 'dashboard';
   const { tab: routeTab, id: routeId } = parseHash(hash, tabsOf);
   // Role screens navigate with paths like "buyers/pending" or "approvals/<id>".
@@ -727,6 +730,8 @@ export default function LiveApp() {
         action={!workspace.products.length && canAddMaterial ? <button type="button" className="button primary" onClick={() => setAction({ type: 'product' })}><Plus size={20} aria-hidden="true" />{t('Add a material', 'مٹیریل شامل کریں')}</button> : undefined} />}</div>
       {/* With no material yet the empty card carries the button. */}
       {canAddMaterial && workspace.products.length > 0 && <button type="button" className="ws-add" onClick={() => setAction({ type: 'product' })}><Plus size={20} aria-hidden="true" />{t('Add a material', 'مٹیریل شامل کریں')}</button>}
+      {/* Admins bring a material list the factory already keeps in Excel in from a file (ImportLists.tsx). */}
+      {me.role === 'admin' && <a className="ws-add" href="#/import/materials"><FileSpreadsheet size={20} aria-hidden="true" />{t('Bring in materials from Excel', 'ایکسل سے مٹیریل لائیں')}</a>}
     </div>;
   }
   function activityList(movements: StockMovement[]) {
@@ -775,7 +780,7 @@ export default function LiveApp() {
   const brand = <a className="live-brand" href="#/dashboard"><Cone hue="var(--brand)" size={30} /><span className="yf-brand-word">TexPilot</span></a>;
   // Breadcrumb group: the job group the page sits under (none for profile and settings).
   // Notifications open from the bell, not the sidebar, so they carry no group either.
-  const crumbGroup = page === PROFILE.id || page === APP_SETTINGS.id || page === 'notifications' ? undefined : JOB_GROUPS.find(group => group.ids.includes(page)) ?? JOB_GROUPS[0];
+  const crumbGroup = page === PROFILE.id || page === APP_SETTINGS.id || page === 'notifications' || page === IMPORT_LISTS.id ? undefined : JOB_GROUPS.find(group => group.ids.includes(page)) ?? JOB_GROUPS[0];
   const crumbName = crumbGroup ? t(crumbGroup.en, crumbGroup.ur) : '';
   const shortcut = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl K';
   // Palette: every page the role can open, then the most recent batches for roles that work with stock.
@@ -844,6 +849,7 @@ export default function LiveApp() {
       {page === 'incoming-qc' && <IncomingFabricQC member={me} workspaceId={workspace.workspace.id} sessionGeneration={qcSessionGeneration} sampleId={routeId} />}
       {page==='reviews' && <Review itemId={routeId} />}
       {page==='procurement' && <Procurement member={me} onInventoryChanged={() => refresh(true)} factoryName={workspace.workspace.name} />}
+      {page === 'import' && isAdmin && <ImportLists member={me} state={workspace} tab={routeTab} onChanged={() => refresh(true)} />}
       {isAdmin && page !== 'dashboard' && ADMIN_SECTIONS.includes(adminSection) && <AdminScreens member={me} section={adminSection} tab={routeTab} id={routeId} navigate={go} state={workspace} onInventoryChanged={() => refresh(true)} />}
       {(role === 'sales_manager' || (isAdmin && page !== 'analytics')) && page !== 'dashboard' && SALES_SECTIONS.includes(page) && <SalesScreens member={me} section={page} tab={routeTab} id={routeId} navigate={go} />}
       {role === 'dispatch' && page !== 'dashboard' && DISPATCH_SECTIONS.includes(page) && <DispatchScreens member={me} section={page} tab={routeTab} id={routeId} navigate={go} workspace={workspace} refreshWorkspace={() => refresh(true)} />}

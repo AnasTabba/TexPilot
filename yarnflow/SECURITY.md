@@ -390,6 +390,40 @@ Tests: `tests/security-events.test.mjs` (each event, the device hint, the repeat
 another factory never seeing them), `tests/security-log.test.mjs`, `tests/security-text.test.ts`,
 `e2e/security-view.spec.ts`.
 
+### 3.13 Bringing in the factory's lists (new, 24 Dec 2026: `server/import-lists.mjs`, `src/ImportLists.tsx`)
+
+An admin can add the factory's existing buyers, suppliers and materials from its own spreadsheet. The spreadsheet is
+untrusted input, and the import must not become a way to write many records at once or to write them twice.
+
+- **One record per request, nothing before the press.** The browser reads the file, shows a preview and sends nothing
+  until the admin presses Add. Then each row is its own request with its own request id (a random UUID), kept with the
+  form's draft across an idle lock (`useKeptDraft`). A row whose answer was lost, sent again, is saved once (3.11).
+- **Materials** use the existing `POST /api/products` (supervisor or purchase manager; the admin sends a fixed
+  intervention reason, audited with each material). **Buyers and suppliers** had no staff route (they register on the
+  portals), so there is a new one: `POST /api/erp/import/buyers` and `/suppliers`. Admin only (`viewer()`), every other
+  role 403; the workspace comes from the session; the Origin check and the 64 KB body cap apply as on every POST; the
+  fields are checked with the same helpers as the portals (`text`, `email`, `phone`, `website`, `categoryIds`), with
+  contact details optional. A request id already used is a replay only for the same admin, factory and values (the
+  stored `request_hash` and `created_by`); anything else is 409 and never returns the record. A name already in the
+  factory (case-insensitive, not archived) is 409, checked again inside the insert so two sends at once add it once.
+  At most 500 records per admin and kind in an hour, counted from the audit rows (no new table). Each record writes
+  `buyer.imported` or `supplier.imported` with who and when. Imported buyers are `active` and suppliers `approved`:
+  the admin is vouching for contacts the factory already trades with. That skips the sales or purchase manager's
+  review of these records; it is listed for the owner in section 5. They have no portal account.
+- **The file is data.** At most 1 MB and 500 rows, 40 columns; workbooks (`.xlsx`, a renamed zip or OLE file) are refused
+  with how to save as CSV. Every cell is cleaned before it is shown or sent: control characters and Unicode direction
+  overrides are removed (a name cannot be made to read differently from what is stored), spaces are tidied, and a
+  leading `=`, `+`, `-` or `@` is removed (CSV injection: a name typed by an outsider must never run as a formula when the
+  owner exports it to Excel later). The server removes the direction overrides and formula signs again. Phones are rebuilt from digits, so their `+` stays.
+  Cells are drawn only as React text, never as HTML. The result the admin can copy is tab-separated text in which any
+  cell starting with those signs gets a `'` in front, like the analytics CSV (`toCsv`).
+- **No stock.** Opening stock balances are not imported: stock moves only through an accepted inspection or a supervisor's
+  entry, and an opening balance would need a stock path of its own, which is the owner's decision.
+
+Tests: `tests/import-lists.test.mjs` (roles, replay, another admin or factory, names and races, formula signs, the
+hourly limit), `tests/import-lists-parse.test.ts`, `e2e/import-lists.spec.ts` (a dropped answer and an idle lock, then
+Try again: each buyer once; a non-admin has no entry and gets 403).
+
 ## 4. What changed for people, and how it is deployed
 
 **At the next sign-in on the live app:**
@@ -413,6 +447,9 @@ another factory never seeing them), `tests/security-log.test.mjs`, `tests/securi
 - **Remove the preview flag** once the live app runs this code.
 - **Public name list.** `/api/auth/people` shows names and roles to anyone, so the sign-in screen can show name tiles. This makes names public. The PIN and the lockout carry the security.
 - **Release signatory** on dispatch documents is a typed name, not a signature.
+- **Lists brought in by an admin (3.13)** come in as active buyers and approved suppliers, without the sales or purchase
+  manager's review. If the owner prefers that review, the import can add them as pending instead (a small change in
+  `server/import-lists.mjs`); each would then be approved one by one.
 - **Known limit: open dispatches hold stock (22 Dec 2026), closed by a reasoned cancel once migration 0036 is applied.** A pending, approved or on-hold dispatch reserves its batch's finished stock until it ships (`server/dispatch.mjs`). The sales manager (or an admin, with an intervention reason) may now cancel a pending or on-hold dispatch with a reason and the PIN again (`POST /api/erp/dispatch/cancel`; audited, the dispatch clerks are told, idempotent by request id); a cancelled dispatch claims no stock or order quantity and can never be approved, held, re-requested or loaded. An approved dispatch still cannot be cancelled (send a hold notice). Until `drizzle/0036_dispatch_cancellations.sql` is applied to the live D1 the cancel route answers 503 `CANCEL_NOT_READY` and the limit stands as before. It never crosses factories (all checks are scoped by workspace). `tests/dispatch.test.mjs` ("a held dispatch still claims its stock") and `tests/dispatch-cancel.test.mjs` record the behaviour; plan `.orca/DISPATCH_CANCEL_PLAN.md`.
 
 ## 6. Next steps (not done)

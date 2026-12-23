@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Boxes, Check, ChevronRight, PackagePlus, ScanLine, UsersRound, UserPlus, X } from 'lucide-react';
+import { Boxes, Check, ChevronRight, FileSpreadsheet, PackagePlus, ScanLine, UsersRound, UserPlus, X } from 'lucide-react';
 import { inventoryRequest, type Member, type WorkspaceState } from './inventory-client';
 import { isolateIn } from './shared/bidi';
 import { useLanguage } from './shared/i18n';
@@ -96,6 +96,12 @@ export function HomeSetup({ member, state }: { member: Member; state: WorkspaceS
         <span className="hsu-go" aria-hidden="true"><ChevronRight size={16} strokeWidth={2.4} className="home-flip" /></span>
       </a>
     </li>)}</ol>
+    {/* Lists the factory already keeps in Excel come in from a file or a paste, instead of being typed one by one. */}
+    <a className="hsu-import" href="#/import">
+      <span className="hsu-mark" aria-hidden="true"><FileSpreadsheet size={20} /></span>
+      <span className="hsu-copy"><strong>{t('Bring in your lists', 'اپنی فہرستیں لائیں')}</strong><small>{t('Buyers, suppliers or materials already in Excel? Bring them in from a CSV file or a paste instead of typing each one.', 'خریدار، سپلائرز یا مٹیریل پہلے سے ایکسل میں ہیں؟ ہر ایک ٹائپ کرنے کے بجائے CSV فائل یا پیسٹ سے لے آئیں۔')}</small></span>
+      <span className="hsu-go" aria-hidden="true"><ChevronRight size={16} strokeWidth={2.4} className="home-flip" /></span>
+    </a>
     <p className="hsu-note">{t('Hide this list any time; every step stays in the menu.', 'یہ فہرست کبھی بھی چھپائیں؛ ہر کام مینو میں موجود رہتا ہے۔')}</p>
   </section>;
 }

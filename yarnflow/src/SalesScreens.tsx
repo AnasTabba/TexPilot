@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { isolate } from './shared/bidi';
 import { useForgetKept, useKeptDraft, useKeptRequestId } from './shared/kept-draft';
-import { BadgeCheck, MessageCircle, Ban, ChartNoAxesCombined, CheckCheck, CheckCircle2, ClipboardList, Clock3, ExternalLink, FileText, PackageCheck, Pencil, Plus, Receipt, RefreshCw, RotateCcw, Send, Star, TriangleAlert, Truck, type LucideIcon } from 'lucide-react';
+import { BadgeCheck, MessageCircle, Ban, ChartNoAxesCombined, CheckCheck, CheckCircle2, ClipboardList, Clock3, ExternalLink, FileSpreadsheet, FileText, PackageCheck, Pencil, Plus, Receipt, RefreshCw, RotateCcw, Send, Star, TriangleAlert, Truck, type LucideIcon } from 'lucide-react';
 import { AnalyticsSection, BarList, ReportingPeriodLabel, StackedBar, firstCurrency, type BarRow, type ReportingPeriod, type Tone } from './AnalyticsKit';
 import { AsyncForm, Field, errorMessage } from './shared/forms';
 import { useLanguage } from './shared/i18n';
@@ -254,6 +254,7 @@ export function SalesScreens({ member, section, tab, id, navigate }: Props) {
         renderDetail={rowId => { const buyer = summaries.find(item => item.id === rowId); return buyer ? <BuyerRecord key={buyer.id} buyer={buyer} sales={s} dispatches={dispatches.filter(item => orderBuyer.get(item.sales_order_id) === buyer.id)} member={member} open={open} setOpen={setOpen} navigate={navigate} onDecide={(status, reason, intervention) => saveDecision(buyer, status, reason, intervention)} onProfile={(fields, intervention) => saveProfile(buyer, fields, intervention)} onReopen={(requestId, reason) => saveReopen(buyer, requestId, reason)} /> : missing; }}
         empty={t(...(buyerEmpty[currentTab] ?? buyerEmpty.all))} emptyDetail={t('Choose a buyer to see their account.', 'اکاؤنٹ دیکھنے کے لیے خریدار منتخب کریں۔')} />
       {!id && <a className="sales-portal-link" href="#/buyer" target="_blank" rel="noreferrer"><ExternalLink size={18} aria-hidden="true" />{t('Open buyer registration portal', 'خریدار رجسٹریشن پورٹل کھولیں')}</a>}
+      {!id && member.admin && <a className="sales-portal-link" href="#/import/buyers"><FileSpreadsheet size={18} aria-hidden="true" />{t('Bring in buyers from Excel', 'ایکسل سے خریدار لائیں')}</a>}
     </div>;
   };
 
