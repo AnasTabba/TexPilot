@@ -10,6 +10,8 @@ button.ui-row { cursor: pointer; }
 .ui-row-leading svg { width: 24px; height: 24px; }
 .ui-row-copy { display: grid; flex: 1 1 auto; min-width: 0; gap: 2px; }
 .ui-row-copy strong { overflow: hidden; color: var(--ink); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+/* A reference code in a row's name or detail stays on one line (keepCodes in ui.tsx, src/shared/codes.tsx). */
+.yf-code { white-space: nowrap; }
 .ui-row-copy > span { overflow: hidden; color: var(--ink-2); font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
 .ui-row-status, .ui-row-value { flex: none; }
 .ui-row-value { color: var(--ink); font-weight: 600; }

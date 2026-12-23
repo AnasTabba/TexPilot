@@ -52,6 +52,13 @@ html[dir="rtl"] .hf-bar span { transform-origin: right center; }
 html[dir="rtl"] .hf-legend b, html[dir="rtl"] .hf-pct { text-align: right; }
 .hf-legend b small, .hf-week-totals strong small { margin-inline-start: 2px; font-size: 14px; font-weight: 500; letter-spacing: 0; color: var(--ink-3); }
 .hf-pct { grid-column: 1 / -1; color: var(--ink-3); font-size: 14px; font-variant-numeric: tabular-nums; }
+/* The three stages share their rows (subgrid), so when "In production" wraps onto two lines its figure stays level with
+   Raw's and Finished's instead of dropping below them (23 Dec). */
+@supports (grid-template-rows: subgrid) {
+  .hf-legend { grid-template-rows: auto auto auto; row-gap: 2px; }
+  .hf-legend li { grid-row: span 3; grid-template-rows: subgrid; }
+  .hf-legend .hf-key { align-self: start; margin-block-start: 5px; }
+}
 
 /* Last 7 days: two totals, then a column per day (received behind in grey, passed QC in front in peach). */
 .hf-week-totals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
@@ -96,6 +103,11 @@ html[dir="rtl"] .hf-week-totals strong { text-align: right; }
 /* Everything listed here is unread work, so the unread dot and the outline add nothing (screen readers still hear "Unread"). */
 .wh .home-action .wd-notice-item .nt-dot { display: none; }
 .wh .home-action .wd-notice-item > .ui-row-wrap { border: 0; border-radius: 24px; background: none; }
+/* 23 Dec: the same 10 px between these cards as between every other card list (the shared row kept an 8 px margin above
+   and below, so Action needed had 26 px gaps), and the detail line takes two lines before it is cut, as on the other
+   pages, so the batch number at its end ("Combed cotton Ne 30/1 · LOT-1024") is not lost to "…". */
+.wh .home-action .wd-notice-item > .ui-row-wrap { margin: 0; }
+.wh .home-action .wd-notice-item :is(.ui-row-copy strong, .ui-row-copy > span) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: break-word; }
 
 /* ----- Desktop Home: a hero card (dial, counts, where the yarn is), the week beside it, then the floor and sales. ----- */
 @media (min-width: 901px) {

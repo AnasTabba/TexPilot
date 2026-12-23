@@ -8,15 +8,17 @@
 .sd-date { min-height: 48px; padding: 8px 12px; border: 1.5px solid var(--line-strong); border-radius: var(--r-pill); background: var(--chip); color: var(--ink); font: inherit; font-size: 16px; }
 .sd-follow { display: grid; gap: 12px; }
 .sd-follow h3 { margin: 0; font-size: 18px; line-height: 1.35; }
-.sd-follow .button, .sd-decide .button { width: 100%; min-height: 52px; justify-content: center; }
+.sd-follow .button, .sd-decide .button { min-height: 52px; justify-content: center; }
+@media (max-width: 719px) { .sd-follow .button, .sd-decide .button { width: 100%; } }
 .sd-follow-actions, .sd-decide { display: grid; gap: 10px; }
+/* On a wider screen the buttons share one line, the main one widest (inspect-delivery.css, .id-actions). */
+@media (min-width: 720px) { .sd-follow-actions, .sd-decide { display: flex; flex-wrap: wrap; align-items: stretch; } }
 .sd-follow .sd-hint { margin: 0; }
 .sd-accepted { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .sd-accepted a { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 52px; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--r-row); background: var(--panel); color: var(--ink); font-size: 16px; font-weight: 600; text-decoration: none; }
 .sd-accepted a small { color: var(--ink-2); font-size: 14px; font-weight: 500; }
 .sd-accepted a:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .sd-same { justify-self: start; }
-@media (min-width: 720px) { .sd-follow-actions, .sd-decide { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); } }
 .sales-head-accepted { flex-basis: 100%; display: grid; gap: 8px; min-width: 0; }
 .id-summary dd small.sd-bad { display: inline-flex; align-items: center; gap: 4px; color: var(--bad); font-weight: 600; }
 .id-summary dd small.sd-bad svg { flex: none; }

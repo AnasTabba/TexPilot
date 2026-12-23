@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { keepCodes } from './shared/codes';
 import { Banknote, BadgeCheck, Ban, CheckCheck, LoaderCircle, MessageCircle, Phone, Receipt, Send, TriangleAlert, UserRound } from 'lucide-react';
 import { isolate } from './shared/bidi';
 import { useForgetKept, useKeptDraft, useKeptRequestId } from './shared/kept-draft';
@@ -66,8 +67,8 @@ const dateAtNoon = (value: string) => Date.parse(value + 'T12:00:00+05:00');
 export function Summary({ title, rows, note, label }: { title: string; rows: [ReactNode, ReactNode, ReactNode?, 'bad'?][]; note?: ReactNode; label?: string }) {
   return <section className="id-summary sd-summary" aria-label={label ?? title}>
     <h3>{title}</h3>
-    <dl>{rows.map(([dt, dd, small, tone], index) => <div key={index}><dt>{dt}</dt><dd><bdi>{dd}</bdi>{small && <small className={tone ? 'sd-bad' : undefined}>{tone && <TriangleAlert size={16} aria-hidden="true" />}{small}</small>}</dd></div>)}</dl>
-    {note && <p>{note}</p>}
+    <dl>{rows.map(([dt, dd, small, tone], index) => <div key={index}><dt>{dt}</dt><dd><bdi>{keepCodes(dd)}</bdi>{small && <small className={tone ? 'sd-bad' : undefined}>{tone && <TriangleAlert size={16} aria-hidden="true" />}{keepCodes(small)}</small>}</dd></div>)}</dl>
+    {note && <p>{keepCodes(note)}</p>}
   </section>;
 }
 function Problem({ cause }: { cause: unknown }) {

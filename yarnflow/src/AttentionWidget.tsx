@@ -161,7 +161,7 @@ export function AttentionWidget({ member, onChanged, queue, state, onProduce }: 
         <div className="att-row-top">
           <span className="att-tile" aria-hidden="true"><ClipboardCheck size={20} /></span>
           <div className="att-row-main">
-            <strong>{report.lotReference}</strong>
+            <strong><bdi className="yf-code">{report.lotReference}</bdi></strong>
             <span>{joinParts([report.supplierName, when.format(report.submittedAt, language)], language)}</span>
           </div>
           <div className="att-row-val"><b dir="ltr">{kgOf(report.acceptedMilli, report.unit)}<small>kg</small></b><em>{t('Waiting for you', 'آپ کا منتظر')}</em></div>
@@ -191,7 +191,7 @@ export function AttentionWidget({ member, onChanged, queue, state, onProduce }: 
         <div className="att-row-top">
           <span className="att-tile is-go" aria-hidden="true"><Factory size={20} /></span>
           <div className="att-row-main">
-            <strong>{t('Batch', 'بیچ')} {batch.batch}</strong>
+            <strong>{t('Batch', 'بیچ')} <bdi className="yf-code">{batch.batch}</bdi></strong>
             <span>{batch.productName}</span>
           </div>
           <div className="att-row-val"><b dir="ltr">{weight(batch.rawGrams)}<small>kg</small></b><em data-tone="go">{t('Raw, ready to start', 'خام، شروع کے لیے تیار')}</em></div>
@@ -209,7 +209,7 @@ export function AttentionWidget({ member, onChanged, queue, state, onProduce }: 
         <div className="att-row-top">
           <span className="att-tile" aria-hidden="true"><PackageCheck size={20} /></span>
           <div className="att-row-main">
-            <strong>{t('Batch', 'بیچ')} <bdi>{batch.batch}</bdi></strong>
+            <strong>{t('Batch', 'بیچ')} <bdi className="yf-code">{batch.batch}</bdi></strong>
             <span><bdi>{batch.productName}</bdi></span>
           </div>
           <div className="att-row-val"><b dir="ltr">{weight(batch.rawGrams)}<small>kg</small></b><em>{t('In production', 'پیداوار میں')}</em></div>

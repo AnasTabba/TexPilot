@@ -4,7 +4,6 @@
 .ad-headline { margin: 0; color: var(--ink); font-size: 18px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
 .ad-reject { display: grid; gap: 12px; }
 .ad-reject textarea { width: 100%; min-height: 64px; box-sizing: border-box; font: inherit; font-size: 16px; }
-.ad-actions .id-again { width: 100%; }
 .ad-facts .ui-key-facts { margin: 0; }
 .ad-done { display: flex; align-items: flex-start; gap: 8px; margin: 0; }
 .ad-done svg { flex: none; margin-block-start: 2px; }

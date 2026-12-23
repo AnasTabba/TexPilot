@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { keepCodes } from './shared/codes';
 import { Ban, Banknote, Check, ChevronDown, ClipboardCheck, LoaderCircle, PackageX, RefreshCw, TriangleAlert, X } from 'lucide-react';
 import { useForgetKept, useKeptDraft } from './shared/kept-draft';
 import { errorMessage } from './shared/forms';
@@ -135,7 +136,7 @@ export function ClaimCard({ claim, currency, onDone }: { claim: Claim; currency:
   return <article className="yf-approval-card ad-card" aria-labelledby={`ad-claim-${claim.id}`}>
     <div className="yf-request-head"><span className="yf-icon-chip" aria-hidden="true"><PackageX /></span>
       <div className="yf-request-copy"><h3 className="ad-headline" id={`ad-claim-${claim.id}`}>{t(`${goods} of ${claim.product_name} rejected from ${claim.supplier_name}`, `${v(claim.supplier_name)} کا ${v(goods)} ${v(claim.product_name)} مسترد`)}</h3>
-      <p className="yf-request-meta">{t(`Batch ${claim.lot_reference}${claim.order_reference ? `, order ${claim.order_reference}` : ''}`, `بیچ ${v(claim.lot_reference)}${claim.order_reference ? `، آرڈر ${v(claim.order_reference)}` : ''}`)}</p></div></div>
+      <p className="yf-request-meta">{keepCodes(t(`Batch ${claim.lot_reference}${claim.order_reference ? `, order ${claim.order_reference}` : ''}`, `بیچ ${v(claim.lot_reference)}${claim.order_reference ? `، آرڈر ${v(claim.order_reference)}` : ''}`))}</p></div></div>
     <div className="id-outcome"><ChoiceTiles name={`ad-outcome-${claim.id}`} label={t('How is it settled?', 'یہ کیسے طے ہو؟')} value={outcome} onChange={value => setOutcome(value as ClaimOutcome)} options={[
       { value: 'claim', title: t(`Money back: ${money(claim.calculated_minor, currency)}`, `رقم واپس: ${v(money(claim.calculated_minor, currency))}`), hint: t(`${goods} at the order’s ${rate} a ${claim.unit || 'kg'}`, `${v(goods)}، آرڈر کے ریٹ ${v(rate)} پر`), icon: <Banknote aria-hidden="true" /> },
       { value: 'return', title: t('Send the goods back', 'مال واپس بھیجیں'), hint: t(`${goods} goes back to the supplier`, `${v(goods)} سپلائر کو واپس`), icon: <PackageX aria-hidden="true" /> },

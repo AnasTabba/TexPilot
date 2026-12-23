@@ -1,10 +1,10 @@
-import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { withoutIsolates } from './shared/bidi';
 import { displayText } from './shared/display-text';
 import { ItemBoundary } from './shared/render-boundary';
-import { ArrowLeft, ImageOff, Inbox, RefreshCw, Search } from 'lucide-react';
+import { ArrowLeft, BadgeCheck, ClipboardList, FileCheck, FileText, Gavel, ImageOff, Inbox, PackageCheck, RefreshCw, ScanSearch, Search, Truck, type LucideIcon } from 'lucide-react';
 import { useLanguage } from './shared/i18n';
-import { StageIcon, stageState, type StageIconName } from './iso/StageIcons';
+import { stageState, type StageIconName } from './iso/StageIcons';
 import './sales-ui.css';
 
 export type SplitTab = { id: string; label: string; count?: number };
@@ -165,14 +165,23 @@ export function RecordPhoto({ src, alt, size = 88 }: { src: string; alt: string;
   return <a href={src} target="_blank" rel="noreferrer"><img src={src} alt={alt} width={size} height={size} loading="lazy" onError={() => setFailed(src)} /></a>;
 }
 
-/** Step flow for a request: numbered by stage with the stage icon, the current step marked by text as well as shape. */
+/** The line icon for each stage: the same icon family as the rest of the app (lucide), not the isometric stage art. */
+const stepIcon: Record<StageIconName, LucideIcon> = {
+  rfq: FileText, request: ClipboardList, bid: Gavel, po: FileCheck, incoming: Truck, inspect: ScanSearch, approve: BadgeCheck, dispatch: Truck, deliver: PackageCheck,
+};
+
+/** Step flow for a request: each stage a round marker with its icon, joined by a rule, the current step marked by text
+ * as well as shape. Done steps are filled in ink, the current one in peach, waiting ones are hollow (23 Dec: the
+ * isometric art showed waiting steps as solid dark blocks and done ones as pale grey, so it read backwards). On a
+ * phone the steps run down the card as a timeline; on a wider screen across it. */
 export function StepFlow({ label, steps, current }: { label: string; steps: { icon: StageIconName; label: string; note?: string }[]; current: number }) {
   const { t } = useLanguage();
   return <div className="yf-dispatch-thread" aria-label={label}>
-    <ol>{steps.map((step, i) => {
+    <ol style={{ '--steps': steps.length } as CSSProperties}>{steps.map((step, i) => {
       const state = stageState(i, current);
-      return <li key={step.label} className={i <= current ? 'done' : ''} aria-current={state === 'current' ? 'step' : undefined}>
-        <StageIcon name={step.icon} state={state} />
+      const Icon = stepIcon[step.icon];
+      return <li key={step.label} className={`st-${state}${i <= current ? ' done' : ''}`} aria-current={state === 'current' ? 'step' : undefined}>
+        <span className="yf-step-node" aria-hidden="true"><Icon size={20} strokeWidth={2} /></span>
         <strong>{step.label}</strong>
         <small>{step.note ?? (state === 'done' ? t('Done', 'مکمل') : state === 'current' ? t('Now', 'اب') : t('Waiting', 'منتظر'))}</small>
       </li>;

@@ -28,13 +28,16 @@ html[dir="rtl"] .hb-card { padding: 14px 14px 14px 16px; }
 .hb-weight em[data-tone="ok"] { color: var(--ink-3); }
 .hb-weight em[data-tone="warn"] { color: var(--peach-ink); }
 .hb-weight em[data-tone="bad"] { color: var(--bad); }
-.hb-foot { grid-area: foot; display: flex; align-items: flex-end; gap: 22px; padding-inline-start: 2px; }
-.hb-fig { display: grid; gap: 3px; min-width: 0; }
+.hb-foot { grid-area: foot; display: flex; align-items: flex-end; gap: 16px; padding-inline-start: 2px; }
+/* Each stage is at least 4.5em wide (23 Dec), wider than any figure, so its width comes from its label alone: Raw,
+   In production and Finished start at the same place on every card and the figures read down the list as columns.
+   Before, a stage started after the previous one's figure, so "3,350" pushed the next stage further than "500" did. */
+.hb-fig { flex: none; display: grid; gap: 3px; min-width: 4.5em; }
 .hb-fig i { font-style: normal; font-size: 14px; color: var(--ink-3); white-space: nowrap; }
 .hb-fig b { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
 html[dir="rtl"] .hb-fig b { text-align: right; }
 /* An empty stage reads quieter, so the stages that hold yarn stand out. */
 .hb-fig b[data-zero] { color: var(--ink-3); font-weight: 500; }
 .hb-go { margin-inline-start: auto; flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--ground); display: grid; place-items: center; color: var(--ink); }
-@media (max-width: 360px) { .hb-foot { gap: 14px; } .hb-weight b { font-size: 21px; } }
+@media (max-width: 360px) { .hb-foot { gap: 10px; } .hb-fig { min-width: 4em; } .hb-weight b { font-size: 21px; } }
 @media (prefers-reduced-motion: reduce) { .hb-card { transition: none; } .hb-card:active { transform: none; } }

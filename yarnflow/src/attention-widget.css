@@ -26,12 +26,13 @@
 .att-tile { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 16px; background: #FBE6D8; color: var(--peach-ink); }
 .att-tile.is-go { background: var(--ground); color: var(--ink); }
 .att-row-main { display: grid; gap: 3px; min-width: 0; }
-.att-row-main strong { font-size: 15.5px; font-weight: 600; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The batch name wraps rather than ending in "…" (23 Dec: "Batch RCV-2…" hid the one thing the card is about). */
+.att-row-main strong { font-size: 15.5px; font-weight: 600; line-height: 1.3; overflow-wrap: break-word; }
 .att-row-main span { color: var(--ink-2); font-size: 14px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .att-row-val { display: grid; justify-items: end; gap: 5px; }
 .att-row-val b { font-size: 22px; font-weight: 600; letter-spacing: -.025em; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .att-row-val b small { margin-inline-start: 2px; font-size: 14px; font-weight: 500; letter-spacing: 0; color: var(--ink-2); }
-.att-row-val em { font-style: normal; color: var(--peach-ink); font-size: 14px; font-weight: 500; white-space: nowrap; }
+.att-row-val em { max-inline-size: 9.5em; font-style: normal; color: var(--peach-ink); font-size: 14px; font-weight: 500; line-height: 1.3; text-align: end; }
 .att-row-val em[data-tone="go"] { color: var(--ink-3); }
 .att-row-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .att-row-actions .button { min-height: 46px; padding-inline: 18px; border: 0; border-radius: var(--r-pill); background: var(--sunken); color: var(--ink); font-weight: 500; transition: transform 160ms var(--ease-out); }
