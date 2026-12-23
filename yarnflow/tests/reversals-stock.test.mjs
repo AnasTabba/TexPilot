@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { portalFixture, PIN } from './portal-fixture.mjs';
+import { ADJUSTMENT_WINDOW_MS, adjustmentGate } from '../server/stock.mjs';
 
 const uuid = () => crypto.randomUUID();
 const one = (f, sql, ...args) => f.sql.prepare(sql).get(...args);
@@ -124,6 +125,69 @@ test('an applied adjustment reverses once in full; partial corrections stay open
   const big = await f.call('/erp/stock/adjustments', { id: uuid(), lotId, stage: 'finished', kind: 'write_off', deltaGrams: -800, reason: 'Big spill in store' }, 'Saima');
   assert.equal(big.status, 202);
   assert.equal((await f.call('/erp/stock/adjustments', { id: uuid(), lotId, stage: 'finished', kind: 'adjustment', deltaGrams: 800, reason: 'Undo the spill', compensatesId: big.data.adjustment.id }, 'Saima')).status, 409, 'only an applied adjustment reverses');
+});
+
+// The 24-hour adjustment total (SECURITY.md 3.4) leaves out an undo that exactly reverses the same person's applied
+// adjustment on the same lot and stage, together with that adjustment: the pair moved no stock. Anything else still counts.
+const adjust = (f, lotId, deltaGrams, extra = {}, as = 'Saima') => f.call('/erp/stock/adjustments', { id: uuid(), lotId, stage: 'finished', kind: deltaGrams < 0 ? 'write_off' : 'adjustment', deltaGrams, reason: 'Recount of the batch', ...extra }, as);
+async function gated() {
+  const f = await fixture();
+  if (!one(f, 'SELECT 1 AS n FROM users WHERE name=?', 'Rafiq')) await f.person('Rafiq', 'supervisor');
+  f.setThreshold('inventory_adjustment', 10000);
+  return f;
+}
+
+test('undoing your own mistaken write-off applies at once; the pair counts as nothing and later work counts as usual', async () => {
+  const f = await gated();
+  const lotId = await f.addFinished({ grams: 100000 });
+  const mistake = await adjust(f, lotId, -6000, { reason: 'Typed 6 kg, meant 0.6 kg' });
+  assert.equal(mistake.status, 201, mistake.text);
+  const undo = await adjust(f, lotId, 6000, { reason: 'Undo my typing mistake', compensatesId: mistake.data.adjustment.id });
+  assert.equal(undo.status, 201, undo.text);
+  assert.equal(grams(f, lotId, 'finished'), 100000);
+  assert.equal(count(f, 'approval_requests'), 0);
+  // Real work after it counts from zero: 6 kg applies, another 6 kg (12 kg in 24 hours) goes to an admin.
+  assert.equal((await adjust(f, lotId, -6000)).status, 201);
+  assert.equal((await adjust(f, lotId, -6000)).status, 202);
+});
+
+test('an undo nets to zero only as an exact reversal of the same person\'s own applied adjustment', async () => {
+  const f = await gated();
+  // A partial undo is a new change: 6 kg + 5 kg reaches 10 kg.
+  const partialLot = await f.addFinished({ grams: 100000 });
+  const first = await adjust(f, partialLot, -6000);
+  assert.equal((await adjust(f, partialLot, 5000, { compensatesId: first.data.adjustment.id })).status, 202, 'a partial undo counts');
+  // Undoing someone else's write-off counts for the person undoing it: Rafiq's 2 kg + 9 kg.
+  const otherLot = await f.addFinished({ grams: 100000 });
+  const hers = await adjust(f, otherLot, -9000);
+  assert.equal(hers.status, 201);
+  assert.equal((await adjust(f, otherLot, -2000, {}, 'Rafiq')).status, 201);
+  assert.equal((await adjust(f, otherLot, 9000, { compensatesId: hers.data.adjustment.id }, 'Rafiq')).status, 202, 'another person\'s undo counts');
+  // An undo of an undo is not a second pair: it takes the stock off again and counts.
+  const chainLot = await f.addFinished({ grams: 100000 });
+  const off = await adjust(f, chainLot, -6000);
+  const back = await adjust(f, chainLot, 6000, { compensatesId: off.data.adjustment.id });
+  assert.equal(back.status, 201, back.text);
+  assert.equal((await adjust(f, chainLot, -6000, { compensatesId: back.data.adjustment.id })).status, 201);
+  assert.equal((await adjust(f, chainLot, -6000)).status, 202, 'the undo of the undo counted 6 kg');
+});
+
+test('the netting needs the original inside the 24 hours, and one undo only', async () => {
+  const f = await gated();
+  const lotId = await f.addFinished({ grams: 100000 }), member = await f.member('Saima');
+  const off = await adjust(f, lotId, -6000);
+  const offId = off.data.adjustment.id, now = Date.now();
+  assert.equal((await adjustmentGate(f.env.DB, member, lotId, 'finished', 6000, now, offId)).amount, 0, 'an undo now nets with its write-off');
+  assert.equal((await adjustmentGate(f.env.DB, member, lotId, 'finished', 6000, now + ADJUSTMENT_WINDOW_MS + 60000, offId)).amount, 6000, 'a day later the undo is a new change');
+  assert.equal((await adjustmentGate(f.env.DB, member, lotId, 'finished', -6000, now, offId)).amount, 12000, 'the same sign is no undo');
+  assert.equal((await adjustmentGate(f.env.DB, member, lotId, 'raw', 6000, now, offId)).amount, 6000, 'another stage is no undo');
+  const back = await adjust(f, lotId, 6000, { compensatesId: offId });
+  assert.equal(back.status, 201, back.text);
+  assert.equal((await adjustmentGate(f.env.DB, member, lotId, 'finished', 1, now)).amount, 1);
+  // Two applied undos of one write-off (two sent at the same moment) are not a pair: all three count.
+  f.sql.prepare(`INSERT INTO inventory_adjustments(id,workspace_id,lot_id,stage,kind,delta_grams,reason,status,source,compensates_id,movement_id,created_by,created_at,updated_at,decided_by,decided_at)
+    SELECT ?,workspace_id,lot_id,stage,kind,delta_grams,reason,status,source,compensates_id,movement_id,created_by,created_at,updated_at,decided_by,decided_at FROM inventory_adjustments WHERE id=?`).run(uuid(), back.data.adjustment.id);
+  assert.equal((await adjustmentGate(f.env.DB, member, lotId, 'finished', 1, now)).amount, 18001);
 });
 
 // A sale order for the factory, and a finished batch that can ship against it.

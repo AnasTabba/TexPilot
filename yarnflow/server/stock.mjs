@@ -38,15 +38,38 @@ export function adjustmentQueries(db, member, { id, lotId, stage, kind = undefin
  * applied and pending adjustments on the same lot and stage in the last 24 hours, from this route and from stock-issue
  * corrections alike, are added to the new one before the threshold is compared, so a write-off split into pieces under
  * the threshold still goes to an admin. Rejected requests do not count.
+ *
+ * An undo that nets to zero is left out, with the adjustment it undoes: an applied adjustment that carries compensatesId
+ * and exactly reverses (opposite grams) an applied adjustment of the same person, lot and stage, made at most 24 hours
+ * before it, which is not itself an undo, and which no other applied or pending exact undo targets. The pair moved no
+ * stock, so nothing hides behind it; a partial undo, an undo of someone else's adjustment, an undo of an undo, an undo
+ * of an older adjustment and a second undo sent at the same moment all still count in full.
  */
 export const ADJUSTMENT_WINDOW_MS = 24 * 60 * 60 * 1000;
-const RECENT_ADJUSTMENTS = `SELECT COALESCE(SUM(ABS(delta_grams)),0) FROM inventory_adjustments WHERE workspace_id=? AND created_by=? AND lot_id=? AND stage=?
-  AND status IN ('applied','pending_approval') AND created_at>?`;
-const recentArgs = (member, lotId, stage, now) => [member.workspace_id, member.user_id, lotId, stage, now - ADJUSTMENT_WINDOW_MS];
-/** The adjustment gate for `grams` more on this lot and stage by this person: needsApproval on the 24-hour total, which is
- * also the amount an approval request records (the figure that met the threshold). */
-export async function adjustmentGate(db, member, lotId, stage, grams, now) {
-  const amount = Math.abs(grams) + (await one(db, `SELECT (${RECENT_ADJUSTMENTS}) AS grams`, ...recentArgs(member, lotId, stage, now))).grams;
+// u exactly undoes o, and is the only undo of it that is applied or waiting.
+const undoes = (u, o) => `${u}.compensates_id=${o}.id AND ${u}.workspace_id=${o}.workspace_id AND ${u}.created_by=${o}.created_by
+  AND ${u}.lot_id=${o}.lot_id AND ${u}.stage=${o}.stage AND ${u}.status='applied' AND ${o}.status='applied' AND ${o}.compensates_id IS NULL
+  AND ${u}.delta_grams=-${o}.delta_grams AND ${o}.created_at<=${u}.created_at AND ${o}.created_at>${u}.created_at-${ADJUSTMENT_WINDOW_MS}
+  AND (SELECT COUNT(*) FROM inventory_adjustments x WHERE x.compensates_id=${o}.id AND x.delta_grams=${u}.delta_grams AND x.status IN ('applied','pending_approval'))=1`;
+const RECENT_ADJUSTMENTS = `SELECT COALESCE(SUM(ABS(a.delta_grams)),0) FROM inventory_adjustments a WHERE a.workspace_id=? AND a.created_by=? AND a.lot_id=? AND a.stage=?
+  AND a.status IN ('applied','pending_approval') AND a.created_at>?
+  AND NOT EXISTS(SELECT 1 FROM inventory_adjustments o WHERE ${undoes('a', 'o')})
+  AND NOT EXISTS(SELECT 1 FROM inventory_adjustments u WHERE ${undoes('u', 'a')})`;
+// The new adjustment (grams, compensatesId) would exactly undo one of this person's counted adjustments that nothing else
+// undoes yet: that adjustment is then left out of the total and the new one adds nothing.
+const NEW_UNDO = `EXISTS(SELECT 1 FROM inventory_adjustments o WHERE o.id=? AND o.workspace_id=? AND o.created_by=? AND o.lot_id=? AND o.stage=?
+  AND o.status='applied' AND o.compensates_id IS NULL AND o.delta_grams=-? AND o.created_at>?
+  AND NOT EXISTS(SELECT 1 FROM inventory_adjustments x WHERE x.compensates_id=o.id AND x.delta_grams=-o.delta_grams AND x.status IN ('applied','pending_approval')))`;
+// SQL for this person's 24-hour total with the new adjustment in it, and its arguments.
+const ADJUSTMENT_TOTAL = `(${RECENT_ADJUSTMENTS})+CASE WHEN ${NEW_UNDO} THEN -ABS(?) ELSE ABS(?) END`;
+const totalArgs = (member, lotId, stage, grams, compensatesId, now) => {
+  const recent = [member.workspace_id, member.user_id, lotId, stage, now - ADJUSTMENT_WINDOW_MS];
+  return [...recent, compensatesId, ...recent.slice(0, 4), grams, now - ADJUSTMENT_WINDOW_MS, grams, grams];
+};
+/** The adjustment gate for `grams` more on this lot and stage by this person (an undo of `compensatesId` when given):
+ * needsApproval on the 24-hour total, which is also the amount an approval request records (the figure that met the threshold). */
+export async function adjustmentGate(db, member, lotId, stage, grams, now, compensatesId = null) {
+  const amount = (await one(db, `SELECT ${ADJUSTMENT_TOTAL} AS grams`, ...totalArgs(member, lotId, stage, grams, compensatesId, now))).grams;
   return { ...await needsApproval(db, member.workspace_id, 'inventory_adjustment', amount, member.user_id), amount };
 }
 /**
@@ -54,8 +77,8 @@ export async function adjustmentGate(db, member, lotId, stage, grams, now) {
  * total has reached the threshold meanwhile, so two pieces sent at the same moment cannot both skip the admin.
  * Put it before the adjustment's own insert. No statement when the factory has no threshold.
  */
-export const underAdjustmentThreshold = (db, member, lotId, stage, grams, threshold, now) => threshold === null ? []
-  : [query(db, `SELECT json('!') WHERE (${RECENT_ADJUSTMENTS})+?>=?`, ...recentArgs(member, lotId, stage, now), Math.abs(grams), threshold)];
+export const underAdjustmentThreshold = (db, member, lotId, stage, grams, threshold, now, compensatesId = null) => threshold === null ? []
+  : [query(db, `SELECT json('!') WHERE ${ADJUSTMENT_TOTAL}>=?`, ...totalArgs(member, lotId, stage, grams, compensatesId, now), threshold)];
 
 export const approvalHandlers = {
   inventory_adjustment: {
@@ -357,12 +380,12 @@ export async function stockApi(request, env, member, path, data) {
     // Twice at most: if the batch that applies at once fails because this person's other adjustments reached the threshold
     // meanwhile (sent at the same moment), the gate is worked out again and the adjustment goes to an admin.
     for (let attempt = 0; ; attempt++) {
-      const approval = await adjustmentGate(db, member, lotId, data.stage, deltaGrams, now), approvalId = crypto.randomUUID();
+      const approval = await adjustmentGate(db, member, lotId, data.stage, deltaGrams, now, compensatesId), approvalId = crypto.randomUUID();
       const statements = approval.required
         ? [query(db, "INSERT INTO inventory_adjustments(id,workspace_id,lot_id,stage,kind,delta_grams,reason,status,source,compensates_id,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,'pending_approval','supervisor',?,?,?,?)", id, w, lotId, data.stage, data.kind, deltaGrams, why, compensatesId, member.user_id, now, now),
           ...approvalQueries(db, member, { id: approvalId, type: 'inventory_adjustment', objectType: 'inventory_adjustment', objectId: id, amount: approval.amount, threshold: approval.threshold, unit: 'grams', payload: { adjustmentId: id, intervention } }, now),
           audit(db, member, 'inventory.adjustment_requested', id, { lot: lotId, stage: data.stage, deltaGrams, approval: approvalId, ...(compensatesId ? { compensates: compensatesId } : {}) }, 'staff', { objectType: 'inventory', reason: why, intervention })]
-        : [...underAdjustmentThreshold(db, member, lotId, data.stage, deltaGrams, approval.threshold, now),
+        : [...underAdjustmentThreshold(db, member, lotId, data.stage, deltaGrams, approval.threshold, now, compensatesId),
           ...adjustmentQueries(db, member, { id, lotId, stage: data.stage, kind: data.kind, deltaGrams, reason: why, compensatesId, intervention }, now)];
       try { await db.batch(statements); } catch (error) {
         const raced = await adjustmentOf(db, id, w);
