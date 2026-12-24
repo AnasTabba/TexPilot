@@ -80,7 +80,9 @@ test.describe('Shared inventory', () => {
     await page.getByRole('button', { name: 'Scan batch label', exact: true }).click();
     const image = await QRCode.toBuffer('YF:' + lot.id, { width: 480, margin: 4 });
     await page.getByLabel('Read barcode photo', { exact: true }).setInputFiles({ name: 'batch.png', mimeType: 'image/png', buffer: image });
-    await expect(page.locator('.live-topbar-title')).toContainText('Batch details');
+    // Decoding a 480 px photo runs on the CPU; on a busy test machine it took over 5 s now and then (24 Dec), so this
+    // one wait is longer. The check itself is unchanged: the decoded code must open this batch.
+    await expect(page.locator('.live-topbar-title')).toContainText('Batch details', { timeout: 15_000 });
     await page.getByRole('button', { name: 'More actions', exact: true }).click();
     await expect(page.getByRole('img', { name: 'QR code for batch LOT-1022' })).toBeVisible();
   });
