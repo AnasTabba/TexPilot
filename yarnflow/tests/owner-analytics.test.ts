@@ -2,7 +2,7 @@
 // rejection reasons and the CSV the owner downloads.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lateOrders, openInvoices, ownerWindow, owedByBuyer, rejectionReasons, rejectionsBySupplier, stockAgeing, toCsv, type Rejection } from '../src/owner-analytics.ts';
+import { lateOrders, openInvoices, ownerWindow, owedByBuyer, rejectionReasons, rejectionsBySupplier, rupeesOf, stockAgeing, toCsv, type Rejection } from '../src/owner-analytics.ts';
 
 const H = 3_600_000, DAY = 24 * H;
 const karachi = (y: number, m: number, d: number, h = 0) => Date.UTC(y, m - 1, d, h) - 5 * H;
@@ -72,4 +72,12 @@ test('CSV quotes commas, quotes and line breaks, and never lets a cell run as a 
   assert.equal(toCsv([['Buyer', 'Owed'], ['Alpha, Knits', 1200], ['Say "hi"', null], ['=HYPERLINK("x")', -5], ['line\nbreak', 0.5]]),
     'Buyer,Owed\r\n"Alpha, Knits",1200\r\n"Say ""hi""",\r\n"\'=HYPERLINK(""x"")",-5\r\n"line\nbreak",0.5\r\n');
   assert.equal(toCsv([['-1', '+92 300', '@x', 'زینت']]), "'-1,'+92 300,'@x,زینت\r\n");
+});
+
+// 25 Dec factory journey: the owed CSV wrote 448371 for PKR 4,48,370.50, so the owner's books were 50 paisa off.
+test('the CSV keeps the paisa of what is owed', () => {
+  assert.equal(rupeesOf(44_837_050), 448370.5);
+  assert.equal(rupeesOf(104_837_100), 1048371);
+  assert.equal(rupeesOf(1), 0.01);
+  assert.equal(toCsv([['Owed'], [rupeesOf(44_837_050)]]).trim().split('\r\n')[1], '448370.5');
 });

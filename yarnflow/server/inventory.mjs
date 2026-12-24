@@ -75,7 +75,7 @@ const adminOnly = member => { if (!member.admin) fail(403, 'Only an admin can do
 
 async function snapshot(db, member) {
   const w = member.workspace_id;
-  const [workspace, products, lots, balances, movements, members, inspections, qualityEvents, photos, pending, qcArrivals] = await Promise.all([
+  const [workspace, products, lots, balances, movements, members, inspections, qualityEvents, photos, pending, qcArrivals, arrivals] = await Promise.all([
     first(db, 'SELECT * FROM workspaces WHERE id=?', w),
     rows(db, 'SELECT * FROM products WHERE workspace_id=? ORDER BY name', w),
     rows(db, 'SELECT * FROM lots WHERE workspace_id=? ORDER BY created_at DESC,id DESC', w),
@@ -94,8 +94,10 @@ async function snapshot(db, member) {
       FROM qc_lots l JOIN qc_lot_open o ON o.lot_id=l.id JOIN suppliers s ON s.id=l.supplier_id
       LEFT JOIN qc_inspections d ON d.id=(SELECT id FROM qc_inspections WHERE lot_id=l.id AND status='draft' ORDER BY created_at DESC LIMIT 1)
       WHERE l.workspace_id=? AND (l.status='awaiting_inspection' OR d.id IS NOT NULL) ORDER BY l.arrived_at DESC LIMIT 200`, w),
+    // What arrived at the gate in the last eight days, decided or not: Home's "Last 7 days" (src/home-week.ts).
+    rows(db, 'SELECT quantity_milli,unit,arrived_at FROM qc_lots WHERE workspace_id=? AND arrived_at>=? ORDER BY arrived_at DESC LIMIT 500', w, Date.now() - 8 * 86_400_000),
   ]);
-  return { workspace, member, products, lots, balances, movements, members, inspections, qualityEvents, photos, pending, qcArrivals, serverTime: Date.now(), backend: 'Yarnflow / Cloudflare D1' };
+  return { workspace, member, products, lots, balances, movements, members, inspections, qualityEvents, photos, pending, qcArrivals, arrivals, serverTime: Date.now(), backend: 'Yarnflow / Cloudflare D1' };
 }
 
 async function route(request, env) {

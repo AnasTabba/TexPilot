@@ -26,6 +26,8 @@ export interface WorkspaceState {
   photos: { id: string; lot_id: string; content_type: string; size: number; actor_name: string; created_at: number }[];
   qualityEvents: { id: string; lot_id: string; status: Quality; note: string; actor_name: string; created_at: number }[];
   pending: number; serverTime: number; backend: string;
+  /** QC arrivals of the last eight days, decided or not, for Home's "Last 7 days" (home-week.ts). */
+  arrivals?: { quantity_milli: number; unit: 'kg' | 'tonne'; arrived_at: number }[];
   qcArrivals?: { id: string; product_id: string; reference: string; unit: 'kg' | 'tonne'; arrived_at: number; open_milli: number; supplier_name: string; draft_id?: string | null; draft_accepted?: number | null; draft_rejected?: number | null }[];
 }
 export const can = (member: Member, permission: Permission) => member.admin || member.permissions.includes(permission);

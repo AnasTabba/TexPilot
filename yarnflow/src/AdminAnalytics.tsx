@@ -47,10 +47,15 @@ const RECEIVABLE_LIST = 500; // /erp/sales lists the newest 500 invoices
 const REJECTION_LIST = 100; // /erp/qc/rejections lists 100 per status
 
 const whole = (value: number, digits = 0) => new Intl.NumberFormat('en', { maximumFractionDigits: digits }).format(value);
-/** A quantity from milli-units (grams for kg lots): whole from 100 up, one decimal below. */
-const qty = (milli: number, unit = 'kg') => `${whole(milli / 1000, Math.abs(milli) >= 100_000 ? 0 : 1)} ${unit}`;
-/** Whole rupees with lakh grouping, as the invoices print them. Other currencies keep their own grouping. */
-const money = (minor: number, currency: string) => `${currency} ${new Intl.NumberFormat(currency === 'PKR' ? 'en-IN' : 'en', { maximumFractionDigits: 0 }).format(Math.round(minor / 100))}`;
+/** A quantity from milli-units (grams for kg lots), to the gram as every other screen shows it. 25 Dec factory journey:
+ * rounded to whole kg from 100 up, 962.5 kg passed read "963 kg passed, 37.5 kg rejected, of 1,000 kg checked". */
+const qty = (milli: number, unit = 'kg') => `${whole(Math.round(milli) / 1000, 3)} ${unit}`;
+/** Rupees with lakh grouping, with the paisa when there are any, as the invoice and the buyer portal show the same
+ * amount (it was rounded to whole rupees: PKR 4,48,370.50 owed read PKR 4,48,371). Other currencies keep their grouping. */
+const money = (minor: number, currency: string) => {
+  const exact = Math.round(minor);
+  return `${currency} ${new Intl.NumberFormat(currency === 'PKR' ? 'en-IN' : 'en', exact % 100 ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : { maximumFractionDigits: 0 }).format(exact / 100)}`;
+};
 const percent = (part: number, total: number) => (total > 0 ? Math.round(part / total * 100) : 0);
 /** A value inside a sentence keeps its own direction (bidi isolate), so Urdu lines read in order. */
 const B = ({ children }: { children: ReactNode }) => <bdi>{children}</bdi>;

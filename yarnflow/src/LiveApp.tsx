@@ -582,6 +582,13 @@ export default function LiveApp() {
   // The hash is kept too, so a filtered Stock list (Needs QC) comes back filtered.
   const openedFrom = useRef({ route: 'inventory', hash: '#/inventory' });
   useEffect(() => { if (!selectedId) openedFrom.current = { route, hash: location.hash || '#/dashboard' }; }, [route, selectedId, hash]);
+  // A batch this phone has not heard of yet (a notice tapped before the 30 s refresh: "QC passed" for a batch made a
+  // moment ago) is read again once, instead of showing an empty Stock list. 25 Dec factory journey.
+  const askedFor = useRef(new Set<string>());
+  useEffect(() => {
+    if (route !== 'inventory' || !selectedId || !state || state.lots.some(lot => lot.id === selectedId) || askedFor.current.has(selectedId)) return;
+    askedFor.current.add(selectedId); void refresh(true);
+  }, [route, selectedId, state, refresh]);
   // On a short laptop screen the sidebar scrolls; the current page's item is scrolled into its view (Security, Team and
   // Analytics sat below the fold at 1366 x 768, so nothing in the sidebar showed where you were). Only the sidebar moves.
   useEffect(() => {

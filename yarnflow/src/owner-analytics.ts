@@ -178,4 +178,6 @@ export function toCsv(rows: Cell[][]): string {
 /** A date as 2026-12-20 in factory time, for spreadsheets. */
 export const csvDate = (time: number | null | undefined) => (typeof time === 'number' ? new Date(time + KARACHI).toISOString().slice(0, 10) : '');
 export const kgOf = (milli: number) => Math.round(milli) / 1000;
-export const rupeesOf = (minor: number) => Math.round(minor / 100);
+/** Rupees with their paisa, for the CSV the owner keeps with the books (it rounded to whole rupees: 4,48,370.50 owed was
+ * written 448371). 25 Dec factory journey. */
+export const rupeesOf = (minor: number) => Math.round(minor) / 100;

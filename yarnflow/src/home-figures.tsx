@@ -4,7 +4,7 @@ import { CalendarDays, Layers, ReceiptText, RotateCw } from 'lucide-react';
 import { useLanguage } from './shared/i18n';
 import { useReportingSummary, ReportingPeriodLabel, type InvoiceMetric, type ReportingPeriod } from './AnalyticsKit';
 import { weight, type Member, type WorkspaceState } from './inventory-client';
-import { dayKey } from './home-gauge';
+import { weekFigures } from './home-week';
 import { CountUp } from './count-up';
 
 /** Money as a big number with its currency as a small unit: whole amounts drop the ".00", others keep two decimals. */
@@ -103,25 +103,10 @@ function StockMix({ state }: { state: WorkspaceState }) {
   </section>;
 }
 
-/** The last seven days, read from the workspace's own records: kg received (receive movements that were not reversed),
- * and kg that passed QC (batches whose approval was recorded that day, at their received weight).
- * The workspace carries the latest 100 movements, so a very busy week can show less than was received. */
+/** The last seven days: kg that arrived and kg that passed QC, per day (home-week.ts says from which records). */
 function WeekChart({ state }: { state: WorkspaceState }) {
   const { t, language } = useLanguage();
-  const now = state.serverTime || Date.now();
-  const days = Array.from({ length: 7 }, (_, i) => now - (6 - i) * 86400000);
-  const keys = days.map(dayKey);
-  const reversed = new Set(state.movements.flatMap(m => m.reverses ? [m.reverses] : []));
-  const receipts = state.movements.filter(m => m.action === 'receive' && !reversed.has(m.id));
-  const receivedOf = (lotId: string) => {
-    const moved = receipts.filter(m => m.lot_id === lotId).reduce((s, m) => s + m.grams, 0);
-    return moved || state.balances.filter(b => b.lot_id === lotId).reduce((s, b) => s + b.grams, 0);
-  };
-  const received = keys.map(key => receipts.filter(m => dayKey(m.created_at) === key).reduce((s, m) => s + m.grams, 0));
-  // Each batch counts once, on the day of its latest approval, and only while it is still approved.
-  const latest = new Map<string, { status: string; at: number }>();
-  for (const event of state.qualityEvents) { const seen = latest.get(event.lot_id); if (!seen || event.created_at > seen.at) latest.set(event.lot_id, { status: event.status, at: event.created_at }); }
-  const passed = keys.map(key => [...latest].filter(([, e]) => e.status === 'approved' && dayKey(e.at) === key).reduce((s, [lotId]) => s + receivedOf(lotId), 0));
+  const { days, keys, received, passed } = weekFigures(state);
   const top = Math.max(1, ...received, ...passed);
   const weekday = new Intl.DateTimeFormat(language === 'ur' ? 'ur-PK' : 'en-GB', { weekday: language === 'ur' ? 'short' : 'narrow', timeZone: 'Asia/Karachi' });
   const longDay = new Intl.DateTimeFormat(language === 'ur' ? 'ur-PK-u-nu-latn' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'Asia/Karachi' });

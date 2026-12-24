@@ -86,6 +86,15 @@ async function homeShows(page: Page, text: string | RegExp) {
   await page.goto('/#/dashboard');
   await expect(page.locator('.home-action')).toContainText(text);
 }
+/** Work this person has done no longer waits on their Home. */
+async function homeClear(page: Page, text: string | RegExp) {
+  // Home reads the inbox again when it opens; wait for that read before saying what is not there.
+  const read = page.waitForResponse(response => response.url().endsWith('/api/erp/notifications') && response.ok());
+  await page.goto('/#/dashboard');
+  await read;
+  await expect(page.locator('.home-action')).not.toContainText('Checking what needs you');
+  await expect(page.locator('.home-action')).not.toContainText(text);
+}
 /** A notice in this person's inbox. */
 async function inboxShows(page: Page, text: string | RegExp) {
   await page.goto('/#/notifications');
@@ -188,6 +197,7 @@ test('one lot of yarn from the supplier to the buyer\'s payment, each person on 
     await card.getByRole('checkbox', { name: 'I verified the company, contact and selected yarn categories.' }).check();
     await card.getByRole('button', { name: 'Save decision' }).click();
     await expect(card.locator('.erp-status')).toContainText('Approved');
+    await homeClear(pervaiz, SUPPLIER.company);
   });
 
   await test.step('the buyer registers on the buyer portal; the sales manager activates it', async () => {
@@ -212,6 +222,7 @@ test('one lot of yarn from the supplier to the buyer\'s payment, each person on 
     await sana.getByRole('button', { name: 'Review buyer' }).click();
     await sana.getByRole('button', { name: 'Save decision' }).click();
     await expect(notice(sana, 'Buyer status saved.')).toBeVisible();
+    await homeClear(sana, BUYER.company);
     // The buyer is in: the portal opens on its own company.
     await page.getByRole('button', { name: 'Buyer sign in', exact: true }).click();
     await portalSignIn(page, BUYER.email, BUYER.password);
@@ -306,6 +317,10 @@ test('one lot of yarn from the supplier to the buyer\'s payment, each person on 
     await expect(summary).toContainText(`From${SUPPLIER.company}Bill of lading FSD-BL-25012`);
     await form.getByRole('button', { name: 'Register arrival', exact: true }).click();
     await expect(notice(pervaiz, `Arrival ${arrival} registered: 1,000 kg of ${MATERIAL}. The quality inspectors are told it is ready to inspect.`)).toBeVisible();
+    // The supplier's portal says the factory has it.
+    await supplier.page.reload();
+    await supplier.page.locator('.split-tabs').getByRole('button', { name: /^Shipments/ }).click();
+    await expect(supplier.page.getByRole('list', { name: 'Shipments' }).getByRole('button').filter({ hasText: 'FSD-BL-25012' })).toContainText('Received by the factory');
   });
 
   // ── 4. Quality: the inspector checks it, the supervisor confirms ──────────────────────────────────────────────────────
@@ -334,6 +349,7 @@ test('one lot of yarn from the supplier to the buyer\'s payment, each person on 
     const { inspections } = await get<{ inspections: { id: string; lot_id: string; status: string; accepted_milli: number; rejected_milli: number }[] }>(qasim, '/erp/qc/inspections?mine=1');
     expect(inspections).toEqual([expect.objectContaining({ status: 'submitted', accepted_milli: 962_500, rejected_milli: 37_500 })]);
     inspectionId = inspections[0].id;
+    await homeClear(qasim, arrival);
   });
 
   await test.step('the supervisor is told, accepts the report and confirms the rejection; the claim is to the paisa', async () => {
@@ -361,6 +377,16 @@ test('one lot of yarn from the supplier to the buyer\'s payment, each person on 
     const { claims } = await get<{ claims: { inspection_id: string; calculated_minor: number; status: string }[] }>(anas, '/erp/qc/claims');
     expect(claims).toEqual([expect.objectContaining({ inspection_id: inspectionId, calculated_minor: 4_558_125 })]);
     await homeShows(anas, `Claim raised${arrival}`);
+    // The admin is told it passed; the notice opens the batch with its 962.5 kg, though Anas's phone has been open
+    // since before the batch existed.
+    await inboxShows(anas, 'QC passed: ready for production');
+    await anas.getByRole('region', { name: 'Notifications' }).getByRole('button').filter({ hasText: 'QC passed: ready for production' }).click();
+    await expect(anas.locator('#live-main')).toContainText(arrival);
+    await expect(anas.locator('#live-main')).toContainText('962.5');
+    // Home's week: 1,000 kg arrived today and 962.5 kg passed QC.
+    await anas.goto('/#/dashboard');
+    await expect(anas.locator('.hf-week')).toContainText('Passed QC962.5kg');
+    await expect(anas.locator('.hf-week')).toContainText('Received1,000kg');
   });
 
   // ── 5. The floor: production and finished yarn ───────────────────────────────────────────────────────────────────────
@@ -450,12 +476,144 @@ test('one lot of yarn from the supplier to the buyer\'s payment, each person on 
     const sales = await get<{ invoices: { id: string; number: string; total_minor: number; outstanding_minor: number }[] }>(sana, '/erp/sales');
     expect(sales.invoices).toEqual([expect.objectContaining({ number: invoiceNumber, total_minor: 104_837_100, outstanding_minor: 104_837_100 })]);
     invoiceId = sales.invoices[0].id;
+    await homeClear(sana, 'Quote accepted');
 
     // The buyer sees the same invoice and the same amount owed.
     await page.reload();
     await page.locator('.split-tabs').getByRole('button', { name: /^Invoices/ }).click();
     await page.getByRole('list', { name: 'Invoices' }).getByRole('button', { name: new RegExp(invoiceNumber) }).click();
     await expect(page.getByText(/PKR\s10,48,371(\.00)? still to pay/)).toBeVisible();
+  });
+
+  // ── 7. Dispatch: the clerk asks, the sales manager approves with the PIN, the truck leaves and arrives ─────────────────
+  const danish = await open('Danish');
+  let dispatchId = '';
+  await test.step('the dispatch clerk asks to send the 600 kg from the batch', async () => {
+    await danish.goto('/#/dashboard');
+    await danish.locator('.home-loads').getByRole('link', { name: 'New dispatch', exact: true }).click();
+    const form = danish.getByRole('form', { name: 'New dispatch request' });
+    await form.locator('.ui-choice').filter({ hasText: `${BUYER.company}: 600 kg to send` }).click();
+    // 940.25 kg finished, none claimed yet.
+    await expect(form).toContainText(`From batch ${arrival}: 940.25 kg finished and free.`);
+    await expect(form.locator('.id-outcome .ui-choice.is-selected').last()).toContainText('All 600 kg left on the sale');
+    // The first load for this buyer: no last truck, so it is typed.
+    await form.getByLabel('Vehicle', { exact: true }).fill('LES-4521');
+    await form.getByLabel('Transporter', { exact: true }).fill('Daewoo Cargo');
+    const summary = form.locator('.id-summary');
+    await expect(summary).toContainText(`Load600 kg${MATERIAL}, batch ${arrival}`);
+    await expect(summary).toContainText(/nothing left after it/);
+    await form.getByRole('button', { name: 'Request approval', exact: true }).click();
+    await expect(notice(danish, `Sent for approval: 600 kg for ${BUYER.company}. The sales manager decides next.`)).toBeVisible();
+    const { dispatches } = await get<{ dispatches: { id: string; status: string; grams: number; lot_id: string }[] }>(danish, '/erp/dispatch');
+    expect(dispatches).toEqual([expect.objectContaining({ status: 'pending_approval', grams: 600_000, lot_id: lotId })]);
+    dispatchId = dispatches[0].id;
+  });
+
+  await test.step('the sales manager is told and approves it with the PIN; the clerk sends the truck and confirms delivery', async () => {
+    await inboxShows(sana, 'Dispatch needs approval');
+    await homeShows(sana, 'Dispatch needs approval');
+    await sana.locator('.home-action').getByRole('button').filter({ hasText: 'Dispatch needs approval' }).click();
+    const summary = sana.locator('.id-summary');
+    await expect(summary).toContainText('You are approving');
+    await expect(summary).toContainText('Load600 kg');
+    await expect(summary).toContainText('Nothing overdue');
+    await sana.getByRole('button', { name: 'Approve dispatch', exact: true }).click();
+    await sana.getByRole('dialog', { name: 'Confirm with your PIN' }).getByLabel('Your 4-digit PIN', { exact: true }).fill(pinOf('Sana'));
+    await expect(notice(sana, /approved/i)).toBeVisible();
+
+    await inboxShows(danish, 'Dispatch approved');
+    await homeShows(danish, 'Dispatch approved');
+    await danish.locator('.home-action').getByRole('button').filter({ hasText: 'Dispatch approved' }).click();
+    const form = danish.getByRole('form', { name: 'Record dispatch' });
+    await expect(form.locator('.ui-choice.is-selected')).toContainText('All of it: 600 kg');
+    await expect(form.getByLabel('Vehicle', { exact: true })).toHaveValue('LES-4521');
+    const sending = form.locator('.id-summary');
+    await expect(sending).toContainText('Load600 kg');
+    await expect(sending).toContainText(`To${BUYER.company}`);
+    // 940.25 kg less 600 kg, to the gram.
+    await expect(sending).toContainText(`Finished stock after340.25 kgin batch ${arrival}`);
+    await form.getByRole('button', { name: 'Mark dispatched', exact: true }).click();
+    await expect(notice(danish, `Sent. 600 kg for ${BUYER.company} left on LES-4521.`)).toBeVisible();
+    expect(await grams(danish, lotId, 'finished')).toBe(340_250);
+
+    // The buyer sees it on the way.
+    await buyer.page.reload();
+    await buyer.page.locator('.split-tabs').getByRole('button', { name: /^Orders/ }).click();
+    await expect(buyer.page.getByRole('list', { name: 'Orders' }).getByRole('button').filter({ hasText: 'On the way: confirm when it arrives' })).toHaveCount(1);
+
+    await danish.goto('/#/dashboard');
+    const way = danish.locator('.home-loads').getByRole('link', { name: new RegExp(`^${BUYER.company}: 600 kg on the way`) });
+    await expect(way).toContainText('LES-4521');
+    await way.click();
+    const proof = danish.getByRole('form', { name: 'Confirm delivery' });
+    await proof.getByRole('button', { name: 'Signed challan back', exact: true }).click();
+    await expect(proof.locator('.id-summary')).toContainText(`Delivered600 kgto ${BUYER.company}`);
+    await proof.getByRole('button', { name: 'Mark delivered', exact: true }).click();
+    await expect(notice(danish, `Delivered: 600 kg to ${BUYER.company}.`)).toBeVisible();
+    const { dispatches } = await get<{ dispatches: { id: string; status: string; grams: number }[] }>(danish, '/erp/dispatch');
+    expect(dispatches).toEqual([expect.objectContaining({ id: dispatchId, status: 'delivered', grams: 600_000 })]);
+    await buyer.page.reload();
+    await buyer.page.locator('.split-tabs').getByRole('button', { name: /^Orders/ }).click();
+    await buyer.page.getByRole('list', { name: 'Orders' }).getByRole('button').first().click();
+    await expect(buyer.page.getByText('Delivered. Nothing to do on this order.')).toBeVisible();
+    // Stock on every screen: 22.25 kg still in production and 340.25 kg finished, 362.5 kg in all. Another phone that
+    // was already open catches up at its next workspace read (every 30 s), so the supervisor's may take that long.
+    for (const page of [anas, saima]) {
+      await page.goto('/#/inventory');
+      await expect(page.locator('#live-main')).toContainText(`Batch ${arrival}`);
+      await expect(page.locator('#live-main')).toContainText('362.5 kg', { timeout: 40_000 });
+    }
+    await anas.goto('/#/dashboard');
+    const where = anas.locator('.home-figures').filter({ hasText: 'Where the yarn is' });
+    await expect(where).toContainText('In production22.25kg');
+    await expect(where).toContainText('Finished340.25kg');
+    expect(await grams(anas, lotId, 'wip') + await grams(anas, lotId, 'finished')).toBe(362_500);
+  });
+
+  // ── 8. Money: the sales manager records part of the payment; the buyer sees it ──────────────────────────────────────
+  await test.step('the sales manager records PKR 6,00,000.50; the buyer portal shows the payment and the same balance', async () => {
+    await navTab(sana, 'Invoices').click();
+    await sana.getByRole('list', { name: 'Invoices' }).getByRole('button').filter({ hasText: invoiceNumber }).click();
+    const form = sana.getByRole('form', { name: 'Record payment' });
+    await expect(form.locator('.ui-choice.is-selected')).toContainText('The full balance: PKR 10,48,371.00');
+    await form.locator('.ui-choice').filter({ hasText: 'Part of it' }).click();
+    await form.getByLabel('Amount received, PKR').fill('600000.50');
+    await expect(form.locator('.id-summary')).toContainText('Left to collectPKR 4,48,370.50');
+    await form.getByRole('button', { name: 'Save payment', exact: true }).click();
+    await expect(notice(sana, 'Payment of PKR 6,00,000.50 recorded. PKR 4,48,370.50 is left to collect.')).toBeVisible();
+    const sales = await get<{ invoices: { id: string; outstanding_minor: number }[]; invoicePayments: { invoice_id: string; amount_minor: number }[] }>(sana, '/erp/sales');
+    expect(sales.invoices.find(row => row.id === invoiceId)!.outstanding_minor).toBe(44_837_050);
+    expect(sales.invoicePayments.filter(row => row.invoice_id === invoiceId).map(row => row.amount_minor)).toEqual([60_000_050]);
+
+    const page = buyer.page;
+    await page.reload();
+    await page.locator('.split-tabs').getByRole('button', { name: /^Invoices/ }).click();
+    await page.getByRole('list', { name: 'Invoices' }).getByRole('button', { name: new RegExp(invoiceNumber) }).click();
+    await expect(page.getByRole('region', { name: 'Payments received' })).toContainText(/6,00,000\.50/);
+    await expect(page.getByText(/PKR\s4,48,370\.50 still to pay/)).toBeVisible();
+  });
+
+  // ── 9. The owner's Analytics agrees with what each person entered ───────────────────────────────────────────────────
+  await test.step('the owner\'s Analytics shows the kg passed and rejected, dispatched and the money owed', async () => {
+    await anas.goto('/#/analytics');
+    await expect(anas.locator('#ak-q-quality .ak-takeaway')).toBeVisible();
+    await expect(anas.locator('.ak-q[aria-busy="true"]')).toHaveCount(0);
+    const quality = anas.locator('#ak-q-quality');
+    await expect(quality.locator('.ak-figure')).toHaveText('96% passed');
+    await expect(quality.locator('.ak-figure-sub')).toHaveText('962.5 kg passed, 37.5 kg rejected, of 1,000 kg checked');
+    await expect(anas.locator('#ak-q-suppliers').getByRole('listitem').filter({ hasText: SUPPLIER.company })).toContainText('37.5 kg');
+    await expect(anas.locator('#ak-q-dispatch .ak-figure')).toHaveText('600 kg dispatched');
+    const money = anas.locator('#ak-q-money');
+    await expect(money.locator('.ak-figure')).toHaveText('PKR 4,48,370.50');
+    await expect(money.locator('.ak-note')).toContainText('invoiced PKR 10,48,371, collected PKR 6,00,000.50');
+    await expect(anas.locator('.ak-glance-tile').filter({ hasText: 'Stock on hand' })).toContainText('362.5 kg');
+    // The CSV the owner downloads: the same rupees and paisa.
+    const [download] = await Promise.all([anas.waitForEvent('download'), money.getByRole('button', { name: /^Download CSV/ }).click()]);
+    const rows = readFileSync((await download.path())!, 'utf8').replace(/^\ufeff/, '').trim().split('\r\n');
+    expect(rows).toHaveLength(2);
+    expect(rows[1].split(',').slice(0, 3)).toEqual([BUYER.company, invoiceNumber, 'PKR']);
+    expect(rows[1].split(',')[5]).toBe('448370.5');
+
   });
 
   } catch (error) {
