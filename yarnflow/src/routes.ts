@@ -4,6 +4,7 @@ export const eventTitle: Record<string, [string, string]> = {
   'supplier.pending': ['New supplier pending', 'نیا سپلائر منظوری کا منتظر ہے'],
   'buyer.pending': ['New buyer pending', 'نیا خریدار منظوری کا منتظر ہے'],
   'buyer_rfq.received': ['Buyer request received', 'خریدار کی درخواست موصول ہوئی'],
+  'quotation.accepted': ['Quote accepted: issue the invoice', 'کوٹیشن منظور: انوائس جاری کریں'],
   'bid.received': ['Bid received', 'بولی موصول ہوئی'],
   'bidding.closed': ['Bidding closed', 'بولی کا وقت ختم ہو گیا'],
   'award.pending_approval': ['Award waiting for admin approval', 'ایوارڈ ایڈمن کی منظوری کا منتظر ہے'],
@@ -44,7 +45,7 @@ export const eventTitle: Record<string, [string, string]> = {
 /** Events that ask the person to do something. Everything else is routine information: it stays in the
  * notification centre and never sits in Home's "Action needed" queue. */
 export const NEEDS_ACTION: ReadonlySet<string> = new Set([
-  'supplier.pending', 'buyer.pending', 'buyer_rfq.received', 'bid.received', 'bidding.closed', 'award.pending_approval',
+  'supplier.pending', 'buyer.pending', 'buyer_rfq.received', 'quotation.accepted', 'bid.received', 'bidding.closed', 'award.pending_approval',
   'lot.ready', 'inspection.submitted', 'approval.pending', 'claim.created', 'stock_query.created', 'stock_issue.raised',
   'payment.due_soon', 'payment.due_today', 'payment.overdue', 'dispatch.approval_requested', 'dispatch.approved',
   'dispatch.hold_notice', 'stock.ready_for_production', 'qc.report_waiting', 'reminder',

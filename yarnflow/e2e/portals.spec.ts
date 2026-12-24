@@ -73,7 +73,8 @@ test('buyer on a phone: sign in, approve a quote, confirm a delivery, print the 
   await page.getByRole('button', { name: 'Review and approve' }).click();
   await page.getByRole('checkbox', { name: /I accept these specifications/ }).check();
   await page.getByRole('button', { name: 'Approve and confirm the order' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'Approved. Order confirmed and invoice issued.' })).toBeVisible();
+  // 25 Dec: the factory issues the invoice afterwards (the sales manager notes the sale), so the buyer is not told it is issued.
+  await expect(page.getByRole('status').filter({ hasText: 'Approved. The factory confirms the order and sends its invoice here.' })).toBeVisible();
 
   // Orders: the one with goods on the way says so and asks for the receipt.
   await showList(page, /^Orders/);

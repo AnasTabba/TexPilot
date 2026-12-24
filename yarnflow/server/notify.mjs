@@ -3,7 +3,7 @@ import { settingsOf } from './governance.mjs';
 import { ROLES } from './auth.mjs';
 import { cancellationsReady, liveDispatch } from './dispatch-cancel.mjs';
 
-export const EVENTS = ['shipment.stage_changed','supplier.pending','buyer.pending','buyer_rfq.received','bid.received','bidding.closed','award.pending_approval','lot.ready','inspection.submitted','inspection.decided','approval.pending','approval.decided','claim.created','claim.decided','stock_query.created','stock_issue.raised','payment.due_soon','payment.due_today','payment.overdue','dispatch.approval_requested','dispatch.approved','dispatch.delivered','dispatch.held','dispatch.hold_notice','dispatch.cancelled','reminder','shipment.dispatched','po.created','stock.received','stock.adjusted','stock.to_production','stock.finished','stock.ready_for_production','qc.report_waiting','user.added','user.removed','user.locked','supplier.rated'];
+export const EVENTS = ['shipment.stage_changed','supplier.pending','buyer.pending','buyer_rfq.received','quotation.accepted','bid.received','bidding.closed','award.pending_approval','lot.ready','inspection.submitted','inspection.decided','approval.pending','approval.decided','claim.created','claim.decided','stock_query.created','stock_issue.raised','payment.due_soon','payment.due_today','payment.overdue','dispatch.approval_requested','dispatch.approved','dispatch.delivered','dispatch.held','dispatch.hold_notice','dispatch.cancelled','reminder','shipment.dispatched','po.created','stock.received','stock.adjusted','stock.to_production','stock.finished','stock.ready_for_production','qc.report_waiting','user.added','user.removed','user.locked','supplier.rated'];
 // SQL generates a different UUID for every recipient of an INSERT SELECT.
 const UUID = "lower(hex(randomblob(4))||'-'||hex(randomblob(2))||'-4'||substr(hex(randomblob(2)),2)||'-8'||substr(hex(randomblob(2)),2)||'-'||hex(randomblob(6)))";
 const COLUMNS = 'id,workspace_id,user_id,role,event,object_type,object_id,label,status,created_by,created_at,updated_at,read_at,since';
@@ -110,6 +110,9 @@ const STILL_WAITING = {
   'buyer_rfq.received': ['buyer_rfq', `SELECT id FROM buyer_purchase_orders p WHERE workspace_id=? AND ${IDS} AND status='entered'
     AND NOT EXISTS (SELECT 1 FROM sales_quote_revisions r WHERE r.buyer_po_id=p.id AND r.status='sent')`],
   // A bid waits for the purchase manager while its RFQ can still be awarded and no award waits for the admin.
+  // A buyer accepted a quote: it waits until the sales manager notes the sale (an order and its invoice).
+  'quotation.accepted': ['buyer_rfq', `SELECT p.id FROM buyer_purchase_orders p WHERE p.workspace_id=? AND p.${IDS} AND EXISTS (SELECT 1 FROM quotation_acceptances a
+    JOIN sales_quote_revisions r ON r.id=a.revision_id WHERE r.buyer_po_id=p.id AND NOT EXISTS (SELECT 1 FROM sales_orders o WHERE o.revision_id=r.id))`],
   'bid.received': ['bid', `SELECT b.id FROM supplier_bids b JOIN procurement_rfqs r ON r.id=b.rfq_id WHERE r.workspace_id=? AND b.${IDS}
     AND b.status='submitted' AND r.status IN ('open','closed') AND r.cancelled_at IS NULL
     AND NOT EXISTS (SELECT 1 FROM approval_requests a WHERE a.object_type='rfq' AND a.object_id=r.id AND a.status='pending')`],

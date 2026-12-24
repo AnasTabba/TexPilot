@@ -317,7 +317,14 @@ test('the buyer portal records acceptance and leaves the sale to the sales manag
   assert.equal((await approve({ revisionId: revision.id, version: revision.version, note: 'Another note' })).status, 409);
   assert.equal((await approve({ revisionId: revision.id, version: 9 })).status, 409);
   assert.equal(count(f, 'SELECT 1 FROM quotation_acceptances'), 1);
+  // 25 Dec factory journey: the sale waits on the sales manager, so they are told, once, and the notice is done once
+  // the invoice is issued (before, Home said "Nothing needs you" while the accepted quote waited unseen).
+  const told = f.sql.prepare("SELECT user_id,object_type,object_id,label FROM notifications WHERE event='quotation.accepted'").all().map(row => ({ ...row }));
+  assert.deepEqual(told, [{ user_id: f.sana.user_id, object_type: 'buyer_rfq', object_id: rfq.data.po.id, label: 'PO-HINA-1' }]);
+  const waiting = async () => (await f.call('/erp/notifications', undefined, 'Sana')).data.notifications.find(n => n.event === 'quotation.accepted').handled;
+  assert.equal(await waiting(), false);
   assert.equal((await f.call(`${sales}/sales`, { id: uuid(), revisionId: revision.id }, 'Sana')).status, 201);
+  assert.equal(await waiting(), true);
 });
 
 test('pending buyers and open RFQs from approved buyers are reminded to the sales manager', async () => {

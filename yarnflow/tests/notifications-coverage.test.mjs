@@ -20,6 +20,18 @@ test('supplier dispatch notifies the purchase manager and admin, never the suppl
   assert.deepEqual(recipients(f, 'shipment.dispatched'), ['Anas', 'Fahad', 'Pervaiz', 'Zuhair']);
 });
 
+// 25 Dec factory journey: a supplier that registered on the supplier portal waited unseen; the purchase manager, who
+// approves suppliers, got no notice (a buyer's registration told the sales manager, and the intake route told them too).
+test('a supplier registering on the portal tells the purchase manager, once', async () => {
+  const f = await portalFixture(); await f.person('Pervaiz', 'purchase_manager');
+  const body = { id: crypto.randomUUID(), company: 'Beta Mills', contactName: 'Beta Contact', email: 'beta@supplier.test', phone: '+923001234567', city: 'Multan', password: 'A strong test password 2026', categories: ['cotton'] };
+  assert.equal((await f.call('/portal/register', body, null)).status, 201);
+  assert.equal((await f.call('/portal/register', body, null)).status, 200);
+  assert.deepEqual(recipients(f, 'supplier.pending'), ['Pervaiz']);
+  const supplierId = f.sql.prepare('SELECT supplier_id FROM supplier_users WHERE email=?').get(body.email).supplier_id;
+  assert.equal(f.sql.prepare("SELECT object_id FROM notifications WHERE event='supplier.pending'").get().object_id, supplierId);
+});
+
 test('registering a QC arrival notifies the quality inspector only', async () => {
   const f = await portalFixture(); await f.submitted({ acceptedMilli: 50000 });
   assert.deepEqual(recipients(f, 'lot.ready'), ['Qasim']);

@@ -106,6 +106,8 @@ export async function recordAcceptance(db, { workspaceId, revisionId, version, b
         id, workspaceId, revisionId, buyerId, version, acceptedBy, actor.user_id, note, now, now),
       query(db, "UPDATE sales_quote_revisions SET status='approved',updated_at=? WHERE id=? AND status='sent'", now, revisionId),
       audit(db, { ...actor, user_id: actor.user_id === `buyer:${buyerId}` ? buyerId : actor.user_id }, 'quotation.accepted', revisionId, { version, acceptedBy, buyer: buyerId }, 'buyer', { objectType: 'quotation' }),
+      // The sale and its invoice wait on the sales manager (noteSale), so they are told; done once the sale is noted.
+      notifyRole(db, workspaceId, 'sales_manager', 'quotation.accepted', 'buyer_rfq', revision.buyer_po_id, (await one(db, 'SELECT reference FROM buyer_purchase_orders WHERE id=?', revision.buyer_po_id))?.reference ?? ''),
     ]);
   } catch {
     const raced = await one(db, 'SELECT * FROM quotation_acceptances WHERE revision_id=?', revisionId);

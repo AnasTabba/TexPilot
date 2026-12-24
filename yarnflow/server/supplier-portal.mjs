@@ -1,6 +1,7 @@
 import { all, one, query, json, fail, text, email, recordId, keys, readJson, audit } from './erp-utils.mjs';
 import { randomHex, sha256 } from './auth.mjs';
 import { categories, categoryIds, categoryQueries, supplierData, supplierView, supplierOperations } from './procurement.mjs';
+import { notifyRole } from './notify.mjs';
 
 const COOKIE = 'yf_supplier_session';
 const SESSION_MS = 12 * 3600_000;
@@ -72,7 +73,9 @@ export async function supplierPortal(request,env,path) {
     const userId=crypto.randomUUID(),salt=randomHex(16),hash=await passwordHash(pw,salt);
     try {await db.batch([query(db,"INSERT INTO suppliers(id,workspace_id,name,contact_name,email,phone,city,website,source_url,status,request_hash,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,'','','pending',?,?,?,?)",id,factories[0].id,s.name,s.contact,s.email,s.phone,s.city,requestHash,'supplier:'+userId,now,now),
       ...categoryQueries(db,id,ids),query(db,'INSERT INTO supplier_users(id,supplier_id,email,name,password_hash,password_salt,created_at) VALUES(?,?,?,?,?,?,?)',userId,id,s.email,s.contact,hash,salt,now),
-      audit(db,{workspace_id:factories[0].id,user_id:userId},'supplier.registered',id,{categories:ids},'supplier')]);}
+      audit(db,{workspace_id:factories[0].id,user_id:userId},'supplier.registered',id,{categories:ids},'supplier'),
+      // The purchase manager approves suppliers, so they are told, as the intake route and a buyer's sign-up do.
+      notifyRole(db,factories[0].id,'purchase_manager','supplier.pending','supplier',id,s.name)]);}
     catch {const raced=await replay();if(raced)return raced;fail(409,'The registration could not be saved. This email may already be registered.');}
     return json(saved,201);
   }

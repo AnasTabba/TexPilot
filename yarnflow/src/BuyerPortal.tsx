@@ -189,7 +189,7 @@ function BuyerWorkspaceView({ state, identity, open, setOpen, saved, reload }: {
     const po = state.pos.find(p => p.id === r.buyer_po_id);
     return <article className="portal-record">
       <div><h2>{t(`Quote for ${po?.reference ?? ''}`, `${code(po?.reference ?? '')} کی کوٹیشن`)}</h2><p className="live-muted">{t(`Revision ${r.version}, sent ${factoryDate(r.created_at)}`, `ترمیم ${r.version}، بھیجی گئی ${factoryDate(r.created_at)}`)}</p></div>
-      <NextLine tone="warn" title={t('Your approval is needed', 'آپ کی منظوری درکار ہے')} text={t('Check the price, quantity and delivery date. Approving confirms the order and issues its invoice.', 'قیمت، مقدار اور ترسیل کی تاریخ جانچیں۔ منظوری سے آرڈر کی تصدیق ہو گی اور انوائس جاری ہو گی۔')} />
+      <NextLine tone="warn" title={t('Your approval is needed', 'آپ کی منظوری درکار ہے')} text={t('Check the price, quantity and delivery date. Once you approve, the factory confirms the order and sends its invoice here.', 'قیمت، مقدار اور ترسیل کی تاریخ جانچیں۔ آپ کی منظوری کے بعد فیکٹری آرڈر کی تصدیق کر کے اس کی انوائس یہاں بھیجے گی۔')} />
       <StepFlow label={t('Quote steps', 'کوٹیشن کے مراحل')} current={1} steps={[{ icon: 'rfq', label: t('Quoted', 'کوٹیشن') }, { icon: 'approve', label: t('Your approval', 'آپ کی منظوری') }, { icon: 'deliver', label: t('Confirmed order', 'تصدیق شدہ آرڈر') }]} />
       <KeyFacts items={[
         { label: t('Total', 'کل'), value: <b>{rate(r.price_minor * r.quantity_milli / 1000, r.currency)}</b> },
@@ -347,11 +347,11 @@ function ApproveForm({ revision, onSaved, onCancel }: { revision: QuoteRevision;
   const total = revision.price_minor * revision.quantity_milli / 1000;
   return <AsyncForm title={t('Approve this quote revision', 'اس کوٹیشن ترمیم کی منظوری دیں')} detail={`${t('Revision', 'ترمیم')} ${revision.version}, ${rate(total, revision.currency)}`}
     submit={t('Approve and confirm the order', 'منظور کریں اور آرڈر مستقل کریں')} onCancel={onCancel}
-    note={t('Approval is final and cannot be undone: it confirms the order at these terms and issues one invoice number. Only the newest revision can be approved.', 'منظوری حتمی ہے اور واپس نہیں ہو سکتی: انہی شرائط پر آرڈر مستقل ہو گا اور ایک انوائس نمبر جاری ہو گا۔ صرف تازہ ترین ترمیم منظور ہو سکتی ہے۔')}
+    note={t('Approval is final and cannot be undone: the factory then confirms the order at these terms and issues its invoice. Only the newest revision can be approved.', 'منظوری حتمی ہے اور واپس نہیں ہو سکتی: اس کے بعد فیکٹری انہی شرائط پر آرڈر کی تصدیق کر کے اس کی انوائس جاری کرے گی۔ صرف تازہ ترین ترمیم منظور ہو سکتی ہے۔')}
     onSubmit={async () => {
-      const result = await call<{ already: boolean; invoice: { number: string } | null }>('/approve', { revisionId: revision.id, version: revision.version, note });
-      await onSaved(result.already ? t('This revision was already approved; the original invoice stands.', 'یہ ترمیم پہلے ہی منظور ہو چکی ہے؛ اصل انوائس برقرار ہے۔')
-        : t('Approved. Order confirmed and invoice issued.', 'منظور۔ آرڈر مستقل اور انوائس جاری۔'));
+      const result = await call<{ already: boolean }>('/approve', { revisionId: revision.id, version: revision.version, note });
+      await onSaved(result.already ? t('This revision was already approved. Nothing changed.', 'یہ ترمیم پہلے ہی منظور ہو چکی ہے۔ کچھ نہیں بدلا۔')
+        : t('Approved. The factory confirms the order and sends its invoice here.', 'منظور۔ فیکٹری آرڈر کی تصدیق کر کے اس کی انوائس یہاں بھیجے گی۔'));
     }}>
     <p>{quantity(revision.quantity_milli)} {revision.unit} × {rate(revision.price_minor, revision.currency)} = <b>{rate(total, revision.currency)}</b></p>
     <label className="erp-confirm"><input type="checkbox" required />{t('I accept these specifications, quantity, price and delivery date for our company.', 'میں ان تفصیلات، مقدار، قیمت اور ترسیل کی تاریخ کو اپنی کمپنی کی جانب سے قبول کرتا ہوں۔')}</label>
