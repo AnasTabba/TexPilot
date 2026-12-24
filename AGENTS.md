@@ -10,16 +10,15 @@ branches (`claude/fyp-upgrades` and the others) were merged into `main` and dele
 create branches; commit small, tested changes straight to `main`.
 
 Exception: while `claude/fyp-upgrades` is ahead of `main`, it holds tested work that waits for
-Anas's yes to go live. `main` went live on 22 Dec (version 650af00e) with everything the branch held:
-Analytics, the one-screen inspector check, the rebuilt portals with buyers' payments, the supervisor,
-sales manager, purchase manager, dispatch clerk and admin "day" screens, claims that settle again, and
-the 22 Dec security fixes (see `yarnflow/SECURITY.md` 3.1, 3.4, 3.11). Anything newer on the branch
-waits for his next yes; on 23 Dec that is: seven more security fixes (portal sign-in lock counted
-atomically, no reactivation without Restore, roll lists without bodies, write-offs counted over 24 hours,
-credit notes with the decision PIN and a cap of total − credited − paid, adjustment ids per factory;
-`SECURITY.md` 3.2a), a dispatch cancel that needs table 0036 (`.orca/DISPATCH_CANCEL_PLAN.md`; until the
-table exists the cancel route answers 503) and a UI consistency pass (filter chips, a timeline for progress,
-receipt-style summaries). To try it, `git fetch origin claude/fyp-upgrades && git checkout claude/fyp-upgrades`.
+Anas's yes to go live. `main` went live on 23 Dec (version d0d02270) with everything the branch held then:
+the role "day" screens, Analytics, the inspector check, the portals, the 22 and 23 Dec security fixes
+(`yarnflow/SECURITY.md` 3.1, 3.2a, 3.4, 3.11), the dispatch cancel (needs table 0036, see
+`.orca/DISPATCH_CANCEL_PLAN.md`; until the table exists the cancel route answers 503) and the UI consistency
+pass. Waiting on the branch since 24 Dec: "Bring in your lists" (admin import of buyers, suppliers and
+materials from CSV or an Excel paste, `#/import`, `SECURITY.md` 3.13) and the accessibility sweep
+(`e2e/a11y-sweep.spec.ts`, every screen passes axe WCAG 2.1 A/AA; the full e2e run now takes about 22 minutes).
+Two database buttons on GitHub wait for Anas: `apply-rolls-table.yml` and `apply-dispatch-cancellations.yml`;
+never run them yourself. To try it, `git fetch origin claude/fyp-upgrades && git checkout claude/fyp-upgrades`.
 Don't push to it; it is folded into `main` when Anas says yes.
 
 Where each version runs:
