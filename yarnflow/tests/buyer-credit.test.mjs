@@ -35,7 +35,7 @@ test('credit limits: validation, clearing and the database pairing guard', async
 
   assert.equal((await f.call(limitPath, { id: buyerId, amountMinor: null }, admin)).status, 200);
   assert.deepEqual([(await buyerRow(f, buyerId)).credit_limit_minor, (await buyerRow(f, buyerId)).credit_limit_currency], [null, null]);
-  const audits = f.sql.prepare("SELECT old_json,new_json FROM erp_audit_events WHERE action='buyer.credit_limit_changed' ORDER BY created_at,id").all();
+  const audits = f.sql.prepare("SELECT old_json,new_json FROM erp_audit_events WHERE action='buyer.credit_limit_changed' ORDER BY created_at,rowid").all();
   assert.equal(audits.length, 3, 'each saved change is audited, refused ones are not');
   assert.deepEqual(JSON.parse(audits[0].old_json), { credit_limit_minor: null, credit_limit_currency: null });
 
