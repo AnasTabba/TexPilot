@@ -126,3 +126,35 @@ test(`at most ${IMPORT_LIMIT} records per person and kind in an hour`, async () 
   assert.equal((await f.call('/erp/import/suppliers', supplier())).status, 201);
   assert.equal((await f.call('/erp/import/buyers', buyer({ name: 'Bilal Buyer' }), 'Bilal')).status, 201);
 });
+
+test('a failed save that is not a name clash is a 5xx the app can try again, never "already in TexPilot"', async () => {
+  const f = await fixture(), body = buyer();
+  await f.call('/workspace'); // signed in before the database starts failing
+  const batch = f.env.DB.batch;
+  f.env.DB.batch = async () => { throw new Error('D1_ERROR: Network connection lost'); };
+  const failed = await f.call('/erp/import/buyers', body);
+  assert.ok(failed.status >= 500, `${failed.status} ${failed.text}`);
+  assert.doesNotMatch(failed.data.error, /already in TexPilot/);
+  assert.equal(count(f, 'buyers'), 0);
+  // Sent again with the same request id once the database answers: saved once.
+  f.env.DB.batch = batch;
+  assert.equal((await f.call('/erp/import/buyers', body)).status, 201);
+  assert.equal(count(f, 'buyers'), 1);
+});
+
+test('a name written with Arabic letters, other spacing or another Unicode form is the same name', async () => {
+  const f = await fixture();
+  assert.equal((await f.call('/erp/import/buyers', buyer({ name: 'علی ٹریڈرز' }))).status, 201);
+  for (const name of ['علي ٹریڈرز', 'علی  ٹریڈرز', 'عَلی ٹریڈرز']) {
+    const refused = await f.call('/erp/import/buyers', buyer({ name }));
+    assert.equal(refused.status, 409, name); assert.equal(refused.data.error, 'A buyer with this name is already in TexPilot.');
+  }
+  await f.insertSupplier({ name: 'كاشف ملز' });
+  assert.equal((await f.call('/erp/import/suppliers', supplier({ name: 'کاشف ملز' }))).status, 409);
+  // Full-width Latin letters (NFKC) and case.
+  assert.equal((await f.call('/erp/import/buyers', buyer({ name: 'Ｎoor Exports' }))).status, 201);
+  assert.equal((await f.call('/erp/import/buyers', buyer({ name: 'noor exports' }))).status, 409);
+  // The name is kept as the admin typed it.
+  assert.equal(f.sql.prepare("SELECT COUNT(*) AS n FROM buyers WHERE name='علی ٹریڈرز'").get().n, 1);
+  assert.equal(count(f, 'buyers'), 2);
+});

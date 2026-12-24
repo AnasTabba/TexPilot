@@ -1,4 +1,4 @@
-import { one, query, json, fail, keys, recordId, text, multiline, email, phone, website, viewer, audit } from './erp-utils.mjs';
+import { one, all, query, json, fail, keys, recordId, text, multiline, email, phone, website, viewer, audit } from './erp-utils.mjs';
 import { sha256 } from './auth.mjs';
 import { categoryIds, categoryQueries } from './procurement.mjs';
 
@@ -12,7 +12,9 @@ import { categoryIds, categoryQueries } from './procurement.mjs';
  *   (`buyer.imported`, `supplier.imported`) says who added it, when, and from a list.
  * - Always the caller's own factory (workspace from the session). A request id already used anywhere is a replay only
  *   for the same admin, the same factory and the same values; anything else is 409 and never returns the record.
- * - A name already in the factory (any case, not archived) is 409, also when two sends race (checked inside the batch).
+ * - A name already in the factory (not archived) is 409. Names are compared by nameKey (case, spacing, Unicode form and
+ *   Arabic or Urdu letter variants ignored, as the preview does); two sends of one name at the same moment are caught
+ *   inside the batch by the exact (case-insensitive) check. Any other failed save is a 5xx, so the app offers Try again.
  * - Text is data: direction overrides and a leading =, +, - or @ (a spreadsheet formula) are removed before it is checked
  *   and saved. The phone keeps its + because phone() accepts only + and digits.
  * - At most IMPORT_LIMIT records per person and kind in an hour, counted from the audit rows (no new table).
@@ -25,6 +27,11 @@ const FORMULA = /^[\s=+\-@]+/;
 const DIRECTION = /[\u202a-\u202e\u2066-\u2069\u200e\u200f]/g;
 /** Cell text without direction overrides and without the characters a spreadsheet reads as the start of a formula. */
 export const plain = value => typeof value === 'string' ? value.replace(DIRECTION, '').replace(FORMULA, '') : value;
+/** A name as compared, never as stored: the same key as nameKey in src/import-lists-parse.ts (tests check both agree). */
+export const nameKey = value => plain(String(value ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').trim())
+  .normalize('NFKC').toLowerCase()
+  .replace(/[\u064b-\u065f\u0670]/g, '').replace(/\u064a/g, '\u06cc').replace(/\u0643/g, '\u06a9').replace(/\u0647/g, '\u06c1')
+  .replace(/\s+/g, ' ').trim();
 const optional = (value, check) => value === undefined || value === null || (typeof value === 'string' && !value.trim()) ? '' : check(value);
 
 function buyerRow(data) {
@@ -61,7 +68,11 @@ export async function importApi(request, env, member, path, data) {
   if (recent.n >= IMPORT_LIMIT) fail(429, buyer ? 'You added 500 buyers from lists in the last hour. Wait an hour, then bring in the rest.' : 'You added 500 suppliers from lists in the last hour. Wait an hour, then bring in the rest.');
   const taken = `SELECT 1 FROM ${table} WHERE workspace_id=? AND status!='archived' AND name=? COLLATE NOCASE`;
   const refuseTaken = () => fail(409, buyer ? 'A buyer with this name is already in TexPilot.' : 'A supplier with this name is already in TexPilot.');
-  if (await one(db, taken, w, value.name)) refuseTaken();
+  const nameTaken = async () => {
+    const key = nameKey(value.name);
+    return (await all(db, `SELECT name FROM ${table} WHERE workspace_id=? AND status!='archived'`, w)).some(row => nameKey(row.name) === key);
+  };
+  if (await nameTaken()) refuseTaken();
   const insert = buyer
     ? query(db, `INSERT INTO buyers(id,workspace_id,name,contact_name,email,phone,city,notes,status,version,request_hash,created_by,created_at,updated_at)
         SELECT ?,?,?,?,?,?,?,?,'active',1,?,?,?,? WHERE NOT EXISTS(${taken})`, id, w, value.name, value.contact, value.email, value.phone, value.city, value.notes, hash, member.user_id, now, now, w, value.name)
@@ -75,9 +86,12 @@ export async function importApi(request, env, member, path, data) {
       ...(buyer ? [] : categoryQueries(db, id, value.categories)),
       buyer ? audit(db, member, 'buyer.imported', id, { name: value.name, source: 'list' }, 'staff', { objectType: 'buyer', after })
         : audit(db, member, 'supplier.imported', id, { name: value.name, source: 'list' }, 'staff', { objectType: 'supplier', after })]);
-  } catch {
+  } catch (error) {
     const raced = await replay(); if (raced) return raced;
-    refuseTaken();
+    // Only a name that is really there now is "already in TexPilot"; anything else (a lost connection, a failed
+    // category or audit row) is a 5xx, and the same request id sent again is saved once.
+    if (await nameTaken()) refuseTaken();
+    throw error;
   }
   return view(false);
 }
