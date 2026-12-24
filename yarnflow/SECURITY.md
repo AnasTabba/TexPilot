@@ -405,7 +405,11 @@ untrusted input, and the import must not become a way to write many records at o
   fields are checked with the same helpers as the portals (`text`, `email`, `phone`, `website`, `categoryIds`), with
   contact details optional. A request id already used is a replay only for the same admin, factory and values (the
   stored `request_hash` and `created_by`); anything else is 409 and never returns the record. A name already in the
-  factory (case-insensitive, not archived) is 409, checked again inside the insert so two sends at once add it once.
+  factory (not archived) is 409. Names are compared by a key that ignores case, spacing, the Unicode form (NFKC) and
+  the Arabic or Urdu letter variants (ي/ی, ك/ک, ه/ہ, diacritics), the same key as the preview; the name is stored as
+  typed. The exact, case-insensitive check runs again inside the insert so two sends at once add it once. A save that
+  fails for any other reason (a lost database connection, a failed audit or category row) is a 5xx, never "already in
+  TexPilot", so the app shows the row as not added with Try again, and the same request id saves it once.
   At most 500 records per admin and kind in an hour, counted from the audit rows (no new table). Each record writes
   `buyer.imported` or `supplier.imported` with who and when. Imported buyers are `active` and suppliers `approved`:
   the admin is vouching for contacts the factory already trades with. That skips the sales or purchase manager's
@@ -414,15 +418,21 @@ untrusted input, and the import must not become a way to write many records at o
   with how to save as CSV. Every cell is cleaned before it is shown or sent: control characters and Unicode direction
   overrides are removed (a name cannot be made to read differently from what is stored), spaces are tidied, and a
   leading `=`, `+`, `-` or `@` is removed (CSV injection: a name typed by an outsider must never run as a formula when the
-  owner exports it to Excel later). The server removes the direction overrides and formula signs again. Phones are rebuilt from digits, so their `+` stays.
+  owner exports it to Excel later). The server removes the direction overrides and formula signs again. Phones are rebuilt from digits, so their `+` stays;
+  an extension (`ext`, `x`, `#`) and a `(0)` after the country code are left out, and a number of 10 digits or fewer with
+  no `0`, `00` or `+` in front (other than a `3xx` mobile) is a problem row, not a guess. A file that is not UTF-8 is
+  read as UTF-16 when it starts with that byte order mark; otherwise its Urdu letters are already lost, so Add is
+  blocked and the screen says to save it as "CSV UTF-8". A name made mostly of `?` (Excel's stand-in for letters its
+  code page lacks) is a problem row.
   Cells are drawn only as React text, never as HTML. The result the admin can copy is tab-separated text in which any
   cell starting with those signs gets a `'` in front, like the analytics CSV (`toCsv`).
 - **No stock.** Opening stock balances are not imported: stock moves only through an accepted inspection or a supervisor's
   entry, and an opening balance would need a stock path of its own, which is the owner's decision.
 
-Tests: `tests/import-lists.test.mjs` (roles, replay, another admin or factory, names and races, formula signs, the
-hourly limit), `tests/import-lists-parse.test.ts`, `e2e/import-lists.spec.ts` (a dropped answer and an idle lock, then
-Try again: each buyer once; a non-admin has no entry and gets 403).
+Tests: `tests/import-lists.test.mjs` (roles, replay, another admin or factory, names, letter variants and races, a
+failed save as a 5xx, formula signs, the hourly limit), `tests/import-lists-parse.test.ts` (phones, encodings, names
+the server keys the same), `e2e/import-lists.spec.ts` (a dropped answer and an idle lock, then Try again: each buyer
+once; a server error is Try again; a code-page file blocks Add; a non-admin has no entry and gets 403).
 
 ## 4. What changed for people, and how it is deployed
 

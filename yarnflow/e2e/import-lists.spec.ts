@@ -127,6 +127,59 @@ test('a lost answer midway, an idle lock, then Try again: every buyer is added o
   for (const name of ['First Buyer', 'Second Buyer', 'Third Buyer']) expect(names.filter(n => n === name)).toHaveLength(1);
 });
 
+test('a file Excel saved in the Urdu code page blocks Add and says how to save it; a UTF-16 file is read', async ({ page }) => {
+  await signIn(page);
+  await page.goto('/#/import/buyers');
+  // "Name,City\nعلی,Lahore" as Excel's plain CSV writes it on an Urdu Windows (code page 1256): not UTF-8.
+  const ansi = Buffer.concat([Buffer.from('Name,City\r\n'), Buffer.from([0xda, 0xe1, 0xed]), Buffer.from(',Lahore\r\nNoor Fabrics,Karachi\r\n')]);
+  await page.locator('input[type=file]').setInputFiles({ name: 'list.csv', mimeType: 'text/csv', buffer: ansi });
+  await expect(page.getByRole('alert').filter({ hasText: 'This file was not saved as "CSV UTF-8"' })).toBeVisible();
+  await expect(tally(page)).toContainText('2 to add');
+  await expect(page.getByRole('button', { name: 'Add 2 buyers' })).toBeDisabled();
+  await expect(page.getByText('Save the file as "CSV UTF-8" and choose it again to add these rows.')).toBeVisible();
+  // Excel's "Unicode Text" (UTF-16 with a byte order mark, tab-separated) is read as it is.
+  await page.getByRole('button', { name: 'Start again' }).click();
+  await page.getByRole('button', { name: /^Buyers/ }).click();
+  const utf16 = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from('Name\tCity\r\nعلی ٹریڈرز\tفیصل آباد\r\n', 'utf16le')]);
+  await page.locator('input[type=file]').setInputFiles({ name: 'list.txt', mimeType: 'text/plain', buffer: utf16 });
+  await expect(tally(page)).toContainText('1 to add');
+  await expect(page.locator('.imp-name').filter({ hasText: 'علی ٹریڈرز' })).toBeVisible();
+  await page.getByRole('button', { name: 'Add 1 buyer' }).click();
+  await expect(page.getByRole('heading', { name: 'Done' })).toBeVisible();
+  expect((await buyers(page)).find(b => b.name === 'علی ٹریڈرز')).toMatchObject({ city: 'فیصل آباد' });
+});
+
+test('a server error on a row is "Not added" with Try again, never "Already in TexPilot"', async ({ page }) => {
+  await signIn(page);
+  await page.goto('/#/import/buyers');
+  await page.locator('input[type=file]').setInputFiles(csv('Name,City\nFirst Buyer,Lahore\nSecond Buyer,Karachi\n'));
+  let calls = 0;
+  await page.route('**/api/erp/import/buyers', async route => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    if (++calls === 1) return route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'The server could not complete this request. No success was confirmed. Refresh and try again.' }) });
+    return route.fallback();
+  });
+  await page.getByRole('button', { name: 'Add 2 buyers' }).click();
+  await expect(page.getByRole('heading', { name: 'Stopped part-way' })).toBeVisible();
+  await expect(page.getByText('Already in TexPilot.')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Try again (2)' }).click();
+  await expect(page.getByRole('heading', { name: 'Done' })).toBeVisible();
+  await expect(page.locator('.imp-tally')).toContainText('2 added');
+  await page.unroute('**/api/erp/import/buyers');
+});
+
+test('a name written with an Arabic yeh is the buyer already in TexPilot', async ({ page }) => {
+  await signIn(page);
+  await apiPost(page, '/erp/import/buyers', { id: crypto.randomUUID(), name: 'علی ٹریڈرز', city: 'Lahore' });
+  await page.goto('/#/import/buyers');
+  await page.locator('input[type=file]').setInputFiles(csv('Name,City\nعلي ٹریڈرز,Lahore\nNoor Fabrics,Karachi\n'));
+  await expect(tally(page)).toContainText('1 to add');
+  await expect(tally(page)).toContainText('1 already there');
+  await page.getByRole('button', { name: 'Add 1 buyer' }).click();
+  await expect(page.getByRole('heading', { name: 'Done' })).toBeVisible();
+  expect((await buyers(page)).filter(b => b.name.includes('ٹریڈرز'))).toHaveLength(1);
+});
+
 test('only admins see it: another role has no entry, no page and a 403 from the server', async ({ page }) => {
   await signIn(page, 'Sana');
   await page.goto('/#/buyers/active');

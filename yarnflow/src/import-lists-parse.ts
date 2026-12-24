@@ -23,10 +23,12 @@ export const MAX_COLUMNS = 40;
 
 // ---- Reading bytes and text ---------------------------------------------------------------------------------------
 
-/** UTF-8 text from a file's bytes. Excel's plain "CSV" on Windows is not UTF-8: it is read as Windows-1252 and
- * `utf8` is false, so the screen can say that Urdu letters were lost and how to save the file again. */
+/** Text from a file's bytes: UTF-8, or UTF-16 when the file starts with its byte order mark (Excel's "Unicode Text").
+ * Anything else (Excel's plain "CSV" on Windows, in the local code page) is read as Windows-1252 only to show it, and
+ * `utf8` is false: Urdu letters in it are already lost, so the screen blocks Add and says how to save the file again. */
 export function decodeFile(bytes: Uint8Array): { text: string; utf8: boolean } {
-  try { return { text: new TextDecoder('utf-8', { fatal: true }).decode(bytes).replace(/^\ufeff/, ''), utf8: true }; }
+  const utf16 = bytes[0] === 0xff && bytes[1] === 0xfe ? 'utf-16le' : bytes[0] === 0xfe && bytes[1] === 0xff ? 'utf-16be' : null;
+  try { return { text: new TextDecoder(utf16 ?? 'utf-8', { fatal: true }).decode(bytes).replace(/^\ufeff/, ''), utf8: true }; }
   catch { return { text: new TextDecoder('windows-1252').decode(bytes), utf8: false }; }
 }
 
@@ -122,10 +124,12 @@ export const FIELDS: Record<ListKind, readonly FieldDef[]> = {
 
 /** A header as a comparable key: lower case, punctuation as spaces, Arabic-script letter variants as Urdu's, no diacritics. */
 export function headerKey(value: string): string {
-  return cleanCell(value).normalize('NFKC').toLowerCase()
-    .replace(/[\u064b-\u065f\u0670]/g, '').replace(/\u064a/g, '\u06cc').replace(/\u0643/g, '\u06a9').replace(/\u0647/g, '\u06c1')
-    .replace(/[_.:#()[\]/\\|*'"’-]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return foldText(cleanCell(value)).replace(/[_.:#()[\]/\\|*'"’-]+/g, ' ').replace(/\s+/g, ' ').trim();
 }
+/** NFKC, lower case, no Arabic diacritics, and the Arabic yeh, kaf and heh as Urdu's ی, ک and ہ (people type both).
+ * server/import-lists.mjs keeps the same mapping for its name check. */
+const foldText = (value: string) => value.normalize('NFKC').toLowerCase()
+  .replace(/[\u064b-\u065f\u0670]/g, '').replace(/\u064a/g, '\u06cc').replace(/\u0643/g, '\u06a9').replace(/\u0647/g, '\u06c1');
 const ALIAS_KEYS = new Map<string, Set<string>>();
 const aliasKeys = (field: FieldDef) => {
   const cached = ALIAS_KEYS.get(field.key + '|' + field.aliases.join('|'));
@@ -170,22 +174,32 @@ export function matchColumns(header: readonly string[], kind: ListKind): ColumnM
 
 /**
  * A phone number as the server wants it (+ and country code, digits only), from the ways Pakistani lists write it:
- * 0300-1234567, 0300 1234567, 3001234567 (Excel dropped the 0), 923001234567, 0092 300 1234567, +92 300 1234567,
- * 042-35761234. The first number is used when a cell holds two ("0300..., 0321..."). '' for an empty cell; the
- * cleaned text when it cannot be read as a number (the preview then names it as a problem).
+ * 0300-1234567, 0300 1234567, 3001234567 (Excel dropped the 0 of a mobile), 923001234567, 0092 300 1234567,
+ * +92 300 1234567, +92 (0)300 1234567, 042-35761234. An extension ("ext 12", "x12", "#12") is left out. The first number
+ * is used when a cell holds two ("0300..., 0321..."). '' for an empty cell; the cleaned text when it cannot be read as
+ * a number (the preview then names it as a problem). A number of 10 digits or fewer with no 0, 00 or + in front (other
+ * than a mobile 3xx xxxxxxx) could be a landline that lost its 0 or a foreign number: it is a `problem`, not a guess.
  */
-export function normalisePhone(value: string | undefined): { phone: string; more: boolean } {
+export function normalisePhone(value: string | undefined): { phone: string; more: boolean; problem?: Pair } {
   const raw = (value ?? '').replace(UNSAFE, '').trim();
   if (!raw) return { phone: '', more: false };
   const parts = raw.split(/[,;/|]| or | and |،/).map(part => part.trim()).filter(Boolean);
   const first = parts[0] ?? '', more = parts.length > 1;
-  const plus = /^[\s=@-]*\+/.test(first), digits = first.replace(/\D/g, '');
-  if (!digits || /[a-z]/i.test(first.replace(/\b(ext|x)\b.*$/i, ''))) return { phone: cleanCell(first), more };
+  // The extension goes before the digits are taken; "(0)" after a country code is the local 0, written but not dialled.
+  const number = first.replace(/\s*(?:\b(?:ext|extn|extension)\b\.?|(?<=[\d\s)])x|#)\s*[:.]?\s*\d*\s*$/i, '')
+    .replace(/^([\s=@-]*(?:\+|00)\s*\d{1,3})\s*\(\s*0\s*\)/, '$1');
+  const plus = /^[\s=@-]*\+/.test(number), digits = number.replace(/\D/g, '');
+  if (!digits || /[a-z]/i.test(number)) return { phone: cleanCell(first), more };
   if (plus) return { phone: '+' + digits, more };
   if (digits.startsWith('00')) return { phone: '+' + digits.slice(2), more };
   if (digits.startsWith('92') && digits.length >= 11) return { phone: '+' + digits, more };
   if (digits.startsWith('0')) return { phone: '+92' + digits.slice(1), more };
   if (digits.startsWith('3') && digits.length === 10) return { phone: '+92' + digits, more };
+  if (digits.length <= 10) {
+    const shown = cleanCell(number);
+    return { phone: shown, more, problem: [`The phone number "${shown}" has no 0 or a country code in front, so it is not clear which number it is (Excel may have dropped the 0). Write it like 042 35761234, 0300 1234567 or +92 300 1234567.`,
+      `فون نمبر "\u2066${shown}\u2069" کے شروع میں 0 یا ملک کا کوڈ نہیں، اس لیے واضح نہیں کہ یہ کون سا نمبر ہے (ہو سکتا ہے ایکسل نے 0 ہٹا دیا ہو)۔ اسے \u2066042 35761234\u2069، \u20660300 1234567\u2069 یا \u2066+92 300 1234567\u2069 کی طرح لکھیں۔`] };
+  }
   return { phone: '+' + digits, more };
 }
 export const PHONE = /^\+[1-9]\d{6,14}$/;
@@ -208,8 +222,9 @@ export function skuFromName(name: string): string {
   return name.normalize('NFKD').toUpperCase().replace(/[^A-Z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/, '');
 }
 
-/** Names compared the way people mean them: spaces tidied, case ignored. */
-export const nameKey = (value: string) => cleanCell(value).toLocaleLowerCase('en');
+/** Names compared the way people mean them: spaces tidied, case ignored, Unicode forms and Arabic or Urdu letter
+ * variants taken as one (علي and علی). The name itself is kept as written. Same key as nameKey in server/import-lists.mjs. */
+export const nameKey = (value: string) => foldText(cleanCell(value)).replace(/\s+/g, ' ').trim();
 
 export interface Category { id: string; name: string; urdu_name: string }
 /** Categories named in one cell ("Cotton; Blended", "خالص کپاس"), by id, English or Urdu name, or a word of the name. */
@@ -276,14 +291,18 @@ export function buildPreview(kind: ListKind, rows: readonly (readonly string[])[
     const name = values.name;
     // The phone keeps its + (it is only + and digits once read); everything else had formula signs removed above.
     if (fields.some(field => field.key === 'phone')) {
-      const { phone, more } = normalisePhone(raw('phone'));
+      const { phone, more, problem } = normalisePhone(raw('phone'));
       values.phone = phone;
       if (more) notes.push(['Only the first phone number is kept.', 'صرف پہلا فون نمبر رکھا گیا ہے۔']);
-      if (phone && !PHONE.test(phone)) reasons.push([`The phone number "${phone}" cannot be read. Write it like 0300 1234567 or +92 300 1234567.`, `فون نمبر "\u2066${phone}\u2069" پڑھا نہیں جا سکا۔ اسے \u20660300 1234567\u2069 یا \u2066+92 300 1234567\u2069 کی طرح لکھیں۔`]);
+      if (problem) reasons.push(problem);
+      else if (phone && !PHONE.test(phone)) reasons.push([`The phone number "${phone}" cannot be read. Write it like 0300 1234567 or +92 300 1234567.`, `فون نمبر "\u2066${phone}\u2069" پڑھا نہیں جا سکا۔ اسے \u20660300 1234567\u2069 یا \u2066+92 300 1234567\u2069 کی طرح لکھیں۔`]);
     }
     if (formula) notes.push(['Formula signs (= + - @) at the start of a cell were removed.', 'خانے کے شروع سے فارمولے کے نشان (= + - @) ہٹا دیے گئے۔']);
     const nameMax = kind === 'materials' ? 160 : 120;
+    // Excel writes ? for each letter its code page lacks: a name made mostly of ? lost its Urdu letters on saving.
+    const garbled = (name.match(/\?/g)?.length ?? 0) * 2 > name.replace(/\s/g, '').length;
     if (!name) reasons.push([`${label('name')[0]} is empty.`, `${label('name')[1]} خالی ہے۔`]);
+    else if (garbled) reasons.push(['Excel replaced the Urdu letters of this name with "?". In Excel choose File, Save a copy, then "CSV UTF-8", and bring that file in.', 'ایکسل نے اس نام کے اردو حروف کی جگہ "?" لکھ دیا۔ ایکسل میں File، پھر Save a copy، پھر "CSV UTF-8" چنیں اور وہ فائل لائیں۔']);
     else if (name.length < 2) reasons.push([`${label('name')[0]} needs at least 2 characters.`, `${label('name')[1]} کم از کم 2 حروف کا ہو۔`]);
     else if (name.length > nameMax) reasons.push(tooLong(label('name'), nameMax));
     const limits: Record<string, number> = { contactName: 80, city: 100, notes: 2000, productType: 60, barcode: 120, sku: 80, email: 254 };
@@ -319,9 +338,10 @@ export function buildPreview(kind: ListKind, rows: readonly (readonly string[])[
     }
     const key = nameKey(name);
     let status: RowStatus = reasons.length ? 'problem' : 'add';
-    if (name && existing.has(key)) { status = 'skip'; reasons.splice(0, reasons.length, ['Already in TexPilot.', 'ٹیکس پائلٹ میں پہلے سے موجود ہے۔']); }
+    if (garbled) { /* never "already there": two names that lost their letters are not the same name */ }
+    else if (name && existing.has(key)) { status = 'skip'; reasons.splice(0, reasons.length, ['Already in TexPilot.', 'ٹیکس پائلٹ میں پہلے سے موجود ہے۔']); }
     else if (name && seen.has(key)) { status = 'skip'; reasons.splice(0, reasons.length, [`Same name as row ${seen.get(key)} of this list.`, `اس فہرست کی قطار ${seen.get(key)} جیسا ہی نام۔`]); }
-    if (name && !seen.has(key)) seen.set(key, line);
+    if (name && !garbled && !seen.has(key)) seen.set(key, line);
     if (status === 'add' && kind === 'materials') { skus.add(String(payload!.sku)); if (values.barcode) barcodes.add(values.barcode); }
     return { line, status, name, values, reasons, notes, payload: status === 'add' ? payload : null };
   });

@@ -179,7 +179,8 @@ export default function ImportLists({ member, state, tab, onChanged }: { member:
     if (added) { await onChanged(); setReloadKey(n => n + 1); }
   }
   async function start() {
-    if (!kind || !preview || !toAdd.length || running) return;
+    // A file that was not UTF-8 lost its Urdu letters: nothing from it is sent (the screen says how to save it again).
+    if (!kind || !preview || !toAdd.length || running || !draft.utf8) return;
     const ids = { ...draft.ids };
     const run: RunRow[] = preview.map(row => {
       const key = row.payload ? payloadKey(kind, row.payload) : '';
@@ -340,7 +341,7 @@ export default function ImportLists({ member, state, tab, onChanged }: { member:
   const needsCategory = kind === 'suppliers' && (mapping?.categories ?? -1) < 0;
   return <div className="imp">
     {head}
-    {!draft.utf8 && <p className="live-warning" role="status"><TriangleAlert size={18} aria-hidden="true" />{t('This file was not saved as UTF-8, so Urdu letters in it may be lost. In Excel choose "CSV UTF-8" when you save, then choose the file again.', 'یہ فائل UTF-8 میں محفوظ نہیں تھی، اس لیے اس کے اردو حروف ضائع ہو سکتے ہیں۔ ایکسل میں محفوظ کرتے وقت "CSV UTF-8" چنیں، پھر فائل دوبارہ منتخب کریں۔')}</p>}
+    {!draft.utf8 && <p className="live-error" role="alert"><TriangleAlert size={18} aria-hidden="true" />{t('This file was not saved as "CSV UTF-8", so its Urdu letters are lost and nothing can be added from it. In Excel choose File, Save a copy, then "CSV UTF-8", and choose that file.', 'یہ فائل "CSV UTF-8" میں محفوظ نہیں تھی، اس لیے اس کے اردو حروف ضائع ہو گئے ہیں اور اس سے کچھ شامل نہیں ہو سکتا۔ ایکسل میں File، پھر Save a copy، پھر "CSV UTF-8" چنیں اور وہ فائل منتخب کریں۔')}</p>}
     {table.wide && <p className="live-warning" role="status">{t(`Only the first ${MAX_COLUMNS} columns are read.`, `صرف پہلے ${count(MAX_COLUMNS)} کالم پڑھے جاتے ہیں۔`)}</p>}
     <section className="live-panel imp-step" aria-labelledby="imp-columns">
       <details className="imp-columns" open={unsure || undefined}>
@@ -380,8 +381,8 @@ export default function ImportLists({ member, state, tab, onChanged }: { member:
         {skipped.length > 0 && <section className="imp-group" aria-labelledby="imp-g-skip"><h3 id="imp-g-skip">{t(`Already there, skipped (${skipped.length})`, `پہلے سے موجود، چھوڑ دیے جائیں گے (${count(skipped.length)})`)}</h3>{rowList('skip', skipped, 'skip')}</section>}
         {problems.length > 0 && <section className="imp-group" aria-labelledby="imp-g-problem"><h3 id="imp-g-problem">{t(`Problems, not added (${problems.length})`, `مسائل، شامل نہیں ہوں گے (${count(problems.length)})`)}</h3>{rowList('problem', problems, 'problem')}</section>}
         <div className="imp-go">
-          <p>{toAdd.length ? t(`${toAdd.length} ${plural(toAdd.length)} will be added. Nothing is saved until you press the button.`, `${count(toAdd.length)} ${words.ur} شامل ہوں گے۔ بٹن دبانے تک کچھ محفوظ نہیں ہوتا۔`) : t('There is nothing new to add from this list.', 'اس فہرست میں شامل کرنے کو کچھ نیا نہیں۔')}</p>
-          <button type="button" className="button primary" disabled={!toAdd.length || running} onClick={() => void start()}>{t(`Add ${toAdd.length} ${plural(toAdd.length)}`, `${count(toAdd.length)} ${words.ur} شامل کریں`)}</button>
+          <p>{!draft.utf8 ? t('Save the file as "CSV UTF-8" and choose it again to add these rows.', 'ان قطاروں کو شامل کرنے کے لیے فائل "CSV UTF-8" میں محفوظ کر کے دوبارہ منتخب کریں۔') : toAdd.length ? t(`${toAdd.length} ${plural(toAdd.length)} will be added. Nothing is saved until you press the button.`, `${count(toAdd.length)} ${words.ur} شامل ہوں گے۔ بٹن دبانے تک کچھ محفوظ نہیں ہوتا۔`) : t('There is nothing new to add from this list.', 'اس فہرست میں شامل کرنے کو کچھ نیا نہیں۔')}</p>
+          <button type="button" className="button primary" disabled={!toAdd.length || running || !draft.utf8} onClick={() => void start()}>{t(`Add ${toAdd.length} ${plural(toAdd.length)}`, `${count(toAdd.length)} ${words.ur} شامل کریں`)}</button>
         </div>
       </>}
   </div>;

@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildPreview, categoriesIn, cleanCell, decodeFile, detectDelimiter, matchColumns, normalisePhone, normaliseWebsite, payloadKey, readTable, sheetText, skuFromName, type Category } from '../src/import-lists-parse.ts';
+import { buildPreview, categoriesIn, cleanCell, decodeFile, detectDelimiter, matchColumns, nameKey, normalisePhone, normaliseWebsite, payloadKey, readTable, sheetText, skuFromName, type Category } from '../src/import-lists-parse.ts';
+import { nameKey as serverNameKey } from '../server/import-lists.mjs';
 
 // "Bring in your lists": reading a factory's CSV or rows pasted from Excel, matching its columns, and the preview.
 
@@ -151,4 +152,56 @@ test('the same row with the same values keeps one payload key; any change makes 
 
 test('text the app writes for a spreadsheet never starts with a formula sign', () => {
   assert.equal(sheetText([['Row', 'Name'], ['2', '=cmd'], ['3', '@x\tA']]), "Row\tName\r\n2\t'=cmd\r\n3\t'@x A\r\n");
+});
+
+test('phone extensions, a (0) after the country code and numbers that lost their 0 are never saved wrong', () => {
+  for (const [written, saved] of [['0300 1234567 ext 12', '+923001234567'], ['0300-1234567 x12', '+923001234567'], ['0300 1234567 Ext. 5', '+923001234567'], ['042-35761234 #204', '+924235761234'],
+    ['+92 (0)300 1234567', '+923001234567'], ['0092 (0) 42 35761234', '+924235761234'], ['+44 (0)20 7946 0958', '+442079460958'],
+    ['0300-1234567', '+923001234567'], ['03001234567', '+923001234567'], ['+92 300 1234567', '+923001234567'], ['923001234567', '+923001234567'], ['042-35761234', '+924235761234']] as const) {
+    assert.equal(normalisePhone(written).phone, saved, written);
+    assert.equal(normalisePhone(written).problem, undefined, written);
+  }
+  // A landline (or anything else) whose 0 Excel dropped could be any number: a problem in plain words, not a guess.
+  for (const written of ['4235761234', '2134567890', '512345678', '12345678']) {
+    const read = normalisePhone(written);
+    assert.ok(read.problem, written); assert.match(read.problem![0], /0 or a country code/); assert.match(read.problem![1], /[\u0600-\u06ff]/);
+  }
+  const { rows } = readTable('Name,Phone\nAli Traders,4235761234\nNoor,0300 1234567 ext 12\n');
+  const preview = buildPreview('buyers', rows, matchColumns(rows[0], 'buyers').mapping, true, { names: [] });
+  assert.equal(preview[0].status, 'problem'); assert.equal(preview[0].payload, null); assert.match(preview[0].reasons[0][0], /4235761234/);
+  assert.equal(preview[1].status, 'add'); assert.equal(preview[1].payload?.phone, '+923001234567');
+});
+
+test('UTF-16 files with a byte order mark are read; other files that are not UTF-8 are marked so Add is blocked', () => {
+  const urdu = 'نام,شہر\r\nعلی ٹریڈرز,فیصل آباد\r\n';
+  const le = Uint8Array.from([0xff, 0xfe, ...Array.from(urdu).flatMap(c => { const n = c.charCodeAt(0); return [n & 0xff, n >> 8]; })]);
+  const be = Uint8Array.from([0xfe, 0xff, ...Array.from(urdu).flatMap(c => { const n = c.charCodeAt(0); return [n >> 8, n & 0xff]; })]);
+  for (const bytes of [le, be]) {
+    const decoded = decodeFile(bytes);
+    assert.equal(decoded.utf8, true); assert.equal(decoded.text, urdu);
+    assert.deepEqual(readTable(decoded.text).rows[1], ['علی ٹریڈرز', 'فیصل آباد']);
+  }
+  // 'علی' saved by Excel in the Urdu Windows code page (1256) is not UTF-8.
+  assert.equal(decodeFile(Uint8Array.from([0xda, 0xe1, 0xed, 0x2c, 0x41])).utf8, false);
+});
+
+test('names Excel turned into question marks are a problem, not a buyer called "??? ????"', () => {
+  const { rows } = readTable('Name,City\n??? ????,Lahore\n?? ?????,Multan\nWhat? Traders,Karachi\n');
+  const preview = buildPreview('buyers', rows, matchColumns(rows[0], 'buyers').mapping, true, { names: [] });
+  assert.deepEqual(preview.map(row => row.status), ['problem', 'problem', 'add']);
+  assert.match(preview[0].reasons[0][0], /Excel replaced the Urdu letters/); assert.match(preview[0].reasons[0][1], /[\u0600-\u06ff]/);
+  assert.equal(preview[1].reasons.length, 1, 'never called the same name as another garbled row');
+});
+
+test('names match across Arabic and Urdu letters, Unicode forms, spacing and case, here and on the server', () => {
+  const { rows } = readTable('Name\nعلي ٹریڈرز\nكاشف  ملز\nＮoor Exports\nعلی ٹریڈرز\n');
+  const preview = buildPreview('buyers', rows, matchColumns(rows[0], 'buyers').mapping, true, { names: ['علی ٹریڈرز', 'کاشف ملز', 'noor exports'] });
+  assert.deepEqual(preview.map(row => row.status), ['skip', 'skip', 'skip', 'skip']);
+  assert.equal(preview[0].reasons[0][0], 'Already in TexPilot.');
+  const { rows: two } = readTable('Name\nعلی ٹریڈرز\nعلي ٹريڈرز\n');
+  const repeated = buildPreview('buyers', two, matchColumns(two[0], 'buyers').mapping, true, { names: [] });
+  assert.deepEqual(repeated.map(row => row.status), ['add', 'skip']);
+  assert.equal(repeated[0].payload?.name, 'علی ٹریڈرز', 'kept as typed');
+  for (const name of ['علي ٹریڈرز', 'كاشف  ملز', 'Ｎoor Exports', 'عَلی', ' Ali\u202e Traders ', 'شاہ ه'])
+    assert.equal(serverNameKey(name), nameKey(name), name);
 });
