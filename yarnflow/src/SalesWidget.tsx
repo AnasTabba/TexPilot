@@ -58,7 +58,7 @@ function Latest({ invoices }: { invoices: Data['invoices'] }) {
   const { t } = useLanguage();
   const rows = [...invoices].sort((a, b) => b.issued_at - a.issued_at).slice(0, 3);
   if (!rows.length) return null;
-  return <div className="sw-latest" aria-label={t('Latest invoices', 'تازہ انوائس')}>
+  return <div className="sw-latest" role="group" aria-label={t('Latest invoices', 'تازہ انوائس')}>
     {rows.map(invoice => <RowCard key={invoice.id} title={invoice.number} detail={`${factoryDay(invoice.issued_at)}, ${invoice.order_reference ?? t('No order', 'کوئی آرڈر نہیں')}`} leading={<FileText aria-hidden="true" />} value={money(invoice.total_minor, invoice.currency)} onClick={() => { location.hash = '#/invoices/' + invoice.id; }} />)}
   </div>;
 }

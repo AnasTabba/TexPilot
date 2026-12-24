@@ -36,8 +36,8 @@ export default function SignIn({ onSignedIn: signedIn, sessionEnded = false, sca
     <header className="tp-signin-bar yf-signin-rail">
       <span className="tp-wordmark" dir="ltr"><span className="tp-wordmark-dot" aria-hidden="true" />TexPilot</span>
       <div className="tp-lang yf-signin-languages" role="group" aria-label={t('Language', 'زبان')} dir="ltr">
-        <button type="button" aria-pressed={language === 'en'} onClick={() => setLanguage('en')}>EN</button>
-        <button type="button" aria-pressed={language === 'ur'} onClick={() => setLanguage('ur')} lang="ur">اردو</button>
+        <button type="button" aria-pressed={language === 'en'} onClick={() => setLanguage('en')} lang="en">EN</button>
+        <button type="button" aria-pressed={language === 'ur'} onClick={() => setLanguage('ur')} lang="ur" dir="rtl">اردو</button>
       </div>
     </header>
     <figure className="tp-signin-hero" aria-hidden="true">

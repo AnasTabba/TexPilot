@@ -18,7 +18,7 @@ export const gatePassReady = (status: string) => ['approved', 'dispatched', 'del
  * on delivery. Only data the dispatch already holds; a vehicle or transporter not recorded yet is a line to fill in. */
 export function DispatchGatePass({ row, factory, status }: { row: DispatchPrintRow; factory: string; status: string }) {
   const { t } = useLanguage();
-  const blank = <span className="pd-blank" aria-label={t('To fill in', 'بھرنا ہے')} />;
+  const blank = <span className="pd-blank"><span className="ui-sr-only">{t('To fill in', 'بھرنا ہے')}</span></span>;
   const facts: [string, ReactNode][] = [
     [t('Buyer', 'خریدار'), <bdi>{row.buyer_name}</bdi>], [t('Sale', 'فروخت'), <bdi className="pd-code">{row.order_reference}</bdi>],
     [t('Vehicle', 'گاڑی'), row.vehicle ? <bdi dir="ltr">{row.vehicle}</bdi> : blank], [t('Transporter', 'ٹرانسپورٹر'), row.transporter ? <bdi>{row.transporter}</bdi> : blank],

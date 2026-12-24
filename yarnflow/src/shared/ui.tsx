@@ -76,13 +76,14 @@ export function Steps({ children, label, className = '' }: { children: ReactNode
   return <ol className={`ui-steps ${className}`} aria-label={label || t('Steps', 'مراحل')}>{Children.map(children, (child, index) => isValidElement<{ number?: number }>(child) ? cloneElement(child, { number: index + 1 }) : child)}</ol>;
 }
 
-export type Choice = { value: string; title: string; icon: ReactNode; hint?: string };
+/** `lang` marks a title in another language than the page (a language's own name), so screen readers say it right. */
+export type Choice = { value: string; title: string; icon: ReactNode; hint?: string; lang?: 'en' | 'ur' };
 /** Use for a large radio choice. Example: `<ChoiceTiles label={t('Type')} value={v} onChange={setV} options={choices} />`. */
 export function ChoiceTiles({ label, value, onChange, options, name }: { label: string; value: string; onChange: (value: string) => void; options: Choice[]; name?: string }) {
   const id = useId();
   return <fieldset className="ui-choice-group"><legend>{label}</legend><div className="ui-choice-tiles">{options.map((option, index) => {
     const inputId = `${id}-${index}`;
-    return <label className={`ui-choice ${value === option.value ? 'is-selected' : ''}`} htmlFor={inputId} key={option.value}><input id={inputId} type="radio" name={name || id} value={option.value} checked={value === option.value} onChange={() => onChange(option.value)} /><span className="ui-choice-icon">{option.icon}</span><span className="ui-choice-copy"><strong>{option.title}</strong>{option.hint && <span>{option.hint}</span>}</span></label>;
+    return <label className={`ui-choice ${value === option.value ? 'is-selected' : ''}`} htmlFor={inputId} key={option.value}><input id={inputId} type="radio" name={name || id} value={option.value} checked={value === option.value} onChange={() => onChange(option.value)} /><span className="ui-choice-icon">{option.icon}</span><span className="ui-choice-copy"><strong lang={option.lang} dir={option.lang ? (option.lang === 'ur' ? 'rtl' : 'ltr') : undefined}>{option.title}</strong>{option.hint && <span>{option.hint}</span>}</span></label>;
   })}</div></fieldset>;
 }
 
@@ -134,14 +135,17 @@ export function Sheet({ open, title, onClose, children, className = '' }: { open
 }
 
 export type TabItem = { id: string; label: string; count?: number };
-/** Use for switching between sibling views. Example: `<Tabs items={tabs} value={tab} onChange={setTab} />`. */
-export function Tabs({ items, value, onChange, label, className = '' }: { items: TabItem[]; value: string; onChange: (value: string) => void; label: string; className?: string }) {
+/** Use for switching between sibling views. Example: `<Tabs items={tabs} value={tab} onChange={setTab} />`.
+ * `panelId` names the element that shows the chosen view; aria-controls is only set when it exists (axe, 24 Dec:
+ * pointing at a missing panel is invalid ARIA). Tab ids are unique per tab list, so two lists never share an id. */
+export function Tabs({ items, value, onChange, label, className = '', panelId }: { items: TabItem[]; value: string; onChange: (value: string) => void; label: string; className?: string; panelId?: string }) {
   const { t } = useLanguage();
-  return <div className={`ui-tabs ${className}`} role="tablist" aria-label={label}>{items.map((item, index) => <button key={item.id} type="button" role="tab" id={`ui-tab-${item.id}`} aria-controls={`ui-panel-${item.id}`} aria-selected={value === item.id} tabIndex={value === item.id ? 0 : -1} onClick={() => onChange(item.id)} onKeyDown={event => {
+  const base = useId();
+  return <div className={`ui-tabs ${className}`} role="tablist" aria-label={label}>{items.map((item, index) => <button key={item.id} type="button" role="tab" id={`${base}-tab-${item.id}`} aria-controls={panelId} aria-selected={value === item.id} tabIndex={value === item.id ? 0 : -1} onClick={() => onChange(item.id)} onKeyDown={event => {
     if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
     event.preventDefault(); const direction = event.key === 'ArrowRight' ? 1 : -1; const next = (index + direction + items.length) % items.length; onChange(items[next].id);
     event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
-  }}>{item.label}{item.count != null && <span className="ui-tab-count" aria-label={t(`${item.count} items`, `${item.count} اشیا`)}>{item.count}</span>}</button>)}</div>;
+  }}>{item.label}{item.count != null && <span className="ui-tab-count"><span aria-hidden="true">{item.count}</span><span className="ui-sr-only">{t(`${item.count} items`, `${item.count} اشیا`)}</span></span>}</button>)}</div>;
 }
 
 /** Use for a short label and value list. Example: `<KeyFacts items={[{label:t('Lot'),value:'A12'}]} />`. */

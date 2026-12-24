@@ -58,7 +58,7 @@ export default function AppSettings() {
     </section>
     <section className="pf-card" aria-label={t('Language', 'زبان')}>
       <h2>{t('Language', 'زبان')}</h2>
-      <ChoiceTiles label={t('Choose a language', 'زبان منتخب کریں')} value={language} onChange={v => setLanguage(v as 'en'|'ur')} options={[{value:'en',title:'English',icon:<Languages/>},{value:'ur',title:'اردو',icon:<Languages/>}]} />
+      <ChoiceTiles label={t('Choose a language', 'زبان منتخب کریں')} value={language} onChange={v => setLanguage(v as 'en'|'ur')} options={[{value:'en',title:'English',lang:'en',icon:<Languages/>},{value:'ur',title:'اردو',lang:'ur',icon:<Languages/>}]} />
     </section>
   </div>;
 }

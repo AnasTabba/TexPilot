@@ -130,7 +130,7 @@ export function AttentionWidget({ member, onChanged, queue, state, onProduce }: 
   return <section className="att-card" aria-labelledby="att-title">
     <div className="att-head">
       <h2 id="att-title"><BellRing size={18} aria-hidden="true" />{t('Needs attention', 'توجہ طلب')}</h2>
-      {total > 0 && <span className="att-count" aria-label={`${total} ${t('items', 'اشیاء')}`}>{total}</span>}
+      {total > 0 && <span className="att-count"><span aria-hidden="true">{total}</span><span className="ui-sr-only">{`${total} ${t('items', 'اشیاء')}`}</span></span>}
     </div>
     {isAdmin && total > 0 && <div className="att-reason">
       <label htmlFor="att-reason">{t('Admin reason', 'ایڈمن کی وجہ')}</label>

@@ -79,10 +79,11 @@ function StartingUp() {
 export const useLanguage = () => useContext(LanguageContext);
 
 export function LanguageSelect() {
-  const { language, setLanguage } = useLanguage();
-  return <div className="yf-language" role="group" aria-label="Language" dir="ltr">
+  const { language, setLanguage, t } = useLanguage();
+  // Each language's name is read in its own language (lang), whatever the page's language is.
+  return <div className="yf-language" role="group" aria-label={t('Language', 'زبان')} dir="ltr">
     <span className="yf-language-globe"><Globe2 size={17} aria-hidden="true" /></span>
-    <button type="button" aria-pressed={language === 'en'} aria-label="EN — Switch language to English" onClick={() => setLanguage('en')}>EN</button>
-    <button type="button" aria-pressed={language === 'ur'} aria-label="اردو" onClick={() => setLanguage('ur')}>اردو</button>
+    <button type="button" aria-pressed={language === 'en'} aria-label="EN — Switch language to English" lang="en" onClick={() => setLanguage('en')}>EN</button>
+    <button type="button" aria-pressed={language === 'ur'} lang="ur" dir="rtl" onClick={() => setLanguage('ur')}>اردو</button>
   </div>;
 }

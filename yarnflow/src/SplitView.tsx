@@ -176,7 +176,7 @@ const stepIcon: Record<StageIconName, LucideIcon> = {
  * phone the steps run down the card as a timeline; on a wider screen across it. */
 export function StepFlow({ label, steps, current }: { label: string; steps: { icon: StageIconName; label: string; note?: string }[]; current: number }) {
   const { t } = useLanguage();
-  return <div className="yf-dispatch-thread" aria-label={label}>
+  return <div className="yf-dispatch-thread" role="group" aria-label={label}>
     <ol style={{ '--steps': steps.length } as CSSProperties}>{steps.map((step, i) => {
       const state = stageState(i, current);
       const Icon = stepIcon[step.icon];

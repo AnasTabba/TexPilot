@@ -74,7 +74,7 @@ export function InvoiceDocument({ doc }: { doc: InvoiceDocData }) {
   const { t } = useLanguage();
   const { print, sheet } = usePrintSheet();
   return <section className="invoice-screen" aria-label={t('Invoice document', 'انوائس کی دستاویز')}>
-    <div className="invoice-toolbar" aria-label={t('Invoice actions', 'انوائس کے کام')}>
+    <div className="invoice-toolbar" role="group" aria-label={t('Invoice actions', 'انوائس کے کام')}>
       <PdfDownloadButton build={() => doc} primary />
       <PrintButton onPrint={() => void print()} />
     </div>
@@ -103,8 +103,8 @@ export function InvoiceDocument({ doc }: { doc: InvoiceDocData }) {
       {doc.voidedAt !== null && <div className="invoice-void-stamp" role="img" aria-label={t('Voided invoice', 'منسوخ انوائس')}>
         VOID<small>{t('Voided', 'منسوخ')} {factoryDate(doc.voidedAt)}{doc.voidReason ? `, ${doc.voidReason}` : ''}</small>
       </div>}
-      <div className="invoice-doc-scroll" aria-label={t('Invoice items', 'انوائس کی اشیا')}>
-      <table className="invoice-doc-table">
+      <div className="invoice-doc-scroll">
+      <table className="invoice-doc-table" aria-label={t('Invoice items', 'انوائس کی اشیا')}>
         <thead><tr>
           <th>{t('Product', 'مصنوعات')}</th><th>{t('Type', 'قسم')}</th><th className="num">{t('Quantity', 'مقدار')}</th><th>{t('Unit', 'اکائی')}</th><th className="num">{t('Rate', 'شرح')}</th><th className="num">{t('Amount', 'رقم')}</th>
         </tr></thead>
