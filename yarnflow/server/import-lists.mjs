@@ -32,6 +32,13 @@ export const nameKey = value => plain(String(value ?? '').replace(/[\u0000-\u000
   .normalize('NFKC').toLowerCase()
   .replace(/[\u064b-\u065f\u0670]/g, '').replace(/\u064a/g, '\u06cc').replace(/\u0643/g, '\u06a9').replace(/\u0647/g, '\u06c1')
   .replace(/\s+/g, ' ').trim();
+/** Whether the factory already has this company as an active buyer or an approved supplier, by nameKey. The portal
+ * sign-ups refuse such a name (409), so a company brought in from a list, or approved before, does not get a second,
+ * pending record; the factory gives it a login instead (server/portal-access.mjs). */
+export async function companyOnFile(db, workspaceId, kind, name) {
+  const table = kind === 'buyer' ? 'buyers' : 'suppliers', status = kind === 'buyer' ? 'active' : 'approved', key = nameKey(name);
+  return (await all(db, `SELECT name FROM ${table} WHERE workspace_id=? AND status=?`, workspaceId, status)).some(row => nameKey(row.name) === key);
+}
 const optional = (value, check) => value === undefined || value === null || (typeof value === 'string' && !value.trim()) ? '' : check(value);
 
 function buyerRow(data) {

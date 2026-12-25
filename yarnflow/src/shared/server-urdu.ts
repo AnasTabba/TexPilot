@@ -6,6 +6,23 @@
 
 export const serverUrdu: Record<string, string> = {
   "Choose a valid role.": "درست کردار منتخب کریں۔",
+  // Give portal access and the first portal sign-in (server/portal-access.mjs, server/supplier-portal.mjs).
+  "Your current password is not right.": "آپ کا موجودہ پاس ورڈ درست نہیں۔",
+  "Choose a password that is different from your current one.": "ایسا پاس ورڈ چنیں جو موجودہ پاس ورڈ سے مختلف ہو۔",
+  "Your password was changed somewhere else. Sign in again.": "آپ کا پاس ورڈ کہیں اور سے بدل دیا گیا ہے۔ دوبارہ سائن اِن کریں۔",
+  "This starting password has expired. Ask the factory for a new one.": "اس ابتدائی پاس ورڈ کی مدت ختم ہو گئی ہے۔ فیکٹری سے نیا مانگیں۔",
+  "This company is already set up with the factory. Ask the factory sales team for your portal login.": "یہ کمپنی پہلے سے فیکٹری کے ساتھ درج ہے۔ اپنے پورٹل لاگ اِن کے لیے فیکٹری کی سیلز ٹیم سے رابطہ کریں۔",
+  "This company is already set up with the factory. Ask the factory purchase team for your portal login.": "یہ کمپنی پہلے سے فیکٹری کے ساتھ درج ہے۔ اپنے پورٹل لاگ اِن کے لیے فیکٹری کی خریداری ٹیم سے رابطہ کریں۔",
+  "Only an active buyer can have a portal login. Approve this buyer first.": "صرف فعال خریدار کو پورٹل لاگ اِن مل سکتا ہے۔ پہلے اس خریدار کو منظور کریں۔",
+  "Only an approved supplier can have a portal login. Approve this supplier first.": "صرف منظور شدہ سپلائر کو پورٹل لاگ اِن مل سکتا ہے۔ پہلے اس سپلائر کو منظور کریں۔",
+  "This buyer already has a portal login and signs in with its own password.": "اس خریدار کا پورٹل لاگ اِن پہلے سے موجود ہے اور وہ اپنے پاس ورڈ سے سائن اِن کرتا ہے۔",
+  "This supplier already has a portal login and signs in with its own password.": "اس سپلائر کا پورٹل لاگ اِن پہلے سے موجود ہے اور وہ اپنے پاس ورڈ سے سائن اِن کرتا ہے۔",
+  "This company already has a portal login with another email. A new starting password keeps that email.": "اس کمپنی کا پورٹل لاگ اِن کسی اور ای میل سے موجود ہے۔ نیا ابتدائی پاس ورڈ اسی ای میل پر رہتا ہے۔",
+  "This email already has a buyer portal login. Use another email.": "اس ای میل کا خریدار پورٹل لاگ اِن پہلے سے موجود ہے۔ کوئی اور ای میل استعمال کریں۔",
+  "This email already has a supplier portal login. Use another email.": "اس ای میل کا سپلائر پورٹل لاگ اِن پہلے سے موجود ہے۔ کوئی اور ای میل استعمال کریں۔",
+  "You gave 30 portal logins in the last hour. Wait an hour, then give the rest.": "آپ نے پچھلے ایک گھنٹے میں 30 پورٹل لاگ اِن دیے ہیں۔ ایک گھنٹہ انتظار کریں، پھر باقی دیں۔",
+  "This portal login changed at the same moment. Reload and try again.": "یہ پورٹل لاگ اِن اسی لمحے بدل گیا۔ صفحہ دوبارہ لوڈ کر کے دوبارہ کوشش کریں۔",
+  "This company got a portal login at the same moment. Reload to see it.": "اس کمپنی کو اسی لمحے پورٹل لاگ اِن مل گیا۔ دیکھنے کے لیے صفحہ دوبارہ لوڈ کریں۔",
   // Bring in your lists (server/import-lists.mjs).
   "Not found.": "یہ صفحہ یا ریکارڈ نہیں ملا۔",
   "You added 500 buyers from lists in the last hour. Wait an hour, then bring in the rest.": "آپ نے پچھلے ایک گھنٹے میں فہرستوں سے 500 خریدار شامل کیے ہیں۔ ایک گھنٹہ انتظار کریں، پھر باقی لائیں۔",

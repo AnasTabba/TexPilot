@@ -3,7 +3,8 @@
  * The integration worker routes `/api/buyer/*` here next to the supplier portal. */
 import { all, one, query, json, fail, text, multiline, keys, email, recordId, readJson, audit, date } from './erp-utils.mjs';
 import { randomHex, sha256 } from './auth.mjs';
-import { countPortalAttempt, passwordHash, retryable } from './supplier-portal.mjs';
+import { countPortalAttempt, passwordHash, retryable, startingPassword, startingExpired, changePortalPassword, CHOSEN_PASSWORD_SQL, STARTING_EXPIRED } from './supplier-portal.mjs';
+import { companyOnFile } from './import-lists.mjs';
 import { recordAcceptance, invoiceFileResponse, buyerData, buyerRfqData } from './sales.mjs';
 import { notifyRole } from './notify.mjs';
 import { confirmDelivery } from './delivery.mjs';
@@ -22,10 +23,11 @@ async function throttle(db, request, kind, limit, windowMs) {
   await query(db, 'INSERT INTO portal_rate_limits(key,attempts,expires_at) VALUES(?,1,?) ON CONFLICT(key) DO UPDATE SET attempts=CASE WHEN expires_at<=? THEN 1 ELSE attempts+1 END,expires_at=CASE WHEN expires_at<=? THEN ? ELSE expires_at END', key, now + windowMs, now, now, now + windowMs).run();
   if ((await one(db, 'SELECT attempts FROM portal_rate_limits WHERE key=?', key)).attempts > limit) fail(429, 'Too many attempts. Please wait before trying again.');
 }
-async function buyerSession(db, request) {
+// chosen: false only for choosing a password; every other route needs a login that is not on a starting password.
+async function buyerSession(db, request, { chosen = true } = {}) {
   const token = tokenOf(request); if (!token) return null;
-  return one(db, `SELECT u.id AS user_id,u.name AS user_name,u.email AS user_email,u.buyer_id,b.workspace_id,b.status,b.name AS buyer_name
-    FROM buyer_sessions x JOIN buyer_users u ON u.id=x.user_id JOIN buyers b ON b.id=u.buyer_id WHERE x.token_hash=? AND x.expires_at>?`, await sha256(token), Date.now());
+  return one(db, `SELECT u.id AS user_id,u.name AS user_name,u.email AS user_email,u.buyer_id,b.workspace_id,b.status,b.name AS buyer_name,x.token_hash
+    FROM buyer_sessions x JOIN buyer_users u ON u.id=x.user_id JOIN buyers b ON b.id=u.buyer_id WHERE x.token_hash=? AND x.expires_at>?${chosen ? ` AND ${CHOSEN_PASSWORD_SQL}` : ''}`, await sha256(token), Date.now());
 }
 
 // A draft revision (never sent, or withdrawn back to draft) is the sales team's working copy: the buyer sees sent and approved revisions only.
@@ -81,6 +83,9 @@ export async function buyerPortalApi(request, env, path) {
       return json(saved);
     };
     const done = await replay(); if (done) return done;
+    // A company the factory already has as an active buyer (brought in from a list, or approved before) is not registered
+    // again as a second, pending record: the sales team gives it a login (server/portal-access.mjs). SECURITY.md 3.2b.
+    if (await companyOnFile(db, factories[0].id, 'buyer', b.name)) fail(409, 'This company is already set up with the factory. Ask the factory sales team for your portal login.');
     if (await one(db, 'SELECT id FROM buyer_users WHERE email=?', b.email)) fail(409, 'This email is already registered. Sign in or contact the factory sales team.');
     const userId = crypto.randomUUID(); const salt = randomHex(16); const hash = await passwordHash(pw, salt);
     try { await db.batch([query(db, "INSERT INTO buyers(id,workspace_id,name,contact_name,email,phone,city,notes,status,version,request_hash,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?, '','pending',1,?,?,?,?)", id, factories[0].id, b.name, b.contact, b.email, b.phone, b.city, requestHash, `buyer:${userId}`, now, now),
@@ -99,16 +104,24 @@ export async function buyerPortalApi(request, env, path) {
     // Derive even for unknown emails to avoid a cheap timing-based user lookup.
     const derived = await passwordHash(pw, u?.password_salt ?? 'unregistered-buyer');
     if (!u || !equal(derived, u.password_hash)) fail(401, 'Email and password do not match.');
+    // A starting password from the sales team: refused once expired (the right password, so the count is cleared), else
+    // a half-session that can only choose the company's own password (POST /api/buyer/password).
+    if (startingExpired(u, now)) { await query(db, 'UPDATE buyer_users SET failed_attempts=0 WHERE id=?', u.id).run(); fail(403, STARTING_EXPIRED); }
     const token = randomHex(32); const old = tokenOf(request);
     await db.batch([query(db, 'UPDATE buyer_users SET failed_attempts=0,locked_until=0 WHERE id=?', u.id),
       query(db, 'DELETE FROM buyer_sessions WHERE expires_at<=? OR token_hash=?', now, old ? await sha256(old) : ''),
       query(db, 'INSERT INTO buyer_sessions(token_hash,user_id,created_at,expires_at) VALUES(?,?,?,?)', await sha256(token), u.id, now, now + SESSION_MS)]);
-    return json({ signedIn: true }, 200, { 'Set-Cookie': cookie(request, token) });
+    return json({ signedIn: true, ...(startingPassword(u) ? { mustChangePassword: true } : {}) }, 200, { 'Set-Cookie': cookie(request, token) });
   }
   if (path === '/api/buyer/logout' && data) {
     keys(data, []); const token = tokenOf(request);
     if (token) await query(db, 'DELETE FROM buyer_sessions WHERE token_hash=?', await sha256(token)).run();
     return json({ signedOut: true }, 200, { 'Set-Cookie': cookie(request, null) });
+  }
+  if (path === '/api/buyer/password' && data) {
+    const session = await buyerSession(db, request, { chosen: false });
+    if (!session) fail(401, 'Sign in to the buyer portal.');
+    return changePortalPassword(db, request, 'buyer', session, data, now);
   }
   const user = await buyerSession(db, request);
   if (!user) fail(401, 'Sign in to the buyer portal.');

@@ -2,6 +2,7 @@ import { all, one, query, json, fail, text, email, recordId, keys, readJson, aud
 import { randomHex, sha256 } from './auth.mjs';
 import { categories, categoryIds, categoryQueries, supplierData, supplierView, supplierOperations } from './procurement.mjs';
 import { notifyRole } from './notify.mjs';
+import { companyOnFile } from './import-lists.mjs';
 
 const COOKIE = 'yf_supplier_session';
 const SESSION_MS = 12 * 3600_000;
@@ -32,14 +33,61 @@ export function countPortalAttempt(db, table, userId, now) {
     WHERE id=? AND locked_until<=? RETURNING failed_attempts`, PORTAL_LOCK_AFTER, now + PORTAL_LOCK_MS, userId, now).first();
 }
 function equal(a,b) { if(a.length!==b.length)return false; let diff=0;for(let i=0;i<a.length;i++)diff|=a.charCodeAt(i)^b.charCodeAt(i);return diff===0; }
-async function throttle(db,request,kind,limit,windowMs) {
+export { equal as samePassword };
+
+/** A starting password that the factory gave (server/portal-access.mjs, "Give portal access") is marked by this prefix
+ * on the existing password_salt column, as a staff temporary PIN is marked on pin_salt (SECURITY.md 3.1): no schema
+ * change. Signing in with it gives a half-session that can only choose the company's own password
+ * (changePortalPassword); after STARTING_VALID_MS from when it was given (the login row's created_at, which a new
+ * starting password moves) it no longer signs in at all. SECURITY.md 3.2b. */
+export const STARTING = 'temp$', STARTING_VALID_MS = 7 * 86400_000;
+export const startingPassword = u => typeof u?.password_salt === 'string' && u.password_salt.startsWith(STARTING);
+export const startingExpired = (u, now) => startingPassword(u) && now - u.created_at > STARTING_VALID_MS;
+/** SQL condition on a portal user `u` for a session that may use the portal: not still on a starting password. */
+export const CHOSEN_PASSWORD_SQL = `substr(u.password_salt,1,${STARTING.length})<>'${STARTING}'`;
+export const STARTING_EXPIRED = 'This starting password has expired. Ask the factory for a new one.';
+
+/**
+ * Choose your own portal password (POST /api/buyer/password, /api/portal/password): the forced change after signing in
+ * with a starting password, and open to any signed-in portal user. The current password is checked through the same
+ * counted lock as sign-in (countPortalAttempt), so it is no way around the lock. Every other session of that login ends;
+ * this one stays. The audit row says why (a starting password, or the company's own); no password is written anywhere.
+ */
+export async function changePortalPassword(db, request, kind, session, data, now) {
+  if (kind !== 'buyer' && kind !== 'supplier') throw new Error('Unknown portal');
+  const users = `${kind}_users`, sessions = `${kind}_sessions`, owners = kind === 'buyer' ? 'buyers' : 'suppliers', ownerColumn = `${kind}_id`;
+  keys(data, ['currentPassword', 'newPassword']);
+  await throttle(db, request, `${kind}-password`, 30, 15 * 60_000);
+  const current = password(data.currentPassword), next = password(data.newPassword);
+  if (next === current) fail(422, 'Choose a password that is different from your current one.');
+  const u = await one(db, `SELECT u.*,o.workspace_id FROM ${users} u JOIN ${owners} o ON o.id=u.${ownerColumn} WHERE u.id=?`, session.user_id);
+  if (!u) fail(401, kind === 'buyer' ? 'Sign in to the buyer portal.' : 'Sign in to the supplier portal.');
+  if (!await countPortalAttempt(db, users, u.id, now)) fail(429, 'Too many incorrect passwords. Try again in 15 minutes.');
+  if (!equal(await passwordHash(current, u.password_salt), u.password_hash)) fail(403, 'Your current password is not right.');
+  if (startingExpired(u, now)) {
+    await db.batch([query(db, `UPDATE ${users} SET failed_attempts=0 WHERE id=?`, u.id), query(db, `DELETE FROM ${sessions} WHERE user_id=?`, u.id)]);
+    fail(403, STARTING_EXPIRED);
+  }
+  const salt = randomHex(16), hash = await passwordHash(next, salt);
+  try {
+    await db.batch([
+      query(db, `UPDATE ${users} SET password_hash=?,password_salt=?,failed_attempts=0,locked_until=0 WHERE id=? AND password_hash=?`, hash, salt, u.id, u.password_hash),
+      query(db, "SELECT json('!') WHERE changes()=0"),
+      query(db, `DELETE FROM ${sessions} WHERE user_id=? AND token_hash<>?`, u.id, session.token_hash),
+      audit(db, { workspace_id: u.workspace_id, user_id: u.id }, `${kind}.password_changed`, u[ownerColumn], { why: startingPassword(u) ? 'starting' : 'own' }, kind, { objectType: kind }),
+    ]);
+  } catch { fail(409, 'Your password was changed somewhere else. Sign in again.'); }
+  return json({ changed: true });
+}
+export async function throttle(db,request,kind,limit,windowMs) {
   const now=Date.now(); const key=await sha256(`${kind}:${request.headers.get('CF-Connecting-IP')??'local'}`);
   await query(db,'INSERT INTO portal_rate_limits(key,attempts,expires_at) VALUES(?,1,?) ON CONFLICT(key) DO UPDATE SET attempts=CASE WHEN expires_at<=? THEN 1 ELSE attempts+1 END,expires_at=CASE WHEN expires_at<=? THEN ? ELSE expires_at END',key,now+windowMs,now,now,now+windowMs).run();
   if((await one(db,'SELECT attempts FROM portal_rate_limits WHERE key=?',key)).attempts>limit) fail(429,'Too many attempts. Please wait before trying again.');
 }
-async function supplierSession(db,request) {
+// chosen: false only for choosing a password; every other route needs a login that is not on a starting password.
+async function supplierSession(db,request,{chosen=true}={}) {
   const token=tokenOf(request); if(!token)return null;
-  return one(db,`SELECT u.id AS user_id,u.name AS user_name,u.email AS user_email,u.supplier_id,s.workspace_id,s.status FROM supplier_sessions x JOIN supplier_users u ON u.id=x.user_id JOIN suppliers s ON s.id=u.supplier_id WHERE x.token_hash=? AND x.expires_at>?`,await sha256(token),Date.now());
+  return one(db,`SELECT u.id AS user_id,u.name AS user_name,u.email AS user_email,u.supplier_id,s.workspace_id,s.status,x.token_hash FROM supplier_sessions x JOIN supplier_users u ON u.id=x.user_id JOIN suppliers s ON s.id=u.supplier_id WHERE x.token_hash=? AND x.expires_at>?${chosen?` AND ${CHOSEN_PASSWORD_SQL}`:''}`,await sha256(token),Date.now());
 }
 export async function supplierPortal(request,env,path) {
   const db=env.DB;const now=Date.now();const data=request.method==='POST'?await readJson(request):null;
@@ -67,6 +115,9 @@ export async function supplierPortal(request,env,path) {
       return json(saved);
     };
     const done=await replay();if(done)return done;
+    // A company the factory already approved (brought in from a list, or approved before) is not registered again as a
+    // second, pending record: the factory gives that company its login (server/portal-access.mjs). SECURITY.md 3.2b.
+    if(await companyOnFile(db,factories[0].id,'supplier',s.name))fail(409,'This company is already set up with the factory. Ask the factory purchase team for your portal login.');
     const existing=await one(db,'SELECT id FROM supplier_users WHERE email=?',s.email);
     if(existing)fail(409,'This email is already registered. Sign in or contact the factory admin.');
     if((await one(db,"SELECT COUNT(*) AS n FROM suppliers WHERE workspace_id=? AND status='pending'",factories[0].id)).n>=500)fail(429,'The factory must review waiting registrations before accepting more.');
@@ -88,16 +139,24 @@ export async function supplierPortal(request,env,path) {
     // Derive even for unknown emails to avoid a cheap timing-based user lookup.
     const derived=await passwordHash(pw,u?.password_salt??'unregistered-supplier');
     if(!u||!equal(derived,u.password_hash))fail(401,'Email and password do not match.');
+    // A starting password from the factory: refused once expired (the right password, so the count is cleared), else a
+    // half-session that can only choose the company's own password (POST /api/portal/password).
+    if(startingExpired(u,now)){await query(db,'UPDATE supplier_users SET failed_attempts=0 WHERE id=?',u.id).run();fail(403,STARTING_EXPIRED);}
     const token=randomHex(32);
     const old=tokenOf(request);
     await db.batch([query(db,'UPDATE supplier_users SET failed_attempts=0,locked_until=0 WHERE id=?',u.id),
       query(db,'DELETE FROM supplier_sessions WHERE expires_at<=? OR token_hash=?',now,old?await sha256(old):''),
       query(db,'INSERT INTO supplier_sessions(token_hash,user_id,created_at,expires_at) VALUES(?,?,?,?)',await sha256(token),u.id,now,now+SESSION_MS)]);
-    return json({signedIn:true},200,{'Set-Cookie':cookie(request,token)});
+    return json({signedIn:true,...(startingPassword(u)?{mustChangePassword:true}:{})},200,{'Set-Cookie':cookie(request,token)});
   }
   if(path==='/api/portal/logout'&&data) {
     keys(data,[]);const token=tokenOf(request);if(token)await query(db,'DELETE FROM supplier_sessions WHERE token_hash=?',await sha256(token)).run();
     return json({signedOut:true},200,{'Set-Cookie':cookie(request,null)});
+  }
+  if(path==='/api/portal/password'&&data) {
+    const session=await supplierSession(db,request,{chosen:false});
+    if(!session)fail(401,'Sign in to the supplier portal.');
+    return changePortalPassword(db,request,'supplier',session,data,now);
   }
   const user=await supplierSession(db,request);
   if(!user)fail(401,'Sign in to the supplier portal.');
