@@ -85,6 +85,71 @@ The app runs as one Cloudflare Worker (`server/cloudflare.mjs`) with a D1 (SQLit
 - **The attempt is counted before the password is compared (fixed 22 Dec 2026).** One atomic `UPDATE ... WHERE locked_until<=now RETURNING` (`countPortalAttempt` in `server/supplier-portal.mjs`, shared with the buyer portal) adds the attempt and sets the lock when it is the fifth; no row back means locked (429) and no password is checked. Before, the lock was read, then the password derived, then the failure counted, so guesses sent at the same moment all passed the read: 29 wrong passwords and the right one sent at once got 29 × 401 and **200** for the right one. Now the same burst gets at most 5 × 401 and the right one is 429. `tests/portal-lock.test.mjs`.
 - Per network address: 30 sign-in attempts per 15 minutes per portal, and 10 sign-ups per hour (`portal_rate_limits`, unchanged).
 - Honest limit: the password rule is length only, so a weak 12-character password is accepted; the lock limits online guessing to 5 per 15 minutes per account.
+- A login the factory gave (3.2b) signs in with its starting password into a half-session that can only choose the company's own password (`POST /api/buyer/password`, `/api/portal/password`); every other portal route answers 401 for it. The same route lets any signed-in portal user change their password; its current password goes through the same counted lock.
+
+### 3.2b Portal logins the factory gives (new, 25 Dec 2026: `server/portal-access.mjs`, `src/PortalAccess.tsx`)
+
+A buyer or supplier brought in from a list (3.13), or one the factory approved, had no portal login: only registering
+on the portal made one, and registering again under the same company made a second, pending record. Now staff give
+the login, and the portals refuse a second registration. **No schema change**: the login is an ordinary
+`buyer_users` / `supplier_users` row; its starting password is marked by the `temp$` prefix on the existing
+`password_salt` column, exactly as a staff temporary PIN is marked on `pin_salt` (3.1).
+
+- **Who.** "Give portal access" on an **active** buyer (sales manager) or an **approved** supplier (purchase
+  manager), or an admin with an intervention reason (audited). Every other role is 403, a record of another factory
+  404, a pending, rejected or suspended record 409. `POST /api/erp/portal-access/buyers` (`{ id, buyerId, email }`) and
+  `/suppliers` (`{ id, supplierId, email }`); `GET /api/erp/portal-access/{buyers,suppliers}/<id>` shows staff the
+  login's email and state, never a password or hash. The Origin check and the 64 KB body cap apply as on every save.
+- **Decision PIN.** The staff member types their PIN again (`decisionPin`, 3.4): the same counted check as sign-in, so
+  a phone left signed in cannot hand out logins, and a wrong PIN counts toward that person's lock. The app asks for it
+  through the PIN sheet (`PIN_DECISIONS` in `src/shared/session.ts`). The PIN is checked after the request is
+  validated, just before anything is written.
+- **The starting password.** Made by the server, never typed by staff: 16 characters from a 31-character alphabet
+  without look-alikes (no `i l 1 o 0`), drawn with `crypto.getRandomValues` by rejection sampling so each character is
+  equally likely, shown in four groups (`k7mq-3hxp-r9tw-v2cn`). That is about **79 bits**; with the portal lock
+  (5 tries per 15 minutes per login, 3.2a) and the 7-day life below, online guessing is hopeless. It is returned once,
+  in the answer to the request (JSON answers are `no-store`, 3.6), stored only as its PBKDF2 hash with a fresh salt,
+  and **never written** to the audit trail, a notification, a log or a kept draft. The app holds it in the record's
+  memory only, shows it with Copy and "Done, I gave it", and drops it on Done, on closing the record or at the idle
+  lock. The screen tells staff to pass it on by phone or in person, not in a group chat.
+- **Forced change.** Signing in with the starting password gives a half-session (`mustChangePassword: true`): the portal
+  shows only "Choose your own password" (English and Urdu). It needs a new password of 12 to 128 characters, different
+  from the starting one; the change clears the marker, resets the count, ends the login's other sessions and writes
+  `buyer.password_changed` / `supplier.password_changed` with `why: starting`. The new password is never written.
+- **Expiry.** A starting password signs in for **7 days** from when it was given (the login row's `created_at`, which a
+  new starting password moves). After that the right password gets 403, "This starting password has expired. Ask the
+  factory for a new one.", and no session; the half-session route checks the same.
+- **One login per company, never replaced once the company chose its password.** If the company already set its own
+  password (or registered itself), the route is **409** and nothing changes. If the login is still on a starting
+  password, the same action gives a **new starting password** for the same email: the old one stops working and any
+  half-session ends (audited `…portal_access_renewed`). Staff knew the old one anyway, so replacing a starting password
+  the company never used gives nobody anything new. An email that already has a login of that portal is 409.
+- **Safe retries (3.11).** The request id becomes the login's id. A resend with the same id from the same person, for
+  the same record and email (matched on the `…portal_access_given` audit row), is the lost-answer case: the password
+  cannot be shown again (only its hash exists), so the resend gets a **new** starting password (200, `renewed`), and
+  the lost one never works. Any other use of the id is 409 and returns nothing. The app keeps the id, the email and the
+  reason across an idle lock, never the password.
+- **Throttle and lock.** At most 30 logins given or renewed per person per hour (counted from the audit rows, no new
+  table); the portal sign-in lock (5 wrong passwords, then 15 minutes) and the per-address limits apply to starting
+  passwords as to any other.
+- **Audit.** `buyer.portal_access_given` / `supplier.portal_access_given` and `…portal_access_renewed` name who, when,
+  the record, the email and the login id (and the admin's intervention reason); `…password_changed` names the login.
+- **No second record.** `POST /api/buyer/register` and `/api/portal/register` refuse (**409**) a company name the factory
+  already has as an active buyer or approved supplier, compared by the import's name key (case, spacing, Unicode form,
+  Arabic/Urdu letter variants), with "This company is already set up with the factory. Ask the factory sales team (or
+  purchase team) for your portal login." Nothing is written. Honest limit: this tells anyone who tries a name whether
+  the factory already trades with that company; the sign-up limit (10 per hour per address) slows a list being
+  checked. A pending, rejected or suspended record does not block a sign-up, as before.
+- **Preview and live share one database (4).** Older code reads the `temp$` salt as an ordinary salt, so a staff-made
+  login would sign in on a Worker without this change without the forced change. Only this code can make such a login,
+  so this matters only while the preview runs ahead of the live app; deploy both together.
+- Tests: `tests/portal-access.test.mjs` (both portals: roles, PIN, Origin, statuses, the password stored nowhere in any
+  table including the audit trail, the half-session refused on every other route, the change rules, other devices
+  signed out, expiry, lock, renewal, replay by another person or for another record, another factory, the hourly
+  limit, the registration refusal with name variants), `e2e/portal-access.spec.ts` (the sales manager gives a list
+  buyer its login with the PIN sheet, nothing kept in the phone's storage, the forced change, the old password refused,
+  the registration refused; the same for a supplier in Urdu with the refusal on the form; a lost answer sent again
+  shows a new password; the sales manager cannot give a supplier a login).
 
 ### 3.3 Authorisation
 
@@ -107,13 +172,14 @@ The server refuses these with **403** and a plain message ("You worked on this i
 
 **PIN re-entry before each of these decisions (new).** The four routes above (`/erp/qc/reports/decide`, `/erp/qc/rejections/decide`, `/erp/qc/claims/decide`, `/erp/approvals/decide`) need the person's PIN again in the request (`pin`), for every decision on them, approve or reject. Someone who picks up a phone that is still signed in cannot decide in that person's name, and cannot set a new PIN for that person either: the own-PIN change asks for the current PIN, and the admin route refuses an admin's own PIN (3.1). Nor can an admin learn a colleague's PIN through the "add person" resend (3.11).
 
-The same check covers three decisions that are outside maker-checker:
+The same check covers these decisions that are outside maker-checker:
 
 | Decision | Route | Why it is a decision |
 |---|---|---|
 | Approve or hold a dispatch (sales manager) | `/erp/dispatch/requests/decide` | It decides whether goods may leave for the buyer: approval is what lets the dispatcher send the batch out, and a hold stops it with a term and a reason. |
 | Accept or reject a stock issue (supervisor) | `/erp/dispatch/stock-issues/decide` | It decides whether a reported shortage or mismatch is real: accepting can change the stock at once (a correction), or park the correction for an admin above a threshold; rejecting closes the issue. |
 | Issue a credit note (sales manager) | `/erp/sales/credit-notes` | It writes money off an invoice: what the buyer owes goes down by the credit, for good (credit notes cannot be changed or deleted). New 22 Dec 2026, see "Money and stock limits" below. |
+| Give a buyer or supplier its portal login (sales or purchase manager) | `/erp/portal-access/buyers`, `/suppliers` | It hands an outside company a way into the factory's portal, with a password only the staff member sees. New 25 Dec 2026, section 3.2b. |
 
 Left out on purpose, because they carry out or report something rather than decide it: requesting or re-requesting a dispatch (`/erp/dispatch`, `/request`), the sales manager's hold notice (`/hold-notices`, a request that the dispatcher then acknowledges), the dispatcher's acknowledgement of that notice (`/hold`), sending an approved dispatch out (`/dispatched`, only possible after the approval above), undoing a dispatch before delivery (`/dispatched/reverse`, a reasoned correction like a stock adjustment), confirming delivery (`/delivered`) and raising a stock issue (`/stock-issues`). The admin's decision on a parked stock-issue correction already goes through `/erp/approvals/decide`.
 
@@ -289,6 +355,7 @@ Fixed now (each has a "lost answer, sent again" test that failed before, in `tes
 | `POST /api/inspections` (older inspection note) | Any send with a known id answered "saved", whatever it held; another factory's id was a 500 | Values, person and workspace are checked; anything else is 409 |
 | `POST /erp/admin/users` (add a person) | The server made the id, so a resend after a lost answer was told "That name is already taken" although the person was saved | The app sends a kept id (`team.add/requestId`); the same admin (`users.created_by`) with the same name, role and starting PIN gets the person back (200). Another admin or factory gets 409. A new request for a taken name is still "already taken". The PIN is compared only while the stored PIN is still the starting PIN this request set: still temporary, the row not changed since (`updated_at = created_at`) and no `user.pin_reset`, `user.pin_changed` or `user.restored` row for the person. Otherwise every resend is 409 before any PIN check, whatever PIN it carries, so it cannot be used to test the PIN the person chose, and an admin reset (even back to the same starting PIN) closes it for good (fixed 22 Dec 2026: before, the right chosen PIN got 200, with no count, lock or audit; `tests/replay-oracles.test.mjs`) |
 | `POST /api/products` (add a material) | Same: "That SKU or barcode already exists" | The app sends its form draft's id. `products` has no creator column, so the route now writes a `product.created` audit row in the same batch and a resend is matched on it (`erp_audit_events.actor_id`) plus workspace, SKU, name, barcode and type. Another person or factory gets 409 |
+| `POST /api/erp/portal-access/buyers`, `/suppliers` (give portal access, 3.2b) | New route | The id becomes the login's id. The same person's resend for the same record and email gets a new starting password (the first cannot be shown again; it stops working). Another person, record, email or factory: 409, nothing returned |
 | `POST /api/buyer/register`, `/api/portal/register` (buyer and supplier sign-up) | Same: "This email is already registered" | The form sends one id per opening. There is no session, so "the same person" is whoever knows the password: a resend with the same details (`request_hash` on `buyers`/`suppliers`, the column the integration sign-up already uses) and a password that matches the stored hash gets the same answer. Any other password or detail is 409 and names nothing. A new sign-up for a taken email is still "already registered". The password is compared only within **15 minutes** of the sign-up, while the account has no session, no wrong password counted and no lock (`retryable` in `server/supplier-portal.mjs`); otherwise every resend is 409 before any check, so it cannot guess passwords past the sign-in lock (fixed 22 Dec 2026; `tests/replay-oracles.test.mjs`). Honest limit: there is no "last sign-in" column, so a sign-in followed by a sign-out inside those 15 minutes leaves no trace, and a resend in what is left of the window can still check the password, limited to 10 per hour per address |
 
 Already safe (deduped by the client's id; "person" says whether another person of the same factory gets 409):
@@ -413,7 +480,8 @@ untrusted input, and the import must not become a way to write many records at o
   At most 500 records per admin and kind in an hour, counted from the audit rows (no new table). Each record writes
   `buyer.imported` or `supplier.imported` with who and when. Imported buyers are `active` and suppliers `approved`:
   the admin is vouching for contacts the factory already trades with. That skips the sales or purchase manager's
-  review of these records; it is listed for the owner in section 5. They have no portal account.
+  review of these records; it is listed for the owner in section 5. They have no portal account until staff give one
+  (3.2b), and the portal sign-ups refuse their names, so they are never registered a second time.
 - **The file is data.** At most 1 MB and 500 rows, 40 columns; workbooks (`.xlsx`, a renamed zip or OLE file) are refused
   with how to save as CSV. Every cell is cleaned before it is shown or sent: control characters and Unicode direction
   overrides are removed (a name cannot be made to read differently from what is stored), spaces are tidied, and a
@@ -460,6 +528,14 @@ once; a server error is Try again; a code-page file blocks Add; a non-admin has 
 - **Lists brought in by an admin (3.13)** come in as active buyers and approved suppliers, without the sales or purchase
   manager's review. If the owner prefers that review, the import can add them as pending instead (a small change in
   `server/import-lists.mjs`); each would then be approved one by one.
+- **Portal logins the factory gives (3.2b).** Chosen here, and easy to change back: (1) a starting password lasts
+  7 days (`STARTING_VALID_MS` in `server/supplier-portal.mjs`); (2) staff may give a new starting password while the
+  company has not chosen its own (needed for a lost answer, since the first cannot be shown again), but never touch a
+  password the company chose; (3) the sign-up refuses only names of active buyers and approved suppliers, not pending
+  or suspended ones; (4) a suspended company keeps its login (suspending already ends its sessions and the portal
+  shows "not active"). There is still no "forgot password" for portals: a company that forgets the password it chose
+  needs a reset path of its own, which would need the owner's decision (for example an admin-only reset that turns
+  the login back into a starting password).
 - **Known limit: open dispatches hold stock (22 Dec 2026), closed by a reasoned cancel once migration 0036 is applied.** A pending, approved or on-hold dispatch reserves its batch's finished stock until it ships (`server/dispatch.mjs`). The sales manager (or an admin, with an intervention reason) may now cancel a pending or on-hold dispatch with a reason and the PIN again (`POST /api/erp/dispatch/cancel`; audited, the dispatch clerks are told, idempotent by request id); a cancelled dispatch claims no stock or order quantity and can never be approved, held, re-requested or loaded. An approved dispatch still cannot be cancelled (send a hold notice). Until `drizzle/0036_dispatch_cancellations.sql` is applied to the live D1 the cancel route answers 503 `CANCEL_NOT_READY` and the limit stands as before. It never crosses factories (all checks are scoped by workspace). `tests/dispatch.test.mjs` ("a held dispatch still claims its stock") and `tests/dispatch-cancel.test.mjs` record the behaviour; plan `.orca/DISPATCH_CANCEL_PLAN.md`.
 
 ## 6. Next steps (not done)
@@ -495,6 +571,8 @@ once; a server error is Try again; a code-page file blocks Add; a non-admin has 
 `tests/replay-oracles.test.mjs` covers the 22 Dec 2026 review fixes (3.1, 3.11): once a person has chosen their own PIN, or an admin has reset it (even to the starting PIN), an "add person" resend is 409 for the right PIN and any other, and counts nothing against them; an admin's own PIN is refused on the Team route, while another admin's reset and My profile > Change PIN still work; a buyer or supplier sign-up resend is 409 once the account is locked, has a wrong password counted, has signed in, or is older than 15 minutes, and still 200 right after signing up.
 
 `tests/security-log.test.mjs` covers the Security view's route (section 3.12): an admin sees wrong sign-in PINs, the lock and who is locked now, and the reset clears it; no PIN, hash, salt, session or raw detail leaves the route and only the named fields do; every other role gets 403 for every filter and a half-signed-in admin 401; a second factory's events, names and locks never appear, on any filter, page or crafted cursor; each filter picks its events; pages are newest first with no overlap or gap, and bad limits, cursors and filters get 422. `tests/security-text.test.ts` covers the plain English and Urdu words. `e2e/security-view.spec.ts` makes five wrong-PIN sign-ins, then the admin opens Security from More, reads the counts, filters to locks and follows the lock's link to the PIN form in Team; the same screen in Urdu; and a non-admin is sent Home, has no Security in More and gets 403 from the route.
+
+`tests/portal-access.test.mjs` and `e2e/portal-access.spec.ts` cover portal logins the factory gives (3.2b).
 
 `tests/idle-lock.test.ts` covers the idle lock with fake timers: the countdown, activity, never during a scan or upload, a phone that wakes late, a stale or future stored time, and the write tracker.
 
