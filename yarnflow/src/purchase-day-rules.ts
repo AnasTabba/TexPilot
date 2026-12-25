@@ -30,17 +30,34 @@ export function repeatValues(last: RfqRow, now: number, categoryIds: readonly st
   };
 }
 
-/** The next arrival reference after the factory's newest one ("RCV-2045" -> "RCV-2046"), never one already used. */
-export function nextReference(newestFirst: readonly string[]): string {
+/** The next arrival reference after the factory's newest one ("RCV-2045" -> "RCV-2046"), never one already used
+ * (here or in `alsoUsed`, such as the names of the factory's stock batches). */
+export function nextReference(newestFirst: readonly string[], alsoUsed: readonly string[] = []): string {
   const newest = newestFirst.find(ref => /\d+$/.test(ref.trim()));
   if (!newest) return '';
   const [, prefix, digits] = /^(.*?)(\d+)$/.exec(newest.trim())!;
-  const used = new Set(newestFirst.map(ref => ref.trim()));
+  const used = new Set([...newestFirst, ...alsoUsed].map(ref => ref.trim()));
   const same = newestFirst.map(ref => /^(.*?)(\d+)$/.exec(ref.trim())).filter((m): m is RegExpExecArray => !!m && m[1] === prefix).map(m => Number(m[2]));
   let next = Math.max(...same) + 1;
   const make = (n: number) => prefix + String(n).padStart(digits.length, '0');
   while (used.has(make(next))) next++;
   return make(next);
+}
+
+export type ArrivalReference = { reference: string; from: 'arrivals' | 'stock' | 'first'; last: string };
+/**
+ * The lot reference a new arrival starts with (25 Dec): the next number after the factory's newest numbered arrival;
+ * in a factory with no arrivals yet, the next number after its newest numbered stock batch (opening stock brought in
+ * with its own numbers); in a new factory, LOT-0001. Never a name an arrival or a stock batch already has, since a
+ * second batch with the same name would be refused when the inspector passes it.
+ */
+export function arrivalReference(arrivalsNewestFirst: readonly string[], batchesNewestFirst: readonly string[]): ArrivalReference {
+  const numbered = (list: readonly string[]) => list.find(ref => /\d+$/.test(ref.trim()))?.trim() ?? '';
+  const afterArrivals = nextReference(arrivalsNewestFirst, batchesNewestFirst);
+  if (afterArrivals) return { reference: afterArrivals, from: 'arrivals', last: numbered(arrivalsNewestFirst) };
+  const afterStock = nextReference(batchesNewestFirst, arrivalsNewestFirst);
+  if (afterStock) return { reference: afterStock, from: 'stock', last: numbered(batchesNewestFirst) };
+  return { reference: nextReference(['LOT-0000'], [...arrivalsNewestFirst, ...batchesNewestFirst]), from: 'first', last: '' };
 }
 
 /** How a bid stands among the bids still on offer for the same request (cheapest first). */

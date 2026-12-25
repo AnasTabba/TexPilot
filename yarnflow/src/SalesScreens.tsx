@@ -15,6 +15,7 @@ import { InvoiceGenerator } from './InvoiceGenerator';
 import { BuyerRatingHistory, BuyerRatingSummary, RateBuyer } from './BuyerRating';
 import { InvoiceDocument } from './InvoiceDocument';
 import { invoiceDocData } from './invoice-pdf';
+import { recentMaterial } from './quote-material';
 import { DispatchIcons, DispatchSummary, FollowUp, PaymentPanel, QuoteSend, SaleFromQuote, Summary, amountOf, lastSale } from './sales-day';
 import './sales.css';
 import './sales-screens.css';
@@ -290,7 +291,7 @@ export function SalesScreens({ member, section, tab, id, navigate }: Props) {
           : key === 'sold' ? t('Sold. The invoice is under Invoices.', 'فروخت ہو گئی۔ انوائس، انوائسز میں ہے۔')
           : t('Wait for the buyer to respond to the quotation.', 'خریدار کے قیمت پر جواب کا انتظار کریں۔')}</SalesNote>}
         {selected.state === 'open' && !newest && <QuoteSend key={selected.id} rfq={selected} currency={s.settings.currency} taxRateBp={s.settings.tax_rate_bp} member={member} products={s.products}
-          last={lastSale(s.orders, s.saleLines, selected.buyer_id, selected.unit)} onSend={(payload, send) => sendQuote(selected, payload, send)} />}
+          last={lastSale(s.orders, s.saleLines, selected.buyer_id, selected.unit)} recent={recentMaterial(s.orders, s.saleLines)} onSend={(payload, send) => sendQuote(selected, payload, send)} />}
         {newest && <section className="live-panel sales-quote-card"><div className="split-title"><h3>{t('Quotation', 'قیمت')} <bdi>v{newest.version}</bdi></h3><StatusTag status={newest.status} /></div>
           <dl className="split-facts">
             <div className="is-key"><dt>{t('Rate', 'شرح')}</dt><dd><bdi>{money(newest.price_minor, newest.currency)} / {selected.unit}</bdi></dd></div>

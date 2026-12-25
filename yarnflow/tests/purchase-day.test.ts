@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bidStanding, daysLate, dialable, lastRating, lastRequest, nextReference, orderTotal, repeatValues, type RfqRow } from '../src/purchase-day-rules.ts';
+import { arrivalReference, bidStanding, daysLate, dialable, lastRating, lastRequest, nextReference, orderTotal, repeatValues, type RfqRow } from '../src/purchase-day-rules.ts';
 import { localFactoryInput, rate as money } from '../src/erp-client.ts';
 import type { SupplierBid } from '../src/erp-client.ts';
 
@@ -49,6 +49,20 @@ test('the next arrival reference follows the factory\'s newest one and is never 
   assert.equal(nextReference(['first arrival', 'B7']), 'B8');
   assert.equal(nextReference(['no number']), '');
   assert.equal(nextReference([]), '');
+  // A name a stock batch already has is skipped too.
+  assert.equal(nextReference(['RCV-2045'], ['RCV-2046']), 'RCV-2047');
+});
+
+test('a new arrival starts from the factory\'s own numbering, or LOT-0001 in a new factory (25 Dec)', () => {
+  // Arrivals lead; a stock batch with the next name is skipped.
+  assert.deepEqual(arrivalReference(['RCV-2045', 'RCV-2044'], ['LOT-1024', 'RCV-2046']), { reference: 'RCV-2047', from: 'arrivals', last: 'RCV-2045' });
+  // No arrivals yet: the pattern of the stock brought in with its own numbers.
+  assert.deepEqual(arrivalReference([], ['B-0099', 'opening stock']), { reference: 'B-0100', from: 'stock', last: 'B-0099' });
+  assert.deepEqual(arrivalReference(['first one'], ['LOT-1024']), { reference: 'LOT-1025', from: 'stock', last: 'LOT-1024' });
+  // A new factory: nothing numbered anywhere.
+  assert.deepEqual(arrivalReference([], []), { reference: 'LOT-0001', from: 'first', last: '' });
+  assert.deepEqual(arrivalReference(['LOT-0001 '], []).reference, 'LOT-0002');
+  assert.deepEqual(arrivalReference(['opening'], ['LOT-0001x']), { reference: 'LOT-0001', from: 'first', last: '' });
 });
 
 test('a bid knows whether it is the cheapest of the bids still on offer', () => {

@@ -178,12 +178,14 @@ export function NewDispatchForm({ orders, lots, balances, products, rows, member
       <TruckFields idPrefix="dd-new" vehicle={vehicle} transporter={transporter} setVehicle={edit(setVehicle)} setTransporter={edit(setTransporter)}
         from={truck && (vehicle || transporter) && vehicle === truck.vehicle && transporter === truck.transporter
           ? t(`Same truck as the last load for ${order.buyer_name} (${when(truck.at)}). Change it if another comes.`, `${v(order.buyer_name, language)} کی پچھلی گاڑی (${v(when(truck.at), language)})۔ دوسری آئے تو بدل دیں۔`)
-          : t('Not known yet? Leave it empty and write it on the gate pass.', 'ابھی معلوم نہیں؟ خالی چھوڑ دیں اور گیٹ پاس پر لکھ دیں۔')} />
+          : vehicle.trim() || transporter.trim() ? null
+          // No truck known for this buyer (25 Dec): the request goes without one, and the truck is added when it comes.
+          : t('Not known yet? Leave it empty and add it later, on the truck screen when the truck comes.', 'ابھی معلوم نہیں؟ خالی چھوڑ دیں اور بعد میں گاڑی آنے پر گاڑی والی اسکرین پر درج کریں۔')} />
       <InterventionField member={member} owners={[...owner]} value={intervention} onChange={edit(setIntervention)} />
       {ready && !before && <Summary title={t('You are sending', 'آپ بھیج رہے ہیں')} rows={[
         [t('Load', 'مال'), kg(grams!), t(`${productName(chosen.lot.product_id) || order.product_name || ''}, batch ${chosen.lot.batch}`, `${v(productName(chosen.lot.product_id) || order.product_name || '', language)}، بیچ ${v(chosen.lot.batch, language)}`)],
         [t('To', 'بنام'), order.buyer_name, left === 0 ? t(`Sale ${order.reference}: nothing left after it`, `فروخت ${v(order.reference, language)}: اس کے بعد کچھ باقی نہیں`) : t(`Sale ${order.reference}: ${kg(left!)} left after it`, `فروخت ${v(order.reference, language)}: اس کے بعد ${v(kg(left!), language)} باقی`)],
-        [t('Truck', 'گاڑی'), vehicle.trim() || t('Not named yet', 'ابھی درج نہیں'), transporter.trim() || undefined],
+        [t('Truck', 'گاڑی'), vehicle.trim() || t('Add later', 'بعد میں درج کریں'), transporter.trim() || (vehicle.trim() ? undefined : t('On the truck screen, when the truck comes', 'گاڑی آنے پر، گاڑی والی اسکرین پر'))],
       ]} note={t('The sales manager approves it first. Stock comes off only when you mark the truck sent.', 'پہلے سیلز مینیجر منظوری دیں گے۔ اسٹاک تب ہی کم ہوگا جب آپ گاڑی روانہ درج کریں گے۔')} />}
     </>}
     {problem && <Problem cause={problem.cause} />}
@@ -213,7 +215,8 @@ export function LoadForm({ row, rows, balances, member, call }: { row: Dispatch;
   const short = truckGrams === null ? null : row.grams - truckGrams;
   const shortReady = truckGrams !== null && short !== null && short > 0;
   const from = row.vehicle || row.transporter ? (vehicle === row.vehicle && transporter === row.transporter ? t('From the request.', 'درخواست سے۔') : null)
-    : last && vehicle === last.vehicle && transporter === last.transporter ? t(`Same truck as the last load for ${row.buyer_name} (${when(last.at)}). Change it if another came.`, `${v(row.buyer_name, language)} کی پچھلی گاڑی (${v(when(last.at), language)})۔ دوسری آئی ہو تو بدل دیں۔`) : null;
+    : last && vehicle === last.vehicle && transporter === last.transporter ? t(`Same truck as the last load for ${row.buyer_name} (${when(last.at)}). Change it if another came.`, `${v(row.buyer_name, language)} کی پچھلی گاڑی (${v(when(last.at), language)})۔ دوسری آئی ہو تو بدل دیں۔`)
+    : !vehicle.trim() && !transporter.trim() ? t('No truck named yet. Type it now: it goes on the gate pass.', 'ابھی کوئی گاڑی درج نہیں۔ ابھی لکھ دیں: یہ گیٹ پاس پر جائے گی۔') : null;
 
   async function save(event: FormEvent) {
     event.preventDefault();

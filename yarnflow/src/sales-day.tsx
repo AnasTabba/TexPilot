@@ -9,6 +9,7 @@ import { ChoiceTiles } from './shared/ui';
 import { InterventionField, kg, money } from './PortalCommon';
 import { fixedInput } from './erp-client';
 import type { Member } from './inventory-client';
+import { quoteMaterial } from './quote-material';
 import './inspect-delivery.css';
 import './sales-day.css';
 
@@ -79,9 +80,9 @@ const Busy = ({ busy, icon }: { busy: boolean; icon: ReactNode }) => busy ? <Loa
 
 /** Job 1: a quote for a buyer request, sent in one press. The rate starts from what this buyer paid last time, the
  * credit days from the buyer's own terms; the quote is saved and sent with the same kept request id. */
-export function QuoteSend({ rfq, currency, taxRateBp, products, last, member, onSend }: {
+export function QuoteSend({ rfq, currency, taxRateBp, products, last, recent = null, member, onSend }: {
   rfq: { id: string; buyer_name: string; specifications: string; quantity_milli: number; unit: string; requested_delivery_at: number; payment_terms: string };
-  currency: string; taxRateBp: number; products: { id: string; name: string }[]; last: LastSale | null; member: Member;
+  currency: string; taxRateBp: number; products: { id: string; name: string; sku?: string }[]; last: LastSale | null; recent?: { productId: string; reference: string } | null; member: Member;
   onSend: (payload: Record<string, unknown>, send: boolean) => Promise<void>;
 }) {
   const { t, language } = useLanguage();
@@ -94,7 +95,9 @@ export function QuoteSend({ rfq, currency, taxRateBp, products, last, member, on
   const [creditDays, setCreditDays] = useKeptDraft(`${keep}/creditDays`, String(askedDays ?? usable?.creditDays ?? 30));
   const [specs, setSpecs] = useKeptDraft(`${keep}/specs`, rfq.specifications), [terms, setTerms] = useKeptDraft(`${keep}/terms`, rfq.payment_terms);
   const [delivery, setDelivery] = useKeptDraft(`${keep}/delivery`, dateInput(rfq.requested_delivery_at));
-  const [productId, setProductId] = useKeptDraft(`${keep}/productId`, usable?.productId && products.some(p => p.id === usable.productId) ? usable.productId : '');
+  // The material starts from the buyer's last order, else the request's own words, the only material or the most recent sale (25 Dec).
+  const startMaterial = quoteMaterial({ products, specifications: rfq.specifications, lastProductId: usable?.productId, recentProductId: recent?.productId });
+  const [productId, setProductId] = useKeptDraft(`${keep}/productId`, startMaterial.productId);
   const [intervention, setIntervention] = useKeptDraft(`${keep}/intervention`, '');
   const [busy, setBusy] = useState(''), [problem, setProblem] = useState<{ cause: unknown } | null>(null);
   const rateMinor = rateMinorOf(rate), days = /^\d{1,3}$/.test(creditDays) && Number(creditDays) <= 365 ? Number(creditDays) : null;
@@ -138,7 +141,11 @@ export function QuoteSend({ rfq, currency, taxRateBp, products, last, member, on
       // The material goes on the quote and then on the sale line (the dispatch offers only its batches), so it is said
       // here even while it sits folded under "Change other terms", with where it came from when it was filled in.
       [t('Material', 'مواد'), products.find(product => product.id === productId)?.name || t('Not assigned', 'مختص نہیں'),
-        usable && productId && productId === usable.productId ? t(`From ${rfq.buyer_name}'s last order ${usable.reference}`, `${v(rfq.buyer_name, language)} کے پچھلے آرڈر ${v(usable.reference, language)} سے`) : undefined],
+        !productId || productId !== startMaterial.productId ? undefined
+          : startMaterial.from === 'last' && usable ? t(`From ${rfq.buyer_name}'s last order ${usable.reference}`, `${v(rfq.buyer_name, language)} کے پچھلے آرڈر ${v(usable.reference, language)} سے`)
+          : startMaterial.from === 'request' ? t(`Named in ${rfq.buyer_name}'s request`, `${v(rfq.buyer_name, language)} کی درخواست میں درج`)
+          : startMaterial.from === 'only' ? t('Your only material. Change it under Change other terms.', 'آپ کا واحد مواد۔ "دوسری شرائط بدلیں" میں بدل سکتے ہیں۔')
+          : startMaterial.from === 'recent' && recent ? t(`As in your most recent sale ${recent.reference}. Check it, or change it under Change other terms.`, `آپ کی تازہ ترین فروخت ${v(recent.reference, language)} کی طرح۔ دیکھ لیں، یا "دوسری شرائط بدلیں" میں بدلیں۔`) : undefined],
       [t('Total', 'کل'), money(subtotal! + taxOf(subtotal!, taxRateBp), currency), t(`${money(subtotal!, currency)} + GST ${taxRateBp / 100}%`, `${v(money(subtotal!, currency), language)} + جی ایس ٹی ${v(`${taxRateBp / 100}%`, language)}`)],
       [t('Credit', 'ادھار'), t(`${days} days`, `${days} دن`), t(`Deliver by ${dateWords(deliveryAt, 'en')}`, `ترسیل ${dateWords(deliveryAt, 'ur')} تک`)],
     ]} note={t(`${rfq.buyer_name} sees this quote in the buyer portal and can accept it there.`, `${v(rfq.buyer_name, language)} یہ قیمت خریدار پورٹل میں دیکھ کر قبول کر سکتے ہیں۔`)} />}

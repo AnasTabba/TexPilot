@@ -101,7 +101,7 @@ function Note({ tone, children }: { tone: 'ok' | 'warn' | 'bad'; children: React
  return <p className={`split-note${tone === 'ok' ? '' : ' live-warning'}${tone === 'bad' ? ' is-bad' : ''}`}><Icon size={20} aria-hidden="true" /><span>{children}</span></p>;
 }
 
-export default function Procurement({ member, onInventoryChanged, factoryName = '' }: { member: Member; onInventoryChanged: () => Promise<void>; factoryName?: string }) {
+export default function Procurement({ member, onInventoryChanged, factoryName = '', stockBatches = [] }: { member: Member; onInventoryChanged: () => Promise<void>; factoryName?: string; stockBatches?: readonly string[] }) {
  const { language, t, fromServer } = useLanguage(); const directoryAllowed = can(member, 'suppliers'), buyingAllowed = can(member, 'procure');
  const canManage = member.role === 'purchase_manager' || member.admin, canAct = buyingAllowed && canManage;
  // The view and the Buying stage live in the hash (#/procurement/<view>/<stage>), so refresh, Back and Forward keep them.
@@ -347,7 +347,7 @@ export default function Procurement({ member, onInventoryChanged, factoryName = 
     {o.status !== 'dispatched' && <PurchaseOrderPrintAction order={o} rfq={state.rfqs.find(r => r.id === o.rfq_id)} supplier={suppliers.find(x => x.id === o.supplier_id)} factory={factoryName} />}
     {/* On its way: registering the arrival is the job, so it comes first, open on the page. A received order keeps
         its arrivals and their inspection states here. */}
-    {['dispatched', 'received'].includes(o.status) && <IncomingStock member={member} onInventoryChanged={onInventoryChanged} orderId={o.id} onRegistered={async message => { await onInventoryChanged(); await saved(message); }} />}
+    {['dispatched', 'received'].includes(o.status) && <IncomingStock member={member} onInventoryChanged={onInventoryChanged} stockBatches={stockBatches} orderId={o.id} onRegistered={async message => { await onInventoryChanged(); await saved(message); }} />}
     {o.status === 'dispatched' && <PurchaseOrderPrintAction order={o} rfq={state.rfqs.find(r => r.id === o.rfq_id)} supplier={suppliers.find(x => x.id === o.supplier_id)} factory={factoryName} />}
     {o.approval_status === 'pending_admin' ? <Note tone="warn">{t('Quantity change waiting for admin approval', 'مقدار کی تبدیلی ایڈمن کی منظوری کی منتظر ہے')}</Note>
      : o.status === 'dispatched' ? <Note tone={word === W.arriveDue ? 'warn' : 'ok'}>{t('Register the arrival when it reaches the gate. Nothing goes into stock until it passes inspection.', 'گیٹ پر پہنچنے پر آمد درج کریں۔ معائنے میں پاس ہونے تک اسٹاک میں کچھ شامل نہیں ہوتا۔')}</Note>
@@ -424,7 +424,7 @@ export default function Procurement({ member, onInventoryChanged, factoryName = 
    </section>
   </>}
   {view === 'tracking' && buyingAllowed && <ShipmentTracking member={member} focusId={trackTarget} onMissing={() => setMissing(true)} />}
-  {view === 'incoming' && !buyingAllowed && <IncomingStock member={member} onInventoryChanged={onInventoryChanged} />}
+  {view === 'incoming' && !buyingAllowed && <IncomingStock member={member} onInventoryChanged={onInventoryChanged} stockBatches={stockBatches} />}
  </div>;
 }
 // Mirrors the server: pending→approved|rejected, approved↔suspended; rejected is final.

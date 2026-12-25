@@ -855,7 +855,7 @@ export default function LiveApp() {
       {page==='lots' && <Inspections itemId={routeId} />}
       {page === 'incoming-qc' && <IncomingFabricQC member={me} workspaceId={workspace.workspace.id} sessionGeneration={qcSessionGeneration} sampleId={routeId} />}
       {page==='reviews' && <Review itemId={routeId} />}
-      {page==='procurement' && <Procurement member={me} onInventoryChanged={() => refresh(true)} factoryName={workspace.workspace.name} />}
+      {page==='procurement' && <Procurement member={me} onInventoryChanged={() => refresh(true)} factoryName={workspace.workspace.name} stockBatches={[...workspace.lots].sort((x, y) => y.created_at - x.created_at).map(lot => lot.batch)} />}
       {page === 'import' && isAdmin && <ImportLists member={me} state={workspace} tab={routeTab} onChanged={() => refresh(true)} />}
       {isAdmin && page !== 'dashboard' && ADMIN_SECTIONS.includes(adminSection) && <AdminScreens member={me} section={adminSection} tab={routeTab} id={routeId} navigate={go} state={workspace} onInventoryChanged={() => refresh(true)} />}
       {(role === 'sales_manager' || (isAdmin && page !== 'analytics')) && page !== 'dashboard' && SALES_SECTIONS.includes(page) && <SalesScreens member={me} section={page} tab={routeTab} id={routeId} navigate={go} />}
