@@ -29,6 +29,8 @@ export interface SalesOrderLine {
 export interface Invoice {
   id: string; number: string; sales_order_id: string; revision_id: string; buyer_id: string; lines_json: string;
   total_minor: number; currency: string; issued_at: number; order_reference?: string; due_at?: number | null; paid_minor?: number; credited_minor?: number; outstanding_minor?: number;
+  /** Before GST, the GST rate in basis points and the GST itself (null on invoices issued before GST was split out). */
+  subtotal_minor?: number | null; tax_rate_bp?: number | null; tax_minor?: number | null;
 }
 export interface SalesDispatch {
   id: string; sales_order_id: string; order_reference?: string; movement_id: string; lot_id: string; from_stage: 'finished' | 'cops';

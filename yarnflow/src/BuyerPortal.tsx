@@ -151,6 +151,11 @@ function BuyerWorkspaceView({ state, identity, open, setOpen, saved, reload }: {
     cancelled: { tone: 'bad' as StatusTone, label: t('Cancelled', 'منسوخ') },
   }[status] ?? { tone: 'neutral' as StatusTone, label: t('In progress', 'جاری') });
   const due = state.invoices.reduce((sum, i) => sum + balance(i), 0);
+  // An order's price is before GST; GST is added on its invoice. Once the invoice is issued the order shows the invoice's
+  // own figures (before GST, GST and the total with GST), so the two pages agree to the paisa.
+  const invoiceOf = (orderId: string) => state.invoices.find(i => i.sales_order_id === orderId);
+  const withGst = (i: BuyerWorkspace['invoices'][number] | undefined) => i && i.subtotal_minor != null && i.tax_minor != null ? i : null;
+  const gstLabel = (i: { tax_rate_bp?: number | null }) => i.tax_rate_bp != null ? t(`GST ${i.tax_rate_bp / 100}%`, `جی ایس ٹی ${code(`${i.tax_rate_bp / 100}%`)}`) : t('GST', 'جی ایس ٹی');
   const tag = ({ tone, label }: { tone: StatusTone; label: string }) => <StatusTag tone={tone} label={label} />;
 
   const tabs = [
@@ -165,8 +170,13 @@ function BuyerWorkspaceView({ state, identity, open, setOpen, saved, reload }: {
       return { id: r.id, title: t(`Quote for ${po?.reference ?? ''}`, `${code(po?.reference ?? '')} کی کوٹیشن`), meta: `${amount(r.quantity_milli, r.unit, t)}, ${t('delivery', 'ترسیل')} ${factoryDate(r.requested_delivery_at)}`,
         figure: rate(r.price_minor * r.quantity_milli / 1000, r.currency), status: tag({ tone: 'warn', label: t('Waiting for your approval', 'آپ کی منظوری کا انتظار') }), text: po?.specifications };
     }),
-    orders: state.orders.map(o => ({ id: o.id, title: o.reference, meta: [o.terms.po_reference && t(`Your PO ${o.terms.po_reference}`, `آپ کا آرڈر ${code(o.terms.po_reference)}`), amount(o.terms.quantity_milli, o.terms.unit, t)].filter(Boolean).join(', '),
-      figure: rate(o.terms.price_minor * o.terms.quantity_milli / 1000, o.terms.currency), status: tag(orderStage(o)), text: o.terms.specifications })),
+    orders: state.orders.map(o => {
+      const invoiced = withGst(invoiceOf(o.id));
+      return { id: o.id, title: o.reference, meta: [o.terms.po_reference && t(`Your PO ${o.terms.po_reference}`, `آپ کا آرڈر ${code(o.terms.po_reference)}`), amount(o.terms.quantity_milli, o.terms.unit, t)].filter(Boolean).join(', '),
+        figure: invoiced ? <>{rate(invoiced.total_minor, invoiced.currency)}<small>{t('with GST', 'جی ایس ٹی سمیت')}</small></>
+          : <>{rate(o.terms.price_minor * o.terms.quantity_milli / 1000, o.terms.currency)}<small>{t('before GST', 'جی ایس ٹی سے پہلے')}</small></>,
+        status: tag(orderStage(o)), text: o.terms.specifications };
+    }),
     purchase: state.pos.map(p => ({ id: p.id, title: p.reference, meta: `${amount(p.quantity_milli, p.unit, t)}, ${t('wanted by', 'مطلوبہ تاریخ')} ${factoryDate(p.requested_delivery_at)}`, status: tag(poStage(p.status)), text: p.specifications })),
     account: state.invoices.map(i => ({ id: i.id, title: i.number, meta: `${t('Issued', 'جاری')} ${factoryDate(i.issued_at)}${i.due_at ? `, ${t('due', 'آخری تاریخ')} ${factoryDate(i.due_at)}` : ''}`,
       figure: <>{rate(balance(i), i.currency)}<small>{balance(i) === i.total_minor ? t('due', 'واجب') : t(`of ${rate(i.total_minor, i.currency)}`, `${rate(i.total_minor, i.currency)} میں سے`)}</small></>, status: tag(invoiceStage(i)) })),
@@ -192,7 +202,7 @@ function BuyerWorkspaceView({ state, identity, open, setOpen, saved, reload }: {
       <NextLine tone="warn" title={t('Your approval is needed', 'آپ کی منظوری درکار ہے')} text={t('Check the price, quantity and delivery date. Once you approve, the factory confirms the order and sends its invoice here.', 'قیمت، مقدار اور ترسیل کی تاریخ جانچیں۔ آپ کی منظوری کے بعد فیکٹری آرڈر کی تصدیق کر کے اس کی انوائس یہاں بھیجے گی۔')} />
       <StepFlow label={t('Quote steps', 'کوٹیشن کے مراحل')} current={1} steps={[{ icon: 'rfq', label: t('Quoted', 'کوٹیشن') }, { icon: 'approve', label: t('Your approval', 'آپ کی منظوری') }, { icon: 'deliver', label: t('Confirmed order', 'تصدیق شدہ آرڈر') }]} />
       <KeyFacts items={[
-        { label: t('Total', 'کل'), value: <b>{rate(r.price_minor * r.quantity_milli / 1000, r.currency)}</b> },
+        { label: t('Total before GST', 'جی ایس ٹی سے پہلے کل'), value: <><b>{rate(r.price_minor * r.quantity_milli / 1000, r.currency)}</b> <small className="live-muted">{t('GST is added on the invoice.', 'جی ایس ٹی انوائس پر شامل ہوگا۔')}</small></> },
         { label: t('Price', 'قیمت'), value: `${rate(r.price_minor, r.currency)} / ${unitWord(r.unit, t)}` },
         { label: t('Quantity', 'مقدار'), value: amount(r.quantity_milli, r.unit, t) },
         { label: t('Delivery by', 'ترسیل کی تاریخ'), value: factoryDate(r.requested_delivery_at) },
@@ -210,7 +220,7 @@ function BuyerWorkspaceView({ state, identity, open, setOpen, saved, reload }: {
     if (!o) return null;
     const dispatches = dispatchesOf(o.id), waiting = dispatches.filter(d => !deliveredDispatch(d.id));
     const delivered = dispatches.length > 0 && !waiting.length && o.status === 'dispatched';
-    const invoice = state.invoices.find(i => i.sales_order_id === o.id);
+    const invoice = invoiceOf(o.id), invoiced = withGst(invoice);
     return <article className="portal-record">
       <div><h2><bdi>{o.reference}</bdi></h2><p className="live-muted">{t(`Confirmed ${factoryDate(o.terms.approved_at)}`, `تصدیق ${factoryDate(o.terms.approved_at)}`)}{o.terms.po_reference ? <>, {t('your PO', 'آپ کا آرڈر')} <bdi>{o.terms.po_reference}</bdi></> : null}</p></div>
       {waiting.length ? <NextLine tone="warn" title={t('Confirm delivery when the goods arrive', 'مال پہنچنے پر ترسیل کی تصدیق کریں')} text={t('The factory has sent goods on this order. Confirm below once they reach you.', 'فیکٹری نے اس آرڈر کا مال بھیج دیا ہے۔ آپ تک پہنچنے پر نیچے تصدیق کریں۔')} />
@@ -220,7 +230,11 @@ function BuyerWorkspaceView({ state, identity, open, setOpen, saved, reload }: {
       <StepFlow label={t('Order progress', 'آرڈر کی پیش رفت')} current={delivered ? 3 : dispatches.length ? 2 : 1}
         steps={[{ icon: 'approve', label: t('Confirmed', 'تصدیق شدہ') }, { icon: 'dispatch', label: t('Sent', 'روانہ') }, { icon: 'deliver', label: t('Delivered', 'پہنچ گیا') }]} />
       <KeyFacts items={[
-        { label: t('Order total', 'آرڈر کی کل رقم'), value: <b>{rate(o.terms.price_minor * o.terms.quantity_milli / 1000, o.terms.currency)}</b> },
+        ...(invoiced ? [
+          { label: t('Before GST', 'جی ایس ٹی سے پہلے'), value: rate(invoiced.subtotal_minor!, invoiced.currency) },
+          { label: gstLabel(invoiced), value: rate(invoiced.tax_minor!, invoiced.currency) },
+          { label: t('Total with GST', 'جی ایس ٹی سمیت کل'), value: <b>{rate(invoiced.total_minor, invoiced.currency)}</b> },
+        ] : [{ label: t('Order total before GST', 'جی ایس ٹی سے پہلے آرڈر کی کل رقم'), value: <><b>{rate(o.terms.price_minor * o.terms.quantity_milli / 1000, o.terms.currency)}</b> <small className="live-muted">{t('GST is added on the invoice.', 'جی ایس ٹی انوائس پر شامل ہوگا۔')}</small></> }]),
         { label: t('Quantity', 'مقدار'), value: `${amount(o.terms.quantity_milli, o.terms.unit, t)} × ${rate(o.terms.price_minor, o.terms.currency)}` },
         { label: t('Wanted by', 'مطلوبہ تاریخ'), value: factoryDate(o.terms.requested_delivery_at) },
         { label: t('Payment terms', 'ادائیگی کی شرائط'), value: <bdi>{o.terms.payment_terms}</bdi> },

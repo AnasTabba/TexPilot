@@ -104,6 +104,35 @@ test('buyer on a phone: sign in, approve a quote, confirm a delivery, print the 
   await expect(page.getByText(seed.alphaInvoice)).toHaveCount(0);
 });
 
+// 25 Dec gap: the order page showed the price before GST as "Order total" beside an invoice that adds GST, without saying so.
+test('an order says its total is before GST; once invoiced it shows the GST and the total with GST, as on the invoice', async ({ page }) => {
+  const seed = await seedPortals(page.request, origin);
+  await page.setViewportSize(phone);
+  await page.goto('/#/buyer');
+  await signIn(page, 'buyer', BUYER.email, BUYER.password);
+  const fact = (label: string) => page.locator('.portal-record .ui-key-facts > div').filter({ has: page.locator('dt').getByText(label, { exact: true }) }).locator('dd');
+  // The invoiced order: 50 kg at PKR 1,200 = PKR 60,000 before GST, GST 18% PKR 10,800, PKR 70,800 with GST.
+  const invoice = ((await (await page.request.get('/api/buyer/workspace')).json()).invoices as { number: string; subtotal_minor: number; tax_minor: number; total_minor: number }[]).find(i => i.number === seed.alphaInvoice)!;
+  expect([invoice.subtotal_minor, invoice.tax_minor, invoice.total_minor]).toEqual([6_000_000, 1_080_000, 7_080_000]);
+  await showList(page, /^Orders/);
+  const invoiced = page.getByRole('list', { name: 'Orders' }).getByRole('button').filter({ hasText: 'On the way' });
+  await expect(invoiced).toContainText(/PKR\s70,800(\.00)?with GST/);
+  await invoiced.click();
+  await expect(fact('Before GST')).toHaveText(/^PKR\s60,000(\.00)?$/);
+  await expect(fact('GST 18%')).toHaveText(/^PKR\s10,800(\.00)?$/);
+  await expect(fact('Total with GST')).toHaveText(/^PKR\s70,800(\.00)?$/);
+  await expect(page.locator('.portal-record')).not.toContainText('Order total');
+  // The invoice says the same total, to the paisa.
+  await page.getByRole('button', { name: `Open invoice ${seed.alphaInvoice}` }).click();
+  await expect(fact('Invoice total')).toHaveText(/^PKR\s70,800(\.00)?$/);
+
+  // A quote waiting for approval says that its total is before GST (the sale and its invoice with GST come later).
+  await showList(page, /^Quotes to approve/);
+  await page.getByRole('list', { name: 'Quotes to approve' }).getByRole('button', { name: /Quote for AK-PO-77/ }).click();
+  // 200 kg at PKR 1,180.
+  await expect(fact('Total before GST')).toHaveText(/^PKR\s2,36,000(\.00)?\s*GST is added on the invoice\.$/);
+});
+
 test('a second buyer never sees the first buyer’s orders, quotes or invoices', async ({ page }) => {
   const seed = await seedPortals(page.request, origin);
   await page.setViewportSize(laptop);
