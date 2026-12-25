@@ -4,17 +4,8 @@ import type { IScannerControls } from '@zxing/browser';
 import { useLanguage } from './shared/i18n';
 import { InventoryError } from './inventory-client';
 import { RowCard } from './shared/ui';
+import { photoPixels, readPhotoCode } from './shared/photo-code';
 import './barcode.css';
-
-/** Phone photos can be larger than the reader needs: draw them at most 2000 px on the long side first. */
-async function downscale(file: File): Promise<string> {
-  const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, 2000 / Math.max(bitmap.width, bitmap.height));
-  const canvas = Object.assign(document.createElement('canvas'), { width: Math.round(bitmap.width * scale), height: Math.round(bitmap.height * scale) });
-  canvas.getContext('2d')?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  bitmap.close();
-  return canvas.toDataURL('image/png');
-}
 
 export default function BarcodeScanner({ onFound }: { onFound: (code: string) => Promise<void> }) {
   const { t } = useLanguage();
@@ -82,9 +73,10 @@ export default function BarcodeScanner({ onFound }: { onFound: (code: string) =>
     if (!file) return;
     stop(); setError(null); setBusy(true);
     try {
-      const { BrowserMultiFormatReader } = await import('@zxing/browser');
-      const result = await new BrowserMultiFormatReader().decodeFromImageUrl(await downscale(file));
-      setBusy(false); await lookup(result.getText());
+      // A sharp label can still be missed on the reader's first look; readPhotoCode looks again before giving up (see photo-code.ts).
+      const [zxing, pixels] = await Promise.all([import('@zxing/library'), photoPixels(file, 2000)]);
+      const text = readPhotoCode(zxing, pixels);
+      setBusy(false); await lookup(text);
     } catch { setError({ english: 'No readable barcode found. Try a sharp JPEG/PNG photo with the entire code visible, or type the code.', urdu: 'بارکوڈ پڑھا نہیں جا سکا۔ واضح JPEG/PNG تصویر دیں جس میں پورا کوڈ نظر آئے، یا کوڈ لکھیں۔' }); }
     finally { setBusy(false); }
   }

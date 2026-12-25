@@ -80,11 +80,25 @@ test.describe('Shared inventory', () => {
     await page.getByRole('button', { name: 'Scan batch label', exact: true }).click();
     const image = await QRCode.toBuffer('YF:' + lot.id, { width: 480, margin: 4 });
     await page.getByLabel('Read barcode photo', { exact: true }).setInputFiles({ name: 'batch.png', mimeType: 'image/png', buffer: image });
-    // Decoding a 480 px photo runs on the CPU; on a busy test machine it took over 5 s now and then (24 Dec), so this
-    // one wait is longer. The check itself is unchanged: the decoded code must open this batch.
-    await expect(page.locator('.live-topbar-title')).toContainText('Batch details', { timeout: 15_000 });
+    // The batch id is random, so the QR differs each run. About 1 in 20 used to be missed by the reader (see the next test);
+    // that, not a slow machine, was why this check failed now and then. It keeps the normal wait.
+    await expect(page.locator('.live-topbar-title')).toContainText('Batch details');
     await page.getByRole('button', { name: 'More actions', exact: true }).click();
     await expect(page.getByRole('img', { name: 'QR code for batch LOT-1022' })).toBeVisible();
+  });
+
+  test('a sharp label that the reader misses on its first look is still read from a photo', async ({ page }) => {
+    // This code's QR has a false corner marker in its data; the reader used to miss it and say "No readable barcode"
+    // (about 1 label in 20, so the test above failed now and then with a random batch id). No batch has this id,
+    // so reading it shows the not-found message with the decoded code in the field.
+    await signIn(page);
+    await page.goto('/#/inventory');
+    await page.getByRole('button', { name: 'Scan batch label', exact: true }).click();
+    const code = 'YF:00000000-0000-4000-8000-000000000000';
+    const image = await QRCode.toBuffer(code, { width: 480, margin: 4 });
+    await page.getByLabel('Read barcode photo', { exact: true }).setInputFiles({ name: 'label.png', mimeType: 'image/png', buffer: image });
+    await expect(page.getByRole('alert').filter({ hasText: 'No batch has this code.' })).toBeVisible();
+    await expect(page.getByLabel('Or type the code', { exact: true })).toHaveValue(code);
   });
 
   test('a failed save keeps the draft and offline mode never claims it was shared', async ({ page, context }) => {
