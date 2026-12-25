@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Browser, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import QRCode from 'qrcode';
 import { apiPost, origin, seededLot, signIn, signInChoosingPin, workspace } from './helpers';
@@ -215,6 +215,63 @@ test.describe('Shared inventory', () => {
     await page.getByText('History and details', { exact: true }).click();
     await expect(page.getByText('Only the second batch has this inspection', { exact: true })).toBeVisible({ timeout: 10000 });
     await expect(page.getByText('Only the first batch has this inspection', { exact: true })).toHaveCount(0);
+  });
+});
+
+// 25 Dec gap: another phone's Stock figure lagged up to 30 s. It now catches up when the app comes back to the
+// foreground (one read, however many wake events fire) and as soon as a notice about stock reaches this phone.
+test.describe('another phone\'s change shows here', () => {
+  /** The app going to the background and coming back, as a phone does: visibilitychange, then focus on return. */
+  const shown = (page: Page, visible: boolean) => page.evaluate(visible => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => !visible });
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => visible ? 'visible' : 'hidden' });
+    document.dispatchEvent(new Event('visibilitychange'));
+    window.dispatchEvent(new Event(visible ? 'focus' : 'blur'));
+  }, visible);
+  /** The supervisor, on their own phone, writes off half a kilo of LOT-1024's raw stock. */
+  async function supervisorWritesOff(browser: Browser, lotId: string) {
+    const phone = await browser.newContext({ baseURL: origin });
+    const headers = { Origin: origin };
+    expect((await phone.request.post('/api/auth/login', { data: { name: 'Saima', pin: '2468' }, headers })).ok()).toBeTruthy();
+    const response = await phone.request.post('/api/erp/stock/adjustments', { data: { id: crypto.randomUUID(), lotId, stage: 'raw', kind: 'write_off', deltaGrams: -500, reason: 'Half a kilo of wet cones thrown away' }, headers });
+    expect(response.status(), await response.text()).toBe(201);
+    await phone.close();
+  }
+  const kgOf = (grams: number) => `${(grams / 1000).toLocaleString('en-US', { maximumFractionDigits: 3 })} kg`;
+  async function stockRow(page: Page) {
+    await signIn(page);
+    const { lot, state } = await seededLot(page, 'LOT-1024');
+    const grams = (state.balances as { lot_id: string; grams: number }[]).filter(b => b.lot_id === lot.id).reduce((sum, b) => sum + b.grams, 0);
+    await page.goto('/#/inventory');
+    const row = page.getByRole('button', { name: /Batch LOT-1024/ });
+    await expect(row).toContainText(kgOf(grams));
+    return { row, lot, after: kgOf(grams - 500) };
+  }
+
+  test('coming back to the app shows the change within a few seconds, with one workspace read', async ({ browser, page }) => {
+    const { row, lot, after } = await stockRow(page);
+    await shown(page, false);
+    await supervisorWritesOff(browser, lot.id);
+    const reads: number[] = [];
+    page.on('request', request => { if (new URL(request.url()).pathname === '/api/workspace') reads.push(Date.now()); });
+    await shown(page, true);
+    await expect(row).toContainText(after, { timeout: 3_000 });
+    // visibilitychange and focus both fired: still one read, not one each.
+    await page.waitForTimeout(1_500);
+    expect(reads).toHaveLength(1);
+  });
+
+  test('a notice about stock reads the workspace again at once, not at the next 30 s read', async ({ browser, page }) => {
+    test.setTimeout(60_000);
+    const { row, lot, after } = await stockRow(page);
+    const bell = page.locator('.live-topbar').getByRole('button', { name: /^Notifications/ });
+    const unread = async () => Number(/(\d+) unread/.exec((await bell.getAttribute('aria-label')) ?? '')?.[1] ?? 0);
+    const before = await unread();
+    // The supervisor's write-off tells the admins (stock.adjusted).
+    await supervisorWritesOff(browser, lot.id);
+    // The notice reaches this phone with the inbox check (every 20 s); the figure follows within a few seconds.
+    await expect.poll(unread, { timeout: 25_000 }).toBe(before + 1);
+    await expect(row).toContainText(after, { timeout: 3_000 });
   });
 });
 

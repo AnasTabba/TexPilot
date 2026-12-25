@@ -81,16 +81,19 @@ async function portalSignIn(page: Page, email: string, password: string) {
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
 }
-/** What waits for this person on Home ("Needs you"). */
+/** What waits for this person on Home ("Needs you"), when they pick up their phone. */
 async function homeShows(page: Page, text: string | RegExp) {
   await page.goto('/#/dashboard');
+  // A phone already open on Home reads again when the person comes back to the app (25 Dec), not at the next poll.
+  await backToApp(page);
   await expect(page.locator('.home-action')).toContainText(text);
 }
 /** Work this person has done no longer waits on their Home. */
 async function homeClear(page: Page, text: string | RegExp) {
-  // Home reads the inbox again when it opens; wait for that read before saying what is not there.
+  // Home reads the inbox again when it opens or the app comes back; wait for that read before saying what is not there.
   const read = page.waitForResponse(response => response.url().endsWith('/api/erp/notifications') && response.ok());
   await page.goto('/#/dashboard');
+  await backToApp(page);
   await read;
   await expect(page.locator('.home-action')).not.toContainText('Checking what needs you');
   await expect(page.locator('.home-action')).not.toContainText(text);
@@ -99,6 +102,15 @@ async function homeClear(page: Page, text: string | RegExp) {
 async function inboxShows(page: Page, text: string | RegExp) {
   await page.goto('/#/notifications');
   await expect(page.getByRole('region', { name: 'Notifications' })).toContainText(text);
+}
+/** The phone's app goes to the background and comes back, as when the person switches back to it. */
+async function backToApp(page: Page) {
+  for (const visible of [false, true]) await page.evaluate(visible => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => !visible });
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => visible ? 'visible' : 'hidden' });
+    document.dispatchEvent(new Event('visibilitychange'));
+    window.dispatchEvent(new Event(visible ? 'focus' : 'blur'));
+  }, visible);
 }
 /** Grams of one lot at one stage, from the server's ledger. */
 async function grams(page: Page, lotId: string, stage: string) {
@@ -307,12 +319,14 @@ test('one lot of yarn from the supplier to the buyer\'s payment, each person on 
     await pervaiz.getByRole('list', { name: 'Arriving', exact: true }).getByRole('button').filter({ hasText: '1,000 kg' }).click();
     const form = pervaiz.getByRole('form', { name: 'Register arrival' });
     await expect(form.locator('.ui-choice.is-selected')).toContainText('All that is due: 1,000 kg');
-    // The factory's one material is chosen for them; the first arrival has no earlier number to follow, so it is typed.
+    // The factory's one material is chosen for them. The first arrival has no earlier number to follow, so it starts at
+    // LOT-0001 and says so (25 Dec: it used to be empty and typed).
     await expect(form.getByLabel('Material', { exact: true }).locator('option:checked')).toHaveText(`${MATERIAL}, CC-30`);
-    await expect(form.getByLabel('Lot reference', { exact: true })).toHaveValue('');
-    arrival = 'RCV-0001';
-    await form.getByLabel('Lot reference', { exact: true }).fill(arrival);
+    arrival = 'LOT-0001';
+    await expect(form.getByLabel('Lot reference', { exact: true })).toHaveValue(arrival);
+    await expect(form).toContainText('Your first lot number. Change it if your factory numbers lots another way.');
     const summary = form.locator('.id-summary');
+    await expect(summary).toContainText(`Arrival${arrival}Your first lot number.`);
     await expect(summary).toContainText(`Goods1,000 kg${MATERIAL}`);
     await expect(summary).toContainText(`From${SUPPLIER.company}Bill of lading FSD-BL-25012`);
     await form.getByRole('button', { name: 'Register arrival', exact: true }).click();
@@ -431,12 +445,11 @@ test('one lot of yarn from the supplier to the buyer\'s payment, each person on 
     await homeShows(sana, BUYER_PO);
     await sana.locator('.home-action').getByRole('button').filter({ hasText: BUYER_PO }).click();
     const form = sana.getByRole('form', { name: 'Quote for this request' });
-    // A first order from this buyer: no last price to start from, so the rate is typed and the material chosen.
+    // A first order from this buyer: no last price to start from, so the rate is typed. The material is the one the
+    // buyer's request names (25 Dec: it was "Not assigned" until "Change other terms" was opened).
     await form.getByLabel('Rate per kg, PKR').fill('1480.75');
-    const material = form.getByLabel('Material', { exact: true });
-    if (!(await material.isVisible())) await form.getByText('Change other terms', { exact: true }).click();
-    await material.selectOption({ label: MATERIAL });
     const summary = form.locator('.id-summary');
+    await expect(summary).toContainText(`Material${MATERIAL}Named in ${BUYER.company}'s request`);
     // 600 kg at PKR 1,480.75 = PKR 8,88,450.00; GST 18% = PKR 1,59,921.00.
     await expect(summary).toContainText('TotalPKR 10,48,371.00');
     await expect(summary).toContainText('PKR 8,88,450.00 + GST 18%');
@@ -496,11 +509,13 @@ test('one lot of yarn from the supplier to the buyer\'s payment, each person on 
     // 940.25 kg finished, none claimed yet.
     await expect(form).toContainText(`From batch ${arrival}: 940.25 kg finished and free.`);
     await expect(form.locator('.id-outcome .ui-choice.is-selected').last()).toContainText('All 600 kg left on the sale');
-    // The first load for this buyer: no last truck, so it is typed.
-    await form.getByLabel('Vehicle', { exact: true }).fill('LES-4521');
-    await form.getByLabel('Transporter', { exact: true }).fill('Daewoo Cargo');
+    // The first load for this buyer: no truck is known yet, so it goes without one and the truck is added when it comes
+    // (25 Dec: it used to be typed here).
+    await expect(form.getByLabel('Vehicle', { exact: true })).toHaveValue('');
+    await expect(form).toContainText('Not known yet? Leave it empty and add it later, on the truck screen when the truck comes.');
     const summary = form.locator('.id-summary');
     await expect(summary).toContainText(`Load600 kg${MATERIAL}, batch ${arrival}`);
+    await expect(summary).toContainText('TruckAdd laterOn the truck screen, when the truck comes');
     await expect(summary).toContainText(/nothing left after it/);
     await form.getByRole('button', { name: 'Request approval', exact: true }).click();
     await expect(notice(danish, `Sent for approval: 600 kg for ${BUYER.company}. The sales manager decides next.`)).toBeVisible();
@@ -526,8 +541,13 @@ test('one lot of yarn from the supplier to the buyer\'s payment, each person on 
     await danish.locator('.home-action').getByRole('button').filter({ hasText: 'Dispatch approved' }).click();
     const form = danish.getByRole('form', { name: 'Record dispatch' });
     await expect(form.locator('.ui-choice.is-selected')).toContainText('All of it: 600 kg');
-    await expect(form.getByLabel('Vehicle', { exact: true })).toHaveValue('LES-4521');
+    // The truck has come: it is named here, and goes on the gate pass.
+    await expect(form.getByLabel('Vehicle', { exact: true })).toHaveValue('');
+    await expect(form).toContainText('No truck named yet. Type it now: it goes on the gate pass.');
+    await form.getByLabel('Vehicle', { exact: true }).fill('LES-4521');
+    await form.getByLabel('Transporter', { exact: true }).fill('Daewoo Cargo');
     const sending = form.locator('.id-summary');
+    await expect(sending).toContainText('TruckLES-4521Daewoo Cargo');
     await expect(sending).toContainText('Load600 kg');
     await expect(sending).toContainText(`To${BUYER.company}`);
     // 940.25 kg less 600 kg, to the gram.
@@ -556,12 +576,19 @@ test('one lot of yarn from the supplier to the buyer\'s payment, each person on 
     await buyer.page.locator('.split-tabs').getByRole('button', { name: /^Orders/ }).click();
     await buyer.page.getByRole('list', { name: 'Orders' }).getByRole('button').first().click();
     await expect(buyer.page.getByText('Delivered. Nothing to do on this order.')).toBeVisible();
+    // 25 Dec gap: the order showed PKR 8,88,450 as its total beside an invoice of PKR 10,48,371.00. Now it says the
+    // price is before GST and shows the invoice's GST and total with GST, to the paisa.
+    const fact = (label: string) => buyer.page.locator('.portal-record .ui-key-facts > div').filter({ has: buyer.page.locator('dt').getByText(label, { exact: true }) }).locator('dd');
+    await expect(fact('Before GST')).toHaveText(/^PKR\s8,88,450(\.00)?$/);
+    await expect(fact('GST 18%')).toHaveText(/^PKR\s1,59,921(\.00)?$/);
+    await expect(fact('Total with GST')).toHaveText(/^PKR\s10,48,371(\.00)?$/);
     // Stock on every screen: 22.25 kg still in production and 340.25 kg finished, 362.5 kg in all. Another phone that
-    // was already open catches up at its next workspace read (every 30 s), so the supervisor's may take that long.
+    // was already open catches up when it comes back to the foreground (25 Dec: it waited for the next 30 s read).
     for (const page of [anas, saima]) {
       await page.goto('/#/inventory');
+      await backToApp(page);
       await expect(page.locator('#live-main')).toContainText(`Batch ${arrival}`);
-      await expect(page.locator('#live-main')).toContainText('362.5 kg', { timeout: 40_000 });
+      await expect(page.locator('#live-main')).toContainText('362.5 kg', { timeout: 5_000 });
     }
     await anas.goto('/#/dashboard');
     const where = anas.locator('.home-figures').filter({ hasText: 'Where the yarn is' });

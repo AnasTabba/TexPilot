@@ -7,6 +7,7 @@ import { QualityBadge, movedName, when, yarnName } from './WorkspaceDashboard';
 import { isolate, listComma } from './shared/bidi';
 import { moveIcon } from './icons';
 import { Dashboard, Notifications, type Inbox, type Notice } from './Notifications';
+import { WAKE_GAP_MS, WAKE_WAIT_MS, unseenStockNotice } from './shared/fresh-stock';
 import { NoticeToast } from './NoticeToast';
 import './Profile?styles';
 import AppSettings from './AppSettings';
@@ -397,6 +398,10 @@ export default function LiveApp() {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const topbarRef = useScrolledFlag<HTMLElement>();
   const [toast, setToast] = useState<Notice | null>(null); const inboxSeen = useRef<number | null>(null);
+  // Another phone's change catches up here (25 Dec): the ids of the notices already seen (a new one about stock reads the
+  // workspace again at once), when the last workspace read started, and the wait that folds focus and visibilitychange
+  // (both fire when the app comes back) into one read.
+  const seenNotices = useRef<Set<string> | null>(null), lastRead = useRef(0), wakeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const workspaceSnapshot = useRef('');
   const dismissToast = useCallback(() => setToast(null), []);
   const [history, setHistory] = useState<StockMovement[]>([]); const [moreHistory, setMoreHistory] = useState(true);
@@ -422,7 +427,7 @@ export default function LiveApp() {
     setInspecting(null); setProducing(null);
     // Drafts are kept only across an idle lock (preserveRoute, this tab). An explicit sign-out, here or in another tab, drops them all.
     if (!preserveRoute || remote) forgetAllKept(keptStorage());
-    setLabelScanOpen(false); setMatches([]); setQuery(''); setPaletteOpen(false); setIntegration(''); setInbox({ notifications: [], unread: 0 }); inboxSeen.current = null; workspaceSnapshot.current = ''; setToast(null);
+    setLabelScanOpen(false); setMatches([]); setQuery(''); setPaletteOpen(false); setIntegration(''); setInbox({ notifications: [], unread: 0 }); inboxSeen.current = null; seenNotices.current = null; workspaceSnapshot.current = ''; setToast(null);
     if (!preserveRoute) location.hash = '/dashboard';
     // Remember the sign-out until the server confirms it: an offline request leaves the session
     // valid, and the next start must finish the sign-out instead of restoring the workspace.
@@ -457,9 +462,10 @@ export default function LiveApp() {
     window.addEventListener('storage', lock);
     return () => window.removeEventListener('storage', lock);
   }, [signOut]);
-  const refresh = useCallback(async (quiet = false) => {
+  const refresh = useCallback(async (quiet = false, withInbox = true) => {
     if (sessionLocked.current) { setLoading(false); setRefreshing(false); return; }
     const sequence = ++requestSequence.current;
+    lastRead.current = Date.now();
     if (!quiet) setRefreshing(true);
     if (pendingSignOut()) {
       // The last sign-out never reached the server, so its session may still be valid. Ask the
@@ -480,33 +486,51 @@ export default function LiveApp() {
       if (snapshot !== workspaceSnapshot.current) { workspaceSnapshot.current = snapshot; setState(result); }
       setAuthNeeded(false); setSessionEnded(false); setSavedAt(Date.now()); setError('');
       // The inbox rides the same refresh; a failed read keeps the last count rather than blocking the workspace.
-      void portal<Inbox>('/notifications').then(next => { if (sequence === requestSequence.current && !sessionLocked.current) setInbox(previous => JSON.stringify(previous) === JSON.stringify(next) ? previous : next); }, () => {});
+      // The first read after signing in marks every notice there as seen; later ones are left to the inbox check below.
+      if (withInbox) void portal<Inbox>('/notifications').then(next => {
+        if (sequence !== requestSequence.current || sessionLocked.current) return;
+        if (!seenNotices.current) seenNotices.current = new Set(next.notifications.map(n => n.id));
+        setInbox(previous => JSON.stringify(previous) === JSON.stringify(next) ? previous : next);
+      }, () => {});
     } catch (error) {
       if (sequence !== requestSequence.current) return;
       if (error instanceof InventoryError && error.status === 401) { sessionLocked.current = true; void purgeQCDrafts(); setState(null); setAuthNeeded(true); setSessionEnded(workspaceSnapshot.current !== ''); }
       setError(errorMessage(error));
     } finally { if (sequence === requestSequence.current) { setLoading(false); setRefreshing(false); } }
   }, [purgeQCDrafts]);
-  useEffect(() => { void refresh(); const interval = setInterval(() => { if (!document.hidden) void refresh(true); }, 30000); const focus = () => { if (!document.hidden) void refresh(true); }; window.addEventListener('focus', focus); document.addEventListener('visibilitychange', focus); return () => { clearInterval(interval); requestSequence.current++; window.removeEventListener('focus', focus); document.removeEventListener('visibilitychange', focus); }; }, [refresh]);
+  useEffect(() => { void refresh(); const interval = setInterval(() => { if (!document.hidden) void refresh(true); }, 30000); return () => { clearInterval(interval); requestSequence.current++; }; }, [refresh]);
   // Opening the app: if nobody is signed in, the sign-in screen needs the list of names next. Asking for it now, beside
   // the workspace read, saves a round trip; when someone is signed in it is a few hundred unused bytes.
   useEffect(() => { if (!pendingSignOut()) startEarlyReads(['/auth/people']); }, []);
-  // Other people's changes raise notices: poll the inbox lightly, toast when unread rises, and refresh the workspace so the new data shows. Skipped while hidden or signed out.
+  // Other people's changes raise notices: poll the inbox lightly, toast when unread rises, and read the workspace again
+  // when unread rises or a notice about stock or loads arrives that this phone has not seen, so the new figures show at
+  // once instead of at the next 30 s read. Coming back to the app (visibilitychange and focus fire together) is one
+  // inbox check and one workspace read, after a short wait; none when the workspace was read in the last 2 s and after
+  // the app was left. Skipped while hidden or signed out.
   useEffect(() => {
-    const check = () => {
+    const check = (wake = false) => {
       if (document.hidden || sessionLocked.current) return;
       const sequence = requestSequence.current;
       void portal<Inbox>('/notifications').then(next => {
         if (sequence !== requestSequence.current || sessionLocked.current) return;
         const previous = inboxSeen.current; inboxSeen.current = next.unread; setInbox(current => JSON.stringify(current) === JSON.stringify(next) ? current : next);
         void portal<{ unread: number }>('/chat/unread').then(chat => setChatUnread(current => current === chat.unread ? current : chat.unread), () => {});
-        if (previous !== null && next.unread > previous) { setToast(next.notifications.find(n => n.status === 'unread') ?? null); void refresh(true); }
-      }, () => { /* A failed poll keeps the last inbox; the next tick retries. */ });
+        const rose = previous !== null && next.unread > previous;
+        if (rose) setToast(next.notifications.find(n => n.status === 'unread') ?? null);
+        if (wake || rose || unseenStockNotice(seenNotices, next)) void refresh(true, false);
+      }, () => { if (wake) void refresh(true); /* A failed poll keeps the last inbox; the next tick retries. */ });
     };
     const interval = setInterval(check, 20000);
-    const wake = () => { if (!document.hidden) check(); };
-    window.addEventListener('focus', wake); document.addEventListener('visibilitychange', wake);
-    return () => { clearInterval(interval); window.removeEventListener('focus', wake); document.removeEventListener('visibilitychange', wake); };
+    // When the app last went to the background (or lost focus): a read since then, under 2 s ago, needs no second one.
+    let leftAt = 0;
+    const leave = () => { leftAt = Date.now(); };
+    const wake = () => {
+      if (document.hidden) { leave(); return; }
+      clearTimeout(wakeTimer.current);
+      wakeTimer.current = setTimeout(() => { if (lastRead.current < leftAt || Date.now() - lastRead.current >= WAKE_GAP_MS) check(true); }, WAKE_WAIT_MS);
+    };
+    window.addEventListener('focus', wake); window.addEventListener('blur', leave); document.addEventListener('visibilitychange', wake);
+    return () => { clearInterval(interval); clearTimeout(wakeTimer.current); window.removeEventListener('focus', wake); window.removeEventListener('blur', leave); document.removeEventListener('visibilitychange', wake); };
   }, [refresh]);
   // The chat badge shows as soon as someone signs in, not only after the first 20 s poll.
   const signedInId = state?.member.user_id;
