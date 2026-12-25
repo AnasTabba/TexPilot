@@ -10,7 +10,7 @@ import { SplitView, type SplitItem } from './SplitView';
 import { KeyFacts, StatusTag, type StatusTone } from './shared/ui';
 import { PrintButton, usePrintSheet } from './shared/print-sheet';
 import { PurchaseOrderPrint, purchaseOrderPrintable } from './purchase-order-print';
-import { PasswordField, PortalAuth, PortalHeader, SESSION_ENDED, guarded } from './portal-shell';
+import { ChooseOwnPassword, PasswordField, PortalAuth, PortalHeader, SESSION_ENDED, guarded } from './portal-shell';
 import { type ProcurementRfq, type ProcurementState, type PurchaseOrder, type Supplier, type SupplierBid, type SupplierCategory, type SupplierIdentity, quantity, rate, fixedInput, factoryInput, localFactoryInput } from './erp-client';
 import { factoryDate as dateOf } from './sales-client';
 import './erp.css';
@@ -33,8 +33,10 @@ export default function SupplierPortal() {
   const [config, setConfig] = useState<{ categories: SupplierCategory[]; factory: string | null; registrationAvailable: boolean } | null>(null);
   const [mode, setMode] = useState<'login' | 'register' | 'sent'>('login'); const [state, setState] = useState<ProcurementState | null>(null);
   const [notice, setNotice] = useState(''), [ended, setEnded] = useState(false);
+  // The starting password just typed at sign-in, while the portal waits for the company's own (memory only).
+  const [starting, setStarting] = useState<string | null>(null);
   const signedIn = useRef(false);
-  const signedOut = useCallback((why: 'ended' | 'left') => { signedIn.current = false; setIdentity(null); setState(null); setNotice(''); setMode('login'); setEnded(why === 'ended'); }, []);
+  const signedOut = useCallback((why: 'ended' | 'left') => { signedIn.current = false; setIdentity(null); setState(null); setNotice(''); setMode('login'); setStarting(null); setEnded(why === 'ended'); }, []);
   useEffect(() => { sessionEnded = () => { if (signedIn.current) signedOut('ended'); }; return () => { sessionEnded = () => {}; }; }, [signedOut]);
   const load = useCallback(async () => {
     try {
@@ -67,9 +69,13 @@ export default function SupplierPortal() {
         ['Print your purchase orders and record each shipment you send', 'اپنے پرچیز آرڈر پرنٹ کریں اور ہر بھیجی گئی کھیپ درج کریں'],
       ]}>
         {ended && <p className="live-warning portal-ended" role="alert"><CircleAlert size={20} aria-hidden="true" />{t(SESSION_ENDED)}</p>}
+        {starting !== null ? <ChooseOwnPassword current={starting} send={body => api('/portal/password', body)}
+          onDone={async () => { setStarting(null); setNotice(t('Your own password is saved. Use it from now on.', 'آپ کا اپنا پاس ورڈ محفوظ ہو گیا۔ آئندہ یہی استعمال کریں۔')); await load(); }}
+          onSignOut={() => { setStarting(null); void api('/portal/logout', {}).catch(() => {}); }} /> : <>
         <div className="live-segments" role="group" aria-label={t('Supplier account', 'سپلائر اکاؤنٹ')}><button type="button" aria-pressed={mode !== 'register'} onClick={() => setMode('login')}>{t('Supplier sign in', 'سپلائر سائن اِن')}</button><button type="button" aria-pressed={mode === 'register'} onClick={() => setMode('register')}>{t('Register company', 'کمپنی رجسٹر کریں')}</button></div>
         {mode === 'sent' && <p className="live-success" role="status">{t('Registration saved. The factory checks your company before you can give prices. Sign in any time to see whether it is approved.', 'رجسٹریشن محفوظ ہو گئی۔ قیمت دینے سے پہلے فیکٹری آپ کی کمپنی کی جانچ کرتی ہے۔ منظوری کی حالت دیکھنے کے لیے کسی بھی وقت سائن اِن کریں۔')}</p>}
-        {mode === 'register' ? config?.registrationAvailable ? <SupplierRegistration categories={config.categories} onSent={() => setMode('sent')} /> : <p className="live-panel">{t('Registration is not available. Contact the factory admin.', 'رجسٹریشن دستیاب نہیں ہے۔ فیکٹری ایڈمن سے رابطہ کریں۔')}</p> : <SupplierLogin onSignedIn={load} />}
+        {mode === 'register' ? config?.registrationAvailable ? <SupplierRegistration categories={config.categories} onSent={() => setMode('sent')} /> : <p className="live-panel">{t('Registration is not available. Contact the factory admin.', 'رجسٹریشن دستیاب نہیں ہے۔ فیکٹری ایڈمن سے رابطہ کریں۔')}</p> : <SupplierLogin onSignedIn={load} onMustChange={setStarting} />}
+        </>}
         <a href="#/overview" className="portal-staff-link">{t('Factory staff? Sign in here', 'فیکٹری کا عملہ؟ یہاں سائن اِن کریں')}</a>
       </PortalAuth> : status !== 'approved' ? <section className="portal-record erp-approval">
         <ShieldCheck size={36} aria-hidden="true" />
@@ -251,9 +257,9 @@ function SupplierPriceForm({ rfq, previous, onSaved, onCancel }: { rfq: Procurem
   </AsyncForm>;
 }
 
-function SupplierLogin({ onSignedIn }: { onSignedIn: () => Promise<void> }) {
+function SupplierLogin({ onSignedIn, onMustChange }: { onSignedIn: () => Promise<void>; onMustChange: (starting: string) => void }) {
   const { t } = useLanguage(); const [email, setEmail] = useState(''), [password, setPassword] = useState('');
-  return <AsyncForm title={t('Sign in with your company email', 'اپنی کمپنی کی ای میل سے سائن اِن کریں')} submit={t('Sign in', 'سائن اِن')} note={t('New here? Register your company; the factory approves it after a check. Forgot your password? Ask the factory admin to reset it.', 'پہلی بار؟ اپنی کمپنی رجسٹر کریں؛ فیکٹری جانچ کے بعد اسے منظور کرتی ہے۔ پاس ورڈ بھول گئے؟ فیکٹری ایڈمن سے ری سیٹ کروائیں۔')} onSubmit={async () => { await api('/portal/login', { email, password }); setPassword(''); await onSignedIn(); }}>
+  return <AsyncForm title={t('Sign in with your company email', 'اپنی کمپنی کی ای میل سے سائن اِن کریں')} submit={t('Sign in', 'سائن اِن')} note={t('New here? Register your company; the factory approves it after a check. Forgot your password? Ask the factory admin to reset it.', 'پہلی بار؟ اپنی کمپنی رجسٹر کریں؛ فیکٹری جانچ کے بعد اسے منظور کرتی ہے۔ پاس ورڈ بھول گئے؟ فیکٹری ایڈمن سے ری سیٹ کروائیں۔')} onSubmit={async () => { const answer = await api<{ mustChangePassword?: boolean }>('/portal/login', { email, password }); const typed = password; setPassword(''); if (answer.mustChangePassword) onMustChange(typed); else await onSignedIn(); }}>
     <Field>{t('Email', 'ای میل')}<input type="email" autoComplete="username" dir="ltr" value={email} onChange={e => setEmail(e.target.value)} required maxLength={254} /></Field>
     <PasswordField label={t('Password', 'پاس ورڈ')} value={password} onChange={setPassword} />
   </AsyncForm>;

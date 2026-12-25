@@ -12,6 +12,7 @@ import { ActionBar, Sheet, Stat, StatRow, StatusTag as KitStatusTag, type Status
 import { inventoryRequest, type Member } from './inventory-client';
 import { factoryTime, fixedInput } from './erp-client';
 import { InvoiceGenerator } from './InvoiceGenerator';
+import { PortalAccess } from './PortalAccess';
 import { BuyerRatingHistory, BuyerRatingSummary, RateBuyer } from './BuyerRating';
 import { InvoiceDocument } from './InvoiceDocument';
 import { invoiceDocData } from './invoice-pdf';
@@ -855,6 +856,8 @@ function BuyerRecord({ buyer, sales, dispatches, member, open, setOpen, navigate
         <div className={`buyer-meter${buyer.over_limit ? ' is-warn' : ''}`} role="img" aria-label={`${t('Credit used', 'استعمال شدہ ادھار')}: ${Math.round(pct)}%`}><span style={{ width: `${pct}%` }} /></div>
       </div>}
     </section>
+    {/* An active buyer brought in from a list, or approved, gets its portal login here (server/portal-access.mjs). */}
+    <PortalAccess kind="buyer" record={buyer} member={member} />
     {open === decisionKey && move && <BuyerDecision buyer={buyer} move={move} member={member} onCancel={() => setOpen('')} onSave={onDecide} />}
     {open === reopenKey && <ReopenBuyerForm buyer={buyer} onCancel={() => setOpen('')} onSave={onReopen} />}
     {open === profileKey && <BuyerProfileForm buyer={buyer} member={member} onCancel={() => setOpen('')} onSave={onProfile} />}

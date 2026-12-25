@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useKeptDraft, useKeptRequestId } from './shared/kept-draft';
-import { Ban, Building2, CheckCheck, CheckCircle2, ClipboardList, Clock3, ExternalLink, FileSpreadsheet, Gavel, Hourglass, Lock, Mail, PackageCheck, Pencil, Phone, Plus, Scale, Send, ShieldCheck, SlidersHorizontal, Star, TriangleAlert, Truck, UsersRound, type LucideIcon } from 'lucide-react';
+import { Ban, Building2, CheckCheck, KeyRound, CheckCircle2, ClipboardList, Clock3, ExternalLink, FileSpreadsheet, Gavel, Hourglass, Lock, Mail, PackageCheck, Pencil, Phone, Plus, Scale, Send, ShieldCheck, SlidersHorizontal, Star, TriangleAlert, Truck, UsersRound, type LucideIcon } from 'lucide-react';
 import { inventoryRequest as api, can, type Member } from './inventory-client';
 import { AsyncForm, Field, errorMessage } from './shared/forms';
 import { InterventionField } from './PortalCommon';
@@ -20,6 +20,7 @@ import { CheckedField, RfqForm } from './procurement-rfq';
 import { orderQuantityProblem, parseProcurementHash, procurementHash, type ProcurementStage, type ProcurementView } from './procurement-rules';
 import './procurement-layout.css';
 import { BidAccept, RateDelivery, SupplierFollowUp } from './purchase-day';
+import { PortalAccess, canGivePortalAccess } from './PortalAccess';
 
 type View = ProcurementView;
 type Stage = ProcurementStage;
@@ -418,6 +419,9 @@ export default function Procurement({ member, onInventoryChanged, factoryName = 
      {(member.role === 'purchase_manager' || member.admin) && s.status === 'approved' && (open === 'rate:' + s.id ? <RateSupplier member={member} supplier={s} onSaved={saved} onCancel={() => setOpen('')} /> : <button className="button" onClick={() => setOpen('rate:' + s.id)}><Star size={18} />{t('Rate supplier', 'سپلائر کی ریٹنگ دیں')}</button>)}
      {(member.role === 'purchase_manager' || member.admin) && SUPPLIER_MOVES[s.status].length > 0 && (open === 'review:' + s.id ? <SupplierReview supplier={s} admin={member.admin} categories={categories} onSaved={saved} onCancel={() => setOpen('')} /> : <button className="button" onClick={() => setOpen('review:' + s.id)}><ShieldCheck size={18} />{t('Review supplier access', 'سپلائر رسائی کا جائزہ لیں')}</button>)}
      {(member.role === 'purchase_manager' || member.admin) && (open === 'profile:' + s.id ? <SupplierProfileForm member={member} supplier={s} categories={categories} onSaved={saved} onCancel={() => setOpen('')} /> : <button className="button" onClick={() => setOpen('profile:' + s.id)}><Pencil size={18} />{t('Edit profile', 'پروفائل میں ترمیم')}</button>)}
+     {/* An approved supplier brought in from a list, or approved, gets its portal login here (server/portal-access.mjs). */}
+     {canGivePortalAccess('supplier', s, member) && <button className="button" aria-expanded={open === 'portal:' + s.id} onClick={() => setOpen(open === 'portal:' + s.id ? '' : 'portal:' + s.id)}><KeyRound size={18} />{t('Portal login', 'پورٹل لاگ اِن')}</button>}
+     {open === 'portal:' + s.id && <PortalAccess kind="supplier" record={s} member={member} />}
      <button className="button" aria-expanded={open === 'detail:' + s.id} onClick={() => setOpen(open === 'detail:' + s.id ? '' : 'detail:' + s.id)}><ClipboardList size={18} />{t('Supplier details', 'سپلائر کی تفصیلات')}</button>
      {open === 'detail:' + s.id && <SupplierDetails member={member} supplierId={s.id} />}
     </article>)}</div>

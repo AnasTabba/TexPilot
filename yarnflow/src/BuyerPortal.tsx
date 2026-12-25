@@ -16,7 +16,7 @@ import { invoiceDocData, type BuyerSource, type InvoiceDocData, type InvoiceSour
 import { SplitView, StepFlow, type SplitItem } from './SplitView';
 import { PrintButton, usePrintSheet } from './shared/print-sheet';
 import { ActionBar, KeyFacts, StatusTag, Step, Steps, type StatusTone } from './shared/ui';
-import { PasswordField, PortalAuth, PortalHeader, SESSION_ENDED, guarded } from './portal-shell';
+import { ChooseOwnPassword, PasswordField, PortalAuth, PortalHeader, SESSION_ENDED, guarded } from './portal-shell';
 import './erp.css';
 import './sales-screens.css';
 import './approvals-ui.css';
@@ -44,9 +44,11 @@ export default function BuyerPortal() {
   const [config, setConfig] = useState<{ factory: string | null; registrationAvailable: boolean } | null>(null), [configError, setConfigError] = useState(false);
   const [mode, setMode] = useState<'login' | 'register' | 'sent'>('login');
   const [state, setState] = useState<BuyerWorkspace | null>(null), [open, setOpen] = useState(''), [notice, setNotice] = useState(''), [ended, setEnded] = useState(false);
+  // The starting password just typed at sign-in, while the portal waits for the company's own (memory only).
+  const [starting, setStarting] = useState<string | null>(null);
   const signedIn = useRef(false);
   const signedOut = useCallback((why: 'ended' | 'left') => {
-    signedIn.current = false; setIdentity(null); setState(null); setOpen(''); setNotice(''); setMode('login'); setEnded(why === 'ended');
+    signedIn.current = false; setIdentity(null); setState(null); setOpen(''); setNotice(''); setMode('login'); setStarting(null); setEnded(why === 'ended');
   }, []);
   useEffect(() => { sessionEnded = () => { if (signedIn.current) signedOut('ended'); }; return () => { sessionEnded = () => {}; }; }, [signedOut]);
   const load = useCallback(async () => {
@@ -84,6 +86,9 @@ export default function BuyerPortal() {
         ['Download or print your invoices and see what is still due', 'اپنی انوائسز ڈاؤن لوڈ یا پرنٹ کریں اور بقایا دیکھیں'],
       ]}>
         {ended && <p className="live-warning portal-ended" role="alert"><CircleAlert size={20} aria-hidden="true" />{t(SESSION_ENDED)}</p>}
+        {starting !== null ? <ChooseOwnPassword current={starting} send={body => call('/password', body)}
+          onDone={async () => { setStarting(null); setNotice(t('Your own password is saved. Use it from now on.', 'آپ کا اپنا پاس ورڈ محفوظ ہو گیا۔ آئندہ یہی استعمال کریں۔')); await load(); }}
+          onSignOut={() => { setStarting(null); void call('/logout', {}).catch(() => {}); }} /> : <>
         <div className="live-segments" role="group" aria-label={t('Buyer account', 'خریدار اکاؤنٹ')}>
           <button type="button" aria-pressed={mode !== 'register'} onClick={() => setMode('login')}>{t('Buyer sign in', 'خریدار سائن اِن')}</button>
           <button type="button" aria-pressed={mode === 'register'} onClick={() => setMode('register')}>{t('Register company', 'کمپنی رجسٹر کریں')}</button></div>
@@ -91,7 +96,8 @@ export default function BuyerPortal() {
         {mode === 'register' ? config?.registrationAvailable ? <BuyerRegistration onSent={() => setMode('sent')} />
           : config ? <p className="live-panel">{t('Registration is not available for this factory. Contact the factory sales team.', 'اس فیکٹری کے لیے رجسٹریشن دستیاب نہیں۔ فیکٹری کی فروخت ٹیم سے رابطہ کریں۔')}</p>
           : configError ? <p className="live-error" role="alert">{t('Could not load. Try again.', 'لوڈ نہیں ہو سکا۔ دوبارہ کوشش کریں۔')}<button className="live-text-button" onClick={loadConfig}>{t('Retry', 'دوبارہ کوشش کریں')}</button></p> : null
-          : <BuyerLogin onSignedIn={load} />}
+          : <BuyerLogin onSignedIn={load} onMustChange={setStarting} />}
+        </>}
         <a href="#/overview" className="portal-staff-link">{t('Factory staff? Sign in here', 'فیکٹری کا عملہ؟ یہاں سائن اِن کریں')}</a>
       </PortalAuth> : identity.buyer.status !== 'active' ? <section className="portal-record erp-approval">
         <ShieldCheck size={36} aria-hidden="true" />
@@ -393,10 +399,10 @@ function BuyerPoForm({ onSaved, onCancel }: { onSaved: (message?: string) => Pro
   </AsyncForm>;
 }
 
-function BuyerLogin({ onSignedIn }: { onSignedIn: () => Promise<void> }) {
+function BuyerLogin({ onSignedIn, onMustChange }: { onSignedIn: () => Promise<void>; onMustChange: (starting: string) => void }) {
   const { t } = useLanguage(); const [email, setEmail] = useState(''), [password, setPassword] = useState('');
   return <AsyncForm title={t('Sign in with your company email', 'اپنی کمپنی کی ای میل سے سائن اِن کریں')} submit={t('Sign in', 'سائن اِن')} note={t('New here? Register your company; the sales team activates it after a check. Forgot your password? Ask the factory sales team to reset it.', 'پہلی بار؟ اپنی کمپنی رجسٹر کریں؛ فروخت ٹیم جانچ کے بعد اسے فعال کرتی ہے۔ پاس ورڈ بھول گئے؟ فیکٹری کی فروخت ٹیم سے ری سیٹ کروائیں۔')}
-    onSubmit={async () => { await call('/login', { email, password }); setPassword(''); await onSignedIn(); }}>
+    onSubmit={async () => { const answer = await call<{ mustChangePassword?: boolean }>('/login', { email, password }); const typed = password; setPassword(''); if (answer.mustChangePassword) onMustChange(typed); else await onSignedIn(); }}>
     <Field>{t('Email', 'ای میل')}<input type="email" autoComplete="username" dir="ltr" value={email} onChange={e => setEmail(e.target.value)} required maxLength={254} /></Field>
     <PasswordField label={t('Password', 'پاس ورڈ')} value={password} onChange={setPassword} />
   </AsyncForm>;
