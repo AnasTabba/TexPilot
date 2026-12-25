@@ -129,6 +129,9 @@ export function headerKey(value: string): string {
 /** NFKC, lower case, no Arabic diacritics, and the Arabic yeh, kaf and heh as Urdu's ی, ک and ہ (people type both).
  * server/import-lists.mjs keeps the same mapping for its name check. */
 const foldText = (value: string) => value.normalize('NFKC').toLowerCase()
+  // Invisible format characters (zero-width joiners, soft hyphen) and the Arabic tatweel change nothing a person sees;
+  // the alef forms with hamza or madda fold to the plain alef (25 Dec review).
+  .replace(/[\p{Cf}\u0640]/gu, '').replace(/[\u0622\u0623\u0625]/g, '\u0627')
   .replace(/[\u064b-\u065f\u0670]/g, '').replace(/\u064a/g, '\u06cc').replace(/\u0643/g, '\u06a9').replace(/\u0647/g, '\u06c1');
 const ALIAS_KEYS = new Map<string, Set<string>>();
 const aliasKeys = (field: FieldDef) => {

@@ -88,6 +88,7 @@ The app runs as one Cloudflare Worker (`server/cloudflare.mjs`) with a D1 (SQLit
 - A login the factory gave (3.2b) signs in with its starting password into a half-session that can only choose the company's own password (`POST /api/buyer/password`, `/api/portal/password`); every other portal route answers 401 for it. The same route lets any signed-in portal user change their password; its current password goes through the same counted lock.
 
 ### 3.2b Portal logins the factory gives (new, 25 Dec 2026: `server/portal-access.mjs`, `src/PortalAccess.tsx`)
+- Review 25 Dec: the new password may not be the current one in other capitals or with spaces, dashes or underscores added (server and screen), so a starting password someone else saw can't live on; company names are compared without invisible format characters or the Arabic tatweel, and with the alef forms folded, so a look-alike name can't register past the refusal (`tests/portal-access-review.test.mjs`).
 
 A buyer or supplier brought in from a list (3.13), or one the factory approved, had no portal login: only registering
 on the portal made one, and registering again under the same company made a second, pending record. Now staff give

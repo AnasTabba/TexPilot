@@ -107,7 +107,8 @@ export function ChooseOwnPassword({ current, send, onDone, onSignOut }: { curren
       submit={t('Save my password', 'میرا پاس ورڈ محفوظ کریں')} note={t('Only you know this password. The factory cannot see it.', 'یہ پاس ورڈ صرف آپ جانتے ہیں۔ فیکٹری اسے نہیں دیکھ سکتی۔')}
       onSubmit={async () => {
         if (password !== again) throw new Error(t('The passwords do not match.', 'پاس ورڈ ایک جیسے نہیں ہیں۔'));
-        if (password === current) throw new Error(t('Choose a password that is different from the starting password.', 'ایسا پاس ورڈ چنیں جو ابتدائی پاس ورڈ سے مختلف ہو۔'));
+        const squash = (value: string) => value.toLowerCase().replace(/[\s_-]/g, '');
+        if (password === current || squash(password).includes(squash(current))) throw new Error(t('Choose a password that is different from the starting password.', 'ایسا پاس ورڈ چنیں جو ابتدائی پاس ورڈ سے مختلف ہو۔'));
         await send({ currentPassword: current, newPassword: password }); setPassword(''); setAgain(''); await onDone();
       }}>
       <PasswordField label={t('New password', 'نیا پاس ورڈ')} value={password} onChange={setPassword} isNew />

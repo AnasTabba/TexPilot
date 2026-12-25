@@ -30,6 +30,7 @@ export const plain = value => typeof value === 'string' ? value.replace(DIRECTIO
 /** A name as compared, never as stored: the same key as nameKey in src/import-lists-parse.ts (tests check both agree). */
 export const nameKey = value => plain(String(value ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').trim())
   .normalize('NFKC').toLowerCase()
+  .replace(/[\p{Cf}\u0640]/gu, '').replace(/[\u0622\u0623\u0625]/g, '\u0627')
   .replace(/[\u064b-\u065f\u0670]/g, '').replace(/\u064a/g, '\u06cc').replace(/\u0643/g, '\u06a9').replace(/\u0647/g, '\u06c1')
   .replace(/\s+/g, ' ').trim();
 /** Whether the factory already has this company as an active buyer or an approved supplier, by nameKey. The portal

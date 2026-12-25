@@ -59,7 +59,10 @@ export async function changePortalPassword(db, request, kind, session, data, now
   keys(data, ['currentPassword', 'newPassword']);
   await throttle(db, request, `${kind}-password`, 30, 15 * 60_000);
   const current = password(data.currentPassword), next = password(data.newPassword);
-  if (next === current) fail(422, 'Choose a password that is different from your current one.');
+  // Not the current password, and not it in other capitals or with spaces or dashes added (25 Dec review): a starting
+  // password someone else saw must not live on inside the new one.
+  const squash = value => value.toLowerCase().replace(/[\s_-]/g, '');
+  if (next === current || squash(next).includes(squash(current))) fail(422, 'Choose a password that is different from your current one.');
   const u = await one(db, `SELECT u.*,o.workspace_id FROM ${users} u JOIN ${owners} o ON o.id=u.${ownerColumn} WHERE u.id=?`, session.user_id);
   if (!u) fail(401, kind === 'buyer' ? 'Sign in to the buyer portal.' : 'Sign in to the supplier portal.');
   if (!await countPortalAttempt(db, users, u.id, now)) fail(429, 'Too many incorrect passwords. Try again in 15 minutes.');
