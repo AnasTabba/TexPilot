@@ -16,7 +16,10 @@ the role "day" screens, Analytics, the inspector check, the portals, the 22 and 
 `.orca/DISPATCH_CANCEL_PLAN.md`; until the table exists the cancel route answers 503) and the UI consistency
 pass. Waiting on the branch since 24 Dec: "Bring in your lists" (admin import of buyers, suppliers and
 materials from CSV or an Excel paste, `#/import`, `SECURITY.md` 3.13) and the accessibility sweep
-(`e2e/a11y-sweep.spec.ts`, every screen passes axe WCAG 2.1 A/AA; the full e2e run now takes about 22 minutes).
+(`e2e/a11y-sweep.spec.ts`, every screen passes axe WCAG 2.1 A/AA; the full e2e run now takes about 22-25 minutes),
+the whole-factory journey test (`e2e/factory-journey.spec.ts`, one lot through every role on phones) with its six bug
+fixes, label photos read with retries (`src/shared/photo-code.ts`), and "Give portal access" for buyers and suppliers
+(`server/portal-access.mjs`, starting password shown once, forced change, `SECURITY.md` 3.2b).
 Two database buttons on GitHub wait for Anas: `apply-rolls-table.yml` and `apply-dispatch-cancellations.yml`;
 never run them yourself. To try it, `git fetch origin claude/fyp-upgrades && git checkout claude/fyp-upgrades`.
 Don't push to it; it is folded into `main` when Anas says yes.
