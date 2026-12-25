@@ -1,4 +1,5 @@
-import { copy } from "../shared/ui-copy";
+// Only the scanner's own copy: the whole shared copy (ui-copy.ts) is 20 KB of the first download (26 Dec).
+import { scannerCopy as copy } from "../shared/scanner-copy";
 import { Fragment, startTransition, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import {
   Camera,

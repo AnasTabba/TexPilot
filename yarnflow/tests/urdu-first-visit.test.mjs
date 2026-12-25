@@ -27,11 +27,13 @@ test('Urdu dictionary: named in both pages, started early only for Urdu, saved f
   const dir = await mkdtemp(join(tmpdir(), 'urdu-first-visit-'));
   try {
     await build({ configFile: resolve('vite.config.ts'), logLevel: 'silent', build: { outDir: join(dir, 'dist'), emptyOutDir: true } });
-    const dictionary = (await import('node:fs')).readdirSync(join(dir, 'dist/assets')).filter(name => /^(urdu-dictionary|translations|ui-copy)-.*\.js$/.test(name)).map(name => '/assets/' + name);
+    const dictionary = (await import('node:fs')).readdirSync(join(dir, 'dist/assets')).filter(name => /^(urdu-dictionary|translations|ui-copy|scanner-copy)-.*\.js$/.test(name)).map(name => '/assets/' + name);
     // translations.ts sits inside the dictionary's own file since 21 Dec: only the dictionary imports it (Procurement
     // used to, which put the whole Urdu list into an English phone's Procurement download).
-    assert.equal(dictionary.length, 2, 'the dictionary (with its translations and the server sentences) and the scanner copy it reuses');
-    const assets = (await import('node:fs')).readdirSync(join(dir, 'dist/assets')).filter(name => name.endsWith('.js') && !/^(urdu-dictionary|ui-copy)-/.test(name));
+    // Since 26 Dec the shared copy (ui-copy.ts) sits inside the dictionary's file too, and only the scanner's own copy
+    // (scanner-copy.ts, which the scanner loads first) is a file of its own.
+    assert.equal(dictionary.length, 2, 'the dictionary (with its translations, the server sentences and the shared copy) and the scanner copy it reuses');
+    const assets = (await import('node:fs')).readdirSync(join(dir, 'dist/assets')).filter(name => name.endsWith('.js') && !/^(urdu-dictionary|ui-copy|scanner-copy)-/.test(name));
     for (const name of assets) assert.ok(!(await readFile(join(dir, 'dist/assets', name), 'utf8')).includes('کیئر لیبل پر لکھی اصل عبارت درج کریں'), `${name} carries no copy of the Urdu list`);
     let script = '';
     for (const page of ['index.html', 'scan.html']) {
