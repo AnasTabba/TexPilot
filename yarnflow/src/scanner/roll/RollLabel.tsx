@@ -5,6 +5,7 @@ import { Camera, ImageUp, LoaderCircle, Printer, Square, TriangleAlert, X } from
 import type { IScannerControls } from '@zxing/browser';
 import { getRoll, type Roll } from './roll-store';
 import { usePrintSheet } from '../../shared/print-sheet';
+import { photoPixels, readPhotoCode } from '../../shared/photo-code';
 
 type T = (en: string, ur?: string) => string;
 
@@ -82,16 +83,6 @@ export function RollLabelBox({ t, roll, grade, onClose }: { t: T; roll: Roll; gr
   );
 }
 
-/** Phone photos can be larger than the reader needs: draw them at most 1600 px on the long side first. */
-async function downscale(file: File): Promise<string> {
-  const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
-  const canvas = Object.assign(document.createElement('canvas'), { width: Math.round(bitmap.width * scale), height: Math.round(bitmap.height * scale) });
-  canvas.getContext('2d')?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  bitmap.close();
-  return canvas.toDataURL('image/png');
-}
-
 type Problem = 'camera-https' | 'camera-denied' | 'camera-failed' | 'unreadable' | 'not-roll' | 'not-here';
 
 /** "Scan roll label" in the roll list: the camera reads a label's QR (the same reader as the stock labels, zxing) and
@@ -152,10 +143,11 @@ export function RollLabelScan({ t, onClose, onOpen }: { t: T; onClose: () => voi
     if (!file) return;
     stop(); setProblem(null); setBusy(true);
     try {
-      const { BrowserQRCodeReader } = await import('@zxing/browser');
-      const result = await new BrowserQRCodeReader().decodeFromImageUrl(await downscale(file));
+      // The reader can miss a sharp label on its first look; readPhotoCode looks again before giving up (see photo-code.ts).
+      const [zxing, pixels] = await Promise.all([import('@zxing/library'), photoPixels(file, 1600)]);
+      const text = readPhotoCode(zxing, pixels, { qrOnly: true });
       setBusy(false);
-      await found(result.getText());
+      await found(text);
     } catch { setProblem('unreadable'); }
     finally { setBusy(false); }
   }
