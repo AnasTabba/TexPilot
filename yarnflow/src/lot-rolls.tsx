@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
+import { dateFormat, numberFormat } from './shared/intl.ts';
 import { ChevronRight } from 'lucide-react';
 import { useLanguage } from './shared/i18n';
 import { readLotRolls, type LotRoll } from './scanner/inspection';
 import './lot-rolls.css';
 
-const one = (n: number) => new Intl.NumberFormat('en', { maximumFractionDigits: 1, minimumFractionDigits: 1 }).format(n);
-const metres = (n: number) => new Intl.NumberFormat('en', { maximumFractionDigits: 1 }).format(n);
+const one = (n: number) => numberFormat('en', { maximumFractionDigits: 1, minimumFractionDigits: 1 }).format(n);
+const metres = (n: number) => numberFormat('en', { maximumFractionDigits: 1 }).format(n);
 
 /** The batch page's "Rolls inspected": fabric rolls linked to this stock batch, saved to the factory from any phone and
  * on this phone, with the grade counted on the phone that inspected them. When the factory cannot answer (no signal, or
@@ -29,7 +30,7 @@ export function LotRolls({ lot }: { lot: { id: string; batch: string } }) {
   }, [lot.id, lot.batch]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!rolls.length) return null;
-  const day = (time: number) => new Intl.DateTimeFormat(language === 'ur' ? 'ur-PK' : 'en-GB', { timeZone: 'Asia/Karachi', day: 'numeric', month: 'short' }).format(time);
+  const day = (time: number) => dateFormat(language === 'ur' ? 'ur-PK' : 'en-GB', { timeZone: 'Asia/Karachi', day: 'numeric', month: 'short' }).format(time);
   const gradeText = (g: LotRoll['grade']) => g === 'R' ? t('Reject', 'مسترد') : g;
   return <section className="bp-card lr" aria-labelledby={`lr-${lot.id}`}>
     <h3 id={`lr-${lot.id}`}>{t('Rolls inspected', 'جانچے گئے رول')}<span>{rolls.length}</span></h3>

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { dateFormat, numberFormat } from './shared/intl.ts';
 import { isolateIn, listComma } from './shared/bidi';
 import { CalendarDays, Layers, ReceiptText, RotateCw } from 'lucide-react';
 import { useLanguage } from './shared/i18n';
@@ -15,11 +16,11 @@ function Money({ minor, currency }: { minor: number; currency: string }) {
   // Rupees read the way a Karachi mill reads them: "4.2 lakh", "1.35 crore"; smaller sums in lakh grouping (99,500).
   if (currency === 'PKR' && Math.abs(rupees) >= 100000) {
     const crore = Math.abs(rupees) >= 10000000;
-    const short = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 }).format(rupees / (crore ? 10000000 : 100000));
-    const exact = new Intl.NumberFormat('en-IN', { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: 2 }).format(rupees);
+    const short = numberFormat('en-IN', { maximumFractionDigits: 2 }).format(rupees / (crore ? 10000000 : 100000));
+    const exact = numberFormat('en-IN', { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: 2 }).format(rupees);
     return <><span className="hf-unit">Rs</span> <bdi title={`PKR ${exact}`}>{short}</bdi> <span className="hf-unit">{crore ? t('crore', 'کروڑ') : t('lakh', 'لاکھ')}</span><span className="ui-sr-only"> (PKR {exact})</span></>;
   }
-  const amount = new Intl.NumberFormat(currency === 'PKR' ? 'en-IN' : 'en', { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: 2 }).format(rupees);
+  const amount = numberFormat(currency === 'PKR' ? 'en-IN' : 'en', { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: 2 }).format(rupees);
   return <><span className="hf-unit">{currency === 'PKR' ? 'Rs' : currency}</span> <bdi>{amount}</bdi></>;
 }
 
@@ -31,7 +32,7 @@ function Figure({ label, children, tone }: { label: string; children: ReactNode;
 /** The period in a few words ("All time", or "Since 1 Dec"); the full wording stays for screen readers and on hover. */
 function ShortPeriod({ period }: { period: ReportingPeriod }) {
   const { t, language } = useLanguage();
-  const since = new Intl.DateTimeFormat(language === 'ur' ? 'ur-PK-u-nu-latn' : 'en-GB', { timeZone: 'Asia/Karachi', day: 'numeric', month: 'short' }).format(period.from);
+  const since = dateFormat(language === 'ur' ? 'ur-PK-u-nu-latn' : 'en-GB', { timeZone: 'Asia/Karachi', day: 'numeric', month: 'short' }).format(period.from);
   return <span className="hf-period"><span aria-hidden="true">{period.allTime ? t('All time', 'تمام وقت') : t(`Since ${since}`, `${since} سے`)}</span><span className="ui-sr-only"><ReportingPeriodLabel period={period} /></span></span>;
 }
 
@@ -54,7 +55,7 @@ function MoneyFigures({ member }: { member: Member }) {
   }
   // No invoices is a real zero in the factory currency. Each currency keeps its own row; money is never combined.
   const rows: InvoiceMetric[] = data.byCurrency.length ? data.byCurrency : [{ currency: data.currency, invoiceCount: 0, invoicedMinor: 0, collectedMinor: 0, outstandingMinor: 0, overdueMinor: 0 }];
-  const saved = summary.savedAt && summary.error ? new Intl.DateTimeFormat(language === 'ur' ? 'ur-PK' : 'en-GB', { timeZone: 'Asia/Karachi', timeStyle: 'short' }).format(summary.savedAt) : '';
+  const saved = summary.savedAt && summary.error ? dateFormat(language === 'ur' ? 'ur-PK' : 'en-GB', { timeZone: 'Asia/Karachi', timeStyle: 'short' }).format(summary.savedAt) : '';
   // Nothing invoiced yet: one calm line instead of four big zeros. Phones hide the card altogether (polish.css).
   const empty = rows.every(row => !row.invoicedMinor && !row.collectedMinor && !row.outstandingMinor && !row.overdueMinor);
   return <section className="home-figures hf-sales" data-zero={empty || undefined} aria-labelledby="home-sales-title">
@@ -108,8 +109,8 @@ function WeekChart({ state }: { state: WorkspaceState }) {
   const { t, language } = useLanguage();
   const { days, keys, received, passed } = weekFigures(state);
   const top = Math.max(1, ...received, ...passed);
-  const weekday = new Intl.DateTimeFormat(language === 'ur' ? 'ur-PK' : 'en-GB', { weekday: language === 'ur' ? 'short' : 'narrow', timeZone: 'Asia/Karachi' });
-  const longDay = new Intl.DateTimeFormat(language === 'ur' ? 'ur-PK-u-nu-latn' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'Asia/Karachi' });
+  const weekday = dateFormat(language === 'ur' ? 'ur-PK' : 'en-GB', { weekday: language === 'ur' ? 'short' : 'narrow', timeZone: 'Asia/Karachi' });
+  const longDay = dateFormat(language === 'ur' ? 'ur-PK-u-nu-latn' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'Asia/Karachi' });
   const passedWeek = passed.reduce((s, g) => s + g, 0), receivedWeek = received.reduce((s, g) => s + g, 0);
   // A week with nothing received or passed: one line instead of seven empty bars that look like a chart that failed to load.
   if (passedWeek === 0 && receivedWeek === 0) return <section className="home-figures hf-week" data-zero aria-labelledby="home-week-title">

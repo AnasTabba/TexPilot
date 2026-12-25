@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useForgetKept, useKeptDraft, usePeekKept } from './shared/kept-draft';
 import { ArrowLeft, BarChart3, Check, ChevronDown, ChevronRight, Cog, FileText, Filter as FilterIcon, History, RotateCw, Save, UsersRound, X } from 'lucide-react';
-import { AdminAnalytics } from './AdminAnalytics';
-import SecurityView from './SecurityView';
+// Analytics and Security load their code when opened (26 Dec): Approvals, the owner's daily screen, then downloads about
+// 20 KB less. Their CSS stays here, in the first download, as for every lazy screen (vite-screen-styles.ts).
+import './AdminAnalytics?styles';
+import './SecurityView?styles';
+import { lazyScreen } from './shared/lazy-screen';
 import { Field, errorMessage } from './shared/forms';
 import { useLanguage } from './shared/i18n';
 import { inventoryRequest as api, type Member, type WorkspaceState } from './inventory-client';
@@ -13,6 +16,9 @@ import { AUDIT_KINDS, NO_AUDIT_FILTER, auditDestination, auditFilterFromHash, au
 import './admin-screens.css';
 import './approvals-ui.css';
 import './sales-screens.css';
+
+const AdminAnalytics = lazyScreen(() => import('./AdminAnalytics').then(module => ({ default: module.AdminAnalytics })));
+const SecurityView = lazyScreen(() => import('./SecurityView'));
 
 type Props = { member: Member; section: string; tab: string; id: string; navigate: (to: string, id?: string) => void; state?: WorkspaceState; onInventoryChanged?: () => Promise<void> };
 type Navigate = Props['navigate'];
@@ -27,7 +33,7 @@ import { joinParts } from './shared/bidi';
 import { approvalRequester } from './approval-text';
 import { displayText } from './shared/display-text';
 import { ItemBoundary } from './shared/render-boundary';
-import { Summary } from './sales-day';
+import { Summary } from './summary';
 import { ApprovalCard, ClaimCard, ClaimLine, type Claim } from './admin-day';
 import { peopleIn } from './admin-day-rules';
 // The factory day (Pakistan time) as YYYY-MM-DD, the audit filter's own form.

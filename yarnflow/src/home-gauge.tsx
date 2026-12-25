@@ -1,10 +1,12 @@
 import { CheckCircle2, ChevronRight, ScanLine } from 'lucide-react';
+import { dateFormat, once } from './shared/intl.ts';
 import { useLanguage } from './shared/i18n';
 import { weight, type WorkspaceState } from './inventory-client';
 import { CountUp } from './count-up';
 import './home-gauge.css';
 
-export const dayKey = (value: number | Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Karachi' }).format(value);
+const karachiDay = once(() => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Karachi' }));
+export const dayKey = (value: number | Date) => karachiDay().format(value);
 
 /** Share of stock (by weight) that is QC approved. Shown as a plain figure, never as a target. */
 export function qcShare(state: WorkspaceState) {
@@ -23,7 +25,7 @@ export function qcShare(state: WorkspaceState) {
 export function HomeGauge({ state, greeting }: { state: WorkspaceState; greeting: string }) {
   const { t, language } = useLanguage();
   const { total, approved, share } = qcShare(state);
-  const date = new Intl.DateTimeFormat(language === 'ur' ? 'ur-PK-u-nu-latn' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Asia/Karachi' }).format(state.serverTime || Date.now());
+  const date = dateFormat(language === 'ur' ? 'ur-PK-u-nu-latn' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Asia/Karachi' }).format(state.serverTime || Date.now());
   const percent = Math.round(share * 100);
   return <section className="hg" aria-labelledby="hg-title">
     <p className="hg-hello"><span>{greeting}</span><span className="hg-date">{date}</span></p>

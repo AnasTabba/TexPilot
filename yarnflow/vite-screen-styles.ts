@@ -53,6 +53,8 @@ export default function screenStyles(): Plugin {
       const lines: string[] = [];
       for (const specifier of staticImports(readFileSync(file, 'utf8'))) {
         if (!specifier.startsWith('.')) continue; // packages bring no CSS into the screens
+        // A lazily loaded module inside a screen keeps its CSS where its import stood the same way: follow its twin.
+        if (specifier.endsWith('?styles')) { lines.push(`import ${JSON.stringify(specifier)};`); continue; }
         const target = resolve(dirname(file), specifier);
         if (/\.css$/.test(specifier)) lines.push(`import ${JSON.stringify(target)};`);
         else if (scriptFile(target)) lines.push(`import ${JSON.stringify(specifier + '?styles')};`);

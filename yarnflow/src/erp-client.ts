@@ -1,3 +1,4 @@
+import { numberFormat, once } from './shared/intl.ts';
 export interface SupplierCategory { id: string; name: string; urdu_name: string }
 export type SupplierStatus = 'pending' | 'approved' | 'rejected' | 'suspended';
 export interface SupplierRating { average: number; delivery: number; quality: number; terms: number; count: number }
@@ -28,11 +29,13 @@ export interface ProcurementState {
  tracking?: { configured: boolean; provider: string; reason: string };
 }
 export interface SupplierIdentity { user: { id: string; name: string; email: string }; supplier: Supplier }
-export const quantity = (milli: number) => new Intl.NumberFormat('en', { maximumFractionDigits: 3 }).format(milli / 1000);
+const quantityFormat = once(() => new Intl.NumberFormat('en', { maximumFractionDigits: 3 }));
+export const quantity = (milli: number) => quantityFormat().format(milli / 1000);
 // Paisa are shown whenever there are any: PKR's own rule in the browser is whole rupees, which turned a bid of
 // PKR 1,215.50 into "PKR 1,216" beside a bid of PKR 1,216.00. Whole amounts still read "PKR 1,199".
-export const rate = (minor: number, currency: string) => new Intl.NumberFormat(currency === 'PKR' ? 'en-IN' : 'en', { style: 'currency', currency, ...(minor % 100 ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : {}) }).format(minor / 100);
-export const factoryTime = (time: number) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Karachi', dateStyle: 'medium', timeStyle: 'short' }).format(time);
+export const rate = (minor: number, currency: string) => numberFormat(currency === 'PKR' ? 'en-IN' : 'en', { style: 'currency', currency, ...(minor % 100 ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : {}) }).format(minor / 100);
+const factoryTimeFormat = once(() => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Karachi', dateStyle: 'medium', timeStyle: 'short' }));
+export const factoryTime = (time: number) => factoryTimeFormat().format(time);
 export function fixedInput(value: string, precision: number, name: string) {
  if (!new RegExp(`^\\d+(?:\\.\\d{1,${precision}})?$`).test(value.trim())) throw new Error(`${name}: use a positive number with up to ${precision} decimal places.`);
  const [whole, part = ''] = value.trim().split('.'); const result = Number(whole) * 10 ** precision + Number(part.padEnd(precision, '0'));

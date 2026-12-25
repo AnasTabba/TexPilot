@@ -7,7 +7,7 @@ import { useLanguage } from './shared/i18n';
 import { isolate } from './shared/bidi';
 import { InterventionField } from './PortalCommon';
 import { money } from './figures';
-import { Summary, dateWords } from './sales-day';
+import { Summary, dateWords } from './summary';
 import { quantity, type ProcurementRfq, type PurchaseOrder, type Supplier, type SupplierBid } from './erp-client';
 import { bidStanding, daysLate, dialable, lastRating, orderTotal, type PastRating } from './purchase-day-rules';
 import './inspect-delivery.css';

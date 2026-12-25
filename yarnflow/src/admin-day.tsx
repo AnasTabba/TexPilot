@@ -7,7 +7,7 @@ import { useLanguage } from './shared/i18n';
 import { ChoiceTiles, KeyFacts } from './shared/ui';
 import { inventoryRequest as api } from './inventory-client';
 import { money } from './PortalCommon';
-import { Summary } from './sales-day';
+import { Summary } from './summary';
 import { approvalBrief, claimBrief, type ClaimOutcome } from './admin-day-rules';
 import { approvalFacts } from './approval-text';
 import { displayText } from './shared/display-text';

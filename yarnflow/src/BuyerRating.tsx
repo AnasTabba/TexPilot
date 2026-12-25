@@ -5,10 +5,12 @@ import { inventoryRequest as api, type Member } from './inventory-client';
 import { AsyncForm, Field } from './shared/forms';
 import { InterventionField, useResource } from './PortalCommon';
 import { useLanguage } from './shared/i18n';
-import { StarMeter } from './Procurement';
+// Procurement's CSS stays at this place in the first download (vite-screen-styles.ts); its code is not needed here.
+import './Procurement?styles';
+import { StarMeter } from './star-meter';
 import { factoryTime } from './erp-client';
 import './erp.css';
-import { Summary } from './sales-day';
+import { Summary } from './summary';
 import './buyer-rating.css';
 
 export interface BuyerRatingAverages { payment: number; communication: number; reliability: number; overall: number; count: number }

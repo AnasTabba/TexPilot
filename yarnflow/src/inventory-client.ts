@@ -1,4 +1,5 @@
 import type { Role } from './shared/session.ts';
+import { once } from './shared/intl.ts';
 export { InventoryError, inventoryRequest, roleLabel, type Role } from './shared/session.ts';
 export type StockStage = 'raw' | 'wip' | 'finished' | 'cops';
 export type Quality = 'uninspected' | 'approved' | 'hold';
@@ -34,8 +35,10 @@ export const can = (member: Member, permission: Permission) => member.admin || m
 export const stockStages: StockStage[] = ['raw', 'wip', 'finished'];
 export const stageName: Record<StockStage, string> = { raw: 'Raw material', wip: 'Work in progress', finished: 'Finished stock', cops: 'Cops' };
 export const qualityName: Record<Quality, string> = { uninspected: 'Needs inspection', approved: 'QC approved', hold: 'QC hold' };
-export const weight = (grams: number) => new Intl.NumberFormat('en', { maximumFractionDigits: 3 }).format(grams / 1000);
-export const timestamp = (value: number) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Karachi', dateStyle: 'medium', timeStyle: 'short' }).format(value);
+const kgFormat = once(() => new Intl.NumberFormat('en', { maximumFractionDigits: 3 }));
+const timeFormat = once(() => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Karachi', dateStyle: 'medium', timeStyle: 'short' }));
+export const weight = (grams: number) => kgFormat().format(grams / 1000);
+export const timestamp = (value: number) => timeFormat().format(value);
 export function gramsFromKg(value: string) {
   if (!/^\d+(\.\d{1,3})?$/.test(value.trim())) throw new Error('Enter kilograms with up to three decimal places.');
   const [whole, part = ''] = value.trim().split('.');

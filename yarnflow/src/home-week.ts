@@ -1,7 +1,9 @@
 import type { WorkspaceState } from './inventory-client';
+import { once } from './shared/intl.ts';
 
 /** Pakistan-time calendar day of a moment, "2026-12-25". Same key as Home's gauge (home-gauge.tsx). */
-const dayKey = (value: number | Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Karachi' }).format(value);
+const karachiDay = once(() => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Karachi' }));
+const dayKey = (value: number | Date) => karachiDay().format(value);
 const GRAMS_PER_MILLI = { kg: 1, tonne: 1000 } as const;
 
 /**

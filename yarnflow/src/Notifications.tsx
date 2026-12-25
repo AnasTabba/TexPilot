@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { dateFormat } from './shared/intl.ts';
 import { CheckCheck, CheckCircle2, ClipboardList, Info, Truck, ClipboardCheck, Boxes, FileText, ShoppingCart, Package, Bell, UserPlus, ListChecks, ChevronRight } from 'lucide-react';
 import { RowCard, StatusTag, ActionBar, EmptyState, Section, JobTile } from './shared/ui';
 import { portal } from './PortalCommon';
@@ -215,7 +216,7 @@ export function Dashboard({ member, inbox, reload, state, onChanged, onProduce }
   }, [target, queue.data]);
 
   const now = new Date();
-  const hour = Number(new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hourCycle: 'h23', timeZone: 'Asia/Karachi' }).format(now));
+  const hour = Number(dateFormat('en-GB', { hour: 'numeric', hourCycle: 'h23', timeZone: 'Asia/Karachi' }).format(now));
   const [en, ur] = hour < 12 ? ['Good morning', 'صبح بخیر'] : hour < 17 ? ['Good afternoon', 'دوپہر بخیر'] : ['Good evening', 'شام بخیر'];
   const personName = member.name.trim().split(/\s+/)[0] ?? '';
   // Urdu takes its own comma (،) between the greeting and the name.

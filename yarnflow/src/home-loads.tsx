@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { once } from './shared/intl.ts';
 import { ChevronRight, PauseCircle, Plus, Truck } from 'lucide-react';
 import { isolate } from './shared/bidi';
 import { useLanguage } from './shared/i18n';
@@ -7,7 +8,8 @@ import { kg } from './figures';
 import type { Dispatch } from './dispatch-day';
 import './home-loads.css';
 
-const when = (time: number) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Karachi', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(time).replace(/ /g, '\u00a0');
+const whenFormat = once(() => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Karachi', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }));
+const when = (time: number) => whenFormat().format(time).replace(/ /g, '\u00a0');
 
 /** Home for the dispatch clerk (22 Dec): trucks on the road waiting for "delivered", loads on hold, and New dispatch.
  * Loads ready to go come as "Dispatch approved" rows above, from the notices. */

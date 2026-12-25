@@ -1,4 +1,5 @@
 import { useLanguage } from './shared/i18n';
+import { dateFormat } from './shared/intl.ts';
 import { clearReportingCache } from './AnalyticsKit';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AsyncForm, Field, errorMessage, type FormProblem } from './shared/forms';
@@ -54,23 +55,27 @@ import { adjustProblems, finishedProblems, inspectionProblems, productProblems }
 import { dockLabel, phoneBarIds } from './stock-nav';
 import { useScrolledFlag } from './shared/scrolled-flag';
 import './stock-shell.css';
-import { roleLabel, can, gramsFromKg, InventoryError, inventoryRequest as api, stageName, timestamp, weight, type Permission, type Role, type StockLot, type StockMovement, type StockStage, type WorkspaceState } from './inventory-client';
+import { roleLabel, can, gramsFromKg, InventoryError, inventoryRequest as api, stageName, timestamp, weight, type Member, type Permission, type Role, type StockLot, type StockMovement, type StockStage, type WorkspaceState } from './inventory-client';
 import { lazyScreen } from './shared/lazy-screen';
 import { startEarlyReads } from './shared/session';
 import { homeReads, landsOnHome } from './home-reads';
+import { screenReads } from './screen-reads';
 import { ScreenBoundary } from './shared/render-boundary';
 // Screens other than Home, Stock and a batch load their code the first time they open: a phone on weak
 // data then downloads only what the first page needs. The service worker still saves every file for offline.
 const Chat = lazyScreen(() => import('./Chat'));
-const Inspections = lazyScreen(() => import('./Inspections'));
+// These screens' first reads start with their code (screen-reads.ts), for the person signed in (`opening`, set as LiveApp draws).
+let opening: Member | null = null;
+const Inspections = lazyScreen(() => { startEarlyReads(screenReads('inspections', opening, location.hash)); return import('./Inspections'); });
 const IncomingFabricQC = lazyScreen(() => import('./IncomingFabricQC'));
 const InspectArrival = lazyScreen(() => import('./InspectArrival'));
-const AdminScreens = lazyScreen(() => import('./AdminScreens'));
+// Opened straight on Analytics or Security, their code (loaded by AdminScreens when shown) downloads beside AdminScreens' own.
+const AdminScreens = lazyScreen(() => { startEarlyReads(screenReads('admin', opening, location.hash)); if (/^#\/analytics/.test(location.hash)) void import('./AdminAnalytics'); else if (/^#\/security/.test(location.hash)) void import('./SecurityView'); return import('./AdminScreens'); });
 const SalesScreens = lazyScreen(() => import('./SalesScreens'));
 // The dispatch list's own read starts with its code (once, the first time it opens), not after the code has arrived.
 const DispatchScreens = lazyScreen(() => { startEarlyReads(['/erp/dispatch']); return import('./DispatchScreens'); });
 const SupervisorScreens = lazyScreen(() => import('./SupervisorScreens').then(module => ({ default: module.SupervisorScreens })));
-const Review = lazyScreen(() => import('./Review'));
+const Review = lazyScreen(() => { startEarlyReads(screenReads('review', opening, location.hash)); return import('./Review'); });
 const Team = lazyScreen(() => import('./Team'));
 const Procurement = lazyScreen(() => import('./Procurement'));
 const ImportLists = lazyScreen(() => import('./ImportLists'));
@@ -686,6 +691,7 @@ export default function LiveApp() {
   if (!state) return <main className="live-welcome"><Cone hue="var(--brand)" size={48} /><h1>{t("Stock is unavailable")}</h1><p role="alert">{fromServer(error)}</p><button className="button primary" onClick={() => void refresh()}><RefreshCw size={18} />{t("Try connection again")}</button><p>{t("The shared records are safe on the server.")}</p></main>;
   const workspace = state;
   const me = workspace.member;
+  opening = me;
   // The draft store's generation is the session boundary the QC screen checks; refresh() begins
   // it for the signed-in actor/workspace before this render.
   const qcSessionGeneration = qcDrafts().generation;
@@ -767,8 +773,8 @@ export default function LiveApp() {
   }
   function activityList(movements: StockMovement[]) {
     const hueOf = (lotId: string) => materialHue(workspace.products, workspace.lots.find(l => l.id === lotId)?.product_id);
-    const day = new Intl.DateTimeFormat(language === 'ur' ? 'ur-PK' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Asia/Karachi' });
-    const clock = new Intl.DateTimeFormat(language === 'ur' ? 'ur-PK' : 'en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Karachi' });
+    const day = dateFormat(language === 'ur' ? 'ur-PK' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Asia/Karachi' });
+    const clock = dateFormat(language === 'ur' ? 'ur-PK' : 'en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Karachi' });
     const today = day.format(Date.now()); const yesterday = day.format(Date.now() - 86400000);
     const days: [string, StockMovement[]][] = [];
     for (const m of movements) { const label = day.format(m.created_at); const last = days[days.length - 1]; if (last?.[0] === label) last[1].push(m); else days.push([label, [m]]); }
@@ -802,7 +808,7 @@ export default function LiveApp() {
       saveFile('yarnflow-backup-' + new Date().toISOString().slice(0, 10) + '.json', { ...output, movements, inspections, qualityEvents, photos }); setNotice('Stock backup downloaded.');
     } catch (error) { setError(errorMessage(error)); } finally { setExportBusy(false); }
   }
-  const today = new Intl.DateTimeFormat(language === 'ur' ? 'ur-PK' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Karachi' }).format(Date.now());
+  const today = dateFormat(language === 'ur' ? 'ur-PK' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Karachi' }).format(Date.now());
   const current = pages.find(section => section.id === page);
   const pageTitle = action ? t("Stock entry") : selected ? t("Batch details") : t(current?.en || 'Home', current?.ur);
   // Counts that wait on the person: unread notifications, and sign-in requests for admins in Team.
@@ -888,7 +894,7 @@ export default function LiveApp() {
 
       </>}
       </ScreenBoundary>
-    </main><footer className="live-sync" role="status"><CheckCheck size={17} aria-hidden="true"/><span>{t("All changes saved")}{savedAt ? ', '+t('checked', 'چیک کیا')+' '+new Intl.DateTimeFormat(language === 'ur' ? 'ur-PK' : 'en-GB',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Karachi'}).format(savedAt) : ''}</span></footer></div>
+    </main><footer className="live-sync" role="status"><CheckCheck size={17} aria-hidden="true"/><span>{t("All changes saved")}{savedAt ? ', '+t('checked', 'چیک کیا')+' '+dateFormat(language === 'ur' ? 'ur-PK' : 'en-GB',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Karachi'}).format(savedAt) : ''}</span></footer></div>
     <nav className="live-bottom-nav" aria-label={t("Phone navigation")}>
       {barTab(barSection(phonePrimaryIds[0]))}
       {barTab(barSection(phonePrimaryIds[1]))}

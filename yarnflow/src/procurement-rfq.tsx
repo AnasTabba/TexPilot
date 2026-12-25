@@ -6,7 +6,7 @@ import { afterPress, errorMessage } from './shared/forms';
 import { useLanguage } from './shared/i18n';
 import { factoryInput, fixedInput, localFactoryInput, quantity, type Supplier, type SupplierCategory } from './erp-client';
 import { lastRequest, repeatValues, type RfqRow } from './purchase-day-rules';
-import { Summary, dateWords } from './sales-day';
+import { Summary, dateWords } from './summary';
 import { v } from './purchase-day';
 import { RFQ_FIELDS, factoryDate, rfqProblems, type Msg, type RfqField, type RfqValues } from './procurement-rules';
 import './procurement-layout.css';

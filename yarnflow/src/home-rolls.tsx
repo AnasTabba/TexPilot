@@ -1,4 +1,5 @@
 import { useEffect, useId, useState, type FormEvent } from 'react';
+import { numberFormat } from './shared/intl.ts';
 import { useKeptDraft } from './shared/kept-draft';
 import { ChevronRight, Info, ScanLine } from 'lucide-react';
 import { useLanguage } from './shared/i18n';
@@ -11,16 +12,16 @@ function savedPrice(): number | null {
   try { const v = Number(localStorage.getItem(PRICE_KEY)); return Number.isFinite(v) && v > 0 ? v : null; } catch { return null; }
 }
 
-const metres = (n: number) => new Intl.NumberFormat('en', { maximumFractionDigits: n >= 100 ? 0 : 1 }).format(n);
-const whole = (n: number) => new Intl.NumberFormat('en').format(n);
+const metres = (n: number) => numberFormat('en', { maximumFractionDigits: n >= 100 ? 0 : 1 }).format(n);
+const whole = (n: number) => numberFormat('en').format(n);
 
 /** Rupees the way a Karachi mill reads them: "1.9 lakh", "1.35 crore"; smaller sums with lakh grouping. */
 function Rupees({ value }: { value: number }) {
   const { t } = useLanguage();
-  const exact = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 }).format(value);
+  const exact = numberFormat('en-IN', { maximumFractionDigits: 0 }).format(value);
   if (value >= 100000) {
     const crore = value >= 10000000;
-    const short = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 }).format(value / (crore ? 10000000 : 100000));
+    const short = numberFormat('en-IN', { maximumFractionDigits: 2 }).format(value / (crore ? 10000000 : 100000));
     return <><span className="hr-unit">Rs</span> <bdi title={`PKR ${exact}`}>{short}</bdi> <span className="hr-unit">{crore ? t('crore', 'کروڑ') : t('lakh', 'لاکھ')}</span><span className="ui-sr-only"> (PKR {exact})</span></>;
   }
   return <><span className="hr-unit">Rs</span> <bdi>{exact}</bdi></>;
@@ -117,7 +118,7 @@ export function HomeRolls() {
       <p className="hr-formula">
         <span>{scope}</span>
         <bdi>{t(`${whole(tally.faults)} faults: ${metres(tally.flaggedM)} m`, `${whole(tally.faults)} خرابیاں: ${metres(tally.flaggedM)} میٹر`)}</bdi>
-        {price && value !== null && <bdi dir="ltr">{metres(tally.flaggedM)} m × Rs {whole(price)} = Rs {new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 }).format(value)}</bdi>}
+        {price && value !== null && <bdi dir="ltr">{metres(tally.flaggedM)} m × Rs {whole(price)} = Rs {numberFormat('en-IN', { maximumFractionDigits: 0 }).format(value)}</bdi>}
       </p>
       <p>{t('Sample rolls are never counted. This is cloth caught before cutting, not money saved.', 'نمونے کے رول کبھی نہیں گنے جاتے۔ یہ کٹائی سے پہلے پکڑا گیا کپڑا ہے، بچائی گئی رقم نہیں۔')}</p>
     </details>

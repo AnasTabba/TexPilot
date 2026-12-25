@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { dateFormat } from './shared/intl.ts';
 import { useForgetKept, useKeptDraft, useKeptRequestId } from './shared/kept-draft';
 import { CheckCircle2, Factory, Layers, LoaderCircle, PackageCheck, RotateCcw, TriangleAlert, WifiOff } from 'lucide-react';
 import { Field, FormProblems, ProblemList, errorMessage } from './shared/forms';
@@ -35,7 +36,7 @@ export function lastMove(movements: readonly StockMovement[], lotId: string, sam
   const other = moves.find(row => sameMaterial(row.lot_id));
   return other ? { grams: other.grams, at: other.created_at, sameBatch: false } : null;
 }
-const dayMonth = (time: number, language: 'en' | 'ur' = 'en') => new Intl.DateTimeFormat(language === 'ur' ? 'ur-PK-u-nu-latn' : 'en-GB', { timeZone: 'Asia/Karachi', day: 'numeric', month: 'short' }).format(time);
+const dayMonth = (time: number, language: 'en' | 'ur' = 'en') => dateFormat(language === 'ur' ? 'ur-PK-u-nu-latn' : 'en-GB', { timeZone: 'Asia/Karachi', day: 'numeric', month: 'short' }).format(time);
 
 /**
  * Moves raw stock of one batch into production (start), or work-in-progress stock into finished stock (finish), on one

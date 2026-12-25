@@ -27,6 +27,33 @@ test.describe('lazily loaded screens', () => {
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   });
 
+  // 26 Dec: a screen's first reads (src/screen-reads.ts) start with its code instead of after it has downloaded and run,
+  // and the screen uses those answers: each is asked once, before the screen's code has finished downloading.
+  for (const [name, hash, chunk, reads] of [
+    ['Anas', '#/approvals', 'AdminScreens', ['/api/erp/admin/settings', '/api/erp/approvals', '/api/erp/admin/users', '/api/erp/admin/users?removed=1']],
+    ['Qasim', '#/lots', 'Inspections', ['/api/erp/qc/lots', '/api/erp/qc/inspections?mine=1']],
+    ['Saima', '#/reviews', 'Review', ['/api/erp/qc/reports', '/api/erp/qc/rejections', '/api/erp/qc/rejections?status=escalated', '/api/erp/qc/reports?status=accepted', '/api/erp/qc/reports?status=returned', '/api/erp/qc/rejections?status=dismissed']],
+  ] as const) {
+    test(`${hash} (${name}): its first reads start beside its code and each is asked once`, async ({ page }) => {
+      await page.request.post('/__test/reset');
+      await signIn(page, name);
+      const events: string[] = [];
+      page.on('request', request => { const url = new URL(request.url()); if (request.method() === 'GET' && url.pathname.startsWith('/api/')) events.push('read ' + url.pathname + url.search); else if (url.pathname.startsWith(`/assets/${chunk}-`)) events.push('code asked'); });
+      page.on('requestfinished', request => { if (new URL(request.url()).pathname.startsWith(`/assets/${chunk}-`)) events.push('code here'); });
+      await go(page, hash);
+      const main = page.locator(`#live-main[data-page="${hash.slice(2)}"]`);
+      await expect(main).toBeVisible();
+      await expect(main.locator('[aria-busy="true"], .ui-skeleton-cards')).toHaveCount(0);
+      await page.waitForTimeout(1000); // a read asked twice would show up now
+      const codeHere = events.indexOf('code here');
+      expect(codeHere, `${chunk} downloaded after the hash change`).toBeGreaterThan(-1);
+      for (const read of reads) {
+        expect(events.filter(event => event === 'read ' + read), `${read} asked once`).toHaveLength(1);
+        expect(events.indexOf('read ' + read), `${read} asked before ${chunk}'s code had arrived`).toBeLessThan(codeHere);
+      }
+    });
+  }
+
   test('the Urdu dictionary downloads only for Urdu, and Urdu screens use it as soon as they show', async ({ page }) => {
     await page.request.post('/__test/reset');
     await page.setViewportSize({ width: 390, height: 844 }); // the phone's top bar names the batch page

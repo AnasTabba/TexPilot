@@ -1,5 +1,4 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
-import { keepCodes } from './shared/codes';
 import { Banknote, BadgeCheck, Ban, CheckCheck, LoaderCircle, MessageCircle, Phone, Receipt, Send, TriangleAlert, UserRound } from 'lucide-react';
 import { isolate } from './shared/bidi';
 import { useForgetKept, useKeptDraft, useKeptRequestId } from './shared/kept-draft';
@@ -10,6 +9,7 @@ import { InterventionField, kg, money } from './PortalCommon';
 import { fixedInput } from './erp-client';
 import type { Member } from './inventory-client';
 import { quoteMaterial } from './quote-material';
+import { Summary, dateWords } from './summary';
 import './inspect-delivery.css';
 import './sales-day.css';
 
@@ -24,6 +24,7 @@ type Order = { id: string; buyer_id: string; reference: string; status: string; 
 type SaleLine = { sales_order_id: string; product_id: string | null; product_name: string | null };
 export type LastSale = { priceMinor: number; currency: string; unit: string; creditDays: number; paymentTerms: string; productId: string; reference: string; at: number };
 
+export { Summary, dateWords };
 const owner = ['sales_manager'] as const;
 const day = 86_400_000;
 const parseTerms = (order: Order): OrderTerms | null => { try { return JSON.parse(order.terms_snapshot) as OrderTerms; } catch { return null; } };
@@ -52,11 +53,6 @@ export const taxOf = (subtotal: number, rateBp: number) => Math.floor((subtotal 
 /** A rate typed in rupees ("1180" or "1,180.50") as paisa, or null. */
 export function rateMinorOf(value: string) { try { return fixedInput(value.replace(/,/g, ''), 2, 'Rate'); } catch { return null; } }
 export const rateText = (minor: number) => (minor / 100).toFixed(2);
-/** "21 Jan 2027" / "21 جنوری 2027", kept in one piece inside an Urdu line. */
-export const dateWords = (time: number, language: Lang) => {
-  const text = new Intl.DateTimeFormat(language === 'ur' ? 'ur-PK-u-nu-latn' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Karachi' }).format(time);
-  return language === 'ur' ? isolate(text) : text;
-};
 const quantityWords = (milli: number, unit: string) => `${(milli / 1000).toLocaleString('en-US', { maximumFractionDigits: 3 })} ${unit}`;
 /** A value set apart inside an Urdu sentence (money, kg, a code, an English name). */
 // In Urdu a code never breaks at its hyphens (INV-2026-0002 stays whole): they become non-breaking hyphens.
@@ -64,14 +60,6 @@ const v = (text: string, language: Lang) => (language === 'ur' ? isolate(text.re
 const dateInput = (time: number) => new Date(time + 5 * 60 * 60_000).toISOString().slice(0, 10);
 const dateAtNoon = (value: string) => Date.parse(value + 'T12:00:00+05:00');
 
-/** The last look before something final: what will be saved, in big figures, and one plain line on what happens next. */
-export function Summary({ title, rows, note, label }: { title: string; rows: [ReactNode, ReactNode, ReactNode?, 'bad'?][]; note?: ReactNode; label?: string }) {
-  return <section className="id-summary sd-summary" aria-label={label ?? title}>
-    <h3>{title}</h3>
-    <dl>{rows.map(([dt, dd, small, tone], index) => <div key={index}><dt>{dt}</dt><dd><bdi>{keepCodes(dd)}</bdi>{small && <small className={tone ? 'sd-bad' : undefined}>{tone && <TriangleAlert size={16} aria-hidden="true" />}{keepCodes(small)}</small>}</dd></div>)}</dl>
-    {note && <p>{keepCodes(note)}</p>}
-  </section>;
-}
 function Problem({ cause }: { cause: unknown }) {
   const { language } = useLanguage();
   return <p className="live-error" role="alert"><TriangleAlert size={20} aria-hidden="true" />{errorMessage(cause, language)}</p>;

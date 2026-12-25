@@ -7,7 +7,7 @@ import { useLanguage } from './shared/i18n';
 import { ChoiceTiles } from './shared/ui';
 import { InterventionField, kg } from './PortalCommon';
 import type { Member, StockBalance, StockLot } from './inventory-client';
-import { Summary } from './sales-day';
+import { Summary } from './summary';
 import { dispatchNumber } from './dispatch-print';
 import './inspect-delivery.css';
 import './sales-day.css';

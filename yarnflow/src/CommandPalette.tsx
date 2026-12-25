@@ -37,7 +37,8 @@ export default function CommandPalette({ items, open, onOpenChange }: { items: P
     if (!open && element.open) element.close();
   }, [open]);
 
-  useEffect(() => { document.getElementById(`${listId}-${current}`)?.scrollIntoView({ block: 'nearest' }); }, [current, listId]);
+  // Only while open: a closed palette has nothing to scroll (it used to lay out the page for it on every Home load).
+  useEffect(() => { if (open) document.getElementById(`${listId}-${current}`)?.scrollIntoView({ block: 'nearest' }); }, [open, current, listId]);
 
   const pick = (item: PaletteItem) => { onOpenChange(false); item.run(); };
   const onKey = (event: ReactKeyboardEvent<HTMLInputElement>) => {

@@ -15,7 +15,7 @@ interface Person { id: string; name: string; role: Role | null; status: 'active'
 
 import { permissionInfo } from './permission-info';
 import { makePin } from './admin-day-rules';
-import { Summary } from './sales-day';
+import { Summary } from './summary';
 export { permissionInfo };
 export const accessSummary = (role: Role, language: 'en' | 'ur' = 'en') => translate(language, ...roleLabel[role]);
 function RolePicker({ value, onChange, disabled = false }: { value: Role; onChange: (value: Role) => void; disabled?: boolean }) {

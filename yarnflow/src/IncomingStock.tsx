@@ -6,7 +6,7 @@ import { can, inventoryRequest as api, type Member, type Product } from './inven
 import { useLanguage } from './shared/i18n';
 import { InterventionField } from './PortalCommon';
 import { ChoiceTiles, LoadingCards } from './shared/ui';
-import { Summary } from './sales-day';
+import { Summary } from './summary';
 import { v } from './purchase-day';
 import { arrivalReference } from './purchase-day-rules';
 import './inspect-delivery.css';

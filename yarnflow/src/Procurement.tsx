@@ -21,6 +21,7 @@ import { orderQuantityProblem, parseProcurementHash, procurementHash, type Procu
 import './procurement-layout.css';
 import { BidAccept, RateDelivery, SupplierFollowUp } from './purchase-day';
 import { PortalAccess, canGivePortalAccess } from './PortalAccess';
+import { StarMeter } from './star-meter';
 
 type View = ProcurementView;
 type Stage = ProcurementStage;
@@ -440,10 +441,7 @@ function SupplierReview({ supplier, admin, categories, onSaved, onCancel }: { su
  </AsyncForm>;
 }
 // Half-star precision: the number shows one decimal, the stars round to the nearest half.
-export function StarMeter({ value, label }: { value: number; label: string }) {
- const half = Math.round(value * 2) / 2;
- return <span className="erp-stars" role="img" aria-label={label}>{[0, 1, 2, 3, 4].map(i => <span className="erp-star" key={i} aria-hidden="true"><Star size={18} /><span className="erp-star-fill" style={{ width: `${Math.min(1, Math.max(0, half - i)) * 100}%` }}><Star size={18} /></span></span>)}</span>;
-}
+export { StarMeter };
 export function StarSummary({ rating }: { rating: SupplierRating | null }) {
  const { t } = useLanguage();
  if (!rating) return <p className="erp-rating live-muted">{t('No ratings yet', 'ابھی کوئی ریٹنگ نہیں')}</p>;
