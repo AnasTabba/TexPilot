@@ -14,6 +14,10 @@
 // "Usable" means the screen's own content is drawn and no loading placeholder is left on the page. "First paint" is the
 // browser's first contentful paint (the first text or picture on screen; before it the page is blank).
 // An Urdu phone (localStorage 'yf-language' = 'ur') is measured too: its sign-in screen must come up in Urdu.
+// Since 26 Dec also: the admin's Analytics; for each role (Anas, Pervaiz, Qasim, Saima, Sana; Danish above) PIN -> its
+// Home and Home -> the screen it works in most; the buyer portal's sign-in and orders; and warm visits (the next day:
+// the service worker has saved the app) for reload -> Home, Stock, Approvals and /scan. A staff page counts as open
+// when #live-main carries its data-page, nothing on it is loading and it holds more than its heading.
 import { spawn } from 'node:child_process';
 import { createServer, request as httpRequest } from 'node:http';
 import { gzipSync } from 'node:zlib';
@@ -105,7 +109,7 @@ async function seedDispatches() {
   await request.post('/__test/reset');
   const login = (name) => request.post('/api/auth/login', { data: { name, pin: '2468' } });
   await login('Sana');
-  await request.post('/api/buyer/register', { data: { company: 'Alpha Knits', contactName: 'Ali Raza', email: 'alpha@example.com', phone: '+923001234567', city: 'Lahore', password: 'Str0ng-pass-1234' } });
+  await request.post('/api/buyer/register', { data: { id: crypto.randomUUID(), company: 'Alpha Knits', contactName: 'Ali Raza', email: 'alpha@example.com', phone: '+923001234567', city: 'Lahore', password: 'Str0ng-pass-1234' } });
   const buyer = (await (await request.get('/api/erp/sales/buyers/summary')).json()).buyers[0];
   await request.post('/api/erp/sales/buyers/review', { data: { id: buyer.id, status: 'active', version: buyer.version } });
   const lot = (await (await request.get('/api/workspace')).json()).lots.find(l => l.batch === 'LOT-1024');
@@ -118,6 +122,9 @@ async function seedDispatches() {
 
 /** Milliseconds from `start` to the page's first contentful paint. */
 const firstPaint = (page, start) => page.evaluate(() => { const paint = performance.getEntriesByName('first-contentful-paint')[0]; return paint ? performance.timeOrigin + paint.startTime : NaN; }).then(at => at - start);
+// A staff page has opened when its main area names it, nothing on it is loading, and it holds more than its heading.
+const pageShown = (section) => { const main = document.querySelector(`#live-main[data-page="${section}"]`); return !!main && main.innerText.trim().length > 30; };
+const DAY_SCREENS = [['Anas', 'approvals'], ['Pervaiz', 'procurement'], ['Qasim', 'lots'], ['Saima', 'reviews'], ['Sana', 'buyer-rfqs']];
 const peopleShown = (person) => [...document.querySelectorAll('ul.tp-people button')].some(b => b.textContent.includes(person));
 
 async function signIn(page, name, path = '/', signedIn = heading, signedInArg = 'Home') {
@@ -159,6 +166,64 @@ async function run() {
     out.dispatchTraffic = traffic(mark);
     await context.close();
   }
+  { // The admin's Analytics, opened from Home (a lazy screen with its own reads).
+    const { context, page } = await phone();
+    await signIn(page, 'Anas');
+    const start = Date.now(), mark = log.length;
+    await page.evaluate(() => { location.hash = '#/analytics'; });
+    out.analyticsMs = await until(page, start, pageShown, 'analytics');
+    out.analyticsTraffic = traffic(mark);
+    await context.close();
+  }
+  // Each role's own day: PIN -> its Home, then Home -> the screen that role works in most.
+  for (const [name, section] of DAY_SCREENS) {
+    const { context, page } = await phone();
+    const signed = await signIn(page, name);
+    out[`home:${name}`] = signed.homeMs; out[`homeTraffic:${name}`] = signed.homeTraffic;
+    const start = Date.now(), mark = log.length;
+    await page.evaluate(hash => { location.hash = hash; }, '#/' + section);
+    out[`day:${name}`] = await until(page, start, pageShown, section);
+    out[`dayTraffic:${name}`] = traffic(mark);
+    await context.close();
+  }
+  { // The buyer portal (#/buyer), first visit: its sign-in form, then email and password -> the buyer's orders.
+    const { context, page } = await phone();
+    let start = Date.now(), mark = log.length;
+    await page.goto('/#/buyer', { waitUntil: 'commit' });
+    out.buyerMs = await until(page, start, () => !!document.querySelector('input[type="password"]'));
+    out.buyerTraffic = traffic(mark);
+    await page.getByLabel('Email', { exact: true }).fill('alpha@example.com');
+    await page.getByLabel('Password', { exact: true }).fill('Str0ng-pass-1234');
+    start = Date.now(); mark = log.length;
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    out.buyerHomeMs = await until(page, start, () => [...document.querySelectorAll('button')].some(b => b.textContent.trim() === 'Sign out') && !document.querySelector('input[type="password"]'));
+    out.buyerHomeTraffic = traffic(mark);
+    await context.close();
+  }
+  { // Warm: the same phone the next day. The service worker has saved the app; Home -> reload -> Home, then Stock and /scan.
+    const { context, page } = await phone();
+    await signIn(page, 'Anas');
+    await page.evaluate(async () => { const registration = await navigator.serviceWorker.ready; return !!registration.active; });
+    await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 60000 }).catch(() => page.reload({ waitUntil: 'commit' }));
+    await sleep(Math.max(0, linkFreeAt - Date.now()) + 500); // let the worker finish saving the rest of the app
+    let start = Date.now(), mark = log.length;
+    await page.reload({ waitUntil: 'commit' });
+    out.warmHomeMs = await until(page, start, heading, 'Home');
+    out.warmHomeTraffic = traffic(mark);
+    start = Date.now(); mark = log.length;
+    await page.evaluate(() => { location.hash = '#/inventory'; });
+    out.warmStockMs = await until(page, start, () => [...document.querySelectorAll('button')].some(b => /LOT-1024/.test(b.getAttribute('aria-label') || b.textContent)));
+    out.warmStockTraffic = traffic(mark);
+    start = Date.now(); mark = log.length;
+    await page.evaluate(() => { location.hash = '#/approvals'; });
+    out.warmDayMs = await until(page, start, pageShown, 'approvals');
+    out.warmDayTraffic = traffic(mark);
+    start = Date.now(); mark = log.length;
+    await page.goto('/scan', { waitUntil: 'commit' });
+    out.warmScanMs = await until(page, start, () => [...document.querySelectorAll('button')].some(b => /Yarn count/.test(b.textContent)));
+    out.warmScanTraffic = traffic(mark);
+    await context.close();
+  }
   { // /scan, first visit: its sign-in screen, then PIN -> the scanner's start screen.
     const { context, page } = await phone();
     const scan = await signIn(page, 'Anas', '/scan', () => [...document.querySelectorAll('button')].some(b => /Yarn count/.test(b.textContent)));
@@ -194,3 +259,14 @@ row('Stock -> batch page', r => r.batchMs, r => r.batchTraffic);
 row('Home -> Dispatches list', r => r.dispatchMs, r => r.dispatchTraffic);
 row('/scan first load (sign-in)', r => r.scanMs, r => r.scanTraffic);
 row('/scan PIN -> start screen', r => r.scanHomeMs, r => r.scanHomeTraffic);
+row('Home -> Analytics (admin)', r => r.analyticsMs, r => r.analyticsTraffic);
+for (const [name, section] of DAY_SCREENS) {
+  row(`PIN -> Home (${name})`, r => r[`home:${name}`], r => r[`homeTraffic:${name}`]);
+  row(`Home -> ${section}`, r => r[`day:${name}`], r => r[`dayTraffic:${name}`]);
+}
+row('Buyer portal sign-in usable', r => r.buyerMs, r => r.buyerTraffic);
+row('Buyer signs in -> orders', r => r.buyerHomeMs, r => r.buyerHomeTraffic);
+row('Warm: reload -> Home', r => r.warmHomeMs, r => r.warmHomeTraffic);
+row('Warm: Home -> Stock', r => r.warmStockMs, r => r.warmStockTraffic);
+row('Warm: Stock -> approvals', r => r.warmDayMs, r => r.warmDayTraffic);
+row('Warm: /scan start screen', r => r.warmScanMs, r => r.warmScanTraffic);
