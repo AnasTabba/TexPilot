@@ -54,6 +54,8 @@ export default function OpeningStock({ state, onChanged, onReset, onMaterials }:
   const [pasted, setPasted] = useState('');
   const [sending, setSending] = useState(false);
   const [showAll, setShowAll] = useState<Record<string, boolean>>({});
+  // Read materials and batches again on opening: a material added on another phone, or stock received there, must count.
+  useEffect(() => { void onChanged(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const count = (n: number) => isolateIn(String(n), language);
   const kg = (grams: number) => isolateIn((grams / 1000).toLocaleString('en-PK', { maximumFractionDigits: 3 }), language);
 

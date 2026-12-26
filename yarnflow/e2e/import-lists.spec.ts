@@ -77,13 +77,14 @@ test('suppliers pasted from Excel, with a category for the rows without one', as
   await expect(page.getByRole('heading', { name: 'Noor Spinning' })).toBeVisible();
 });
 
-test('materials from Stock: a code made from the name, an existing material skipped, no opening stock', async ({ page }) => {
+test('materials from Stock: a code made from the name, an existing material skipped; a materials list adds no stock', async ({ page }) => {
   await signIn(page);
   const before = await workspace(page);
   const existing = before.products[0].name as string;
   await page.goto('/#/inventory');
   await page.getByRole('link', { name: 'Bring in materials from Excel' }).click();
-  await expect(page.getByText(/Opening stock is not brought in/).first()).toBeVisible();
+  // Stock comes in afterwards, on its own (Opening stock, tested below); a materials list brings names and codes only.
+  await expect(page.getByText(/Only names and codes come in. What is in your store comes in afterwards, with Opening stock./).first()).toBeVisible();
   await page.locator('input[type=file]').setInputFiles(csv(`Material,Code\nCotton combed 40/1,\nPoly 150D,P-150\n${existing},\n`));
   await expect(tally(page)).toContainText('2 to add');
   await expect(tally(page)).toContainText('1 already there');
@@ -192,6 +193,113 @@ test('only admins see it: another role has no entry, no page and a 403 from the 
   expect(refused.status()).toBe(403);
   await page.goto('/#/inventory');
   await expect(page.getByRole('link', { name: 'Bring in materials from Excel' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Bring in opening stock from Excel' })).toHaveCount(0);
+  const product = (await workspace(page)).products[0].id as string;
+  const stock = await page.request.post('/api/erp/import/opening-stock', { data: { id: crypto.randomUUID(), pin: '2468', rows: [[product, 'SNEAKY', 'raw', 1000, 0, 0, '', null]] }, headers: { Origin: new URL(page.url()).origin } });
+  expect(stock.status()).toBe(403);
+});
+
+// Opening stock (OpeningStock.tsx, server/opening-stock.mjs): what is already in the store, the whole list in one
+// PIN-confirmed request, all or nothing, once per material.
+async function newMaterial(page: Page, name: string, sku: string): Promise<string> {
+  const id = crypto.randomUUID();
+  await apiPost(page, '/products', { id, sku, name, interventionReason: 'Setting up the factory for the test' });
+  return id;
+}
+const pinSheet = (page: Page) => page.getByRole('dialog', { name: 'Confirm with your PIN' });
+
+test('opening stock from Stock: preview, materials not in TexPilot left out on request, PIN, marked in the history', async ({ page }) => {
+  await signIn(page);
+  const cotton = await newMaterial(page, 'Opening Cotton 30/1', 'OC-30'), poly = await newMaterial(page, 'Opening Poly 150D', 'OP-150');
+  const before = await workspace(page);
+  const stockedLot = before.lots[0];
+  const stocked = before.products.find((p: { id: string }) => p.id === stockedLot.product_id).name as string;
+  await page.goto('/#/inventory');
+  await page.getByRole('link', { name: 'Bring in opening stock from Excel' }).click();
+  await expect(page.getByRole('heading', { name: 'Your stock list' })).toBeVisible();
+  await page.locator('input[type=file]').setInputFiles(csv('Item Name,Code,Qty,UOM,Lot No,Stage,Godown,Rate\r\n'
+    + 'Opening Cotton 30/1,,"1,250",kg,B-1,raw,Godown 2,450\r\n'
+    + ',OC-30,300,kg,,Kacha,,\r\n'
+    + 'Opening Poly 150D,,100,lbs,,FG,Rack A,\r\n'
+    + `${stocked},,50,kg,,,,\r\n`
+    + 'Silk 20D,,10,kg,,,,\r\n'));
+  await expect(tally(page)).toContainText('3 to add');
+  await expect(tally(page)).toContainText('1 skipped');
+  await expect(tally(page)).toContainText('1 not in TexPilot');
+  await expect(page.getByText('This material already has stock in TexPilot. Change it with a stock adjustment on its batch, not opening stock.')).toBeVisible();
+  await expect(page.getByText('No batch in the list: named it OPENING.').first()).toBeVisible();
+  await expect(page.getByText('Changed from lb to kg (1 lb = 0.4536 kg).')).toBeVisible();
+  // A material not in TexPilot blocks the send until the admin leaves its rows out. Nothing is saved before the press.
+  const add = page.getByRole('button', { name: 'Add opening stock (3 batches)' });
+  await expect(add).toBeDisabled();
+  await expect(page.getByText(/Some materials are not in TexPilot/)).toBeVisible();
+  await page.getByLabel('Leave these rows out').check();
+  await expect(page.getByText(/You are adding 3 batches of 2 materials: 1,550 kg raw and 45\.359 kg finished/)).toBeVisible();
+  expect((await workspace(page)).lots.length).toBe(before.lots.length);
+  await add.click();
+  // Cancel at the PIN saves nothing; the PIN then saves it all.
+  await pinSheet(page).getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByText('Nothing was saved. The PIN was not entered.')).toBeVisible();
+  expect((await workspace(page)).lots.length).toBe(before.lots.length);
+  await add.click();
+  await pinSheet(page).getByLabel('Your 4-digit PIN', { exact: true }).fill('2468');
+  await expect(page.getByRole('heading', { name: 'Opening stock added' })).toBeVisible();
+  await expect(page.locator('.imp-tally')).toContainText('3 batches');
+  const after = await workspace(page);
+  const lots = after.lots.filter((l: { product_id: string }) => l.product_id === cotton || l.product_id === poly);
+  expect(lots.map((l: { batch: string }) => l.batch).sort()).toEqual(['B-1', 'OPENING', 'OPENING']);
+  expect(lots.every((l: { quality: string }) => l.quality === 'approved')).toBe(true);
+  const b1 = lots.find((l: { batch: string }) => l.batch === 'B-1');
+  expect(after.balances.find((b: { lot_id: string; stage: string }) => b.lot_id === b1.id && b.stage === 'raw').grams).toBe(1_250_000);
+  // The batch page names it opening stock, from before TexPilot, with its place and cost, and offers no Reverse.
+  await page.getByRole('link', { name: 'Open stock' }).click();
+  await page.goto(`/#/inventory/${b1.id}`);
+  const history = page.locator('.bp-move').filter({ hasText: 'Opening stock' });
+  await expect(history).toContainText('Before TexPilot');
+  await expect(history).toContainText('Godown 2 · PKR 450.00/kg');
+  await expect(history.getByRole('button', { name: 'Reverse' })).toHaveCount(0);
+  // Bringing the same list in again adds nothing: those materials now have stock.
+  await page.goto('/#/import/stock');
+  await page.getByRole('button', { name: 'Start again' }).click();
+  await page.getByRole('button', { name: /^Opening stock/ }).click();
+  await page.locator('input[type=file]').setInputFiles(csv('Material,Qty\nOpening Cotton 30/1,10\n'));
+  await expect(tally(page)).toContainText('0 to add');
+  await expect(tally(page)).toContainText('1 skipped');
+});
+
+test('opening stock is all or nothing: a problem row blocks it; a lost answer, then Try again, saves it once', async ({ page }) => {
+  await signIn(page);
+  await newMaterial(page, 'Opening Cotton 30/1', 'OC-30'); await newMaterial(page, 'Opening Poly 150D', 'OP-150');
+  const before = (await workspace(page)).lots.length;
+  await page.goto('/#/import/stock');
+  await page.getByLabel(/Select the rows in Excel/).fill('Material\tQty\tBatch\nOpening Cotton 30/1\t12,5\tA\nOpening Poly 150D\t40\tP\n');
+  await page.getByRole('button', { name: 'Read these rows' }).click();
+  await expect(tally(page)).toContainText('1 with problems');
+  await expect(page.getByText(/The number "12,5" can be read two ways/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Add opening stock (1 batch)' })).toBeDisabled();
+  await expect(page.getByText(/Opening stock goes in all at once, so nothing is added while a row has a problem/)).toBeVisible();
+  // Fixed in Excel and pasted again.
+  await page.getByRole('button', { name: 'Start again' }).click();
+  await page.getByRole('button', { name: /^Opening stock/ }).click();
+  await page.getByLabel(/Select the rows in Excel/).fill('Material\tQty\tBatch\nOpening Cotton 30/1\t12.5\tA\nOpening Poly 150D\t40\tP\n');
+  await page.getByRole('button', { name: 'Read these rows' }).click();
+  await expect(tally(page)).toContainText('2 to add');
+  const ids: string[] = [];
+  await page.route('**/api/erp/import/opening-stock', async route => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    ids.push(JSON.parse(route.request().postData() || '{}').id);
+    // The first send reaches the server and is saved, but its answer never comes back.
+    if (ids.length === 1) { await route.fetch(); await route.abort('connectionreset'); } else await route.fallback();
+  });
+  await page.getByRole('button', { name: 'Add opening stock (2 batches)' }).click();
+  await pinSheet(page).getByLabel('Your 4-digit PIN', { exact: true }).fill('2468');
+  await expect(page.getByText(/No answer from the server, so nothing is confirmed/)).toBeVisible();
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await pinSheet(page).getByLabel('Your 4-digit PIN', { exact: true }).fill('2468');
+  await expect(page.getByRole('heading', { name: 'Opening stock added' })).toBeVisible();
+  await page.unroute('**/api/erp/import/opening-stock');
+  expect(ids).toHaveLength(2); expect(ids[1]).toBe(ids[0]);
+  expect((await workspace(page)).lots.length).toBe(before + 2);
 });
 
 test.describe('phone, 390 px', () => {
@@ -221,6 +329,32 @@ test.describe('phone, 390 px', () => {
     await noSidewaysScroll(page);
     const saved = await buyers(page);
     expect(saved.find(b => b.name === 'علی ٹریڈرز')).toMatchObject({ city: 'فیصل آباد', phone: '+923001234567', status: 'active' });
+  });
+
+  test('opening stock in Urdu, pasted with Urdu headers and digits, without sideways scroll', async ({ page }) => {
+    await signIn(page);
+    await apiPost(page, '/products', { id: crypto.randomUUID(), sku: 'D-SAFED', name: 'دھاگہ سفید', interventionReason: 'Setting up the factory for the test' });
+    await page.evaluate(() => localStorage.setItem('yf-language', 'ur'));
+    await page.goto('/#/import');
+    await page.reload();
+    await page.getByRole('button', { name: /^شروع کا اسٹاک/ }).click();
+    await page.getByLabel(/ایکسل میں سرخی والی قطار سمیت/).fill('مٹیریل\tوزن\tاکائی\tگودام\nدھاگہ سفید\t۱,۲۰۰\tکلو\tگودام ۲\n');
+    await page.getByRole('button', { name: 'یہ قطاریں پڑھیں' }).click();
+    await expect(tally(page)).toContainText('شامل ہوں گے');
+    await expect(page.locator('.imp-name').filter({ hasText: 'دھاگہ سفید' })).toBeVisible();
+    await noSidewaysScroll(page);
+    const add = page.getByRole('button', { name: /شروع کا اسٹاک شامل کریں/ });
+    expect((await add.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    for (const select of await page.locator('.imp select').all()) expect((await select.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await add.click();
+    await page.getByRole('dialog').locator('.tp-pin-input').fill('2468');
+    await expect(page.getByRole('heading', { name: 'شروع کا اسٹاک شامل ہو گیا' })).toBeVisible();
+    await noSidewaysScroll(page);
+    const state = await workspace(page);
+    const product = state.products.find((p: { name: string }) => p.name === 'دھاگہ سفید');
+    const lot = state.lots.find((l: { product_id: string }) => l.product_id === product.id);
+    expect(lot.batch).toBe('OPENING');
+    expect(state.balances.find((b: { lot_id: string }) => b.lot_id === lot.id).grams).toBe(1_200_000);
   });
 
   test('the column picker on a list without column names', async ({ page }) => {

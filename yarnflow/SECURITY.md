@@ -244,6 +244,7 @@ The same check covers these decisions that are outside maker-checker:
 | Issue a credit note (sales manager) | `/erp/sales/credit-notes` | It writes money off an invoice: what the buyer owes goes down by the credit, for good (credit notes cannot be changed or deleted). New 22 Dec 2026, see "Money and stock limits" below. |
 | Give a buyer or supplier its portal login (sales or purchase manager) | `/erp/portal-access/buyers`, `/suppliers` | It hands an outside company a way into the factory's portal, with a password only the staff member sees. New 25 Dec 2026, section 3.2b. |
 | Reset a portal password the company chose and forgot (admin) | `/erp/portal-access/buyers/reset`, `/suppliers/reset` | It takes a company's own password away and hands a new way in to the person resetting it. New 26 Dec 2026, section 3.2c. |
+| Bring in opening stock (admin) | `/erp/import/opening-stock` | It puts stock into the factory in one step, approved and ready to use, with nobody else checking it. New 26 Dec 2026, section 3.13. |
 
 Left out on purpose, because they carry out or report something rather than decide it: requesting or re-requesting a dispatch (`/erp/dispatch`, `/request`), the sales manager's hold notice (`/hold-notices`, a request that the dispatcher then acknowledges), the dispatcher's acknowledgement of that notice (`/hold`), sending an approved dispatch out (`/dispatched`, only possible after the approval above), undoing a dispatch before delivery (`/dispatched/reverse`, a reasoned correction like a stock adjustment), confirming delivery (`/delivered`) and raising a stock issue (`/stock-issues`). The admin's decision on a parked stock-issue correction already goes through `/erp/approvals/decide`.
 
@@ -558,13 +559,69 @@ untrusted input, and the import must not become a way to write many records at o
   code page lacks) is a problem row.
   Cells are drawn only as React text, never as HTML. The result the admin can copy is tab-separated text in which any
   cell starting with those signs gets a `'` in front, like the analytics CSV (`toCsv`).
-- **No stock.** Opening stock balances are not imported: stock moves only through an accepted inspection or a supervisor's
-  entry, and an opening balance would need a stock path of its own, which is the owner's decision.
+- **Buyer, supplier and material lists bring no stock.** A materials list brings names and codes only (`e2e/import-lists.spec.ts`
+  checks that no batch appears). Stock already in the store comes in separately, as opening stock (below).
+
+**Opening stock (new, 26 Dec 2026: `server/opening-stock.mjs`, `src/OpeningStock.tsx`, `src/opening-stock-parse.ts`).**
+On its first day a factory brings in what is already in its store, from the same CSV or paste flow, as the fourth choice
+of "Bring in your lists" (`#/import/stock`, and a link on Stock). No schema change: it writes the existing tables only.
+
+- **Admin only, PIN again, all or nothing.** `POST /api/erp/import/opening-stock` is admin only (`viewer()`, every other
+  role 403) and asks for the decision PIN (`decisionPin`, the same counted check and lock as sign-in; `PIN_DECISIONS` in
+  the app opens the PIN sheet; Cancel saves nothing). Unlike the other lists the whole list is **one request and one
+  database batch**: either every row is saved or none is. A failure that is not one of the refusals here is a 5xx and
+  saves nothing; the app says "nothing is confirmed" and Try again sends the same list with the same request id.
+- **Safe to send again.** One request id per list (kept with the draft across an idle lock). It is the record id of the
+  import's audit row: the same admin, factory and rows get the first answer back (200) and nothing is written; another
+  admin, another factory or other rows with that id are 409 and never get the result. A guard inside the batch stops two
+  sends at the same moment.
+- **Once per material.** A material that already has any batch in the factory is refused (409 `HAS_STOCK`), checked
+  before the batch and again inside it, so two imports of one material at once save one. Batches are only ever created
+  together with their first movement, so this is "the material already has stock history"; checking batches rather than
+  movements also means an opening batch can never clash with an older empty one. A material's rows must therefore all be
+  in one list; later changes are a supervisor's reasoned stock adjustment like any other correction (and count as one).
+  The app shows such rows as skipped before sending.
+- **Marked, and not counted as anything else.** Each row is one approved batch (no source, `inventory_type` raw or
+  finished), one `receive` movement and its delta, written set-based (`openingQueries` in `server/stock-ledger.mjs`,
+  through `json_each`, a fixed handful of statements for any number of rows). The movement's `request_hash` starts
+  `source:opening:<import id>:`; that marks it: the batch history, History and Recent activity say "Opening stock" and
+  "Before TexPilot", Home's "Last 7 days" counts it neither as received nor as passed QC, and the batch page offers no
+  Reverse (it is not a finished-batch entry). It writes no purchase receipt, QC arrival, sale, dispatch, approval request
+  or `inventory_adjustments` row, so it is not a delivery, a sale or a write-off: the 24-hour adjustment total (3.4),
+  Analytics' adjustments and the supplier figures never see it. Analytics' stock on hand does include it, because it is.
+  Known limit: Analytics' stock age counts from the import day (a batch's age is its creation time).
+- **Approved stock.** Opening batches are `approved`, ready for production and dispatch: the admin vouches for stock the
+  factory already uses (listed for the owner in section 5). Raw or finished per row or for the whole list; stock still in
+  production cannot come in (it is a problem row).
+- **Location and unit cost** are optional. TexPilot has no column for either, so they are kept as the movement's note
+  ("Godown 2 · PKR 450.00/kg") and the cost is counted in the audit row; nothing values stock by them.
+- **Rate limit and size.** At most 500 rows in one import and 500 rows per admin in an hour (counted from the audit rows);
+  the 64 KB body cap still applies, and the app says before sending when a list must be split (keeping a material's rows
+  together).
+- **Audited once per import:** `stock.opening_imported` with who, when, how many rows and materials, the kg raw and
+  finished, cartons, cones, how many rows had a cost and the kg per material. The PIN is never stored or audited.
+- **The file is read strictly.** Same reading as the other lists (UTF-8 or UTF-16 with its byte order mark, code-page
+  files blocked, cleaned cells, formula signs and direction overrides removed again by the server). A quantity is read
+  only when it has one meaning: `1,250` and `1,25,000` are grouping, `12.5` is a decimal, Urdu digits are read; `12,5`,
+  `1.250,5`, `1.234.567` and Excel's short form `1.2E+05` are problems, never a guess; `1.250 kg` is read as a decimal and
+  the preview says so. A minus sign is never cleaned away (a negative quantity is a problem). Units: kg, grams, tonnes and
+  lb (converted, said so); bags, rolls and metres are not weights and are problems. Materials are matched by code, else
+  by name with the same name key as the other lists; a code and name that disagree, or a name two materials share, is a
+  problem. Rows of materials not in TexPilot block the send until the admin ticks "Leave these rows out" (or brings the
+  materials in first; the stock list is kept). Any problem row blocks the send: a material left out now could not take
+  opening stock later.
 
 Tests: `tests/import-lists.test.mjs` (roles, replay, another admin or factory, names, letter variants and races, a
 failed save as a 5xx, formula signs, the hourly limit), `tests/import-lists-parse.test.ts` (phones, encodings, names
 the server keys the same), `e2e/import-lists.spec.ts` (a dropped answer and an idle lock, then Try again: each buyer
 once; a server error is Try again; a code-page file blocks Add; a non-admin has no entry and gets 403).
+Opening stock: `tests/opening-stock.test.mjs` (batches, movements and audit totals; no adjustment, receipt or QC rows;
+Analytics; roles and PIN; replay, another admin or factory; a material with stock refuses the whole list; two at once;
+a failed batch saves nothing, a mock failure and a real mid-batch failure; row checks and formula signs; the hourly
+limit; not in the 24-hour adjustment total; production from it; no batch reversal), `tests/opening-stock-parse.test.ts`
+(numbers, units, costs, stages, columns, the preview), `tests/home-week.test.ts` (not received), and
+`e2e/import-lists.spec.ts` (from Stock with a skipped, an unknown and a problem row, PIN Cancel then PIN, the batch
+history; all or nothing and a lost answer sent again once; in Urdu on a phone; a non-admin gets 403).
 
 ## 4. What changed for people, and how it is deployed
 
@@ -592,6 +649,10 @@ once; a server error is Try again; a code-page file blocks Add; a non-admin has 
 - **Lists brought in by an admin (3.13)** come in as active buyers and approved suppliers, without the sales or purchase
   manager's review. If the owner prefers that review, the import can add them as pending instead (a small change in
   `server/import-lists.mjs`); each would then be approved one by one.
+- **Opening stock brought in by an admin (3.13)** comes in approved, ready for production and dispatch, without a
+  supervisor's count or a QC check, and once per material. If the owner wants a second person, the import could park as
+  an approval request instead (it would need an approval type and screen); a mistake is corrected today with a reasoned
+  stock adjustment, which the 24-hour limit sends to another admin when it is large.
 - **Portal logins the factory gives (3.2b).** Chosen here, and easy to change back: (1) a starting password lasts
   7 days (`STARTING_VALID_MS` in `server/supplier-portal.mjs`); (2) staff may give a new starting password while the
   company has not chosen its own (needed for a lost answer, since the first cannot be shown again), but never touch a
