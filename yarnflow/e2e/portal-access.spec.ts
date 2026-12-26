@@ -159,3 +159,101 @@ test('the sales manager cannot give a supplier a login, and a lost answer sent a
   const login = await page.request.post('/api/buyer/login', { data: { email: 'hina@knits.test', password: starting }, ...staff });
   expect((await login.json()).mustChangePassword).toBe(true);
 });
+
+// Reset (SECURITY.md 3.2c): a company that chose its own password and forgot it. Only an admin sees "Reset password";
+// the PIN sheet confirms it; the new starting password is shown once and kept nowhere on the phone; the company is
+// signed out everywhere, its old password stops working and the new one forces a change, like a first sign-in.
+test('an admin resets a buyer’s forgotten portal password: shown once, the buyer is signed out and must choose a new one', async ({ page, context }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const buyerId = await importAs(page, 'buyers', { name: 'Sara Weaves', contactName: 'Sara Ali', email: 'sara@weaves.test', city: 'Multan' });
+  await signIn(page, 'Anas');
+  const given = await page.request.post('/api/erp/portal-access/buyers', { data: { id: crypto.randomUUID(), buyerId, email: 'sara@weaves.test', pin: '2468', interventionReason: 'Sales manager is away today' }, ...staff });
+  expect(given.status(), await given.text()).toBe(201);
+  const first = (await given.json()).startingPassword as string;
+
+  // The buyer moves to its own password and is in the portal.
+  const buyer = await context.newPage();
+  await buyer.setViewportSize({ width: 390, height: 844 });
+  expect((await buyer.request.post('/api/buyer/login', { data: { email: 'sara@weaves.test', password: first }, ...staff })).ok()).toBeTruthy();
+  expect((await buyer.request.post('/api/buyer/password', { data: { currentPassword: first, newPassword: 'sara weaves own password' }, ...staff })).ok()).toBeTruthy();
+  await buyer.goto('/#/buyer');
+  await expect(buyer.getByRole('button', { name: 'Sign out', exact: true })).toBeVisible();
+
+  // The admin opens the buyer: the login uses the company's own password, with a Reset action that says what it does.
+  await page.goto(`/#/buyers/all/${buyerId}`);
+  const panel = page.locator('.pa-panel');
+  await expect(panel).toContainText('Signs in as sara@weaves.test with the company’s own password.');
+  await expect(panel).toContainText('Its current password stops working at once');
+  const resetButton = panel.getByRole('button', { name: 'Reset password', exact: true });
+  expect((await resetButton.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await resetButton.click();
+  await expect(panel.getByRole('form', { name: 'Reset portal password' })).toBeVisible();
+  await panel.getByLabel('Why you are resetting it', { exact: true }).fill('Sara called; the company forgot its password');
+  await panel.getByRole('button', { name: 'Reset and make a starting password', exact: true }).click();
+  const pinSheet = page.getByRole('dialog', { name: 'Confirm with your PIN' });
+  await pinSheet.getByLabel('Your 4-digit PIN', { exact: true }).fill('2468');
+  const shown = panel.locator('output.pa-password');
+  await expect(shown).toBeVisible();
+  await expect(panel).toContainText('Password reset. New starting password');
+  await expect(panel).toContainText('Their old password no longer works');
+  const starting = (await shown.textContent())!.trim();
+  expect(starting).toMatch(/^[a-z2-9]{4}(-[a-z2-9]{4}){3}$/);
+  expect(await stored(page)).not.toContain(starting);
+  await panel.getByRole('button', { name: 'Done, I gave it', exact: true }).click();
+  await expect(shown).toHaveCount(0);
+  await expect(panel).toContainText('Login for sara@weaves.test. Waiting for the first sign-in');
+  await expect(panel.getByRole('button', { name: 'Reset password', exact: true })).toHaveCount(0);
+  // The activity record names who reset whom, never the password.
+  const audit = await page.request.get(`/api/erp/admin/audit?objectType=buyer&objectId=${buyerId}`);
+  expect(audit.ok(), await audit.text()).toBeTruthy();
+  const trail = await audit.text();
+  expect(trail).toContain('buyer.portal_access_reset');
+  expect(trail).toContain('Sara called; the company forgot its password');
+  expect(trail).not.toContain(starting);
+
+  // The buyer's session ended; the old password is refused; the new one asks for a password of their own first.
+  expect((await buyer.request.get('/api/buyer/me')).status()).toBe(401);
+  await buyer.reload();
+  await portalSignIn(buyer, 'sara@weaves.test', 'sara weaves own password');
+  await expect(buyer.getByRole('alert')).toContainText('That email and password do not match.');
+  await portalSignIn(buyer, 'sara@weaves.test', starting);
+  await expect(buyer.getByRole('heading', { name: 'Choose your own password' })).toBeVisible();
+  await buyer.getByLabel('New password', { exact: true }).fill('sara weaves second password');
+  await buyer.getByLabel('New password again', { exact: true }).fill('sara weaves second password');
+  await buyer.getByRole('button', { name: 'Save my password', exact: true }).click();
+  await expect(buyer.getByRole('button', { name: 'Sign out', exact: true })).toBeVisible();
+});
+
+test('the reset reads in Urdu, and the sales manager sees no reset action', async ({ page, context }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const buyerId = await importAs(page, 'buyers', { name: 'Nadia Prints', contactName: 'Nadia', email: 'nadia@prints.test' });
+  await signIn(page, 'Sana');
+  const given = await page.request.post('/api/erp/portal-access/buyers', { data: { id: crypto.randomUUID(), buyerId, email: 'nadia@prints.test', pin: '2468' }, ...staff });
+  const first = (await given.json()).startingPassword as string;
+  const buyer = await context.newPage();
+  expect((await buyer.request.post('/api/buyer/login', { data: { email: 'nadia@prints.test', password: first }, ...staff })).ok()).toBeTruthy();
+  expect((await buyer.request.post('/api/buyer/password', { data: { currentPassword: first, newPassword: 'nadia prints own password' }, ...staff })).ok()).toBeTruthy();
+  await buyer.close();
+  // The sales manager can give logins but not take a company's chosen password away: no button, and the route refuses.
+  await page.goto(`/#/buyers/all/${buyerId}`);
+  await expect(page.locator('.pa-panel')).toContainText('with the company’s own password');
+  await expect(page.locator('.pa-panel').getByRole('button')).toHaveCount(0);
+  const refused = await page.request.post('/api/erp/portal-access/buyers/reset', { data: { id: crypto.randomUUID(), buyerId, pin: '2468', interventionReason: 'Trying it anyway' }, ...staff });
+  expect(refused.status()).toBe(403);
+  await page.request.post('/api/auth/logout', staff);
+
+  // The admin, in Urdu.
+  await signIn(page, 'Anas');
+  await page.evaluate(() => localStorage.setItem('yf-language', 'ur'));
+  await page.goto(`/#/buyers/all/${buyerId}`);
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ur');
+  const panel = page.locator('.pa-panel');
+  await expect(panel).toContainText('کمپنی اپنا پاس ورڈ بھول گئی؟');
+  await panel.getByRole('button', { name: 'پاس ورڈ ری سیٹ کریں', exact: true }).click();
+  await panel.getByLabel('آپ اسے کیوں ری سیٹ کر رہے ہیں', { exact: true }).fill('Nadia ne phone kiya, password bhool gayi');
+  await panel.getByRole('button', { name: 'ری سیٹ کریں اور ابتدائی پاس ورڈ بنائیں', exact: true }).click();
+  await page.getByRole('dialog').getByRole('textbox').first().fill('2468');
+  await expect(panel.locator('output.pa-password')).toBeVisible();
+  await expect(panel).toContainText('پاس ورڈ ری سیٹ ہو گیا۔ نیا ابتدائی پاس ورڈ');
+});
