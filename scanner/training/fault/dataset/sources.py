@@ -1141,6 +1141,22 @@ def _copy_limited(r, f, url: str, max_bytes: int | None) -> None:
 ACCEPT_CHANGED_ENV = "TEXPILOT_ACCEPT_CHANGED_DOWNLOADS"
 
 
+EMPTY_SHA256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+#: A payload this small that fails its hash is an error body, not the file: retried, and its
+#: text goes into the error so the log shows what the server said.
+SMALL_ERROR_BYTES = 4096
+#: Share of a Mendeley listing that may fail to download before the whole source is skipped;
+#: below it the failed files (and every file sharing their name stem) are left out.
+MAX_FAILED_SHARE = 0.02
+
+
+def error_body(path: Path, limit: int = 200) -> str:
+    """The first ``limit`` printable characters of a short payload, on one line."""
+    text = path.read_bytes()[: limit * 4].decode("utf-8", "replace")
+    text = "".join(c if c.isprintable() else " " for c in text)
+    return " ".join(text.split())[:limit]
+
+
 def payload_kind(path: Path) -> str:
     """'zip', 'html' (an error or sign-in page served in place of the file) or 'other'."""
     with path.open("rb") as f:
@@ -1168,6 +1184,9 @@ def fetch(
     is 1."""
     dest.parent.mkdir(parents=True, exist_ok=True)
     if dest.is_file() and (sha256 is None or sha256_file(dest) == sha256):
+        return dest
+    if sha256 == EMPTY_SHA256:  # an empty file (a YOLO label of a clean photo): nothing to fetch
+        dest.write_bytes(b"")
         return dest
     tmp = dest.with_name(dest.name + ".part")
     req = urllib.request.Request(url, headers={"User-Agent": "dataset-builder/1.0"})
@@ -1199,13 +1218,18 @@ def fetch(
                 flush=True,
             )
             break
+        body = error_body(tmp) if size <= SMALL_ERROR_BYTES else ""
         tmp.unlink(missing_ok=True)
         last = DownloadError(
             f"sha256 mismatch for {url}: expected {sha256}, got {got} ({size} bytes, {kind})"
+            + (f": {body}" if body else "")
         )
-        if kind != "html" or url.startswith("file:") or attempt == 2:
+        # a page or a short error body served in place of the file (a rate limit, an expired
+        # link: 395 bytes for three Mendeley sources on 26 Dec): wait and retry
+        transient = kind == "html" or size <= SMALL_ERROR_BYTES
+        if not transient or url.startswith("file:") or attempt == 2:
             raise last
-        time.sleep(retry_wait * (attempt + 1))  # a rate-limit or sign-in page: wait, retry
+        time.sleep(retry_wait * (attempt + 1))
     if last is not None:
         if isinstance(last, DownloadError):
             raise last
@@ -1413,6 +1437,7 @@ def download_mendeley(
     skip: str | None = None,
     max_bytes: int | None = None,
     max_images: int | None = None,
+    retry_wait: float = 5.0,
 ) -> int:
     """Fetch every listed file into dest. max_bytes skips (with a log line) files bigger than
     that; max_images keeps a smoke subset (limit_files). Returns how many files were fetched;
@@ -1434,11 +1459,25 @@ def download_mendeley(
         if not files:
             raise TooLarge(f"Mendeley {dataset} v{version}: every file is over the size limit")
 
+    failed: list[tuple[str, str]] = []
+    allowed = int(MAX_FAILED_SHARE * len(files))
+
     def one(e: dict) -> bool:
+        if len(failed) > allowed:  # the source is lost anyway: don't wait on the rest
+            return False
         try:
-            fetch(e["url"], _safe_target(dest, e["path"]), e["sha256"], max_bytes=max_bytes)
+            fetch(
+                e["url"],
+                _safe_target(dest, e["path"]),
+                e["sha256"],
+                max_bytes=max_bytes,
+                retry_wait=retry_wait,
+            )
         except TooLarge as exc:
             log(f"[download] skip: {exc}")
+            return False
+        except DownloadError as exc:  # one bad file of thousands must not cost the source
+            failed.append((e["path"], str(exc)))
             return False
         return True
 
@@ -1448,7 +1487,23 @@ def download_mendeley(
             done += int(ok)
             if i % 500 == 0:
                 log(f"  {i}/{len(files)}")
-    if not done:
+    if failed:
+        log(f"[download] mendeley {dataset}: {len(failed)} of {len(files)} files failed; first:")
+        for path, why in sorted(failed)[:3]:
+            log(f"  {path}: {why}")
+        if len(failed) > allowed:
+            raise DownloadError(
+                f"Mendeley {dataset} v{version}: {len(failed)} of {len(files)} files failed, "
+                f"e.g. {sorted(failed)[0][1]}"
+            )
+        # a photo without its label (or the reverse) would be indexed wrongly: drop the pair
+        stems = {Path(p).stem for p, _ in failed}
+        dropped = [f for f in dest.rglob("*") if f.is_file() and f.stem in stems]
+        for f in dropped:
+            f.unlink()
+        done -= len(dropped)
+        log(f"[download] mendeley {dataset}: left out {len(dropped)} files sharing their names")
+    if done <= 0:
         raise TooLarge(f"Mendeley {dataset} v{version}: every file is over the size limit")
     return done
 
