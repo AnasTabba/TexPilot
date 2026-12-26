@@ -226,10 +226,9 @@ function LotDetail({ lot, state, onAction, onProduce, onFinish, onDispatch, onCh
   const [evidenceError, setEvidenceError] = useState(''); const [evidenceBusy, setEvidenceBusy] = useState(false);
   const [evidenceRetry, setEvidenceRetry] = useState(0);
   const [moreOpen, setMoreOpen] = useState(false);
-  // The More actions sheet and the closed "History and details" draw their contents the first time they open (and keep
-  // them after), not with the page: a cheap phone opens a batch with less to draw, and neither shows anything until then.
+  // The More actions sheet draws its contents the first time it opens (and keeps them after), not with the page: a cheap
+  // phone opens a batch with less to draw, and a closed sheet shows nothing anyway.
   const [moreSeen, setMoreSeen] = useState(false); if (moreOpen && !moreSeen) setMoreSeen(true);
-  const [detailsSeen, setDetailsSeen] = useState(false);
   const merge = <T extends { id: string }>(latest: T[], older: T[]) => [...latest, ...older.filter(item => !latest.some(record => record.id === item.id))];
   useEffect(() => {
     const controller = new AbortController(); let alive = true;
@@ -358,19 +357,17 @@ function LotDetail({ lot, state, onAction, onProduce, onFinish, onDispatch, onCh
     <section className="bp-card bp-history" aria-label={t("Movements in this batch", 'اس بیچ کی نقل و حرکت')}>
       <h3>{t('History', 'ہسٹری')}{lotMoves.length > 0 && <span>{lotMoves.length}</span>}</h3>
       {lotMoves.length ? <ol className="bp-timeline yf-timeline yf-batch-timeline" aria-label={t("Movements in this batch", 'اس بیچ کی نقل و حرکت')}>{lotMoves.slice(0, shownMoves).map(moveRow)}</ol> : <p className="bp-empty">{t("No movements yet.", 'ابھی کوئی نقل و حرکت نہیں۔')}</p>}
-      <details className="bp-more" onToggle={event => { if (event.currentTarget.open) setDetailsSeen(true); }}>
+      <details className="bp-more">
         <summary>{t("History and details", "تاریخ اور تفصیلات")}</summary>
-        {detailsSeen && <>
-          {lotMoves.length > shownMoves && <ol className="bp-timeline yf-timeline yf-batch-timeline" aria-label={t('Earlier movements', 'پہلے کی نقل و حرکت')}>{lotMoves.slice(shownMoves).map(moveRow)}</ol>}
-          <h4>{t("Inspection notes")}</h4>
-          {evidenceError && <p className="live-error" role="alert">{t("Batch history could not be refreshed.")}<button className="live-text-button" onClick={() => setEvidenceRetry(value => value + 1)}>{t("Retry history")}</button></p>}
-          {!evidence && !evidenceError && <p role="status" className="bp-empty">{t("Loading this batch’s inspection history…")}</p>}
-          {notes.length ? <ol className="bp-timeline yf-timeline">{notes.map(n => n.kind === 'inspection'
-            ? <li key={n.id}><span className="bp-node"><ClipboardCheck size={18} aria-hidden="true" /></span><div className="bp-move"><strong>{n.i.source === 'manual' ? t("Manual inspection") : t("TexPilot evidence")}</strong><span className="bp-note">{n.i.note}{n.i.label_text ? `, ${t('Label', 'لیبل')}: ${n.i.label_text}` : ''}</span><span className="bp-who">{n.i.actor_name}, <time>{when.format(n.at, language)}</time></span></div></li>
-            : <li key={n.id}><span className="bp-node"><ShieldCheck size={18} aria-hidden="true" /></span><div className="bp-move"><strong><QualityBadge value={n.e.status} /></strong><span className="bp-note">{n.e.note}</span><span className="bp-who">{n.e.actor_name}, <time>{when.format(n.at, language)}</time></span></div></li>)}</ol>
-            : evidence && !evidenceError && <p className="bp-empty">{t("No inspection notes yet. Record the label and physical checks before approving the batch.")}</p>}
-          {evidence?.nextOffset != null && <button className="bp-pill" onClick={() => void loadEvidence()} disabled={evidenceBusy}>{evidenceBusy ? t("Loading…") : t("Load older batch evidence")}</button>}
-        </>}
+        {lotMoves.length > shownMoves && <ol className="bp-timeline yf-timeline yf-batch-timeline" aria-label={t('Earlier movements', 'پہلے کی نقل و حرکت')}>{lotMoves.slice(shownMoves).map(moveRow)}</ol>}
+        <h4>{t("Inspection notes")}</h4>
+        {evidenceError && <p className="live-error" role="alert">{t("Batch history could not be refreshed.")}<button className="live-text-button" onClick={() => setEvidenceRetry(value => value + 1)}>{t("Retry history")}</button></p>}
+        {!evidence && !evidenceError && <p role="status" className="bp-empty">{t("Loading this batch’s inspection history…")}</p>}
+        {notes.length ? <ol className="bp-timeline yf-timeline">{notes.map(n => n.kind === 'inspection'
+          ? <li key={n.id}><span className="bp-node"><ClipboardCheck size={18} aria-hidden="true" /></span><div className="bp-move"><strong>{n.i.source === 'manual' ? t("Manual inspection") : t("TexPilot evidence")}</strong><span className="bp-note">{n.i.note}{n.i.label_text ? `, ${t('Label', 'لیبل')}: ${n.i.label_text}` : ''}</span><span className="bp-who">{n.i.actor_name}, <time>{when.format(n.at, language)}</time></span></div></li>
+          : <li key={n.id}><span className="bp-node"><ShieldCheck size={18} aria-hidden="true" /></span><div className="bp-move"><strong><QualityBadge value={n.e.status} /></strong><span className="bp-note">{n.e.note}</span><span className="bp-who">{n.e.actor_name}, <time>{when.format(n.at, language)}</time></span></div></li>)}</ol>
+          : evidence && !evidenceError && <p className="bp-empty">{t("No inspection notes yet. Record the label and physical checks before approving the batch.")}</p>}
+        {evidence?.nextOffset != null && <button className="bp-pill" onClick={() => void loadEvidence()} disabled={evidenceBusy}>{evidenceBusy ? t("Loading…") : t("Load older batch evidence")}</button>}
       </details>
     </section>
     <Sheet open={moreOpen} title={t('More actions', 'مزید کام')} onClose={() => setMoreOpen(false)} className="yf-more-actions-sheet bp-sheet">

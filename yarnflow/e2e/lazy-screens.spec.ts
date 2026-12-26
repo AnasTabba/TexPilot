@@ -188,7 +188,7 @@ test.describe('phone draws what it shows first', () => {
     await expect(page.locator('.live-sidebar')).toBeVisible();
   });
 
-  test('a batch page fills its More actions sheet and History and details when they open', async ({ page }) => {
+  test('a batch page fills its More actions sheet when it opens', async ({ page }) => {
     await page.request.post('/__test/reset');
     await page.setViewportSize({ width: 390, height: 844 });
     await signIn(page);
@@ -198,9 +198,5 @@ test.describe('phone draws what it shows first', () => {
     await expect(page.getByRole('button', { name: 'Print batch label' })).toHaveCount(0);
     await page.getByRole('button', { name: 'More actions', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Print batch label' })).toBeVisible();
-    await page.getByRole('button', { name: 'Close' }).filter({ visible: true }).click();
-    await expect(page.getByRole('heading', { name: 'Inspection notes' })).toHaveCount(0);
-    await page.getByText('History and details', { exact: true }).click();
-    await expect(page.getByRole('heading', { name: 'Inspection notes' })).toBeVisible();
   });
 });
