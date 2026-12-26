@@ -267,6 +267,24 @@ test('opening stock from Stock: preview, materials not in TexPilot left out on r
   await expect(tally(page)).toContainText('1 skipped');
 });
 
+test('opening stock: a quantity column named in lb is read in lb, and one named in bags is a problem', async ({ page }) => {
+  await signIn(page);
+  await newMaterial(page, 'Opening Cotton 30/1', 'OC-30');
+  await page.goto('/#/import/stock');
+  await page.getByLabel(/Select the rows in Excel/).fill('Material\tWeight (lbs)\nOpening Cotton 30/1\t1000\n');
+  await page.getByRole('button', { name: 'Read these rows' }).click();
+  await expect(tally(page)).toContainText('1 to add');
+  await expect(page.getByText("The quantity column's name says lb, so its numbers are read in lb.")).toBeVisible();
+  await expect(page.getByLabel('Unit of the quantities')).toHaveCount(0);
+  await expect(page.locator('.imp-detail').first()).toContainText('453.592 kg');
+  await page.getByRole('button', { name: 'Start again' }).click();
+  await page.getByRole('button', { name: /^Opening stock/ }).click();
+  await page.getByLabel(/Select the rows in Excel/).fill('Material\tQty (bags)\nOpening Cotton 30/1\t40\n');
+  await page.getByRole('button', { name: 'Read these rows' }).click();
+  await expect(tally(page)).toContainText('1 with problems');
+  await expect(page.getByText(/counts bags or pieces, not weight/)).toBeVisible();
+});
+
 test('opening stock is all or nothing: a problem row blocks it; a lost answer, then Try again, saves it once', async ({ page }) => {
   await signIn(page);
   await newMaterial(page, 'Opening Cotton 30/1', 'OC-30'); await newMaterial(page, 'Opening Poly 150D', 'OP-150');
