@@ -26,7 +26,8 @@ import { plain } from './import-lists.mjs';
  *   never count it. Analytics' stock on hand does include it: it is stock on hand.
  * - Location and unit cost are kept as the movement's note ("Godown 2 · PKR 450.00/kg") and in the audit row; TexPilot
  *   has no column for them and does not value stock by them.
- * - At most OPENING_ROWS rows in one import and OPENING_HOURLY rows per admin in an hour, counted from the audit rows.
+ * - At most OPENING_ROWS rows in one import and OPENING_HOURLY rows per admin in an hour, counted from the audit rows
+ *   before the batch and again inside it.
  * - Audited once per import: `stock.opening_imported` with who, how many rows and materials, kg raw and finished,
  *   cartons, cones and the kg per material.
  */
@@ -81,8 +82,12 @@ export async function openingStockApi(request, env, member, data) {
     return answer(detail, true);
   };
   const done = await replay(); if (done) return done;
-  const recent = await one(db, "SELECT COALESCE(SUM(json_extract(detail_json,'$.rows')),0) AS n FROM erp_audit_events WHERE workspace_id=? AND actor_id=? AND action='stock.opening_imported' AND created_at>?", w, member.user_id, now - HOUR);
-  if (recent.n + rows.length > OPENING_HOURLY) fail(429, 'You brought in 500 rows of opening stock in the last hour. Wait an hour, then bring in the rest.');
+  // Rows this admin brought in during the last hour, counted from the audit rows: before the batch and again inside it,
+  // so two imports sent at the same moment cannot pass the limit together.
+  const recentRows = "SELECT COALESCE(SUM(json_extract(detail_json,'$.rows')),0) FROM erp_audit_events WHERE workspace_id=? AND actor_id=? AND action='stock.opening_imported' AND created_at>?";
+  const overLimit = async () => (await one(db, `SELECT (${recentRows}) AS n`, w, member.user_id, now - HOUR)).n + rows.length > OPENING_HOURLY;
+  const LIMIT = 'You brought in 500 rows of opening stock in the last hour. Wait an hour, then bring in the rest.';
+  if (await overLimit()) fail(429, LIMIT);
   const list = JSON.stringify(products);
   const found = await all(db, 'SELECT id FROM products WHERE workspace_id=? AND id IN (SELECT value FROM json_each(?))', w, list);
   if (found.length !== products.length) fail(404, 'Material not found.');
@@ -103,6 +108,7 @@ export async function openingStockApi(request, env, member, data) {
       query(db, "SELECT json('!') WHERE EXISTS(SELECT 1 FROM erp_audit_events WHERE action='stock.opening_imported' AND record_id=?)", id),
       query(db, "SELECT json('!') WHERE EXISTS(SELECT 1 FROM lots WHERE workspace_id=? AND product_id IN (SELECT value FROM json_each(?)))", w, list),
       query(db, `SELECT json('!') WHERE EXISTS(${sameReference})`, pairs, w),
+      query(db, `SELECT json('!') WHERE (${recentRows})+?>?`, w, member.user_id, now - HOUR, rows.length, OPENING_HOURLY),
       ...openingQueries(db, member, id, entries, now),
       audit(db, member, 'stock.opening_imported', id, { hash, ...totals, currency, byMaterial: [...byMaterial.values()] }, 'staff', { objectType: 'inventory', after: totals }),
     ]);
@@ -110,6 +116,7 @@ export async function openingStockApi(request, env, member, data) {
     const raced = await replay(); if (raced) return raced;
     if (await hasStock()) fail(409, HAS_STOCK, 'HAS_STOCK');
     if (await clashes()) fail(409, LOT_REFERENCE, 'LOT_REFERENCE');
+    if (await overLimit()) fail(429, LIMIT);
     // Anything else (a lost connection, a failed row) saved nothing: a 5xx, and the same request id saves it once.
     throw error;
   }

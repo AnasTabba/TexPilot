@@ -600,7 +600,8 @@ of "Bring in your lists" (`#/import/stock`, and a link on Stock). No schema chan
   production cannot come in (it is a problem row).
 - **Location and unit cost** are optional. TexPilot has no column for either, so they are kept as the movement's note
   ("Godown 2 · PKR 450.00/kg") and the cost is counted in the audit row; nothing values stock by them.
-- **Rate limit and size.** At most 500 rows in one import and 500 rows per admin in an hour (counted from the audit rows);
+- **Rate limit and size.** At most 500 rows in one import and 500 rows per admin in an hour (counted from the audit rows,
+  before the batch and again inside it, so two imports at the same moment cannot pass it together; review fix 26 Dec);
   the 64 KB body cap still applies, and the app says before sending when a list must be split (keeping a material's rows
   together).
 - **Audited once per import:** `stock.opening_imported` with who, when, how many rows and materials, the kg raw and
@@ -627,7 +628,7 @@ Opening stock: `tests/opening-stock.test.mjs` (batches, movements and audit tota
 Analytics; roles and PIN; replay, another admin or factory; a material with stock refuses the whole list; two at once;
 a failed batch saves nothing, a mock failure and a real mid-batch failure; row checks and formula signs; the hourly
 limit; not in the 24-hour adjustment total; production from it; no batch reversal; the id in capitals; a batch named
-like a delivery waiting for inspection), `tests/opening-stock-parse.test.ts`
+like a delivery waiting for inspection; two imports at once against the hourly limit), `tests/opening-stock-parse.test.ts`
 (numbers, units, costs, stages, columns, the preview), `tests/home-week.test.ts` (not received), and
 `e2e/import-lists.spec.ts` (from Stock with a skipped, an unknown and a problem row, PIN Cancel then PIN, the batch
 history; all or nothing and a lost answer sent again once; in Urdu on a phone; a non-admin gets 403).

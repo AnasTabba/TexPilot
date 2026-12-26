@@ -206,3 +206,17 @@ test('a batch named like a delivery still waiting for inspection is refused, so 
   const other = await f.insertProduct();
   assert.equal((await f.call(path, body([row(other, { batch: reference })]))).status, 201);
 });
+
+test('two imports sent at the same moment cannot pass the hourly limit together', async () => {
+  const f = await fixture(), a = await f.insertProduct(), b = await f.insertProduct();
+  const many = productId => Array.from({ length: 300 }, (_, i) => row(productId, { batch: `B${i}`, grams: 1000 }));
+  // Both requests pass every check before either import batch runs (as two Workers can): each waits for the other's.
+  const batch = f.env.DB.batch.bind(f.env.DB);
+  let waiting = 0, release;
+  const both = new Promise(resolve => { release = resolve; });
+  f.env.DB.batch = async statements => { if (statements.length > 5) { if (++waiting === 2) release(); await both; } return batch(statements); };
+  const answers = await Promise.all([f.call(path, body(many(a))), f.call(path, body(many(b)))]);
+  f.env.DB.batch = batch;
+  assert.deepEqual(answers.map(x => x.status).sort(), [201, 429], answers.map(x => x.text).join(' | '));
+  assert.equal(count(f, 'movements'), 300);
+});
