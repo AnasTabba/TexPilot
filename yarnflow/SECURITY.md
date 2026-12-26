@@ -610,7 +610,10 @@ of "Bring in your lists" (`#/import/stock`, and a link on Stock). No schema chan
   only when it has one meaning: `1,250` and `1,25,000` are grouping, `12.5` is a decimal, Urdu digits are read; `12,5`,
   `1.250,5`, `1.234.567` and Excel's short form `1.2E+05` are problems, never a guess; `1.250 kg` is read as a decimal and
   the preview says so. A minus sign is never cleaned away (a negative quantity is a problem). Units: kg, grams, tonnes and
-  lb (converted, said so); bags, rolls and metres are not weights and are problems. Materials are matched by code, else
+  lb (converted, said so); bags, rolls and metres are not weights and are problems. A unit in the quantity column's
+  name is the unit of its numbers ("LBS", "Weight (lbs)", "Closing stock (MT)"; review fix 26 Dec 2026: they were read
+  as kg, 2.2 or 1000 times off), and a column named in bags, metres or a pack size ("Stock (10 lb bags)") is a problem
+  unless the row writes its own unit; the same holds for a cost column named per bundle or per 10 lb. Materials are matched by code, else
   by name with the same name key as the other lists; a code and name that disagree, or a name two materials share, is a
   problem. Rows of materials not in TexPilot block the send until the admin ticks "Leave these rows out" (or brings the
   materials in first; the stock list is kept). Any problem row blocks the send: a material left out now could not take

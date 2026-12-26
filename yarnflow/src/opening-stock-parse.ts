@@ -8,6 +8,8 @@
  * international grouping), "12.5" is a decimal; "12,5", "1.250,5" and "1.234.567" could mean two different amounts, so
  * they are problem rows and never a guess. A minus sign is never dropped (the formula clean-up would remove it): a
  * negative quantity is a problem. Excel's short form (1.2E+05) may have lost digits, so it is a problem too.
+ * A unit in the quantity or cost column's name ("Weight (lbs)", "Rate/lb") counts like a unit column; a name in bags or
+ * packs ("Stock (10 lb bags)", "Rate/Bundle") is a problem, never read as kg.
  *
  * The server (server/opening-stock.mjs) checks everything again and is the authority. Each problem or note is an
  * [English, Urdu] pair, shown with t(...pair).
@@ -77,10 +79,32 @@ export function readUnit(text: string): WeightUnit | 'count' | 'length' | 'unkno
   if (['g', 'gm', 'gms', 'gr', 'gram', 'grams', 'گرام'].includes(key)) return 'g';
   if (['t', 'mt', 'ton', 'tons', 'tonne', 'tonnes', 'metricton', 'ٹن'].includes(key)) return 'tonne';
   if (['lb', 'lbs', 'pound', 'pounds', 'پاؤنڈ', 'پاونڈ'].includes(key)) return 'lb';
-  if (['bag', 'bags', 'bori', 'bora', 'بوری', 'بورے', 'بوریاں', 'bundle', 'bundles', 'bale', 'bales', 'گانٹھ', 'pcs', 'pieces', 'roll', 'rolls', 'than', 'تھان', 'رول'].includes(key)) return 'count';
+  if (['bag', 'bags', 'bori', 'bora', 'nos', 'بوری', 'بورے', 'بوریاں', 'bundle', 'bundles', 'bale', 'bales', 'گانٹھ', 'pcs', 'pieces', 'roll', 'rolls', 'than', 'تھان', 'رول'].includes(key)) return 'count';
   if (['m', 'mtr', 'mtrs', 'meter', 'meters', 'metre', 'metres', 'yd', 'yds', 'yard', 'yards', 'میٹر', 'گز'].includes(key)) return 'length';
   return 'unknown';
 }
+
+/** What a column's name says about the unit of its numbers ("Weight (lbs)", "Closing stock (MT)", "Qty (bags)", "Rate/10 lb"):
+ * a weight unit, a count or a length (not weights), 'pack' for a pack size like "10 lb bags", or null when it says none. */
+export type NameUnit = WeightUnit | 'count' | 'length' | 'pack' | null;
+export function nameUnit(header: string): NameUnit {
+  const words = westernDigits(headerKey(header)).split(' ').filter(Boolean);
+  let weight: WeightUnit | null = null;
+  for (const [i, word] of words.entries()) {
+    const attached = word.match(/^\d+(?:\.\d+)?(\D+)$/);
+    const kind = readUnit(attached ? attached[1] : word);
+    if (kind === 'count' || kind === 'length') return kind;
+    if (kind && kind in GRAMS_PER) {
+      if (attached || (i > 0 && /^\d+(\.\d+)?$/.test(words[i - 1]))) return 'pack';
+      weight ??= kind as WeightUnit;
+    }
+  }
+  return weight;
+}
+const nameProblem = (kind: 'count' | 'length' | 'pack', column: string, what: Pair): Pair => kind === 'count'
+  ? [`The column "${column}" counts bags or pieces, not weight. TexPilot keeps stock by weight: give the ${what[0]} in kg, or write the unit in each row.`, `کالم "\u2066${column}\u2069" بوریاں یا نگ گنتا ہے، وزن نہیں۔ ٹیکس پائلٹ اسٹاک وزن سے رکھتا ہے: ${what[1]} کلو میں دیں، یا ہر قطار میں اکائی لکھیں۔`]
+  : kind === 'length' ? [`The column "${column}" is a length, not a weight. Give the ${what[0]} in kg, or write the unit in each row.`, `کالم "\u2066${column}\u2069" لمبائی ہے، وزن نہیں۔ ${what[1]} کلو میں دیں، یا ہر قطار میں اکائی لکھیں۔`]
+  : [`The column "${column}" is per pack (like 10 lb bags). Give the ${what[0]} in kg, or write the unit in each row.`, `کالم "\u2066${column}\u2069" فی پیک ہے (جیسے \u206610 lb\u2069 کی بوری)۔ ${what[1]} کلو میں دیں، یا ہر قطار میں اکائی لکھیں۔`];
 
 const unitProblem = (kind: 'count' | 'length' | 'unknown', written: string): Pair => kind === 'count'
   ? [`"${written}" is a count, not a weight. TexPilot keeps stock by weight: give the weight in kg (bags or rolls weigh different amounts).`, `"\u2066${written}\u2069" گنتی ہے، وزن نہیں۔ ٹیکس پائلٹ اسٹاک وزن سے رکھتا ہے: وزن کلو میں دیں (بوریوں یا رولز کا وزن الگ الگ ہوتا ہے)۔`]
@@ -90,9 +114,11 @@ const unitProblem = (kind: 'count' | 'length' | 'unknown', written: string): Pai
 export interface Quantity { grams?: number; zero?: boolean; unit?: WeightUnit; problem?: Pair; notes: Pair[] }
 /**
  * The weight in a quantity cell, in grams. The unit is the one written in the cell ("1,250 kg"), else the row's unit
- * column, else the unit for the whole list; the cell and the unit column must agree. Rounded to the gram (said so).
+ * column, else the one in the quantity column's name ("Weight (lbs)"), else the unit for the whole list; the cell and the
+ * unit column must agree. A column named in bags, metres or packs is a problem unless the row gives its own weight unit.
+ * Rounded to the gram (said so).
  */
-export function readQuantity(cell: string | undefined, rowUnit: string | undefined, listUnit: WeightUnit): Quantity {
+export function readQuantity(cell: string | undefined, rowUnit: string | undefined, listUnit: WeightUnit, columnName = ''): Quantity {
   const notes: Pair[] = [];
   const raw = westernDigits((cell ?? '').replace(UNSAFE, '')).trim();
   if (!raw) return { problem: ['The quantity is empty.', 'مقدار خالی ہے۔'], notes };
@@ -102,7 +128,10 @@ export function readQuantity(cell: string | undefined, rowUnit: string | undefin
   const written = (match[2] ?? '').trim(), inCell = readUnit(written), inColumn = readUnit(rowUnit ?? '');
   for (const [kind, text] of [[inCell, written], [inColumn, rowUnit ?? '']] as const) if (kind === 'count' || kind === 'length' || kind === 'unknown') return { problem: unitProblem(kind, cleanCell(text)), notes };
   if (inCell && inColumn && inCell !== inColumn) return { problem: [`The quantity says ${written} but the unit column says ${cleanCell(rowUnit)}. Keep one unit.`, `مقدار میں \u2066${written}\u2069 لکھا ہے مگر اکائی کے کالم میں \u2066${cleanCell(rowUnit)}\u2069۔ ایک ہی اکائی رکھیں۔`], notes };
-  const unit = (inCell || inColumn || listUnit) as WeightUnit;
+  const named = inCell || inColumn ? null : nameUnit(columnName);
+  if (named === 'count' || named === 'length' || named === 'pack') return { problem: nameProblem(named, cleanCell(columnName), ['weight', 'وزن']), notes };
+  const unit = (inCell || inColumn || named || listUnit) as WeightUnit;
+  if (named && named !== listUnit && named !== 'lb') notes.push([`Read in ${UNIT_NAME[named][0]}, as the column name says.`, `کالم کے نام کے مطابق ${UNIT_NAME[named][1]} میں پڑھا گیا۔`]);
   const number = readNumber(match[1]);
   if ('problem' in number) return { problem: number.problem, notes };
   if (number.value === 0) return { zero: true, unit, notes };
@@ -145,9 +174,11 @@ export function readCost(cell: string | undefined, header: string, quantityUnit:
   text = text.replace(/\$|\busd(?![a-z])\.?|dollars?|\b(?:rs|pkr)(?![a-z])\.?|rupees?|روپے|روپیہ|€|\beur(?![a-z])/gi, '').replace(/\/-\s*$/, '').trim();
   const per = text.match(/^(.*?)(?:\/|\bper\b|\bfi\b|فی)\s*(.+)$/i);
   const amount = (per ? per[1] : text).trim();
-  const fromHeader = headerKey(header).split(' ').map(readUnit).find((u): u is WeightUnit => !!u && u in GRAMS_PER);
   const writtenUnit = per ? readUnit(per[2]) : null;
   if (writtenUnit && !(writtenUnit in GRAMS_PER)) return { problem: [`The cost is per ${per![2].trim()}, which is not a weight. Give the cost per kg.`, `لاگت فی \u2066${per![2].trim()}\u2069 ہے، جو وزن نہیں۔ لاگت فی کلو دیں۔`] };
+  // "Rate/lb" is per lb; "Rate/Bundle" or "Rate (Rs/10 lb)" is per bag or pack, which TexPilot cannot turn into a cost per kg.
+  const fromHeader = writtenUnit ? null : nameUnit(header);
+  if (fromHeader === 'count' || fromHeader === 'length' || fromHeader === 'pack') return { problem: nameProblem(fromHeader, cleanCell(header), ['cost', 'لاگت']) };
   const unit = (writtenUnit as WeightUnit | null) ?? fromHeader ?? quantityUnit;
   const number = readNumber(amount);
   if ('problem' in number) return { problem: number.problem };
@@ -233,7 +264,7 @@ export function buildStockPreview(rows: readonly (readonly string[])[], mapping:
     } else if (fromName.length > 1) reasons.push([`TexPilot has more than one material called ${material}. Add a code column to say which.`, `ٹیکس پائلٹ میں ${material} نام کے ایک سے زیادہ مٹیریل ہیں۔ کون سا ہے یہ بتانے کے لیے کوڈ کا کالم شامل کریں۔`]);
     else unknown = true;
     // How much.
-    const quantity = readQuantity(raw('quantity'), raw('unit'), context.unit);
+    const quantity = readQuantity(raw('quantity'), raw('unit'), context.unit, (mapping.quantity ?? -1) >= 0 ? header[mapping.quantity] ?? '' : '');
     if (quantity.problem) reasons.push(quantity.problem);
     notes.push(...quantity.notes);
     // Raw or finished.

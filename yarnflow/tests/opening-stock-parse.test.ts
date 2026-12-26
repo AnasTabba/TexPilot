@@ -155,3 +155,37 @@ test('a list too big for one request is said before sending', () => {
   assert.equal(rows.filter(r => r.status === 'add').length, 500);
   assert.equal(stockRequest(rows).fits, false);
 });
+
+test('a unit in the quantity column\'s name is the unit of its numbers: LBS is pounds, MT is tonnes, bags are not a weight', () => {
+  const read = (header: string, cell = '1000', extra: Partial<StockContext> = {}) => {
+    const rows = [['Material', header], ['Poly 150D', cell]];
+    const match = matchFields(rows[0], STOCK_FIELDS);
+    assert.equal(match.mapping.quantity, 1, header);
+    return buildStockPreview(rows, match.mapping, true, context(extra))[0];
+  };
+  assert.equal(read('LBS').grams, 453_592);
+  assert.equal(read('Weight (lbs)').grams, 453_592);
+  assert.equal(read('Weight in Pounds').grams, 453_592);
+  assert.equal(read('Closing stock (MT)', '2').grams, 2_000_000);
+  assert.ok(read('Closing stock (MT)', '2').notes.some(n => /column name/.test(n[0])));
+  // The column name wins over the unit chosen for the whole list, and a kg column stays kg whatever was chosen.
+  assert.equal(read('Qty (kg)', '1000', { unit: 'lb' }).grams, 1_000_000);
+  // Not weights, or a pack size: a problem, never 1000 kg.
+  assert.equal(read('Qty (bags)').status, 'problem');
+  assert.equal(read('Stock (10 lb bags)').status, 'problem');
+  assert.equal(read('Qty (meters)').status, 'problem');
+  // The row's own unit still wins: in the cell, or in a unit column.
+  assert.equal(read('Qty (bags)', '45 kg').grams, 45_000);
+  // Plain names are untouched.
+  assert.equal(read('Quantity').grams, 1_000_000);
+  assert.equal(read('Stock in hand').grams, 1_000_000);
+});
+
+test('a cost column named per bundle or per 10 lb is a problem, never read as a cost per kg or per lb', () => {
+  assert.ok('problem' in readCost('4500', 'Rate/Bundle', 'kg', 'PKR'));
+  assert.ok('problem' in readCost('4500', 'Rate (Rs/10 lb)', 'lb', 'PKR'));
+  assert.ok('problem' in readCost('4500', 'Rate per bag', 'kg', 'PKR'));
+  // The cell's own unit still decides.
+  assert.deepEqual(readCost('450/kg', 'Rate/Bundle', 'kg', 'PKR'), { perKgMinor: 45_000, notes: [] });
+  assert.equal((readCost('200', 'Rate/lb', 'kg', 'PKR') as { perKgMinor: number }).perKgMinor, 44_092);
+});

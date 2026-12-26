@@ -6,7 +6,7 @@ import { useLanguage } from './shared/i18n';
 import { isolateIn } from './shared/bidi';
 import { ErrorState, LoadingCards } from './shared/ui';
 import { MAX_COLUMNS, MAX_FILE_BYTES, MAX_ROWS, bytesProblem, decodeFile, fileProblem, matchFields, readTable, type Mapping, type Pair } from './import-lists-parse';
-import { OPENING_ROWS, STOCK_FIELDS, UNIT_NAME, WEIGHT_UNITS, buildStockPreview, moneyText, stockRequest, stockTotals, type StockRow, type StockStage, type WeightUnit } from './opening-stock-parse';
+import { OPENING_ROWS, STOCK_FIELDS, UNIT_NAME, WEIGHT_UNITS, buildStockPreview, moneyText, nameUnit, stockRequest, stockTotals, type StockRow, type StockStage, type WeightUnit } from './opening-stock-parse';
 
 /**
  * Opening stock (part of "Bring in your lists", loaded only when chosen so none of it is in the first download): an admin
@@ -230,6 +230,9 @@ export default function OpeningStock({ state, onChanged, onReset, onMaterials }:
     const example = (sample[index] ?? '').trim().slice(0, 24);
     return `${column(index)}${name ? `: ${name}` : ''}${example && example !== name ? ` (${example})` : ''}`;
   };
+  // "Weight (lbs)": the quantity column's name gives the unit, so the list-wide choice applies only to rows with none.
+  const named = hasHeader && (mapping?.quantity ?? -1) >= 0 ? nameUnit(header[mapping!.quantity] ?? '') : null;
+  const namedWeight = named && named in UNIT_NAME ? named as WeightUnit : null;
   const unsure = !matched?.sure || STOCK_FIELDS.some(field => field.required && (mapping?.[field.key] ?? -1) < 0);
   const failed = draft.result?.state === 'failed' ? draft.result : null;
   return <>
@@ -249,12 +252,14 @@ export default function OpeningStock({ state, onChanged, onReset, onMaterials }:
         </div>)}</div>
       </details>
       <div className="imp-map">
-        <div className="live-field">
+        {namedWeight ? <div className="live-field">
+          <p className="imp-small" role="note">{t(`The quantity column's name says ${UNIT_NAME[namedWeight][0]}, so its numbers are read in ${UNIT_NAME[namedWeight][0]}.`, `مقدار کے کالم کے نام میں ${UNIT_NAME[namedWeight][1]} لکھا ہے، اس لیے اس کے عدد ${UNIT_NAME[namedWeight][1]} میں پڑھے جاتے ہیں۔`)}</p>
+        </div> : <div className="live-field">
           <label htmlFor="ost-unit">{(mapping?.unit ?? -1) >= 0 ? t('Unit for rows without one', 'جن قطاروں میں اکائی نہیں ان کی اکائی') : t('Unit of the quantities', 'مقدار کی اکائی')}</label>
           <select id="ost-unit" value={draft.unit} onChange={event => setDraft(old => ({ ...old, unit: event.target.value as WeightUnit }))}>
             {WEIGHT_UNITS.map(unit => <option key={unit} value={unit}>{t(...UNIT_NAME[unit])}</option>)}
           </select>
-        </div>
+        </div>}
         <div className="live-field">
           <label htmlFor="ost-stage">{(mapping?.stage ?? -1) >= 0 ? t('Raw or finished, for rows without it', 'جن قطاروں میں نہیں لکھا: خام یا تیار') : t('Is this stock raw or finished?', 'یہ اسٹاک خام ہے یا تیار؟')}</label>
           <select id="ost-stage" value={draft.stage} onChange={event => setDraft(old => ({ ...old, stage: event.target.value as StockStage }))}>
