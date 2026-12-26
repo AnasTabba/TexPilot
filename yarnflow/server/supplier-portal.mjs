@@ -18,9 +18,11 @@ export async function passwordHash(value, salt) {
   return [...new Uint8Array(derived)].map(b=>b.toString(16).padStart(2,'0')).join('');
 }
 /** A portal sign-up resend may check its password only within 15 minutes of the sign-up, before any sign-in or wrong
- * password and while the account is not locked (SECURITY.md 3.11). Shared with the buyer sign-up. */
+ * password and while the account is not locked (SECURITY.md 3.11). Shared with the buyer sign-up. Never while the login
+ * is on a starting password the factory set: a staff reset (server/portal-access.mjs) moves created_at and ends the
+ * sessions, and the sign-up resend must not become a way to test that starting password outside the counted lock. */
 export const REPLAY_WINDOW_MS = 15 * 60_000;
-export const retryable = (u, now) => !u.signed_in && u.failed_attempts === 0 && u.locked_until <= now && now - u.created_at <= REPLAY_WINDOW_MS;
+export const retryable = (u, now) => !u.signed_in && u.failed_attempts === 0 && u.locked_until <= now && now - u.created_at <= REPLAY_WINDOW_MS && !startingPassword(u);
 /** Portal sign-in lock: 5 wrong passwords, then 15 minutes. Counts one attempt before the password is compared, in a
  * single statement that also checks the lock, so parallel guesses cannot share a count (as staff `countAttempt`).
  * Returns the new count, or null while the account is locked. A correct password resets the count afterwards.

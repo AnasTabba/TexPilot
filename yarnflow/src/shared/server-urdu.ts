@@ -20,7 +20,12 @@ export const serverUrdu: Record<string, string> = {
   "This company already has a portal login with another email. A new starting password keeps that email.": "اس کمپنی کا پورٹل لاگ اِن کسی اور ای میل سے موجود ہے۔ نیا ابتدائی پاس ورڈ اسی ای میل پر رہتا ہے۔",
   "This email already has a buyer portal login. Use another email.": "اس ای میل کا خریدار پورٹل لاگ اِن پہلے سے موجود ہے۔ کوئی اور ای میل استعمال کریں۔",
   "This email already has a supplier portal login. Use another email.": "اس ای میل کا سپلائر پورٹل لاگ اِن پہلے سے موجود ہے۔ کوئی اور ای میل استعمال کریں۔",
-  "You gave 30 portal logins in the last hour. Wait an hour, then give the rest.": "آپ نے پچھلے ایک گھنٹے میں 30 پورٹل لاگ اِن دیے ہیں۔ ایک گھنٹہ انتظار کریں، پھر باقی دیں۔",
+  "You gave or reset 30 portal logins in the last hour. Wait an hour, then do the rest.": "آپ نے پچھلے ایک گھنٹے میں 30 پورٹل لاگ اِن دیے یا ری سیٹ کیے ہیں۔ ایک گھنٹہ انتظار کریں، پھر باقی کریں۔",
+  // Reset a portal password the company chose and forgot (server/portal-access.mjs, resetLogin).
+  "This buyer has no portal login yet. Give portal access instead.": "اس خریدار کا ابھی کوئی پورٹل لاگ اِن نہیں۔ اس کی بجائے پورٹل تک رسائی دیں۔",
+  "This supplier has no portal login yet. Give portal access instead.": "اس سپلائر کا ابھی کوئی پورٹل لاگ اِن نہیں۔ اس کی بجائے پورٹل تک رسائی دیں۔",
+  "This password reset was already done, and the company has chosen its own password since. Nothing was changed.": "یہ پاس ورڈ ری سیٹ پہلے ہو چکا ہے، اور کمپنی اس کے بعد اپنا پاس ورڈ چن چکی ہے۔ کچھ نہیں بدلا گیا۔",
+  "This login is still on a starting password. Use New starting password instead.": "یہ لاگ اِن ابھی ابتدائی پاس ورڈ پر ہے۔ اس کی بجائے نیا ابتدائی پاس ورڈ بنائیں۔",
   "This portal login changed at the same moment. Reload and try again.": "یہ پورٹل لاگ اِن اسی لمحے بدل گیا۔ صفحہ دوبارہ لوڈ کر کے دوبارہ کوشش کریں۔",
   "This company got a portal login at the same moment. Reload to see it.": "اس کمپنی کو اسی لمحے پورٹل لاگ اِن مل گیا۔ دیکھنے کے لیے صفحہ دوبارہ لوڈ کریں۔",
   // Bring in your lists (server/import-lists.mjs).

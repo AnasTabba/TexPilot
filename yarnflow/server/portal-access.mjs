@@ -29,6 +29,7 @@ import { decisionPin } from './pin-check.mjs';
  * - At most GIVE_LIMIT logins given or renewed per person per hour, counted from the audit rows (no new table).
  * - Audit: `buyer.portal_access_given` / `supplier.portal_access_given` (a new login) and `…portal_access_renewed`
  *   (a new starting password), with the email and login id, never the password.
+ * - Reset (POST …/buyers/reset, …/suppliers/reset; resetLogin below): a company that forgot the password it chose.
  * POST goes through the Origin check in inventory.mjs like every other save; the body is capped at 64 KB there.
  */
 export const GIVE_LIMIT = 30;
@@ -51,6 +52,18 @@ export function makeStartingPassword() {
   return [0, 4, 8, 12].map(at => out.slice(at, at + 4).join('')).join('-');
 }
 
+/** At most GIVE_LIMIT logins given, renewed or reset per person per hour, counted from the audit rows (no new table). */
+async function withinHourlyLimit(db, member, k, now) {
+  const recent = await one(db, 'SELECT COUNT(*) AS n FROM erp_audit_events WHERE workspace_id=? AND actor_id=? AND action IN (?,?,?) AND created_at>?',
+    member.workspace_id, member.user_id, `${k.kind}.portal_access_given`, `${k.kind}.portal_access_renewed`, `${k.kind}.portal_access_reset`, now - HOUR);
+  if (recent.n >= GIVE_LIMIT) fail(429, 'You gave or reset 30 portal logins in the last hour. Wait an hour, then do the rest.');
+}
+/** A new starting password, its fresh salt with the STARTING marker, and its PBKDF2 hash. Only the hash is stored. */
+async function newStarting() {
+  const starting = makeStartingPassword(), salt = STARTING + randomHex(16);
+  return { starting, salt, hash: await passwordHash(starting, salt) };
+}
+
 const loginView = (u, now) => u ? { email: u.email, starting: startingPassword(u), expired: startingExpired(u, now), validUntil: startingPassword(u) ? u.created_at + STARTING_VALID_MS : null } : null;
 
 export async function portalAccessApi(request, env, member, path, data) {
@@ -68,6 +81,7 @@ export async function portalAccessApi(request, env, member, path, data) {
     return json({ login: loginView(await loginOf(record.id), now) });
   }
 
+  if (recordPart === 'reset' && path.split('/').length === 6) return resetLogin(db, member, k, data, loginOf, now);
   if (recordPart !== undefined) fail(404, 'Not found.');
   const intervention = role(member, data, k.owner);
   keys(data, ['id', k.field, 'email', 'pin', 'interventionReason']);
@@ -89,12 +103,10 @@ export async function portalAccessApi(request, env, member, path, data) {
   if (login && login.email !== address) fail(409, 'This company already has a portal login with another email. A new starting password keeps that email.');
   if (!login && await one(db, `SELECT 1 FROM ${k.users} WHERE email=?`, address)) fail(409, k.kind === 'buyer' ? 'This email already has a buyer portal login. Use another email.' : 'This email already has a supplier portal login. Use another email.');
 
-  const recent = await one(db, "SELECT COUNT(*) AS n FROM erp_audit_events WHERE workspace_id=? AND actor_id=? AND action IN (?,?) AND created_at>?",
-    w, member.user_id, `${k.kind}.portal_access_given`, `${k.kind}.portal_access_renewed`, now - HOUR);
-  if (recent.n >= GIVE_LIMIT) fail(429, 'You gave 30 portal logins in the last hour. Wait an hour, then give the rest.');
+  await withinHourlyLimit(db, member, k, now);
 
   await decisionPin(db, member, data, now);
-  const starting = makeStartingPassword(), salt = STARTING + randomHex(16), hash = await passwordHash(starting, salt);
+  const { starting, salt, hash } = await newStarting();
   const answer = (status, renewed) => json({ login: { email: address, starting: true, expired: false, validUntil: now + STARTING_VALID_MS }, startingPassword: starting, renewed }, status);
   if (login) {
     // A new starting password for a login the company never used: guarded by the old hash, so two at once change it once.
@@ -121,4 +133,57 @@ export async function portalAccessApi(request, env, member, path, data) {
     throw error;
   }
   return answer(201, false);
+}
+
+/**
+ * Reset a portal login the company already chose its own password for (it forgot it): POST
+ * /api/erp/portal-access/buyers/reset `{ id, buyerId, pin, interventionReason }` (suppliers: supplierId). SECURITY.md 3.2c.
+ * - Who: an admin only, with a reason (role() with no owner role: every other role is 403, an admin without a reason
+ *   422). Taking a company's chosen password away is more than giving a first login, so the sales and purchase managers
+ *   cannot; the reason is kept on the audit row. The record must be of this factory (404) and still active/approved (409).
+ * - The decision PIN (decisionPin), after the request is validated and just before anything is written.
+ * - What: a new starting password exactly as "Give portal access" makes one (shown once, stored only hashed with the
+ *   STARTING marker), for the login's own email (the request carries none). The company's password stops working at
+ *   once, every portal session of that login ends (a half-session included), the sign-in lock count is cleared (the new
+ *   password is fresh and random, so the count of guesses at the old one protects nothing), and created_at moves to now,
+ *   so the company must choose its own password at its next sign-in, within STARTING_VALID_MS, as for a first login.
+ *   The update is guarded by the old hash, so two resets at the same moment change it once.
+ * - A login still on a starting password is 409 here ("New starting password" is the way for it); no login is 409.
+ * - Request id (SECURITY.md 3.11): kept in the audit row's detail. The same id from the same person for the same record,
+ *   while the login is still on the starting password a reset set, is the lost answer: it gets a new starting password
+ *   (the lost one stops working). Once the company chose a password again, or for anyone or anything else, 409, and
+ *   nothing is changed or returned.
+ * - Counts toward the hourly limit with given and renewed logins.
+ * - Audit: `buyer.portal_access_reset` / `supplier.portal_access_reset` names who (the actor), whom (the record, its
+ *   name, the login's email and id), the request id and the reason; never the password.
+ */
+async function resetLogin(db, member, k, data, loginOf, now) {
+  const w = member.workspace_id;
+  const intervention = role(member, data);
+  keys(data, ['id', k.field, 'pin', 'interventionReason']);
+  const id = recordId(data.id);
+  const record = await one(db, `SELECT id,name,status FROM ${k.table} WHERE id=? AND workspace_id=?`, recordId(data[k.field]), w);
+  if (!record) fail(404, k.kind === 'buyer' ? 'Buyer not found.' : 'Supplier not found.');
+  const action = `${k.kind}.portal_access_reset`;
+  const earlier = await one(db, "SELECT actor_id,record_id,json_extract(detail_json,'$.loginId') AS login_id FROM erp_audit_events WHERE workspace_id=? AND action=? AND json_extract(detail_json,'$.requestId')=? ORDER BY created_at LIMIT 1", w, action, id);
+  if (earlier && (earlier.actor_id !== member.user_id || earlier.record_id !== record.id)) fail(409, 'This request ID was already used for different values.');
+  if (record.status !== k.status) fail(409, k.kind === 'buyer' ? 'Only an active buyer can have a portal login. Approve this buyer first.' : 'Only an approved supplier can have a portal login. Approve this supplier first.');
+  const login = await loginOf(record.id);
+  if (!login) fail(409, k.kind === 'buyer' ? 'This buyer has no portal login yet. Give portal access instead.' : 'This supplier has no portal login yet. Give portal access instead.');
+  if (earlier) {
+    if (earlier.login_id !== login.id || !startingPassword(login)) fail(409, 'This password reset was already done, and the company has chosen its own password since. Nothing was changed.');
+  } else if (startingPassword(login)) fail(409, 'This login is still on a starting password. Use New starting password instead.');
+  await withinHourlyLimit(db, member, k, now);
+
+  await decisionPin(db, member, data, now);
+  const { starting, salt, hash } = await newStarting();
+  try {
+    await db.batch([
+      query(db, `UPDATE ${k.users} SET password_hash=?,password_salt=?,failed_attempts=0,locked_until=0,created_at=? WHERE id=? AND password_hash=?`, hash, salt, now, login.id, login.password_hash),
+      query(db, "SELECT json('!') WHERE changes()=0"),
+      query(db, `DELETE FROM ${k.sessions} WHERE user_id=?`, login.id),
+      audit(db, member, action, record.id, { name: record.name, email: login.email, loginId: login.id, requestId: id, ...(earlier ? { resent: true } : {}) }, 'staff', { objectType: k.kind, intervention }),
+    ]);
+  } catch { fail(409, 'This portal login changed at the same moment. Reload and try again.'); }
+  return json({ login: { email: login.email, starting: true, expired: false, validUntil: now + STARTING_VALID_MS }, startingPassword: starting, renewed: !!earlier, reset: true }, 200);
 }

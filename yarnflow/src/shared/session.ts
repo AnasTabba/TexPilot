@@ -21,6 +21,8 @@ export const PIN_DECISIONS: ReadonlySet<string> = new Set([
   '/erp/dispatch/requests/decide', '/erp/dispatch/cancel', '/erp/dispatch/stock-issues/decide', '/erp/sales/credit-notes',
   // Giving a buyer or supplier its portal login (server/portal-access.mjs, SECURITY.md 3.2b).
   '/erp/portal-access/buyers', '/erp/portal-access/suppliers',
+  // Resetting a portal password the company chose and forgot (admin only, SECURITY.md 3.2c).
+  '/erp/portal-access/buyers/reset', '/erp/portal-access/suppliers/reset',
 ]);
 /** Asks for the PIN, then runs send with it; it settles with send's answer, or rejects when the sheet is closed. */
 export type PinAsker = <T>(send: (pin: string) => Promise<T>) => Promise<T>;

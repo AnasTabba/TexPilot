@@ -206,7 +206,7 @@ for (const k of KINDS) {
     const actor = f.sql.prepare('SELECT id FROM users WHERE name=?').get(k.owner[0]).id;
     for (let i = 0; i < GIVE_LIMIT; i++) f.sql.prepare("INSERT INTO erp_audit_events(id,workspace_id,actor_id,actor_type,action,record_id,detail_json,created_at) VALUES(?,?,?,'staff',?,?,'{}',?)").run(uuid(), f.workspaceId, actor, `${k.kind}.portal_access_given`, uuid(), Date.now());
     const refused = await give(f, k, recordId);
-    assert.equal(refused.status, 429); assert.match(refused.data.error, /30 portal logins in the last hour/);
+    assert.equal(refused.status, 429); assert.match(refused.data.error, /gave or reset 30 portal logins in the last hour/);
     assert.equal(f.sql.prepare(`SELECT COUNT(*) AS n FROM ${k.users}`).get().n, 0);
   });
 

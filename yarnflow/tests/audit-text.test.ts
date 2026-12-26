@@ -33,6 +33,13 @@ test('audit sentences name the team member that was changed', () => {
   assert.equal(auditActor(event('user.locked', system), 'en'), 'System');
 });
 
+test('a portal password reset names who reset which company, never a password', () => {
+  const reset = event('buyer.portal_access_reset', { detail_json: '{"name":"Ali Traders","email":"ali@traders.test","loginId":"l1","requestId":"q1"}' });
+  assert.equal(auditSentence(reset, 'en'), 'Anas reset the portal password of the buyer Ali Traders');
+  assert.equal(auditSentence(reset, 'ur'), '\u2068Anas\u2069 نے خریدار \u2068Ali Traders\u2069 کا پورٹل پاس ورڈ ری سیٹ کیا');
+  assert.equal(auditSentence(event('supplier.portal_access_given'), 'en'), 'Anas gave a supplier its portal login');
+});
+
 test('system and outside actors are named, never shown as a dash', () => {
   assert.equal(auditActor(event('rfq.closed', { actor_name: null, actor_id: 'system:purchasing', actor_role: 'system' }), 'en'), 'System');
   assert.equal(auditActor(event('rfq.closed', { actor_name: null, actor_id: null, actor_role: null }), 'ur'), 'سسٹم');
@@ -54,7 +61,7 @@ test('every action code the server writes has a sentence', () => {
     for (const match of source.matchAll(/audit\([^,]+,[^,]+,\s*'([a-z_]+\.[a-z_]+)'/g)) codes.add(match[1]);
   }
   // Codes built at run time: approval.<status>, inspection decisions, `${kind}.registered`, and the reversal pair.
-  for (const code of ['approval.approved', 'approval.rejected', 'inspection_report.accepted', 'inspection_report.rejected', 'rejection.confirmed', 'rejection.dismissed', 'rejection.escalated', 'supplier.registered', 'buyer.registered', 'stock.batch_reversed', 'stock.transfer_reversed', 'threshold.changed', 'dispatch.approved', 'dispatch.held']) codes.add(code);
+  for (const code of ['approval.approved', 'approval.rejected', 'inspection_report.accepted', 'inspection_report.rejected', 'rejection.confirmed', 'rejection.dismissed', 'rejection.escalated', 'supplier.registered', 'buyer.registered', 'stock.batch_reversed', 'stock.transfer_reversed', 'threshold.changed', 'dispatch.approved', 'dispatch.held', 'buyer.portal_access_given', 'buyer.portal_access_renewed', 'buyer.portal_access_reset', 'supplier.portal_access_given', 'supplier.portal_access_renewed', 'supplier.portal_access_reset']) codes.add(code);
   assert.ok(codes.size > 60, `found only ${codes.size} codes`);
   for (const code of codes) assert.ok(!auditSentence(event(code), 'en').startsWith('Anas: '), `${code} has no sentence`);
 });
