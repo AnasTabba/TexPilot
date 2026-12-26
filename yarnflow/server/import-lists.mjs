@@ -1,6 +1,7 @@
 import { one, all, query, json, fail, keys, recordId, text, multiline, email, phone, website, viewer, audit } from './erp-utils.mjs';
 import { sha256 } from './auth.mjs';
 import { categoryIds, categoryQueries } from './procurement.mjs';
+import { openingStockApi } from './opening-stock.mjs';
 
 /**
  * "Bring in your lists" (src/ImportLists.tsx): an admin adds the factory's existing buyers or suppliers from its own
@@ -57,6 +58,8 @@ async function supplierRow(db, data) {
 
 export async function importApi(request, env, member, path, data) {
   const db = env.DB, w = member.workspace_id, now = Date.now();
+  // Opening stock: the whole list in one request, all or nothing (server/opening-stock.mjs).
+  if (path === '/api/erp/import/opening-stock' && data) return openingStockApi(request, env, member, data);
   const kind = path === '/api/erp/import/buyers' ? 'buyer' : path === '/api/erp/import/suppliers' ? 'supplier' : null;
   if (!kind || !data) fail(404, 'Not found.');
   viewer(member);

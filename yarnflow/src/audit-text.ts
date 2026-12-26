@@ -71,6 +71,7 @@ const PHRASES: Record<string, [string, string]> = {
   'issue.edited': ['{actor} edited an inspection issue', '{actor} نے معائنے کا مسئلہ بدلا'],
   'issue.deleted': ['{actor} deleted an inspection issue', '{actor} نے معائنے کا مسئلہ حذف کیا'],
   'photo.voided': ['{actor} voided an inspection photo', '{actor} نے معائنے کی تصویر منسوخ کی'],
+  'stock.opening_imported': ['{actor} brought in opening stock from the factory list', '{actor} نے فیکٹری کی فہرست سے شروع کا اسٹاک لایا'],
   'inventory.received': ['{actor} received finished stock, batch{ref}', '{actor} نے تیار اسٹاک وصول کیا، بیچ{ref}'],
   'inventory.adjusted': ['{actor} adjusted stock', '{actor} نے اسٹاک میں تبدیلی کی'],
   'inventory.adjustment_requested': ['{actor} asked for a stock adjustment', '{actor} نے اسٹاک کی تبدیلی کی درخواست کی'],
