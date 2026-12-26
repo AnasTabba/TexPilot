@@ -16,7 +16,9 @@ the same: the role "day" screens, Analytics, the inspector check, the portals wi
 the dispatch cancel (needs table 0036, see `.orca/DISPATCH_CANCEL_PLAN.md`; until the table exists the cancel route
 answers 503), the accessibility sweep (`e2e/a11y-sweep.spec.ts`), the whole-factory journey test
 (`e2e/factory-journey.spec.ts`) and label photos read with retries (`src/shared/photo-code.ts`). The full e2e run takes
-about 22-25 minutes on one worker.
+about 20-25 minutes on one worker. Waiting on the branch since 26 Dec: two speed passes for slow phones (lazier screens,
+Home renders its first card first, unused CSS removed; see the 26 Dec plan entry and the first-load budget test, which
+now leaves about 5.7 KB of CSS headroom; keep new styles out of the first download where you can).
 Two database buttons on GitHub wait for Anas: `apply-rolls-table.yml` and `apply-dispatch-cancellations.yml`;
 never run them yourself. To try it, `git fetch origin claude/fyp-upgrades && git checkout claude/fyp-upgrades`.
 Don't push to it; it is folded into `main` when Anas says yes.
