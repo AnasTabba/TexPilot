@@ -1,11 +1,11 @@
-import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
-import { Boxes, Building2, Check, CircleCheck, CircleSlash, ClipboardPaste, Copy, FileSpreadsheet, RotateCcw, TriangleAlert, UsersRound } from 'lucide-react';
+import { Suspense, lazy, useCallback, useContext, useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
+import { Boxes, Building2, Check, CircleCheck, CircleSlash, ClipboardPaste, Copy, FileSpreadsheet, PackageOpen, RotateCcw, TriangleAlert, UsersRound } from 'lucide-react';
 import { InventoryError, inventoryRequest, type Member, type WorkspaceState } from './inventory-client';
 import { useKeptDraft, forgetKept, keptStorage, writeKept, KeptDraftOwner } from './shared/kept-draft';
 import { useLanguage } from './shared/i18n';
 import { isolateIn } from './shared/bidi';
 import { ErrorState, LoadingCards } from './shared/ui';
-import { FIELDS, MAX_COLUMNS, MAX_FILE_BYTES, MAX_ROWS, buildPreview, decodeFile, matchColumns, payloadKey, readTable, sheetText,
+import { FIELDS, MAX_COLUMNS, MAX_FILE_BYTES, MAX_ROWS, buildPreview, bytesProblem, decodeFile, fileProblem, matchColumns, payloadKey, readTable, sheetText,
   type Category, type ListKind, type Mapping, type Pair, type PreviewRow } from './import-lists-parse';
 import './import-lists.css';
 
@@ -16,8 +16,12 @@ import './import-lists.css';
  * (server/import-lists.mjs), materials to the existing POST /api/products. The ids are kept with the draft across an
  * idle lock (useKeptDraft), so a row whose answer was lost and is sent again is saved once (SECURITY.md 3.11).
  *
- * The file is data: every cell is cleaned and drawn as text (import-lists-parse.ts). Opening stock is not brought in.
+ * The file is data: every cell is cleaned and drawn as text (import-lists-parse.ts).
+ *
+ * Opening stock is the fourth choice, and works differently (OpeningStock.tsx): the whole list in one request, all or
+ * nothing, with the decision PIN. Its code and CSS load only when it is chosen, so none of it is in the first download.
  */
+const OpeningStock = lazy(() => import('./OpeningStock'));
 
 const KEY = 'import.lists';
 /** Why the admin added materials, which is otherwise the supervisor's or purchase manager's work (audited with each one). */
@@ -36,6 +40,9 @@ interface ImportDraft {
 }
 const EMPTY: ImportDraft = { kind: '', text: '', fileName: '', utf8: true, mapping: null, hasHeader: null, defaultCategory: '', ids: {}, run: null, outcomes: {} };
 const isKind = (value: string): value is ListKind => value === 'buyers' || value === 'suppliers' || value === 'materials';
+/** A list, or opening stock. */
+type Choice = ListKind | 'stock';
+const isChoice = (value: string): value is Choice => isKind(value) || value === 'stock';
 
 const WORDS: Record<ListKind, { one: string; many: string; ur: string; list: Pair; open: string; openLabel: Pair; status: Pair }> = {
   buyers: { one: 'buyer', many: 'buyers', ur: 'خریدار', list: ['Buyers', 'خریدار'], open: '#/buyers/active', openLabel: ['Open buyers', 'خریدار کھولیں'],
@@ -43,12 +50,13 @@ const WORDS: Record<ListKind, { one: string; many: string; ur: string; list: Pai
   suppliers: { one: 'supplier', many: 'suppliers', ur: 'سپلائر', list: ['Suppliers', 'سپلائرز'], open: '#/procurement/suppliers', openLabel: ['Open suppliers', 'سپلائرز کھولیں'],
     status: ['They are added as approved suppliers, ready for price requests. The purchase manager can suspend any of them later.', 'یہ منظور شدہ سپلائرز کے طور پر شامل ہوں گے اور قیمت کی درخواست لے سکیں گے۔ خریداری مینیجر بعد میں کسی کو بھی معطل کر سکتا ہے۔'] },
   materials: { one: 'material', many: 'materials', ur: 'مٹیریل', list: ['Materials', 'مٹیریل'], open: '#/inventory', openLabel: ['Open stock', 'اسٹاک کھولیں'],
-    status: ['Only names and codes come in. Opening stock is not brought in: stock enters when a delivery is inspected and accepted.', 'صرف نام اور کوڈ آتے ہیں۔ شروع کا اسٹاک نہیں آتا: اسٹاک تب آتا ہے جب آمد کا معائنہ ہو کر وہ قبول ہو۔'] },
+    status: ['Only names and codes come in. What is in your store comes in afterwards, with Opening stock.', 'صرف نام اور کوڈ آتے ہیں۔ آپ کے اسٹور میں جو موجود ہے وہ بعد میں «شروع کا اسٹاک» سے آتا ہے۔'] },
 };
-const KINDS: { kind: ListKind; icon: ReactNode; title: Pair; hint: Pair }[] = [
+const KINDS: { kind: Choice; icon: ReactNode; title: Pair; hint: Pair }[] = [
   { kind: 'buyers', icon: <UsersRound size={24} aria-hidden="true" />, title: ['Buyers', 'خریدار'], hint: ['Who you sell to: name, contact person, phone, city.', 'جنہیں آپ بیچتے ہیں: نام، رابطہ کار، فون، شہر۔'] },
   { kind: 'suppliers', icon: <Building2 size={24} aria-hidden="true" />, title: ['Suppliers', 'سپلائرز'], hint: ['Who you buy yarn from: name, phone, city, yarn category.', 'جن سے آپ دھاگہ خریدتے ہیں: نام، فون، شہر، دھاگے کی قسم۔'] },
   { kind: 'materials', icon: <Boxes size={24} aria-hidden="true" />, title: ['Materials', 'مٹیریل'], hint: ['Each yarn or cloth you keep: name and code.', 'ہر دھاگہ یا کپڑا جو آپ رکھتے ہیں: نام اور کوڈ۔'] },
+  { kind: 'stock', icon: <PackageOpen size={24} aria-hidden="true" />, title: ['Opening stock', 'شروع کا اسٹاک'], hint: ['What is in your store today: material, weight, batch. Bring in materials first.', 'آج آپ کے اسٹور میں کیا ہے: مٹیریل، وزن، بیچ۔ پہلے مٹیریل لائیں۔'] },
 ];
 const column = (index: number) => { let name = '', n = index + 1; while (n > 0) { const r = (n - 1) % 26; name = String.fromCharCode(65 + r) + name; n = Math.floor((n - 1) / 26); } return name; };
 const SHOW = 60;
@@ -79,7 +87,7 @@ function useExisting(kind: ListKind | null, state: WorkspaceState, reloadKey: nu
 export default function ImportLists({ member, state, tab, onChanged }: { member: Member; state: WorkspaceState; tab: string; onChanged: () => Promise<void> | void }) {
   const { t, language, fromServer } = useLanguage();
   const owner = useContext(KeptDraftOwner);
-  const [draft, setDraft] = useKeptDraft<ImportDraft>(KEY, () => ({ ...EMPTY, kind: isKind(tab) ? tab : '' }));
+  const [draft, setDraft] = useKeptDraft<ImportDraft>(KEY, () => ({ ...EMPTY, kind: isChoice(tab) ? tab : '' }));
   const kind = isKind(draft.kind) ? draft.kind : null;
   const words = kind ? WORDS[kind] : null;
   const [reloadKey, setReloadKey] = useState(0);
@@ -122,7 +130,7 @@ export default function ImportLists({ member, state, tab, onChanged }: { member:
     if (owner) forgetKept(keptStorage(), owner, KEY);
     setDraft({ ...EMPTY }); setProblem(null); setPasted(''); setShowAll({}); setCopied('');
   };
-  const choose = (next: ListKind) => setDraft(old => ({ ...EMPTY, kind: next, ids: old.ids }));
+  const choose = (next: Choice) => setDraft(old => ({ ...EMPTY, kind: next, ids: old.ids }));
   const takeText = (text: string, fileName: string, utf8: boolean) => {
     setProblem(null);
     if (!readTable(text, 2).rows.length) { setProblem(['There are no rows in it.', 'اس میں کوئی قطار نہیں۔']); return; }
@@ -132,11 +140,11 @@ export default function ImportLists({ member, state, tab, onChanged }: { member:
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
-    if (/\.(xlsx|xlsm|xls|ods|numbers)$/i.test(file.name)) { setProblem(['This is a spreadsheet workbook, not a CSV file. In Excel choose File, Save a copy, then "CSV UTF-8", and choose that file. Or copy the rows and paste them below.', 'یہ اسپریڈشیٹ ورک بک ہے، CSV فائل نہیں۔ ایکسل میں File، پھر Save a copy، پھر "CSV UTF-8" چنیں اور وہ فائل منتخب کریں۔ یا قطاریں کاپی کر کے نیچے پیسٹ کریں۔']); return; }
-    if (file.size > MAX_FILE_BYTES) { setProblem(['This file is larger than 1 MB. Bring in at most 500 rows at a time: split the list into smaller files.', 'یہ فائل 1 MB سے بڑی ہے۔ ایک وقت میں زیادہ سے زیادہ 500 قطاریں لائیں: فہرست کو چھوٹی فائلوں میں بانٹ دیں۔']); return; }
+    const before = fileProblem(file.name, file.size);
+    if (before) { setProblem(before); return; }
     const bytes = new Uint8Array(await file.arrayBuffer());
-    // A workbook renamed to .csv: a zip (xlsx) or an old Office file (xls).
-    if ((bytes[0] === 0x50 && bytes[1] === 0x4b) || (bytes[0] === 0xd0 && bytes[1] === 0xcf)) { setProblem(['This file is a spreadsheet workbook, not a CSV file. In Excel choose File, Save a copy, then "CSV UTF-8".', 'یہ فائل اسپریڈشیٹ ورک بک ہے، CSV نہیں۔ ایکسل میں File، پھر Save a copy، پھر "CSV UTF-8" چنیں۔']); return; }
+    const workbook = bytesProblem(bytes);
+    if (workbook) { setProblem(workbook); return; }
     const { text, utf8 } = decodeFile(bytes);
     takeText(text, file.name, utf8);
   }
@@ -227,11 +235,16 @@ export default function ImportLists({ member, state, tab, onChanged }: { member:
   const kindPicker = <section className="live-panel imp-step" aria-labelledby="imp-kind">
     <h2 id="imp-kind">{t('What do you want to bring in?', 'آپ کیا لانا چاہتے ہیں؟')}</h2>
     <p className="imp-lead">{t('If you keep buyers, suppliers or materials in Excel, bring them in here instead of typing each one. Nothing is saved until you check the list and press Add.', 'اگر آپ خریدار، سپلائرز یا مٹیریل ایکسل میں رکھتے ہیں تو ہر ایک ٹائپ کرنے کے بجائے یہاں لے آئیں۔ فہرست دیکھ کر «شامل کریں» دبانے تک کچھ محفوظ نہیں ہوتا۔')}</p>
-    <div className="imp-kinds">{KINDS.map(item => <button key={item.kind} type="button" className="imp-kind" aria-pressed={kind === item.kind} onClick={() => choose(item.kind)}>
+    <div className="imp-kinds">{KINDS.map(item => <button key={item.kind} type="button" className="imp-kind" aria-pressed={draft.kind === item.kind} onClick={() => choose(item.kind)}>
       <span className="imp-kind-icon">{item.icon}</span><span className="imp-kind-copy"><strong>{t(...item.title)}</strong><small>{t(...item.hint)}</small></span>
     </button>)}</div>
   </section>;
 
+  if (draft.kind === 'stock') return <div className="imp">
+    <Suspense fallback={<LoadingCards label={t('Opening…', 'کھل رہا ہے…')} cards={2} />}>
+      <OpeningStock state={state} onChanged={onChanged} onReset={startAgain} onMaterials={() => choose('materials')} />
+    </Suspense>
+  </div>;
   if (!kind || !words) return <div className="imp">{kindPicker}</div>;
 
   const head = <div className="imp-head">

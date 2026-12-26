@@ -21,6 +21,20 @@ export const MAX_FILE_BYTES = 1_000_000;
 export const MAX_ROWS = 500;
 export const MAX_COLUMNS = 40;
 
+// ---- Reading a chosen file ----------------------------------------------------------------------------------------
+
+/** Why a chosen file cannot be read, before reading it: a workbook, or too big. null when it can be read. */
+export function fileProblem(name: string, size: number): Pair | null {
+  if (/\.(xlsx|xlsm|xls|ods|numbers)$/i.test(name)) return ['This is a spreadsheet workbook, not a CSV file. In Excel choose File, Save a copy, then "CSV UTF-8", and choose that file. Or copy the rows and paste them below.', 'یہ اسپریڈشیٹ ورک بک ہے، CSV فائل نہیں۔ ایکسل میں File، پھر Save a copy، پھر "CSV UTF-8" چنیں اور وہ فائل منتخب کریں۔ یا قطاریں کاپی کر کے نیچے پیسٹ کریں۔'];
+  if (size > MAX_FILE_BYTES) return ['This file is larger than 1 MB. Bring in at most 500 rows at a time: split the list into smaller files.', 'یہ فائل 1 MB سے بڑی ہے۔ ایک وقت میں زیادہ سے زیادہ 500 قطاریں لائیں: فہرست کو چھوٹی فائلوں میں بانٹ دیں۔'];
+  return null;
+}
+/** A workbook renamed to .csv: a zip (xlsx) or an old Office file (xls). null when the bytes can be read as text. */
+export function bytesProblem(bytes: Uint8Array): Pair | null {
+  if ((bytes[0] === 0x50 && bytes[1] === 0x4b) || (bytes[0] === 0xd0 && bytes[1] === 0xcf)) return ['This file is a spreadsheet workbook, not a CSV file. In Excel choose File, Save a copy, then "CSV UTF-8".', 'یہ فائل اسپریڈشیٹ ورک بک ہے، CSV نہیں۔ ایکسل میں File، پھر Save a copy، پھر "CSV UTF-8" چنیں۔'];
+  return null;
+}
+
 // ---- Reading bytes and text ---------------------------------------------------------------------------------------
 
 /** Text from a file's bytes: UTF-8, or UTF-16 when the file starts with its byte order mark (Excel's "Unicode Text").
@@ -153,7 +167,11 @@ export interface ColumnMatch { mapping: Mapping; hasHeader: boolean; sure: boole
  * by hand. A field is filled from one column only.
  */
 export function matchColumns(header: readonly string[], kind: ListKind): ColumnMatch {
-  const fields = FIELDS[kind], keys = header.map(headerKey);
+  return matchFields(header, FIELDS[kind]);
+}
+/** matchColumns for any list of fields (opening stock has its own, opening-stock-parse.ts). */
+export function matchFields(header: readonly string[], fields: readonly FieldDef[]): ColumnMatch {
+  const keys = header.map(headerKey);
   const mapping: Mapping = Object.fromEntries(fields.map(field => [field.key, -1]));
   const used = new Set<number>();
   let guessed = false;

@@ -50,7 +50,7 @@ export const PROFILE: Section = { id: 'profile', en: 'My profile', ur: 'میری
 export const APP_SETTINGS: Section = { id: 'app-settings', en: 'Settings', ur: 'ترتیبات', icon: Settings };
 /** Admins only, not in the sidebar: opened from "Set up your factory" on Home and from the buyer, supplier and material
  * lists (ImportLists.tsx). The tabs say which list to start with. */
-export const IMPORT_LISTS: Section = { id: 'import', en: 'Bring in your lists', ur: 'اپنی فہرستیں لائیں', icon: FileSpreadsheet, tabs: [{ id: 'buyers', en: 'Buyers', ur: 'خریدار' }, { id: 'suppliers', en: 'Suppliers', ur: 'سپلائرز' }, { id: 'materials', en: 'Materials', ur: 'مٹیریل' }] };
+export const IMPORT_LISTS: Section = { id: 'import', en: 'Bring in your lists', ur: 'اپنی فہرستیں لائیں', icon: FileSpreadsheet, tabs: [{ id: 'buyers', en: 'Buyers', ur: 'خریدار' }, { id: 'suppliers', en: 'Suppliers', ur: 'سپلائرز' }, { id: 'materials', en: 'Materials', ur: 'مٹیریل' }, { id: 'stock', en: 'Opening stock', ur: 'شروع کا اسٹاک' }] };
 
 /**
  * Every page a role can open: its own sections, Stock (everyone can read it), chat, notifications, help, profile

@@ -1,5 +1,6 @@
 import type { WorkspaceState } from './inventory-client';
 import { once } from './shared/intl.ts';
+import { isOpening } from './opening-move.ts';
 
 /** Pakistan-time calendar day of a moment, "2026-12-25". Same key as Home's gauge (home-gauge.tsx). */
 const karachiDay = once(() => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Karachi' }));
@@ -22,7 +23,8 @@ export function weekFigures(state: Pick<WorkspaceState, 'lots' | 'balances' | 'm
   const keys = days.map(dayKey);
   const fromArrival = new Set(state.lots.filter(lot => lot.source === 'qc_lot').map(lot => lot.id));
   const reversed = new Set(state.movements.flatMap(m => m.reverses ? [m.reverses] : []));
-  const receipts = state.movements.filter(m => m.action === 'receive' && !reversed.has(m.id));
+  // Opening stock was in the store before TexPilot: it neither arrived nor passed QC this week.
+  const receipts = state.movements.filter(m => m.action === 'receive' && !reversed.has(m.id) && !isOpening(m));
   const sum = <T,>(rows: T[], key: string, at: (row: T) => number, grams: (row: T) => number) => rows.filter(row => dayKey(at(row)) === key).reduce((s, row) => s + grams(row), 0);
   const arrivals = state.arrivals ?? [];
   const received = keys.map(key => sum(arrivals, key, a => a.arrived_at, a => a.quantity_milli * GRAMS_PER_MILLI[a.unit])

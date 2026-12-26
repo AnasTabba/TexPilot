@@ -39,3 +39,12 @@ test('an older server without arrivals still draws the week', () => {
   assert.equal(week.days.length, 7);
   assert.deepEqual(week.received, [0, 0, 0, 0, 0, 0, 0]);
 });
+
+test('opening stock was in the store before TexPilot: it is neither received nor passed this week', () => {
+  const opening = { ...receive('m1', 'open', 750_000), request_hash: 'source:opening:3f2a8a3e-0000-4000-8000-000000000001:0' };
+  const week = weekFigures({ serverTime: NOW, lots: [lot('open'), lot('fin')], balances: [{ lot_id: 'open', stage: 'raw', grams: 750_000, cartons: 0, cones: 0 }], arrivals: [],
+    movements: [opening, { ...receive('m2', 'fin', 40_000), to_stage: 'finished' as const, request_hash: 'source:finished:["p","fin",40000,0,0,""]' }], qualityEvents: [] });
+  // Only the finished batch entered today counts as received.
+  assert.equal(week.received.at(-1), 40_000);
+  assert.equal(week.passed.at(-1), 0);
+});

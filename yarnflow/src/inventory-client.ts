@@ -10,6 +10,8 @@ export interface StockMovement {
   id: string; lot_id: string; action: string; from_stage: StockStage | null;
   to_stage: StockStage | null; grams: number; cartons: number; cones: number;
   note: string; actor_name: string; created_at: number; reverses: string | null;
+  /** `source:…` of the write that made it; `source:opening:` is opening stock (opening-move.ts). */
+  request_hash?: string;
 }
 export interface Inspection {
   id: string; lot_id: string; label_text: string; note: string; source: string;

@@ -7,6 +7,7 @@ import { joinParts, listComma } from './shared/bidi';
 import { factoryDateTime } from './shared/clock';
 import { stageName, weight, type WorkspaceState } from './inventory-client';
 import { movedName, yarnName } from './WorkspaceDashboard';
+import { isOpening } from './opening-move';
 import './home-recent.css';
 
 /**
@@ -30,11 +31,11 @@ export function HomeRecent({ state }: { state: WorkspaceState }) {
       const lot = lots.get(move.lot_id);
       const product = lot ? products.get(lot.product_id) : undefined;
       const Icon = moveIcon[move.action] || ArrowRight;
-      const where = `${move.from_stage ? t(stageName[move.from_stage]) : t('External')} ${language === 'ur' ? '←' : '→'} ${move.to_stage ? t(stageName[move.to_stage]) : move.action === 'waste' ? t('Waste') : t('Dispatched')}`;
+      const where = `${move.from_stage ? t(stageName[move.from_stage]) : isOpening(move) ? t('Before TexPilot', 'ٹیکس پائلٹ سے پہلے') : t('External')} ${language === 'ur' ? '←' : '→'} ${move.to_stage ? t(stageName[move.to_stage]) : move.action === 'waste' ? t('Waste') : t('Dispatched')}`;
       return <li key={move.id}><a href={`#/inventory/${move.lot_id}`}>
         <span className="home-recent-cone" aria-hidden="true"><Cone hue={materialHue(state.products, lot?.product_id)} size={22} /><span><Icon size={12} /></span></span>
         <span className="home-recent-text">
-          <strong>{t(movedName[move.action] || move.action)}<span className="home-recent-kg"><bdi>{weight(move.grams)}</bdi> kg</span></strong>
+          <strong>{isOpening(move) ? t('Opening stock', 'شروع کا اسٹاک') : t(movedName[move.action] || move.action)}<span className="home-recent-kg"><bdi>{weight(move.grams)}</bdi> kg</span></strong>
           <small>{product && <><bdi>{yarnName(product.name)}</bdi>{listComma(language)}</>}{lot && <><bdi className="home-recent-code">{lot.batch}</bdi>{listComma(language)}</>}{where}</small>
           <small>{joinParts([move.actor_name, factoryDateTime(move.created_at, language)], language)}</small>
         </span>
