@@ -152,6 +152,64 @@ the login, and the portals refuse a second registration. **No schema change**: t
   the registration refused; the same for a supplier in Urdu with the refusal on the form; a lost answer sent again
   shows a new password; the sales manager cannot give a supplier a login).
 
+### 3.2c Resetting a portal password the company forgot (new, 26 Dec 2026: `server/portal-access.mjs` `resetLogin`, `src/PortalAccess.tsx` `ResetForm`)
+
+Under 3.2b, once a company chose its own password the factory could never touch the login again (409), so a company
+that forgot its password had no way back in. Now an admin can reset it. **No schema change**: the reset uses the same
+`temp$` marker on `password_salt`, the same `created_at` clock and the existing audit table.
+
+- **Who.** An **admin** only, with a reason (`role()` with no owner role): the sales and purchase managers who give
+  logins cannot take away a password a company chose, because whoever resets it learns the password that then opens
+  the company's invoices, quotes and orders. Every other role is 403, an admin without a reason 422, a record of
+  another factory 404, a record that is no longer active/approved 409, a record with no login 409 ("Give portal access
+  instead"). A login still on a starting password is 409 here: "New starting password" (3.2b) is the way for it.
+  `POST /api/erp/portal-access/buyers/reset` (`{ id, buyerId, pin, interventionReason }`) and `/suppliers/reset`
+  (`supplierId`); the request carries no email and no password (422 for any other field). Origin check and body cap as
+  on every save.
+- **Decision PIN.** As for giving a login (3.4): `decisionPin`, checked after the request is validated and just before
+  anything is written, counted toward the admin's own lock. The app asks through the PIN sheet (`PIN_DECISIONS`).
+- **What it does, in one guarded batch.** A new starting password made exactly as in 3.2b (about 79 bits, shown once in
+  the answer, stored only as its PBKDF2 hash under a fresh `temp$` salt, never written to the audit trail, a
+  notification, a log or a kept draft). The login keeps its email. The update is guarded by the old hash, so two resets
+  at the same moment change it once (the second is 409). In the same batch: **every portal session of the login is
+  deleted** (a half-session too), the **sign-in lock count and lock are cleared** (the new password is fresh and random,
+  so the count of guesses at the old one protects nothing, and the 5-tries lock applies again from zero), and
+  `created_at` moves to now.
+- **Then exactly like a first starting password.** The company's old password stops working at once; the new one signs
+  in only to the half-session that must choose the company's own password (3.2a, 3.2b), within **7 days**, after which
+  it is refused as expired.
+- **Safe retries (3.11).** The request id is kept in the audit row's detail. The same id from the same admin for the
+  same record, while the login is still on the starting password that reset set, is the lost answer: it gets a new
+  starting password (200, `renewed`), and the lost one never works. Once the company has chosen a password again, the
+  same id is 409 and changes nothing, so an old request can never reset a password chosen since. Another admin or
+  another record with the id: 409, nothing returned. The app keeps the id and the reason across an idle lock, never
+  the password.
+- **Throttle.** Counts toward the same limit as giving and renewing: at most 30 per person per hour, all three counted
+  together from the audit rows; over it, 429 before the PIN is checked.
+- **Audit.** `buyer.portal_access_reset` / `supplier.portal_access_reset`: who (actor and role), whom (the record id,
+  the company's name, the login's email and id), the request id and the admin's reason (`intervention_reason`); never
+  the password. The audit log reads it as "Anas reset the portal password of the buyer Ali Traders" (Urdu too,
+  `src/audit-text.ts`). The company's later change writes `…password_changed` with `why: starting`, as in 3.2b.
+- **A sign-up resend cannot test the new password.** A reset ends the sessions, clears the count and moves `created_at`,
+  which is what the portal sign-up resend (3.11) takes as "fresh account, may check its password". So for a company that
+  registered itself, a resend of its old sign-up could have checked guesses at the starting password outside the counted
+  lock for 15 minutes. `retryable` in `server/supplier-portal.mjs` now refuses while the login is on a starting
+  password: such a resend is 409 before any password check.
+- **The screen.** On a buyer or supplier record whose login uses the company's own password, admins (only) see
+  "Company forgot its password? Reset it. Its current password stops working at once and it is signed out of the portal
+  everywhere…" with a **Reset password** button (44 px). The form shows the email, asks "Why you are resetting it",
+  then the PIN sheet; the new password is shown once with the same Copy and "Done, I gave it" as in 3.2b, and the
+  panel then reads "Waiting for the first sign-in". English and Urdu. The styles sit in `src/portal-access.css`, which
+  loads with the buyer and supplier screens, not in the first download.
+- Tests: `tests/portal-reset.test.mjs` (both portals: the owner role and other roles refused, the admin's reason, a
+  missing or wrong PIN counted and nothing changed, every session ended, the old password refused, the new one forcing a
+  change and expiring after 7 days, the lock cleared, the hourly limit counting resets with gives, a resend renewing and
+  any other use of the id refused, an old id refused once the company chose a password again, the audit row naming who
+  and whom with the password stored nowhere, no login or a starting login or another factory refused, and the sign-up
+  resend refused after a reset), `tests/audit-text.test.ts` (the sentence), `e2e/portal-access.spec.ts` (an admin
+  resets at phone width with the PIN sheet, nothing kept on the phone, the buyer signed out, the old password refused
+  and the new one forcing a change; the same in Urdu; the sales manager sees no Reset and the route refuses).
+
 ### 3.3 Authorisation
 
 - Every staff API loads the person from the session (`currentMember`) and checks the role and permissions for that action (`role()`, `allow()`, `viewer()` in `server/erp-utils.mjs`). An admin who steps into another role's work must give an "intervention reason", which is audited.
@@ -181,6 +239,7 @@ The same check covers these decisions that are outside maker-checker:
 | Accept or reject a stock issue (supervisor) | `/erp/dispatch/stock-issues/decide` | It decides whether a reported shortage or mismatch is real: accepting can change the stock at once (a correction), or park the correction for an admin above a threshold; rejecting closes the issue. |
 | Issue a credit note (sales manager) | `/erp/sales/credit-notes` | It writes money off an invoice: what the buyer owes goes down by the credit, for good (credit notes cannot be changed or deleted). New 22 Dec 2026, see "Money and stock limits" below. |
 | Give a buyer or supplier its portal login (sales or purchase manager) | `/erp/portal-access/buyers`, `/suppliers` | It hands an outside company a way into the factory's portal, with a password only the staff member sees. New 25 Dec 2026, section 3.2b. |
+| Reset a portal password the company chose and forgot (admin) | `/erp/portal-access/buyers/reset`, `/suppliers/reset` | It takes a company's own password away and hands a new way in to the person resetting it. New 26 Dec 2026, section 3.2c. |
 
 Left out on purpose, because they carry out or report something rather than decide it: requesting or re-requesting a dispatch (`/erp/dispatch`, `/request`), the sales manager's hold notice (`/hold-notices`, a request that the dispatcher then acknowledges), the dispatcher's acknowledgement of that notice (`/hold`), sending an approved dispatch out (`/dispatched`, only possible after the approval above), undoing a dispatch before delivery (`/dispatched/reverse`, a reasoned correction like a stock adjustment), confirming delivery (`/delivered`) and raising a stock issue (`/stock-issues`). The admin's decision on a parked stock-issue correction already goes through `/erp/approvals/decide`.
 
@@ -573,7 +632,7 @@ once; a server error is Try again; a code-page file blocks Add; a non-admin has 
 
 `tests/security-log.test.mjs` covers the Security view's route (section 3.12): an admin sees wrong sign-in PINs, the lock and who is locked now, and the reset clears it; no PIN, hash, salt, session or raw detail leaves the route and only the named fields do; every other role gets 403 for every filter and a half-signed-in admin 401; a second factory's events, names and locks never appear, on any filter, page or crafted cursor; each filter picks its events; pages are newest first with no overlap or gap, and bad limits, cursors and filters get 422. `tests/security-text.test.ts` covers the plain English and Urdu words. `e2e/security-view.spec.ts` makes five wrong-PIN sign-ins, then the admin opens Security from More, reads the counts, filters to locks and follows the lock's link to the PIN form in Team; the same screen in Urdu; and a non-admin is sent Home, has no Security in More and gets 403 from the route.
 
-`tests/portal-access.test.mjs` and `e2e/portal-access.spec.ts` cover portal logins the factory gives (3.2b).
+`tests/portal-access.test.mjs` and `e2e/portal-access.spec.ts` cover portal logins the factory gives (3.2b); `tests/portal-reset.test.mjs` and the same e2e spec cover the admin's reset of a forgotten portal password (3.2c).
 
 `tests/idle-lock.test.ts` covers the idle lock with fake timers: the countdown, activity, never during a scan or upload, a phone that wakes late, a stale or future stored time, and the write tracker.
 
