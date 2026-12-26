@@ -38,6 +38,7 @@ export const serverUrdu: Record<string, string> = {
   "A material in this list already has stock in TexPilot. Opening stock is only for materials with no stock yet; change existing stock with a stock adjustment.": "اس فہرست کے ایک مٹیریل کا اسٹاک پہلے سے ٹیکس پائلٹ میں ہے۔ شروع کا اسٹاک صرف ان مٹیریل کے لیے ہے جن کا ابھی کوئی اسٹاک نہیں؛ موجود اسٹاک اسٹاک ایڈجسٹمنٹ سے بدلیں۔",
   "Each opening stock row needs its eight values. Refresh the app and try again.": "شروع کے اسٹاک کی ہر قطار میں آٹھ چیزیں ہونی چاہئیں۔ ایپ ریفریش کر کے دوبارہ کوشش کریں۔",
   "Send between 1 and 500 opening stock rows.": "شروع کے اسٹاک کی 1 سے 500 تک قطاریں بھیجیں۔",
+  "A batch in this list has the same lot reference as a delivery of that material registered for inspection. Give the batch another name.": "اس فہرست کے ایک بیچ کا لاٹ حوالہ اسی مٹیریل کی اس آمد جیسا ہے جو معائنے کے لیے درج ہے۔ بیچ کو کوئی اور نام دیں۔",
   "The same material and batch appear twice in this list.": "ایک ہی مٹیریل اور بیچ اس فہرست میں دو بار ہے۔",
   "You brought in 500 rows of opening stock in the last hour. Wait an hour, then bring in the rest.": "آپ نے پچھلے ایک گھنٹے میں شروع کے اسٹاک کی 500 قطاریں لائی ہیں۔ ایک گھنٹہ انتظار کریں، پھر باقی لائیں۔",
   "Use an epoch millisecond timestamp.": "وقت درست شکل میں بھیجیں۔ ایپ ریفریش کر کے دوبارہ کوشش کریں۔",

@@ -581,6 +581,11 @@ of "Bring in your lists" (`#/import/stock`, and a link on Stock). No schema chan
   movements also means an opening batch can never clash with an older empty one. A material's rows must therefore all be
   in one list; later changes are a supervisor's reasoned stock adjustment like any other correction (and count as one).
   The app shows such rows as skipped before sending.
+- **No clash with a delivery waiting for inspection** (review fix, 26 Dec 2026). A delivery registered for inspection
+  becomes a batch named by its lot reference when it is accepted. An opening batch of the same material with that name
+  would make the acceptance fail for good, so the import is refused (409 `LOT_REFERENCE`, checked before and inside the
+  batch) and the admin names the batch differently. The request id is compared in small letters, so the id sent in
+  capitals is the same id (409, or the first answer back), never a failed batch that Try again cannot fix.
 - **Marked, and not counted as anything else.** Each row is one approved batch (no source, `inventory_type` raw or
   finished), one `receive` movement and its delta, written set-based (`openingQueries` in `server/stock-ledger.mjs`,
   through `json_each`, a fixed handful of statements for any number of rows). The movement's `request_hash` starts
@@ -618,7 +623,8 @@ once; a server error is Try again; a code-page file blocks Add; a non-admin has 
 Opening stock: `tests/opening-stock.test.mjs` (batches, movements and audit totals; no adjustment, receipt or QC rows;
 Analytics; roles and PIN; replay, another admin or factory; a material with stock refuses the whole list; two at once;
 a failed batch saves nothing, a mock failure and a real mid-batch failure; row checks and formula signs; the hourly
-limit; not in the 24-hour adjustment total; production from it; no batch reversal), `tests/opening-stock-parse.test.ts`
+limit; not in the 24-hour adjustment total; production from it; no batch reversal; the id in capitals; a batch named
+like a delivery waiting for inspection), `tests/opening-stock-parse.test.ts`
 (numbers, units, costs, stages, columns, the preview), `tests/home-week.test.ts` (not received), and
 `e2e/import-lists.spec.ts` (from Stock with a skipped, an unknown and a problem row, PIN Cancel then PIN, the batch
 history; all or nothing and a lost answer sent again once; in Urdu on a phone; a non-admin gets 403).

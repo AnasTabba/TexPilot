@@ -34,6 +34,7 @@ export const OPENING_ROWS = 500, OPENING_HOURLY = 500;
 const HOUR = 3_600_000, MAX_GRAMS = 9_000_000_000_000;
 export const HAS_STOCK = 'A material in this list already has stock in TexPilot. Opening stock is only for materials with no stock yet; change existing stock with a stock adjustment.';
 const REUSED = 'This request ID was already used for different values.';
+export const LOT_REFERENCE = 'A batch in this list has the same lot reference as a delivery of that material registered for inspection. Give the batch another name.';
 
 function rowOf(row) {
   if (!Array.isArray(row) || row.length !== 8) fail(422, 'Each opening stock row needs its eight values. Refresh the app and try again.');
@@ -87,6 +88,12 @@ export async function openingStockApi(request, env, member, data) {
   if (found.length !== products.length) fail(404, 'Material not found.');
   const hasStock = async () => !!await one(db, 'SELECT 1 AS n FROM lots WHERE workspace_id=? AND product_id IN (SELECT value FROM json_each(?)) LIMIT 1', w, list);
   if (await hasStock()) fail(409, HAS_STOCK, 'HAS_STOCK');
+  // A delivery registered for inspection becomes a batch named by its lot reference when it is accepted (quality.mjs
+  // receiptQueries). An opening batch with that name would leave the delivery unreceivable, so it is refused here.
+  const pairs = JSON.stringify(rows.map(row => [row.productId, row.batch]));
+  const sameReference = 'SELECT 1 AS n FROM qc_lots q JOIN json_each(?) j ON q.product_id=json_extract(j.value,\'$[0]\') AND q.reference=json_extract(j.value,\'$[1]\') WHERE q.workspace_id=? AND NOT EXISTS(SELECT 1 FROM lots l WHERE l.id=q.id)';
+  const clashes = async () => !!await one(db, `${sameReference} LIMIT 1`, pairs, w);
+  if (await clashes()) fail(409, LOT_REFERENCE, 'LOT_REFERENCE');
   const currency = (await settingsOf(db, w)).currency;
   const entries = rows.map(row => [crypto.randomUUID(), row.productId, row.batch, row.stage, crypto.randomUUID(), row.grams, row.cartons, row.cones,
     [row.location, row.cost === null ? '' : `${currency} ${money(row.cost)}/kg`].filter(Boolean).join(' · '), crypto.randomUUID()]);
@@ -95,12 +102,14 @@ export async function openingStockApi(request, env, member, data) {
       // Sent twice at the same moment, or a material given stock meanwhile: the malformed JSON rolls the whole batch back.
       query(db, "SELECT json('!') WHERE EXISTS(SELECT 1 FROM erp_audit_events WHERE action='stock.opening_imported' AND record_id=?)", id),
       query(db, "SELECT json('!') WHERE EXISTS(SELECT 1 FROM lots WHERE workspace_id=? AND product_id IN (SELECT value FROM json_each(?)))", w, list),
+      query(db, `SELECT json('!') WHERE EXISTS(${sameReference})`, pairs, w),
       ...openingQueries(db, member, id, entries, now),
       audit(db, member, 'stock.opening_imported', id, { hash, ...totals, currency, byMaterial: [...byMaterial.values()] }, 'staff', { objectType: 'inventory', after: totals }),
     ]);
   } catch (error) {
     const raced = await replay(); if (raced) return raced;
     if (await hasStock()) fail(409, HAS_STOCK, 'HAS_STOCK');
+    if (await clashes()) fail(409, LOT_REFERENCE, 'LOT_REFERENCE');
     // Anything else (a lost connection, a failed row) saved nothing: a 5xx, and the same request id saves it once.
     throw error;
   }

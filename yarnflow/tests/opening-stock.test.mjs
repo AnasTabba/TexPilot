@@ -192,3 +192,17 @@ test('the same request id in other letter case is the same id: never a 5xx that 
   assert.equal(again.status, 200, again.text); assert.equal(again.data.replayed, true);
   assert.equal(count(f, 'movements'), 1); assert.equal(lotsOf(f, denim).length, 0);
 });
+
+test('a batch named like a delivery still waiting for inspection is refused, so that delivery can still be received', async () => {
+  const f = await fixture();
+  const { inspectionId, productId } = await f.submitted({ acceptedMilli: 1000 });
+  const reference = f.sql.prepare('SELECT l.reference FROM qc_inspections i JOIN qc_lots l ON l.id=i.lot_id WHERE i.id=?').get(inspectionId).reference;
+  const refused = await f.call(path, body([row(productId, { batch: reference })]));
+  assert.equal(refused.status, 409, refused.text); assert.equal(refused.data.code, 'LOT_REFERENCE');
+  assert.equal(lotsOf(f, productId).length, 0);
+  // The delivery is received as usual; another batch name for the opening stock is fine.
+  const accepted = await f.call('/erp/qc/reports/decide', { pin: PIN, inspectionId, decision: 'accept' }, 'Saima');
+  assert.equal(accepted.status, 200, accepted.text);
+  const other = await f.insertProduct();
+  assert.equal((await f.call(path, body([row(other, { batch: reference })]))).status, 201);
+});
