@@ -235,3 +235,25 @@ for (const k of KINDS) {
     assert.equal((await portal(f, k.login, { email: body.email, password: done.data.startingPassword })).data.mustChangePassword, true);
   });
 }
+
+// Review 26 Dec: findings with their own tests.
+for (const k of KINDS) {
+  test(`${k.kind}: an old reset request id cannot undo a newer reset by another admin`, async () => {
+    const { f, recordId, loginId } = await setup(k);
+    const path = `/erp/portal-access/${k.plural}/reset`;
+    const old = { id: uuid(), [k.field]: recordId, pin: PIN, interventionReason: REASON };
+    const first = await f.call(path, old, 'Anas');
+    assert.equal(first.status, 200, first.text);
+    // The company chose its own password again, then forgot it again: Bilal resets it and gives the new password out.
+    const half = (await portal(f, k.login, { email: EMAIL, password: first.data.startingPassword })).cookie;
+    assert.equal((await portal(f, k.password, { currentPassword: first.data.startingPassword, newPassword: 'our second own password' }, half)).status, 200);
+    const newer = await reset(f, k, recordId, {}, 'Bilal');
+    assert.equal(newer.status, 200, newer.text);
+    const hash = row(f, k, loginId).password_hash;
+    // Anas's old request, sent again late (an old phone coming back online), is not the lost answer of anything now.
+    const late = await f.call(path, old, 'Anas');
+    assert.equal(late.status, 409, late.text); assert.equal(late.data.startingPassword, undefined);
+    assert.equal(row(f, k, loginId).password_hash, hash, 'the password Bilal gave out still works');
+    assert.equal((await portal(f, k.login, { email: EMAIL, password: newer.data.startingPassword })).data.mustChangePassword, true);
+  });
+}

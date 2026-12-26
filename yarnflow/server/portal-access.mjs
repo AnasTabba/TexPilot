@@ -151,8 +151,9 @@ export async function portalAccessApi(request, env, member, path, data) {
  * - A login still on a starting password is 409 here ("New starting password" is the way for it); no login is 409.
  * - Request id (SECURITY.md 3.11): kept in the audit row's detail. The same id from the same person for the same record,
  *   while the login is still on the starting password a reset set, is the lost answer: it gets a new starting password
- *   (the lost one stops working). Once the company chose a password again, or for anyone or anything else, 409, and
- *   nothing is changed or returned.
+ *   (the lost one stops working). Once the company chose a password again since the id's last use (even if a newer
+ *   reset put the login back on a starting password), or for anyone or anything else, 409, and nothing is changed or
+ *   returned.
  * - Counts toward the hourly limit with given and renewed logins.
  * - Audit: `buyer.portal_access_reset` / `supplier.portal_access_reset` names who (the actor), whom (the record, its
  *   name, the login's email and id), the request id and the reason; never the password.
@@ -171,7 +172,11 @@ async function resetLogin(db, member, k, data, loginOf, now) {
   const login = await loginOf(record.id);
   if (!login) fail(409, k.kind === 'buyer' ? 'This buyer has no portal login yet. Give portal access instead.' : 'This supplier has no portal login yet. Give portal access instead.');
   if (earlier) {
-    if (earlier.login_id !== login.id || !startingPassword(login)) fail(409, 'This password reset was already done, and the company has chosen its own password since. Nothing was changed.');
+    // The lost answer only while nothing came after this request: the company has not chosen a password since its last
+    // use (a newer reset by someone else needs such a change first, so this also keeps an old id from undoing it).
+    const latest = await one(db, "SELECT MAX(created_at) AS at FROM erp_audit_events WHERE workspace_id=? AND action=? AND json_extract(detail_json,'$.requestId')=?", w, action, id);
+    const chosenSince = await one(db, 'SELECT 1 FROM erp_audit_events WHERE workspace_id=? AND action=? AND record_id=? AND created_at>=? LIMIT 1', w, `${k.kind}.password_changed`, record.id, latest.at);
+    if (earlier.login_id !== login.id || !startingPassword(login) || chosenSince) fail(409, 'This password reset was already done, and the company has chosen its own password since. Nothing was changed.');
   } else if (startingPassword(login)) fail(409, 'This login is still on a starting password. Use New starting password instead.');
   await withinHourlyLimit(db, member, k, now);
 

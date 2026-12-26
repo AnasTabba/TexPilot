@@ -180,8 +180,9 @@ that forgot its password had no way back in. Now an admin can reset it. **No sch
   it is refused as expired.
 - **Safe retries (3.11).** The request id is kept in the audit row's detail. The same id from the same admin for the
   same record, while the login is still on the starting password that reset set, is the lost answer: it gets a new
-  starting password (200, `renewed`), and the lost one never works. Once the company has chosen a password again, the
-  same id is 409 and changes nothing, so an old request can never reset a password chosen since. Another admin or
+  starting password (200, `renewed`), and the lost one never works. Once the company has chosen a password again since
+  the id's last use, the same id is 409 and changes nothing, even if a newer reset (by anyone) has put the login back on
+  a starting password: so an old request can never reset a password chosen since, nor undo a newer reset. Another admin or
   another record with the id: 409, nothing returned. The app keeps the id and the reason across an idle lock, never
   the password.
 - **Throttle.** Counts toward the same limit as giving and renewing: at most 30 per person per hour, all three counted
