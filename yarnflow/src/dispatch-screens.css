@@ -29,12 +29,6 @@
 .yf-dispatch-choice label:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
 
 /* New dispatch: what is left on the sale and in the batch, right under the weight. */
-.yf-dispatch-hint { margin: -4px 0 12px; color: var(--ink-2); font-size: 14px; }
-.yf-dispatch-limits { display: grid; gap: 4px; margin: -4px 0 16px; padding: 10px 14px; border-radius: var(--r-control); background: var(--ground); }
-.yf-dispatch-limits > div { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; }
-.yf-dispatch-limits dt { color: var(--ink-2); }
-.yf-dispatch-limits dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
-.yf-dispatch-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 0 16px; }
 .yf-dispatch-empty { display: grid; justify-items: start; gap: 12px; }
 .yf-dispatch-empty h2 { font-size: 20px; }
 .yf-dispatch-empty .button { min-height: 48px; }

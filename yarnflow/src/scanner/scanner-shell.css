@@ -80,12 +80,6 @@ html[dir="rtl"] .texpilot-wake-bar::after { animation-name: texpilot-wake-rtl; }
 @keyframes texpilot-wake-rtl { to { transform: translateX(-186%); } }
 
 /* Sign-in for /scan (the shared SignIn renders these classes). */
-.texpilot-signin { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
-.texpilot-signin .yf-signin-rail {
-  display: flex; align-items: center; justify-content: space-between; width: min(100%, 1080px); margin-inline: auto;
-  padding: calc(12px + var(--safe-top)) clamp(12px, 3vw, 28px) 12px;
-}
-.texpilot-signin .yf-signin-sheet { border-radius: 0; }
 
 @media (prefers-reduced-motion: reduce) {
   .sc-modes-thumb, .sc-modes button { transition: none; }

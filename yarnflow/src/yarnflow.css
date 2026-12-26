@@ -49,7 +49,7 @@
   transform: translate(var(--glide-x, 0), var(--glide-y, 0));
 }
 .live-sidebar nav[data-glide="on"]::before, .live-bottom-nav[data-glide="on"]::before { transition: transform 180ms var(--ease-out); }
-.live-lot-row:active, .yf-person:active { background: var(--sunken); }
+.yf-person:active { background: var(--sunken); }
 /* The rail is a solid ink surface, also on browsers without backdrop effects. */
 .live-sidebar { background: var(--rail); }
 /* Visually hidden but still read by screen readers and by textContent checks. */
@@ -101,7 +101,7 @@
 /* Sections sit on the sheet; a soft field marks the one place that needs input. */
 .live-content > :not(.live-page-heading) + .live-panel { margin-top: 40px; }
 .yf-head h2 { font-size: 20px; line-height: 1.4; font-weight: 700; letter-spacing: normal; }
-.live-form, .live-qr-panel, .yf-records { padding: 28px; border-radius: var(--r-field); background: var(--panel); }
+.live-form { padding: 28px; border-radius: var(--r-field); background: var(--panel); }
 .live-subheading { margin: 36px 0 14px; font-size: 20px; font-weight: 700; }
 .yf-cone { flex: none; }
 .yf-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
@@ -110,7 +110,7 @@
 /* Messages */
 
 /* Presses respond immediately; disabled controls keep their own state. */
-.button:active:not(:disabled), .live-icon-button:active:not(:disabled), .icon-button:active:not(:disabled), .yf-person:active:not(:disabled), .yf-keypad button:active:not(:disabled) { transition-duration: 60ms; }
+.button:active:not(:disabled), .live-icon-button:active:not(:disabled), .yf-person:active:not(:disabled), .yf-keypad button:active:not(:disabled) { transition-duration: 60ms; }
 .live-sidebar nav button:active:not(:disabled), .live-bottom-nav button:active:not(:disabled) { opacity: 0.78; }
 
 /* Status tags: word, icon and colour together */
@@ -140,69 +140,24 @@
 .yf-next.uninspected { background: var(--warn-bg); }
 .yf-next.hold { background: var(--bad-bg); }
 .yf-next.clear, .yf-next.approved { background: var(--ok-bg); }
-.yf-next-icon { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--panel); color: var(--ink); }
-.yf-next.uninspected .yf-next-icon { color: var(--warn); }
-.yf-next.hold .yf-next-icon { color: var(--bad); }
-.yf-next.clear .yf-next-icon, .yf-next.approved .yf-next-icon { color: var(--ok); }
 .yf-next.is-ok { background: var(--ok-bg); }
 .yf-next.is-warn { background: var(--warn-bg); }
 .yf-next.is-bad { background: var(--bad-bg); }
-.yf-next.is-ok .yf-next-icon { color: var(--ok); }
-.yf-next.is-warn .yf-next-icon { color: var(--warn); }
-.yf-next.is-bad .yf-next-icon { color: var(--bad); }
-.yf-status { display: inline-flex; align-items: center; gap: 6px; flex: none; min-height: 32px; padding: 4px 12px; border-radius: var(--r-pill); background: var(--ground); font-size: 14px; font-weight: 600; line-height: 1.4; white-space: nowrap; }
-.yf-status.is-ok { background: var(--ok-bg); color: var(--ok); }
-.yf-status.is-warn { background: var(--warn-bg); color: var(--warn); }
-.yf-status.is-bad { background: var(--bad-bg); color: var(--bad); }
-.yf-inbox ul, ul.yf-inbox { display: grid; gap: 4px; list-style: none; margin: 0; padding: 0; }
-.yf-inbox .live-actions { margin-bottom: 12px; }
-.yf-notice.is-unread .live-lot-name strong { font-weight: 700; }
 .yf-next h2 { font-size: 24px; line-height: 1.4; letter-spacing: normal; }
 .yf-next h3 { font-size: 20px; line-height: 1.4; }
 .yf-next p { margin-top: 6px; color: var(--ink-2); }
-.yf-next-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
 .yf-next.is-inline { margin: 0 0 8px; padding: 20px 24px; }
-.yf-next.is-inline .yf-next-icon { width: 48px; height: 48px; }
 .yf-next.is-inline { grid-template-columns: 48px minmax(0, 1fr) auto; }
-
-/* Stock flow: one node per stage on a thread that keeps running toward dispatch */
-.yf-flow { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 6px 0 0; padding: 0; list-style: none; }
-.yf-thread { position: absolute; overflow: visible; pointer-events: none; }
-.yf-thread.is-h { left: 16.667%; right: 16.667%; top: 31px; width: 66.667%; height: 3px; }
-.yf-thread.is-v { display: none; }
-.yf-thread line { stroke: var(--line); stroke-width: 3px; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-.yf-thread .yf-run { stroke: var(--brand); stroke-dasharray: 7 13; }
-/* The thread only runs while stock is in production; settled or dispatched stock stays still. */
-.yf-flow.is-moving .yf-run { animation: yf-thread 1.1s linear infinite; }
-.yf-flow li { position: relative; display: grid; justify-items: center; gap: 2px; text-align: center; }
-.yf-flow li:nth-of-type(2) { animation-delay: 80ms; }
-.yf-flow li:nth-of-type(3) { animation-delay: 160ms; }
-.yf-node { display: grid; place-items: center; width: 64px; height: 64px; margin-bottom: 10px; border: 2px solid var(--line-strong); border-radius: 50%; background: var(--panel); color: var(--ink-3); }
-.yf-flow li.has-stock .yf-node { border-color: var(--ink); background: var(--ink); color: var(--on-ink); }
-.yf-stage { color: var(--ink-2); font-size: 14px; font-weight: 600; }
-.yf-flow strong { font-size: 26px; font-weight: 700; letter-spacing: -0.015em; }
-.yf-flow strong small { color: var(--ink-2); font-size: 15px; font-weight: 500; }
-.yf-cartons { color: var(--ink-2); font-size: 14px; }
-.yf-flow.is-compact .yf-node { width: 48px; height: 48px; margin-bottom: 8px; }
-.yf-flow.is-compact .yf-thread.is-h { top: 23px; }
-.yf-flow.is-compact strong { font-size: 20px; }
 
 /* Timeline: what happened, threaded in order */
 .yf-timeline { position: relative; display: grid; margin: 0; padding: 0; list-style: none; }
 .yf-timeline::before { content: ""; position: absolute; left: 19px; top: 26px; bottom: 26px; width: 2px; border-radius: 2px; background: var(--line); }
 .yf-timeline li { position: relative; display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: start; gap: 14px; padding: 10px 0; }
-.yf-tnode { position: relative; z-index: 1; display: grid; place-items: center; width: 40px; height: 40px; border: 2px solid var(--line-strong); border-radius: 50%; background: var(--panel); color: var(--ink-2); }
-.yf-timeline > li:first-child .yf-tnode, .yf-timeline > .yf-day:first-child + li .yf-tnode { border-color: var(--ink); background: var(--ink); color: var(--on-ink); }
 .yf-timeline li > div:nth-child(2) { min-width: 0; padding-top: 1px; }
 .yf-timeline li > div > strong { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-weight: 600; }
 .yf-timeline li > div > span { display: flex; align-items: center; gap: 6px; color: var(--ink-2); font-size: 14px; }
-.yf-side { display: grid; justify-items: end; gap: 2px; padding-top: 1px; }
-.yf-side time { color: var(--ink-2); font-size: 14px; white-space: nowrap; }
 /* A day label sits on the thread between its movements. */
-.yf-timeline > .yf-day { display: block; padding: 18px 0 4px 54px; }
-.yf-timeline > .yf-day:first-child { padding-top: 0; }
 .yf-timeline:has(> .yf-day:first-child)::before { top: 56px; }
-.yf-day h3 { color: var(--ink-2); font-size: 15px; font-weight: 700; }
 .live-history .live-text-button { min-height: 48px; }
 
 /* Stock list */
@@ -227,42 +182,9 @@
 .yf-stock-group > header strong { font-size: 20px; font-weight: 700; }
 .yf-stock-group > header .yf-material-total { font-size: 20px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* A material's cone sits in a tinted chip, the same icon chip as the kit rows. */
-.yf-material-chip { display: grid; flex: none; place-items: center; width: 44px; height: 44px; border-radius: var(--r-control); background: var(--tint); }
 .yf-stock-row .ui-row-value { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .yf-stock-empty { padding: 12px 0; color: var(--ink-2); }
-.yf-stock-actions { position: fixed; inset-inline: 48px; inset-block-end: 20px; z-index: 12; max-width: 700px; margin-inline: auto; padding: 8px; border: 1px solid var(--line); border-radius: var(--r-sheet); background: var(--sheet); }
-.yf-stock-actions .ui-action { width: 100%; }
-.live-lot-row { display: flex; align-items: center; min-height: 64px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-row); background: var(--panel); color: var(--ink); text-align: start; cursor: pointer; }
-.yf-lot-line > .live-lot-row { flex: 1 1 auto; min-width: 0; }
-.yf-to-production { flex: none; min-height: 48px; }
-
-/* Batch detail */
-.yf-batch-page { display: grid; gap: 16px; max-width: 820px; padding-block-end: 108px; }
-/* The focal block: material, batch, status and the weight on one solid indigo field. */
-.yf-batch-focus { display: grid; gap: 20px; padding: 24px; border-radius: var(--r-row); background: var(--brand); color: var(--on-ink); }
-.yf-batch-focus .ui-stat { padding: 0; border: 0; background: none; color: var(--on-ink); }
-.yf-batch-focus .ui-stat-label { color: var(--rail-muted); }
-.yf-batch-focus .ui-stat strong { color: var(--on-ink); font-size: 40px; }
-.yf-batch-focus .ui-stat-unit { color: var(--rail-muted); }
-.yf-batch-heading { display: flex; align-items: center; gap: 14px; min-width: 0; }
-.yf-batch-heading > div { flex: 1; min-width: 0; }
-.yf-batch-heading h2 { color: var(--on-ink); font-size: 24px; line-height: 1.3; }
-.yf-batch-heading p { color: var(--rail-muted); }
-.yf-batch-focus .yf-material-chip { background: var(--on-ink); }
 /* Key facts are the kit list; this only gives it the card around it. */
-.yf-batch-facts { padding: 4px 16px; border: 1px solid var(--line); border-radius: var(--r-row); background: var(--sheet); }
-.yf-next-card { padding: 16px; border: 1px solid var(--line); border-radius: var(--r-row); background: var(--sheet); }
-.yf-next-card h3 { margin-block-end: 8px; font-size: 18px; }
-.yf-next-card p { display: flex; align-items: flex-start; gap: 10px; }
-.yf-next-card p svg { flex: none; color: var(--brand); }
-.yf-batch-details { padding: 0 16px; border: 1px solid var(--line); border-radius: var(--r-row); background: var(--sheet); }
-.yf-batch-details summary { display: flex; align-items: center; min-height: 56px; color: var(--brand); font-weight: 600; cursor: pointer; }
-.yf-batch-details[open] { padding-block-end: 16px; }
-.live-inspection-photo { margin: 12px 0; }
-.live-inspection-photo img { width: min(100%, 420px); border-radius: var(--r-row); }
-.live-inspection-photo figcaption { margin-block-start: 6px; color: var(--ink-2); font-size: 14px; }
-.yf-batch-actions { position: fixed; inset-inline: 48px; inset-block-end: 20px; z-index: 12; display: grid; grid-template-columns: 1fr 1fr; max-width: 700px; margin-inline: auto; padding: 8px; border: 1px solid var(--line); border-radius: var(--r-sheet); background: var(--sheet); }
-.yf-batch-actions .ui-action { width: 100%; }
 .yf-more-button { justify-self: start; min-height: 48px; }
 .yf-more-actions-list, .yf-phone-more-list { display: grid; gap: 8px; }
 .yf-sheet-action { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 72px; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--r-row); background: var(--sheet); color: var(--ink); text-align: start; cursor: pointer; }
@@ -271,8 +193,6 @@
 .yf-sheet-action strong { font-weight: 600; }
 .yf-sheet-action small { color: var(--ink-2); font-size: 14px; }
 .yf-sheet-action:disabled { color: var(--ink-2); cursor: not-allowed; }
-.yf-sheet-signout { color: var(--bad); }
-.yf-sheet-signout > svg { color: var(--bad); }
 .yf-sheet-label { display: grid; gap: 12px; justify-items: center; margin-block-start: 16px; padding: 16px; border: 1px solid var(--line); border-radius: var(--r-row); }
 .yf-sheet-label .live-print-label { width: 100%; }
 .yf-sheet-label .button { width: 100%; }
@@ -295,14 +215,6 @@
 .live-form h2:focus { outline: none; }
 
 /* Settings, help */
-.yf-settings { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 56px; align-items: start; }
-.yf-settings > .live-panel + .live-panel { margin-top: 0; }
-.yf-counts { margin-top: 8px; }
-.yf-counts div { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--line); }
-.yf-counts div:last-child { border-bottom: 0; padding-bottom: 0; }
-.yf-counts dt { color: var(--ink-2); }
-.yf-counts dd { font-weight: 600; }
-.yf-danger { margin-top: 20px; color: var(--bad); text-decoration-color: currentColor; }
 .yf-help { max-width: 900px; }
 .yf-help details { border-top: 1px solid var(--line); }
 .yf-help details:first-of-type { margin-top: 8px; }
@@ -318,9 +230,6 @@
 .live-welcome h1, .live-loading h1 { font-size: 32px; line-height: 1.4; letter-spacing: normal; }
 .live-welcome > p, .live-loading > p { color: var(--ink-2); }
 .live-welcome .live-form { margin-top: 8px; }
-
-/* Scan: Fabric */
-.feature-icon { display: grid; flex: none; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: var(--panel); color: var(--ink-2); }
 /* Analysing: a small loom. Warp threads lift in turn while the weft shuttles across. */
 @keyframes warp-lift { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
 @keyframes weft-shuttle { from { transform: translateX(-40%) scaleX(0.6); } to { transform: translateX(40%) scaleX(0.6); } }
@@ -334,20 +243,9 @@
 /* Keep instructions available without pushing the first input below the fold. */
 /* The language toggle is a globe beside EN / اردو segments; the pressed language is inked in. */
 .yf-language-globe { display: inline-flex; flex: none; align-items: center; padding: 0 6px 0 8px; color: var(--ink-2); }
-.yf-language-settings .yf-language { color: var(--ink-2); }
-.yf-language-settings { grid-column: 1 / -1; }
-.yf-language-settings h2 { margin-bottom: 12px; }
 /* App settings: one segmented group of real radios; the pill under the pointer or focus reads as the choice. */
 .yf-app-settings { display: grid; gap: 40px; max-width: 640px; }
-.yf-theme { min-width: 0; margin: 0; padding: 0; border: 0; }
-.yf-theme-options { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-top: 12px; padding: 4px; border-radius: var(--r-pill); background: var(--sunken); }
-.yf-theme-options label { position: relative; display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: var(--r-pill); color: var(--ink-2); font-size: 15px; font-weight: 600; cursor: pointer; transition: background-color var(--motion-fast), color var(--motion-fast); }
-.yf-theme-options label:hover { color: var(--ink); }
-.yf-theme-options label.is-on { background: var(--ink); color: var(--panel); }
-.yf-theme-options input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-.yf-theme-options label:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
 .yf-app-settings .live-muted { margin-top: 12px; }
-.yf-app-settings .yf-language-settings h2 { margin-bottom: 12px; }
 .yf-signin-rail > .yf-language { align-self: start; background: var(--rail-line); color: var(--rail-soft); }
 .yf-signin-rail > .yf-language .yf-language-globe { color: var(--rail-soft); }
 .yf-signin-rail > .yf-language button:hover:not([aria-pressed="true"]) { background: var(--rail-hover); color: var(--rail-ink); }
@@ -411,17 +309,11 @@ html[dir="rtl"] .yf-steps li:not(:last-child)::after { left: 6px; right: 36px; }
 @media (hover: hover) and (pointer: fine) { .yf-member:not(.is-open) .yf-member-row:hover { background: var(--ground); } }
 .yf-member-body { display: grid; gap: 18px; padding: 6px 14px 22px 68px; animation: yf-enter 320ms var(--ease-out); }
 .yf-member-body .live-actions { margin-top: 0; }
-.yf-member-body .yf-danger { justify-self: start; margin-top: 0; }
 .yf-remove { justify-self: start; display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 14px; border: 1px solid var(--bad); border-radius: var(--r-pill); background: transparent; color: var(--bad); font: inherit; font-weight: 600; cursor: pointer; transition: transform 160ms var(--ease-out); }
 .yf-remove:active:not(:disabled) { transform: scale(0.97); }
 .yf-remove:disabled { opacity: 0.5; cursor: default; }
 .yf-pin-reset { display: flex; align-items: flex-end; gap: 12px; }
 .yf-pin-reset .live-field { width: min(100%, 320px); }
-.yf-access { display: grid; margin: 14px 0 0; padding: 0; list-style: none; }
-.yf-access li { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--line); color: var(--ink-2); }
-.yf-access li.is-on { color: var(--ink); font-weight: 600; }
-.yf-access li.is-on > svg:last-child { color: var(--ok); }
-.yf-access li > .live-muted { font-weight: 400; }
 
 @media (max-width: 900px) {
 }
@@ -434,10 +326,6 @@ html[dir="rtl"] .yf-steps li:not(:last-child)::after { left: 6px; right: 36px; }
 }
 
 /* Narrower screens */
-@media (max-width: 1100px) {
-  .live-detail-grid, .yf-settings { grid-template-columns: minmax(0, 1fr); }
-  .live-qr-panel { position: static; }
-}
 @media (max-width: 900px) {
   .live-app { display: block; }
   .live-sidebar { display: none; }
@@ -471,23 +359,11 @@ html[dir="rtl"] .yf-steps li:not(:last-child)::after { left: 6px; right: 36px; }
   .live-page-heading { margin-bottom: 24px; }
 }
 @media (max-width: 640px) {
-  .live-form, .live-qr-panel { padding: 20px; }
+  .live-form { padding: 20px; }
   .yf-next { grid-template-columns: 48px minmax(0, 1fr); gap: 14px 16px; padding: 20px; }
-  .yf-next-icon { width: 48px; height: 48px; }
   .yf-next h2 { font-size: 20px; }
-  .yf-next-actions { grid-column: 1 / -1; }
-  .yf-next-actions .button { flex: 1 1 auto; }
   .yf-next.is-inline { grid-template-columns: 44px minmax(0, 1fr); }
-  .yf-next.is-inline .yf-next-icon { width: 44px; height: 44px; }
   /* The thread turns vertical: stages read top to bottom. */
-  .yf-flow { grid-template-columns: minmax(0, 1fr); gap: 8px; }
-  .yf-flow li { grid-template-columns: 48px minmax(0, 1fr) auto; grid-template-areas: "node stage kg" "node cartons kg"; justify-items: start; column-gap: 14px; text-align: left; }
-  .yf-flow .yf-node, .yf-flow.is-compact .yf-node { grid-area: node; width: 48px; height: 48px; margin: 0; }
-  .yf-stage { grid-area: stage; align-self: end; }
-  .yf-cartons { grid-area: cartons; align-self: start; }
-  .yf-flow strong, .yf-flow.is-compact strong { grid-area: kg; justify-self: end; font-size: 20px; }
-  .yf-thread.is-h { display: none; }
-  .yf-thread.is-v { display: block; left: 22px; top: 24px; bottom: 24px; width: 3px; height: calc(100% - 48px); }
   .yf-steps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   .yf-steps li { display: flex; align-items: center; gap: 8px; font-size: 14px; }
   .yf-steps li:not(:last-child)::after { display: none; }
@@ -531,9 +407,8 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
 :where(dialog)::backdrop { background: var(--scrim); }
 
 @media (max-width: 900px) {
-  .yf-stock-actions, .yf-batch-actions { inset-inline: 12px; inset-block-end: calc(72px + var(--safe-bottom)); }
   /* Room for the pinned action bar above the phone bottom bar (about 150 px with its padding). */
-  .yf-stock-content, .yf-batch-page { padding-block-end: 160px; }
+  .yf-stock-content { padding-block-end: 160px; }
   .yf-profile-shortcut { display: inline-flex; }
   .yf-profile-shortcut .yf-avatar { width: 40px; height: 40px; }
   .live-content[data-page="inventory"] .live-page-heading, .live-content[data-page="batch"] .live-page-heading { display: none; }
@@ -546,7 +421,6 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
   .yf-profile-shortcut { display: none; }
   .live-topbar-title { color: var(--ink-2); font-size: 16px; font-weight: 600; }
   .live-content[data-page="inventory"] .live-page-heading, .live-content[data-page="batch"] .live-page-heading { display: none; }
-  .yf-stock-actions, .yf-batch-actions { inset-inline-start: 288px; inset-inline-end: 48px; inset-block-end: 20px; }
 }
 @media (max-width: 640px) {
   .yf-stock-group > header { grid-template-columns: 44px minmax(0, 1fr) auto; gap: 10px; }
@@ -554,8 +428,6 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
   .yf-stock-group > header .yf-material-total { font-size: 18px; }
   .yf-stock-row .ui-row-status { max-width: 112px; }
   .yf-stock-row .ui-status { white-space: normal; text-align: center; }
-  .yf-batch-actions { grid-template-columns: minmax(0, 1fr); }
-  .yf-batch-heading { flex-wrap: wrap; }
 }
 
 /* ===== TexPilot Warm shell (Dec 2026 redesign) =====
@@ -574,7 +446,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
 .yf-search { border: 0; background: var(--panel); box-shadow: var(--shadow-card); }
 .yf-search kbd, .yf-palette kbd { border: 0; background: var(--sunken); }
 .live-page-heading h1 { font-weight: 600; letter-spacing: -0.02em; }
-.live-form, .live-qr-panel, .yf-records { box-shadow: var(--shadow-card); }
+.live-form { box-shadow: var(--shadow-card); }
 .yf-dock-scan { display: none; }
 .live-head-actions .live-icon-button { border-radius: 16px; }
 

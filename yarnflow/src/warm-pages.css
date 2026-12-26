@@ -340,20 +340,12 @@ html[dir="rtl"] .pf-row > svg { transform: rotate(180deg); }
   display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 13px; border: 0; border-radius: var(--r-pill);
   background: var(--panel); box-shadow: var(--shadow-card); color: var(--ink); font: 600 14px var(--font); cursor: pointer;
 }
-.live-content .pb-list-actions { display: flex; flex-wrap: nowrap; gap: 6px; }
 
 /* ===== Procurement ===== */
 .live-content[data-page="procurement"] .pb-bar { margin-block: 4px 18px; }
 .live-content[data-page="procurement"] .pb-bar > .live-segments { width: 100%; max-width: 460px; }
 .live-content[data-page="procurement"] .ui-tabs { margin-bottom: 6px; }
-.live-content[data-page="procurement"] .pb-main .ui-section { margin-block: 18px; }
-.live-content[data-page="procurement"] .pb-main .ui-section > .pb-next:first-of-type { display: none; }
 .live-content[data-page="procurement"] .pb-next { margin: 0 0 10px; color: var(--ink-3); font-size: 14px; }
-.live-content[data-page="procurement"] .pb-sheet { border: 0; border-radius: 28px; box-shadow: var(--shadow-float); }
-.live-content[data-page="procurement"] .pb-sheet-head { border-bottom: 0; }
-.live-content[data-page="procurement"] .pb-kicker { color: var(--peach-ink); letter-spacing: .04em; }
-.live-content[data-page="procurement"] .pb-bid-link { border: 0; border-radius: 20px; background: var(--ground); }
-@media (max-width: 759px) { .live-content[data-page="procurement"] .pb-sheet { border-radius: 0; } }
 
 /* Shipment tracking: connection settings as one white fold card; quiet inner tiles. */
 .live-content[data-page="procurement"] .trk-set { border-radius: 26px; background: var(--panel); box-shadow: var(--shadow-card); }
@@ -379,15 +371,6 @@ html[dir="rtl"] .pf-row > svg { transform: rotate(180deg); }
 .qc-how ol { margin-top: 6px; }
 
 /* ===== Inspections ===== */
-.live-content[data-page="lots"] .yf-inspections { padding: 0; background: transparent; box-shadow: none; }
-.live-content[data-page="lots"] .yf-inspections > .yf-head { align-items: flex-start; gap: 14px; margin-bottom: 8px; }
-.live-content[data-page="lots"] .yf-inspections > .yf-head h2 { font: 700 30px/1.1 var(--font); letter-spacing: -0.02em; }
-.live-content[data-page="lots"] .yf-inspections > .yf-head p { margin-top: 6px; color: var(--ink-3); font-size: 14px; }
-.live-content[data-page="lots"] .yf-inspections > .yf-head > .button {
-  flex: none; min-height: 44px; padding: 0 16px; background: var(--panel); box-shadow: var(--shadow-card); font-size: 14px;
-}
-.live-content[data-page="lots"] .yf-inspections .live-subheading { margin: 26px 0 12px; font: 700 22px/1.2 var(--font); }
-.live-content[data-page="lots"] .yf-inspections > .live-muted { padding: 22px 20px; border-radius: 24px; background: var(--panel); box-shadow: var(--shadow-card); color: var(--ink-2); }
 .live-content[data-page="incoming-qc"] .qc-inline-details { border-top: 0; }
 .live-content[data-page="incoming-qc"] :is(.qc-inline-details, details) > summary { min-height: 44px; display: flex; align-items: center; gap: 8px; color: var(--ink); font-weight: 600; cursor: pointer; }
 
@@ -439,9 +422,6 @@ html[dir="rtl"] .pf-row > svg { transform: rotate(180deg); }
 .live-content:not([data-page="dashboard"], [data-page="inventory"]) .live-panel > .yf-head p { color: var(--ink-3); font-size: 14px; }
 .live-content:not([data-page="dashboard"], [data-page="inventory"]) .live-panel .live-subheading { font: 700 19px/1.3 var(--font); }
 .live-content:not([data-page="dashboard"], [data-page="inventory"]) .live-panel > .yf-head > .button:not(.primary) { background: var(--ground); box-shadow: none; }
-/* Inspections sits straight on the cream ground (its panel is see-through), so it keeps its own heading and white Refresh pill. */
-.live-content[data-page="lots"] .yf-inspections.yf-inspections > .yf-head h2 { font: 700 30px/1.1 var(--font); letter-spacing: -0.02em; }
-.live-content[data-page="lots"] .yf-inspections.yf-inspections > .yf-head > .button { background: var(--panel); box-shadow: var(--shadow-card); }
 
 /* ===== Phones, the other screens (18 Dec): nothing hidden off the edge or cut short ===== */
 /* Tabs and row text of every page this file owns and the two portals; Home and Stock keep their own. */

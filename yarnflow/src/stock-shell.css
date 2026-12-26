@@ -26,31 +26,13 @@
 html[dir="rtl"] .yf-crumb-group svg { transform: scaleX(-1); }
 
 /* F6: the Stock search sits beside a button that opens the batch-label scanner. */
-.yf-stock-find { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px; min-width: 0; }
-.yf-stock-find .live-field { flex: 1 1 280px; }
-.yf-stock-find .yf-label-scan { flex: none; }
-@media (max-width: 640px) { .yf-stock-find .yf-label-scan { width: 100%; } }
 .barcode-code-hint { margin: 8px 0 0; font-size: 14px; }
 
 /* U13: batch movements as a timeline (stage → stage, kg, who, when, why). The shared .yf-timeline line and day
    indent are physical in yarnflow.css; mirror them here for the timelines this file owns. */
 .yf-batch-timeline { margin-block-end: 8px; }
-.yf-batch-timeline > li > .yf-move-body { display: grid; gap: 4px; min-width: 0; }
-.yf-batch-timeline > li > .yf-move-body > strong { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.yf-batch-timeline > li > .yf-move-body > span { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--ink-2); font-size: 14px; overflow-wrap: anywhere; }
-.yf-batch-timeline .yf-move-stages { color: var(--ink); font-weight: 600; }
-.yf-batch-timeline .yf-move-arrow { flex: none; color: var(--ink-2); }
-.yf-batch-timeline .yf-move-note { color: var(--ink-2); }
-.yf-batch-timeline .reverse-form, .yf-batch-timeline > li > .yf-move-body > .button { justify-self: start; margin-block-start: 6px; }
-.yf-batch-timeline > li.is-reversed .yf-kg { text-decoration: line-through; color: var(--ink-2); }
-.yf-batch-timeline .yf-kg { font-weight: 700; white-space: nowrap; }
+.yf-batch-timeline .reverse-form { justify-self: start; margin-block-start: 6px; }
 html[dir="rtl"] :is(.yf-batch-timeline, .live-history)::before { left: auto; right: 19px; }
-html[dir="rtl"] .live-history > .yf-day { padding-left: 0; padding-right: 54px; }
-html[dir="rtl"] .yf-batch-timeline .yf-move-arrow { transform: scaleX(-1); }
 @media (max-width: 640px) {
   .yf-timeline.yf-batch-timeline > li { grid-template-columns: 40px minmax(0, 1fr); }
-  .yf-timeline.yf-batch-timeline > li > .yf-side { grid-column: 2; justify-items: start; }
 }
-
-/* The pinned bar is an ActionBar; its own phone (sticky, full width) and desktop (static) rules must not undo the pin. */
-.ui-action-bar.yf-stock-actions { position: fixed; width: auto; flex-direction: row; margin-block-start: 0; padding: 8px; background: var(--sheet); }

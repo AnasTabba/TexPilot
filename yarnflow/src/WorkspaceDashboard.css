@@ -1,20 +1,14 @@
 /* Home: one focal block, the waiting tasks, job tiles, then the figures that matter. */
 .wd-home { display: grid; gap: 24px; max-width: 1040px; min-width: 0; }
-.wd-home-banner { padding: 24px; }
-.wd-home-banner h2 { font-size: 28px; font-weight: 700; }
-.wd-home-banner p { color: var(--rail-soft); font-size: 16px; }
 /* The banner already says what is waiting: the queue card keeps its name for screen readers but shows no second heading. */
 .wd-home .att-head { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .wd-home .att-empty { display: none; }
-.wd-start, .wd-today-stats { min-width: 0; }
+.wd-start { min-width: 0; }
 .wd-do-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .wd-jobs ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
 .wd-jobs li { min-width: 0; }
 .wd-job { min-height: 112px; padding: 16px; }
 .wd-job:active { transform: scale(0.98); }
-.wd-today-stats .ui-stat-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.wd-today-stats .ui-stat { padding: 16px; }
-.wd-today-stats .ui-stat strong { font-size: 32px; }
 .wd-inbox { display: grid; gap: 16px; max-width: 1040px; min-width: 0; }
 .wd-inbox-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .wd-notice-item { min-width: 0; }
@@ -27,12 +21,6 @@
 .wd-inbox .ui-action-bar { margin-top: 8px; }
 @media (min-width: 720px) {
   .wd-jobs ul { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
-  .wd-home-banner { padding: 28px 32px; }
-}
-@media (max-width: 480px) {
-  .wd-home-banner h2 { font-size: 24px; }
-  .wd-today-stats .ui-stat-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .wd-today-stats .ui-stat:last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
 @keyframes wd-rise {
   from { opacity: 0; transform: translateY(8px); }

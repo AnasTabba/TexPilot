@@ -42,11 +42,6 @@
 .att-open { text-decoration: none; }
 @keyframes att-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .att-card, .att-row { animation: none; } .att-row-actions .button { transition: none; } .att-row-actions .button:active { transform: none; } }
-
-/* Stock list row action (LiveApp): the batch row keeps its look, the action sits beside it. */
-.yf-lot-line { display: flex; align-items: center; gap: 8px; }
-.yf-lot-line > .live-lot-row { flex: 1 1 auto; min-width: 0; }
-.yf-to-production { flex: none; min-height: 48px; }
 /* A row a notification linked to takes focus; the ring shows where it is. */
 .att-row:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 

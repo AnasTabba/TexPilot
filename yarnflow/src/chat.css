@@ -3,7 +3,7 @@
 .yf-chat-note { margin: auto; padding: 24px 8px; color: var(--ink-2); text-align: center; font: 16px/1.5 var(--font); }
 .yf-chat-thread { display: flex; flex: 1; flex-direction: column; height: calc(100dvh - 150px); min-height: 400px; min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: var(--r-field); background: var(--panel); }
 .yf-chat-bar { display: flex; flex: none; align-items: center; min-height: 56px; padding: 8px 16px; border-bottom: 1px solid var(--line); }
-.yf-chat-room-heading h2, .yf-chat-bar h2 { margin: 0; color: var(--ink); font: 700 20px/1.4 var(--font); }
+.yf-chat-bar h2 { margin: 0; color: var(--ink); font: 700 20px/1.4 var(--font); }
 .yf-chat-log { display: flex; flex: 1; flex-direction: column; gap: 12px; min-height: 0; padding: 16px; overflow-y: auto; overscroll-behavior: contain; }
 .yf-chat-day { align-self: center; min-height: 36px; padding: 6px 14px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--sheet); color: var(--ink-2); font: 500 14px/1.6 var(--font); }
 .yf-chat-older { align-self: center; min-height: 48px; padding: 0 16px; border: 1px solid var(--line-strong); border-radius: var(--r-control); background: var(--sheet); color: var(--brand); font: 600 16px var(--font); cursor: pointer; }
@@ -22,10 +22,6 @@
 .yf-chat-shared-record small { overflow: hidden; color: var(--ink-2); font: 500 14px/1.4 var(--font); text-overflow: ellipsis; }
 .yf-chat-shared-record strong { overflow-wrap: anywhere; color: var(--ink); font: 600 16px/1.4 var(--font); }
 .yf-chat-lot-icon { display: inline-grid; flex: none; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--sunken); color: var(--ink); }
-.yf-chat-batch { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-width: 220px; padding: 10px; border-radius: 12px; background: var(--ground); color: var(--ink); }
-.yf-chat-batch span { display: grid; min-width: 0; }
-.yf-chat-batch small { color: var(--ink-2); font: 500 14px var(--font); }
-.yf-chat-batch strong { overflow-wrap: anywhere; font: 600 16px/1.4 var(--font); }
 .yf-chat-shared-pdf { display: grid; justify-items: start; gap: 4px; }
 .yf-chat-composer { display: grid; flex: none; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--line); background: var(--panel); }
 .yf-chat-compose-row { display: flex; align-items: end; gap: 8px; }

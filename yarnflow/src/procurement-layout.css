@@ -6,7 +6,7 @@
 .erp-workspace.pb .split-detail .live-fields { grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 16px; }
 .erp-workspace.pb .split-detail .live-fields .live-field:first-child { grid-column: auto; }
 .erp-workspace.pb .split-detail input[type="datetime-local"], .erp-workspace.pb .split-detail input[type="date"] { min-inline-size: min(100%, 15rem); }
-.erp-workspace.pb .split-detail .live-section > .live-form, .erp-workspace.pb .split-detail .live-panel > .live-form { max-width: none; margin: 0; padding: 0; background: none; box-shadow: none; }
+.erp-workspace.pb .split-detail .live-panel > .live-form { max-width: none; margin: 0; padding: 0; background: none; box-shadow: none; }
 
 /* Above the list: the stage's name, what to do next, and its main button. */
 .erp-workspace.pb .pb-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; }

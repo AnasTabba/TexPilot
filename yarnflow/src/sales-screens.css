@@ -1,12 +1,5 @@
 /* Sales and dispatch screens: only the rules the shared erp.css, yarnflow.css and sales.css do not already carry. */
 
-/* Analytics tables scroll sideways on phones instead of pushing the page wider. */
-.erp-table-wrap { overflow-x:auto; max-width:100%; }
-.erp-table { width:100%; border-collapse:collapse; }
-.erp-table th, .erp-table td { padding:10px 12px; text-align:start; border-bottom:1px solid var(--line); vertical-align:top; }
-.erp-table thead th { color:var(--ink-2); font-size:14px; font-weight:600; }
-.erp-table td { white-space:nowrap; font-variant-numeric:tabular-nums; }
-
 /* Buyer directory records use erp-record; the money position and credit bar sit inside them. */
 .buyer-facts { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px 20px; margin:0; }
 .buyer-facts div { display:grid; gap:2px; }

@@ -1,15 +1,11 @@
 /* Home (Notifications.tsx Dashboard, home-figures.tsx) and the notification centre. Tokens only, logical properties. */
-.home-figure-groups { display: grid; gap: 16px; min-width: 0; }
 .home-figures { display: grid; gap: 8px; min-width: 0; }
 .home-figures-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
 .home-figures-head h2, .home-head h2 { margin: 0; color: var(--ink); font-size: 20px; font-weight: 700; line-height: 1.4; }
-.home-period, .home-period .ak-period { margin: 0; color: var(--ink-2); font-size: 14px; font-weight: 500; line-height: 1.5; }
-.home-period .ak-period { display: inline; }
 .home-figure-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: 8px; }
 .home-figure { display: grid; gap: 4px; min-width: 0; padding: 16px; border: 1px solid var(--line); border-radius: var(--r-row); background: var(--sheet); }
 .home-figure-label { color: var(--ink-2); font-size: 14px; font-weight: 500; line-height: 1.4; }
 .home-figure strong { overflow-wrap: anywhere; color: var(--ink); font-size: 24px; font-weight: 700; line-height: 1.3; font-variant-numeric: tabular-nums; }
-.home-figure-unit { color: var(--ink-2); font-size: 16px; font-weight: 600; }
 .home-figures-note { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; color: var(--ink-2); font-size: 14px; line-height: 1.5; }
 .home-figures-note .live-text-button { min-height: 44px; }
 /* Loading only: replaced by figures or by the "unavailable" note as soon as the read settles. */

@@ -17,10 +17,4 @@
   object-fit: contain;
   transform: rotate(-12deg);
 }
-.scan-verdict .scanner-artwork {
-  flex-basis: 48px;
-  width: 48px;
-  height: 48px;
-  background: none;
-}
 /* Still since 16 Dec (no looping motion on the result): nothing animates here. */

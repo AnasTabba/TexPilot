@@ -7,12 +7,11 @@
 .ak-stack { display:grid; gap:16px; min-width:0; }.ak-stack-bar { display:flex; gap:2px; height:16px; border-radius:var(--r-pill); background:var(--sunken); overflow:hidden; }.ak-seg { flex:1 1 0; flex-basis:0; min-width:4px; }.ak-legend { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:0 28px; margin:0; }.ak-legend>div { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:12px 0; border-bottom:1px solid var(--line); min-width:0; }.ak-legend dt { display:flex; align-items:center; gap:10px; min-width:0; font-size:16px; line-height:1.4; }.ak-legend dd { margin:0; font-size:16px; line-height:1.4; font-weight:600; text-align:end; white-space:nowrap; }.ak-swatch { flex:none; width:14px; height:14px; border-radius:50%; }
 .ak-seg.is-ok,.ak-swatch.is-ok { background:var(--ok); }.ak-seg.is-warn,.ak-swatch.is-warn { background:var(--warn); }.ak-seg.is-bad,.ak-swatch.is-bad { background:var(--bad); }.ak-seg.is-kraft,.ak-swatch.is-kraft { background:var(--brand); }.ak-seg.is-ink,.ak-swatch.is-ink { background:var(--ink); }.ak-seg.is-stone,.ak-swatch.is-stone { background:var(--ink-3); }
 @media(min-width:720px) { .ak-kpis { grid-template-columns:repeat(auto-fit,minmax(0,1fr)); gap:0; }.ak-kpi,.ak-kpi:nth-child(2n) { padding-inline:20px 0; border-inline-start:1px solid var(--line); }.ak-kpi:first-child { padding-inline-start:0; border-inline-start:0; } }
-@media(min-width:1100px) { .ak-grid { grid-template-columns:minmax(0,1fr) minmax(0,1fr); column-gap:0; }.ak-money { padding-inline-end:56px; }.ak-people { grid-column:1/-1; }.ak-ops { padding-inline-start:56px; border-inline-start:1px solid var(--line); }.ak-people { padding-top:32px; border-top:1px solid var(--line); } }
+@media(min-width:1100px) { .ak-grid { grid-template-columns:minmax(0,1fr) minmax(0,1fr); column-gap:0; }.ak-money { padding-inline-end:56px; }.ak-people { grid-column:1/-1; }.ak-people { padding-top:32px; border-top:1px solid var(--line); } }
 @media(prefers-reduced-motion:reduce) { .ak-bar-fill { transition:none; } }
 
 /* Reporting scope stays beside the figures, including current stock and cached responses. */
 .ak-period { display:block; color:var(--ink-2); font-size:14px; line-height:1.5; font-weight:500; overflow-wrap:anywhere; }
-.ak-report-status { display:grid; gap:8px; }
 .ak-toolbar label { display:flex; flex-wrap:wrap; align-items:center; gap:8px; font-size:16px; line-height:1.5; }
 .ak-skeleton { display:grid; gap:24px; color:var(--ink-2); font-size:16px; line-height:1.5; }
 .ak-skeleton-kpis { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
@@ -25,10 +24,6 @@
 /* Empty figures: a dash and a few words in place of zero amounts. */
 .ak-kpi dd.is-none { display:grid; gap:2px; color:var(--ink-3); }
 .ak-kpi dd.is-none small { color:var(--ink-2); font-size:14px; font-weight:500; line-height:1.4; letter-spacing:0; }
-.ak-empty-state { display:flex; align-items:center; gap:16px; padding:20px; border-radius:24px; background:var(--panel); box-shadow:var(--shadow-card); }
-.ak-empty-mark { flex:none; display:grid; place-items:center; width:48px; height:48px; border-radius:16px; background:var(--sunken); color:var(--ink-3); font-size:22px; font-weight:600; }
-.ak-empty-state strong { display:block; color:var(--ink); font-size:17px; font-weight:600; line-height:1.35; }
-.ak-empty-state p { margin:2px 0 0; color:var(--ink-2); font-size:14.5px; line-height:1.45; }
 
 /* The owner's Analytics (21 Dec): questions as cards, each with one figure, a line in words, a small chart and a CSV.
    Colour only repeats what the words and icons say; every figure sits right-aligned in tabular numerals. */

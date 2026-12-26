@@ -18,7 +18,6 @@
 .pd-follow .button.primary { color: var(--on-ink); }
 .pd-from { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0; color: var(--ink-2); font-size: 15px; line-height: 1.45; }
 .pd-from .live-text-button { min-height: 44px; }
-.pd-actions-row { display: flex; flex-wrap: wrap; gap: 10px; }
 /* Inside a record card (erp.css breaks long words anywhere) a summary's labels stay whole words. */
 .erp-record .id-summary dt { flex: none; max-width: 45%; overflow-wrap: normal; }
 .erp-record .pd-arrival { padding: 0; }
