@@ -256,4 +256,24 @@ for (const k of KINDS) {
     assert.equal(row(f, k, loginId).password_hash, hash, 'the password Bilal gave out still works');
     assert.equal((await portal(f, k.login, { email: EMAIL, password: newer.data.startingPassword })).data.mustChangePassword, true);
   });
+  test(`${k.kind}: after a reset, the sign-up resend is no uncounted check of the password the company chooses next`, async () => {
+    const f = await portalFixture();
+    const body = { id: uuid(), company: 'Hina Fabrics', contactName: 'Hina Khan', email: `hina@${k.kind}.test`, phone: '+923331234567', city: 'Lahore', password: 'A strong test password 2026', ...k.extra };
+    assert.equal((await portal(f, k.register, body)).status, 201);
+    // Approved later (the sign-up's own 15 minutes are long gone), then the company forgets its password.
+    f.sql.prepare(`UPDATE ${k.table} SET status=?,created_at=? WHERE id=?`).run(k.ok, Date.now() - 86400_000, body.id);
+    f.sql.prepare(`UPDATE ${k.users} SET created_at=? WHERE ${k.column}=?`).run(Date.now() - 86400_000, body.id);
+    const done = await reset(f, k, body.id);
+    assert.equal(done.status, 200, done.text);
+    // Within minutes it signs in with the starting password, chooses a new one and signs out (no session left).
+    const chosen = 'our brand new own password';
+    const half = (await portal(f, k.login, { email: body.email, password: done.data.startingPassword })).cookie;
+    assert.equal((await portal(f, k.password, { currentPassword: done.data.startingPassword, newPassword: chosen }, half)).status, 200);
+    assert.equal((await portal(f, k.login.replace('login', 'logout'), {}, half)).status, 200);
+    // The old sign-up's resend must refuse before any password check: the right and a wrong guess get the same 409.
+    for (const password of [chosen, 'a wrong guess at it 1']) {
+      const resend = await portal(f, k.register, { ...body, password });
+      assert.equal(resend.status, 409, `${password}: ${resend.text}`);
+    }
+  });
 }

@@ -18,11 +18,14 @@ export async function passwordHash(value, salt) {
   return [...new Uint8Array(derived)].map(b=>b.toString(16).padStart(2,'0')).join('');
 }
 /** A portal sign-up resend may check its password only within 15 minutes of the sign-up, before any sign-in or wrong
- * password and while the account is not locked (SECURITY.md 3.11). Shared with the buyer sign-up. Never while the login
- * is on a starting password the factory set: a staff reset (server/portal-access.mjs) moves created_at and ends the
- * sessions, and the sign-up resend must not become a way to test that starting password outside the counted lock. */
+ * password and while the account is not locked (SECURITY.md 3.11). Shared with the buyer sign-up. `u` carries the
+ * login row and `registered_at`, the company record's created_at: the sign-up writes both with the same time.
+ * Only while the login is still the one the sign-up made: a staff reset or a new starting password
+ * (server/portal-access.mjs) moves the login's created_at and ends its sessions, and the sign-up resend must not become
+ * a way to test that starting password, or the password the company chooses after it, outside the counted lock. */
 export const REPLAY_WINDOW_MS = 15 * 60_000;
-export const retryable = (u, now) => !u.signed_in && u.failed_attempts === 0 && u.locked_until <= now && now - u.created_at <= REPLAY_WINDOW_MS && !startingPassword(u);
+export const retryable = (u, now) => !u.signed_in && u.failed_attempts === 0 && u.locked_until <= now && now - u.created_at <= REPLAY_WINDOW_MS
+  && u.created_at === u.registered_at && !startingPassword(u);
 /** Portal sign-in lock: 5 wrong passwords, then 15 minutes. Counts one attempt before the password is compared, in a
  * single statement that also checks the lock, so parallel guesses cannot share a count (as staff `countAttempt`).
  * Returns the new count, or null while the account is locked. A correct password resets the count afterwards.
@@ -111,7 +114,7 @@ export async function supplierPortal(request,env,path) {
     const id=data.id===undefined?crypto.randomUUID():recordId(data.id),requestHash=await sha256(JSON.stringify({...s,categories:[...ids].sort()}));
     const saved={pending:true,message:'Registration saved. Sign in to check its status. An admin must approve your company before you can bid.'};
     const replay=async()=>{
-      const previous=await one(db,`SELECT s.workspace_id,s.request_hash,u.password_hash,u.password_salt,u.failed_attempts,u.locked_until,u.created_at,
+      const previous=await one(db,`SELECT s.workspace_id,s.request_hash,s.created_at AS registered_at,u.password_hash,u.password_salt,u.failed_attempts,u.locked_until,u.created_at,
         EXISTS(SELECT 1 FROM supplier_sessions x WHERE x.user_id=u.id) AS signed_in FROM suppliers s LEFT JOIN supplier_users u ON u.supplier_id=s.id WHERE s.id=?`,id);
       if(!previous)return null;
       // As the buyer sign-up: the password is compared only while this can still be the lost answer's retry.

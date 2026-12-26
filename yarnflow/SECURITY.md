@@ -194,8 +194,11 @@ that forgot its password had no way back in. Now an admin can reset it. **No sch
 - **A sign-up resend cannot test the new password.** A reset ends the sessions, clears the count and moves `created_at`,
   which is what the portal sign-up resend (3.11) takes as "fresh account, may check its password". So for a company that
   registered itself, a resend of its old sign-up could have checked guesses at the starting password outside the counted
-  lock for 15 minutes. `retryable` in `server/supplier-portal.mjs` now refuses while the login is on a starting
-  password: such a resend is 409 before any password check.
+  lock for 15 minutes; and once the company had chosen its next password and signed out, the same resend could check
+  guesses at that one too. `retryable` in `server/supplier-portal.mjs` now refuses unless the login is still the one the
+  sign-up made (its `created_at` equal to the company record's, which the sign-up writes with the same time; a reset or
+  a new starting password moves only the login's) and not on a starting password: such a resend is 409 before any
+  password check.
 - **The screen.** On a buyer or supplier record whose login uses the company's own password, admins (only) see
   "Company forgot its password? Reset it. Its current password stops working at once and it is signed out of the portal
   everywhere…" with a **Reset password** button (44 px). The form shows the email, asks "Why you are resetting it",

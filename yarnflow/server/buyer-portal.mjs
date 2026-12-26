@@ -72,7 +72,7 @@ export async function buyerPortalApi(request, env, path) {
     const id = data.id === undefined ? crypto.randomUUID() : recordId(data.id), requestHash = await sha256(JSON.stringify(b));
     const saved = { pending: true, message: 'Registration saved. Sign in to check its status. The sales team must approve your company first.' };
     const replay = async () => {
-      const previous = await one(db, `SELECT b.workspace_id,b.request_hash,u.password_hash,u.password_salt,u.failed_attempts,u.locked_until,u.created_at,
+      const previous = await one(db, `SELECT b.workspace_id,b.request_hash,b.created_at AS registered_at,u.password_hash,u.password_salt,u.failed_attempts,u.locked_until,u.created_at,
         EXISTS(SELECT 1 FROM buyer_sessions s WHERE s.user_id=u.id) AS signed_in FROM buyers b LEFT JOIN buyer_users u ON u.buyer_id=b.id WHERE b.id=?`, id);
       if (!previous) return null;
       // The password is compared only while this can still be the lost answer's retry (SECURITY.md 3.11): a fresh account,
