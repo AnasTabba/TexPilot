@@ -142,3 +142,65 @@ test.describe('lazily loaded screens with the production service worker', () => 
     await context.setOffline(false);
   });
 });
+
+// 26 Dec: on a phone, Home draws its first screen (greeting, counts, batches, the work waiting) and the cards below it in
+// the next frame; parts a phone never shows (the laptop sidebar, Recent activity) and closed sheets' contents are not
+// drawn until they can be seen. Nothing a person can see is left out.
+test.describe('phone draws what it shows first', () => {
+  test.use({ serviceWorkers: 'block' });
+
+  test('phone Home: the first screen comes first, then every card below it', async ({ page }) => {
+    await page.request.post('/__test/reset');
+    await page.setViewportSize({ width: 390, height: 844 });
+    // When the counts first appear, are the cards below them already there?
+    await page.addInitScript(() => {
+      const seen = new MutationObserver(() => {
+        if (!document.querySelector('.hs-stats')) return;
+        (window as unknown as { belowAtFirst: boolean }).belowAtFirst = !!document.getElementById('home-mix-title');
+        seen.disconnect();
+      });
+      seen.observe(document, { childList: true, subtree: true });
+    });
+    await signIn(page);
+    for (const name of ['Where the yarn is', 'Last 7 days']) await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
+    await expect(page.locator('.hf-sales')).toHaveCount(1); // drawn, and hidden on phones while nothing has been invoiced (polish.css)
+    expect(await page.evaluate(() => (window as unknown as { belowAtFirst: boolean }).belowAtFirst)).toBe(false);
+    await expect(page.locator('.home-recent')).toHaveCount(0);
+    await expect(page.locator('.live-sidebar')).toHaveCount(0);
+    await page.getByRole('navigation', { name: 'Phone navigation' }).getByRole('button', { name: /^More/ }).click();
+    await expect(page.getByRole('navigation', { name: 'More sections' }).getByRole('button', { name: /^Team/ })).toBeVisible();
+  });
+
+  test('laptop Home draws everything at once, sidebar and Recent activity included', async ({ page }) => {
+    await page.request.post('/__test/reset');
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await page.addInitScript(() => {
+      const seen = new MutationObserver(() => {
+        if (!document.querySelector('.hs-stats')) return;
+        (window as unknown as { belowAtFirst: boolean }).belowAtFirst = !!document.getElementById('home-mix-title') && !!document.querySelector('.home-recent');
+        seen.disconnect();
+      });
+      seen.observe(document, { childList: true, subtree: true });
+    });
+    await signIn(page);
+    expect(await page.evaluate(() => (window as unknown as { belowAtFirst: boolean }).belowAtFirst)).toBe(true);
+    await expect(page.getByRole('heading', { name: 'Recent activity', exact: true })).toBeVisible();
+    await expect(page.locator('.live-sidebar')).toBeVisible();
+  });
+
+  test('a batch page fills its More actions sheet and History and details when they open', async ({ page }) => {
+    await page.request.post('/__test/reset');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signIn(page);
+    const { lot } = await seededLot(page, 'LOT-1024');
+    await go(page, '#/inventory/' + lot.id);
+    await expect(page.locator('#live-main[data-page="batch"]')).toContainText('LOT-1024');
+    await expect(page.getByRole('button', { name: 'Print batch label' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'More actions', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Print batch label' })).toBeVisible();
+    await page.getByRole('button', { name: 'Close' }).filter({ visible: true }).click();
+    await expect(page.getByRole('heading', { name: 'Inspection notes' })).toHaveCount(0);
+    await page.getByText('History and details', { exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Inspection notes' })).toBeVisible();
+  });
+});

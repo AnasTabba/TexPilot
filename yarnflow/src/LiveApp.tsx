@@ -61,6 +61,7 @@ import { startEarlyReads } from './shared/session';
 import { homeReads, landsOnHome } from './home-reads';
 import { screenReads } from './screen-reads';
 import { ScreenBoundary } from './shared/render-boundary';
+import { usePhoneLayout } from './shared/after-paint';
 // Screens other than Home, Stock and a batch load their code the first time they open: a phone on weak
 // data then downloads only what the first page needs. The service worker still saves every file for offline.
 const Chat = lazyScreen(() => import('./Chat'));
@@ -225,6 +226,10 @@ function LotDetail({ lot, state, onAction, onProduce, onFinish, onDispatch, onCh
   const [evidenceError, setEvidenceError] = useState(''); const [evidenceBusy, setEvidenceBusy] = useState(false);
   const [evidenceRetry, setEvidenceRetry] = useState(0);
   const [moreOpen, setMoreOpen] = useState(false);
+  // The More actions sheet and the closed "History and details" draw their contents the first time they open (and keep
+  // them after), not with the page: a cheap phone opens a batch with less to draw, and neither shows anything until then.
+  const [moreSeen, setMoreSeen] = useState(false); if (moreOpen && !moreSeen) setMoreSeen(true);
+  const [detailsSeen, setDetailsSeen] = useState(false);
   const merge = <T extends { id: string }>(latest: T[], older: T[]) => [...latest, ...older.filter(item => !latest.some(record => record.id === item.id))];
   useEffect(() => {
     const controller = new AbortController(); let alive = true;
@@ -353,26 +358,28 @@ function LotDetail({ lot, state, onAction, onProduce, onFinish, onDispatch, onCh
     <section className="bp-card bp-history" aria-label={t("Movements in this batch", 'اس بیچ کی نقل و حرکت')}>
       <h3>{t('History', 'ہسٹری')}{lotMoves.length > 0 && <span>{lotMoves.length}</span>}</h3>
       {lotMoves.length ? <ol className="bp-timeline yf-timeline yf-batch-timeline" aria-label={t("Movements in this batch", 'اس بیچ کی نقل و حرکت')}>{lotMoves.slice(0, shownMoves).map(moveRow)}</ol> : <p className="bp-empty">{t("No movements yet.", 'ابھی کوئی نقل و حرکت نہیں۔')}</p>}
-      <details className="bp-more">
+      <details className="bp-more" onToggle={event => { if (event.currentTarget.open) setDetailsSeen(true); }}>
         <summary>{t("History and details", "تاریخ اور تفصیلات")}</summary>
-        {lotMoves.length > shownMoves && <ol className="bp-timeline yf-timeline yf-batch-timeline" aria-label={t('Earlier movements', 'پہلے کی نقل و حرکت')}>{lotMoves.slice(shownMoves).map(moveRow)}</ol>}
-        <h4>{t("Inspection notes")}</h4>
-        {evidenceError && <p className="live-error" role="alert">{t("Batch history could not be refreshed.")}<button className="live-text-button" onClick={() => setEvidenceRetry(value => value + 1)}>{t("Retry history")}</button></p>}
-        {!evidence && !evidenceError && <p role="status" className="bp-empty">{t("Loading this batch’s inspection history…")}</p>}
-        {notes.length ? <ol className="bp-timeline yf-timeline">{notes.map(n => n.kind === 'inspection'
-          ? <li key={n.id}><span className="bp-node"><ClipboardCheck size={18} aria-hidden="true" /></span><div className="bp-move"><strong>{n.i.source === 'manual' ? t("Manual inspection") : t("TexPilot evidence")}</strong><span className="bp-note">{n.i.note}{n.i.label_text ? `, ${t('Label', 'لیبل')}: ${n.i.label_text}` : ''}</span><span className="bp-who">{n.i.actor_name}, <time>{when.format(n.at, language)}</time></span></div></li>
-          : <li key={n.id}><span className="bp-node"><ShieldCheck size={18} aria-hidden="true" /></span><div className="bp-move"><strong><QualityBadge value={n.e.status} /></strong><span className="bp-note">{n.e.note}</span><span className="bp-who">{n.e.actor_name}, <time>{when.format(n.at, language)}</time></span></div></li>)}</ol>
-          : evidence && !evidenceError && <p className="bp-empty">{t("No inspection notes yet. Record the label and physical checks before approving the batch.")}</p>}
-        {evidence?.nextOffset != null && <button className="bp-pill" onClick={() => void loadEvidence()} disabled={evidenceBusy}>{evidenceBusy ? t("Loading…") : t("Load older batch evidence")}</button>}
+        {detailsSeen && <>
+          {lotMoves.length > shownMoves && <ol className="bp-timeline yf-timeline yf-batch-timeline" aria-label={t('Earlier movements', 'پہلے کی نقل و حرکت')}>{lotMoves.slice(shownMoves).map(moveRow)}</ol>}
+          <h4>{t("Inspection notes")}</h4>
+          {evidenceError && <p className="live-error" role="alert">{t("Batch history could not be refreshed.")}<button className="live-text-button" onClick={() => setEvidenceRetry(value => value + 1)}>{t("Retry history")}</button></p>}
+          {!evidence && !evidenceError && <p role="status" className="bp-empty">{t("Loading this batch’s inspection history…")}</p>}
+          {notes.length ? <ol className="bp-timeline yf-timeline">{notes.map(n => n.kind === 'inspection'
+            ? <li key={n.id}><span className="bp-node"><ClipboardCheck size={18} aria-hidden="true" /></span><div className="bp-move"><strong>{n.i.source === 'manual' ? t("Manual inspection") : t("TexPilot evidence")}</strong><span className="bp-note">{n.i.note}{n.i.label_text ? `, ${t('Label', 'لیبل')}: ${n.i.label_text}` : ''}</span><span className="bp-who">{n.i.actor_name}, <time>{when.format(n.at, language)}</time></span></div></li>
+            : <li key={n.id}><span className="bp-node"><ShieldCheck size={18} aria-hidden="true" /></span><div className="bp-move"><strong><QualityBadge value={n.e.status} /></strong><span className="bp-note">{n.e.note}</span><span className="bp-who">{n.e.actor_name}, <time>{when.format(n.at, language)}</time></span></div></li>)}</ol>
+            : evidence && !evidenceError && <p className="bp-empty">{t("No inspection notes yet. Record the label and physical checks before approving the batch.")}</p>}
+          {evidence?.nextOffset != null && <button className="bp-pill" onClick={() => void loadEvidence()} disabled={evidenceBusy}>{evidenceBusy ? t("Loading…") : t("Load older batch evidence")}</button>}
+        </>}
       </details>
     </section>
     <Sheet open={moreOpen} title={t('More actions', 'مزید کام')} onClose={() => setMoreOpen(false)} className="yf-more-actions-sheet bp-sheet">
-      <div className="yf-more-actions-list">
+      {moreSeen && <div className="yf-more-actions-list">
         {others.map(type => { const [label, Icon] = actions[type]; return <button className="yf-sheet-action" key={type} onClick={() => { setMoreOpen(false); onAction({ type, lotId: lot.id }); }}><Icon size={22} aria-hidden="true" /><span><strong>{label}</strong><small>{t('Record this batch action', 'اس بیچ کا کام درج کریں')}</small></span></button>; })}
         {produceMore && onProduce && <button className="yf-sheet-action" onClick={() => { setMoreOpen(false); onProduce(); }}><Factory size={22} aria-hidden="true" /><span><strong>{t('To production')}</strong><small>{t('Move approved yarn into production', 'منظور شدہ دھاگہ پیداوار میں بھیجیں')}</small></span></button>}
         {finishMore && onFinish && <button className="yf-sheet-action" onClick={() => { setMoreOpen(false); onFinish(); }}><CheckCircle2 size={22} aria-hidden="true" /><span><strong>{t('Mark finished', 'تیار درج کریں')}</strong><small>{t('Record finished yarn', 'تیار دھاگہ درج کریں')}</small></span></button>}
         <div className="yf-sheet-label"><div className="live-print-label"><Cone hue={materialHue(state.products, lot.product_id)} size={30} /><strong>{product?.name}</strong><p>{t('Batch', 'بیچ')} {lot.batch}, {product?.sku}</p>{qr && <img src={qr} alt={`${t('QR code for batch', 'بیچ کا QR کوڈ')} ${lot.batch}`} width={240} height={240} className="live-qr" />}<code>YF:{lot.id}</code></div>{qrError && <p role="alert" className="live-error">{qrError}</p>}<p>{t('Print and attach this label to the batch.', 'یہ لیبل پرنٹ کرکے بیچ پر لگائیں۔')}</p><button className="button" disabled={!qr} onClick={() => void label.print()}><Printer size={20} aria-hidden="true" />{t('Print batch label', 'بیچ کا لیبل پرنٹ کریں')}</button>{qr && label.sheet(<BatchLabel qr={qr} factory={state.workspace.name} material={product?.name ?? ''} batch={lot.batch} sku={product?.sku ?? ''} code={`YF:${lot.id}`} />)}</div>
-      </div>
+      </div>}
     </Sheet>
   </div>;
 }
@@ -380,6 +387,12 @@ function LotDetail({ lot, state, onAction, onProduce, onFinish, onDispatch, onCh
 export default function LiveApp() {
   const { t, language, fromServer } = useLanguage();
   const [moreOpen, setMoreOpen] = useState(false);
+  // The phone's More sheet draws its tiles the first time it opens (and keeps them): until then every page change would
+  // draw a closed sheet's twenty-odd tiles again.
+  const [menuSeen, setMenuSeen] = useState(false); if (moreOpen && !menuSeen) setMenuSeen(true);
+  // The sidebar is for laptops (yarnflow.css hides it at 900px and under, where the bottom bar and More take its place),
+  // so a phone does not draw it on every page.
+  const phone = usePhoneLayout();
   const [state, setState] = useState<WorkspaceState | null>(null);
   const [error, setError] = useState(''); const [authNeeded, setAuthNeeded] = useState(true);
   // True when the sign-in screen opened because a signed-in session expired, so it can say so.
@@ -590,14 +603,20 @@ export default function LiveApp() {
   const idleSeconds = useIdleLock(signedInName !== '', lockIdle);
   useEffect(() => { const update = () => { setMoreOpen(false); setAllStockRows(false); const alias = aliases[location.hash.split('/')[1]]; if (alias) setView(alias[1]); setRoute(routeFromHash()); setHash(location.hash); setSelectedId(lotFromHash()); setAction(null); setLabelScanOpen(false); }; window.addEventListener('hashchange', update); return () => window.removeEventListener('hashchange', update); }, []);
   useEffect(() => { const network = () => { setOnline(navigator.onLine); void refresh(true); }; window.addEventListener('online', network); window.addEventListener('offline', network); return () => { window.removeEventListener('online', network); window.removeEventListener('offline', network); }; }, [refresh]);
+  // Whether the page is already at its top, kept from scroll events: scrolling to the top when it is already there still
+  // makes the browser lay the whole new page out at once, in the middle of drawing it (about 30 ms on a cheap phone).
+  const atTop = useRef<boolean | null>(null);
+  if (atTop.current === null) atTop.current = window.scrollY <= 0; // read once (useRef's argument would read it every render)
+  useEffect(() => { const seen = () => { atTop.current = window.scrollY <= 0; }; window.addEventListener('scroll', seen, { passive: true }); return () => window.removeEventListener('scroll', seen); }, []);
+  const toTop = () => { if (!atTop.current) { window.scrollTo({ top: 0, behavior: 'instant' }); atTop.current = true; } };
   // A form or reversal opens at its top, not wherever the page was scrolled to when it was asked for.
-  useLayoutEffect(() => { if (action) window.scrollTo({ top: 0, behavior: 'instant' }); }, [action]);
+  useLayoutEffect(() => { if (action) toTop(); }, [action]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { rememberOpenForm(action, selectedId); }, [action, selectedId]);
   // Audit U6: a new page starts at its top. Only a change of section or of the open batch counts; a tab or a
   // record opened inside the same section keeps the scroll, because those sit beside or under the list the
   // person was reading (split views) and jumping away would lose their place. In-app links already scroll in navigate().
   const pageKey = `${route}:${selectedId}`; const lastPageKey = useRef(pageKey);
-  useLayoutEffect(() => { if (lastPageKey.current !== pageKey) { lastPageKey.current = pageKey; window.scrollTo({ top: 0, behavior: 'instant' }); } }, [pageKey]);
+  useLayoutEffect(() => { if (lastPageKey.current !== pageKey) { lastPageKey.current = pageKey; toTop(); } }, [pageKey]); // eslint-disable-line react-hooks/exhaustive-deps
   // Stock draws its first screenful of batch rows at once and the rest two frames later, so tapping Stock shows a
   // usable list sooner on a cheap phone when a mill has a hundred or more batches. Every row is there a moment later.
   // Each page change starts it over (navigate and the hash listener), in the same render as the change itself.
@@ -675,7 +694,7 @@ export default function LiveApp() {
     discover();
     return () => { watch.disconnect(); flips.disconnect(); if (frame) cancelAnimationFrame(frame); };
   }, []);
-  function navigate(to: string, lotId = '') { setMoreOpen(false); setAllStockRows(false); const alias = aliases[to]; if (alias) { to = alias[0]; setView(alias[1]); } else if (to === 'inventory' && !lotId) setView('all'); location.hash = '/' + to + (lotId ? '/' + lotId : ''); setRoute(to); setSelectedId(lotId); setLabelScanOpen(false); setAction(null); setMatches([]); setQuery(''); setNotice(''); window.scrollTo({ top: 0, behavior: 'instant' }); }
+  function navigate(to: string, lotId = '') { setMoreOpen(false); setAllStockRows(false); const alias = aliases[to]; if (alias) { to = alias[0]; setView(alias[1]); } else if (to === 'inventory' && !lotId) setView('all'); location.hash = '/' + to + (lotId ? '/' + lotId : ''); setRoute(to); setSelectedId(lotId); setLabelScanOpen(false); setAction(null); setMatches([]); setQuery(''); setNotice(''); toTop(); }
   async function saved(message: string, lotId?: string) { setAction(null); if (lotId) navigate('inventory', lotId); setNotice(message); await refresh(); }
   if (loading || endingSession) return <main className="live-loading" aria-busy="true"><Cone hue="var(--brand)" size={48} /><h1>{endingSession ? t('Signing out…', 'سائن آؤٹ ہو رہا ہے…') : t("Opening stock…")}</h1><p>{endingSession ? t('Your PIN is needed to open the workspace again.', 'ورک اسپیس دوبارہ کھولنے کے لیے پن درج کرنا ہوگا۔') : t("Loading stock records.")}</p></main>;
   if (!state && authNeeded) return <SignIn sessionEnded={sessionEnded} lockedName={lockedName} onSignedIn={async who => {
@@ -845,7 +864,7 @@ export default function LiveApp() {
     {!backTo && <button className="live-icon-button yf-profile-shortcut" onClick={() => navigate('profile')} aria-label={t('Open my profile', 'میری پروفائل کھولیں')} title={t('My profile', 'میری پروفائل')}><Avatar name={me.name} /></button>}
   </>;
   return <KeptDrafts owner={draftOwner}><div className="live-app"><a className="skip-link" href="#live-main" onClick={event => { event.preventDefault(); document.getElementById('live-main')?.focus(); }}>{t("Skip to content")}</a>
-    <aside className="live-sidebar"><div className="yf-rail-head">{brand}</div><div className="live-factory">{workspace.workspace.name}</div><nav aria-label={t("Main navigation")}>{jobGroups(shown.filter(section => section.id !== 'notifications')).map(({ group, items }) => <div className="yf-nav-group" key={group.en}><span className="yf-nav-label" aria-hidden="true">{t(group.en, group.ur)}</span>{items.map(({ id, en, ur, icon: Icon }) => <button key={id} aria-current={page===id?'page':undefined} className={page===id?'active':''} onClick={()=>navigate(id)}><Icon size={19} aria-hidden="true" /><span>{t(en, ur)}</span>{badge(id)}</button>)}</div>)}</nav>{whoAmI}</aside>
+    {!phone && <aside className="live-sidebar"><div className="yf-rail-head">{brand}</div><div className="live-factory">{workspace.workspace.name}</div><nav aria-label={t("Main navigation")}>{jobGroups(shown.filter(section => section.id !== 'notifications')).map(({ group, items }) => <div className="yf-nav-group" key={group.en}><span className="yf-nav-label" aria-hidden="true">{t(group.en, group.ur)}</span>{items.map(({ id, en, ur, icon: Icon }) => <button key={id} aria-current={page===id?'page':undefined} className={page===id?'active':''} onClick={()=>navigate(id)}><Icon size={19} aria-hidden="true" /><span>{t(en, ur)}</span>{badge(id)}</button>)}</div>)}</nav>{whoAmI}</aside>}
     <Sheet open={labelScanOpen} title={t('Scan batch label', 'بیچ کا لیبل اسکین کریں')} onClose={() => { setLabelScanOpen(false); setMatches([]); }}>
       {labelScanOpen && <BarcodeScanner onFound={lookup} />}
       {!!matches.length && <section className="live-panel"><h2>{t("Choose the batch")}</h2>{matches.map(lot => <button className="live-match" key={lot.id} onClick={() => navigate('inventory', lot.id)}><span>{lot.name}, {lot.batch}</span><ChevronRight size={18} aria-hidden="true" /></button>)}</section>}
@@ -853,16 +872,18 @@ export default function LiveApp() {
     {inspecting && <InspectArrival arrival={inspecting} isAdmin={me.role === 'admin'} onClose={() => setInspecting(null)} onDone={async message => { setInspecting(null); setNotice(message); await refresh(true); }} />}
     {producing && <ToProduction {...producing} isAdmin={me.role === 'admin'} onClose={() => setProducing(null)} onDone={async message => { setProducing(null); setNotice(message); await refresh(true); }} />}
     <Sheet open={moreOpen} title={t('More', 'مزید')} onClose={() => setMoreOpen(false)} className="yf-phone-more-sheet mm-sheet">
-      <button type="button" className="mm-me" onClick={() => navigate('profile')}><Avatar name={me.name} large /><span><strong>{me.name}</strong><small>{t(...roleLabel[me.role])}{t(', ', '، ')}<bdi>{workspace.workspace.name}</bdi></small></span><ChevronRight size={20} aria-hidden="true" /></button>
-      <nav className="yf-phone-more-list mm-groups" aria-label={t('More sections', 'مزید حصے')}>
-        {jobGroups(moreSections).map(({ group, items }) => <section className="mm-group" key={group.en} aria-label={t(group.en, group.ur)}><h3 aria-hidden="true">{t(group.en, group.ur)}</h3><div className="mm-grid">
-          {items.map(({ id, en, ur, icon: Icon }) => <button key={id} type="button" className="mm-tile" aria-current={page === id ? 'page' : undefined} onClick={() => navigate(id)}><span className="mm-icon"><Icon size={24} aria-hidden="true" />{badge(id)}</span><span className="mm-label">{t(en, ur)}</span></button>)}
-        </div></section>)}
-        <section className="mm-group" aria-label={t('Account', 'اکاؤنٹ')}><h3 aria-hidden="true">{t('Account', 'اکاؤنٹ')}</h3><div className="mm-grid">
-          <button type="button" className="mm-tile" aria-current={page === settingsPage ? 'page' : undefined} onClick={() => navigate(settingsPage)}><span className="mm-icon"><Settings size={24} aria-hidden="true" /></span><span className="mm-label">{t('Settings', 'ترتیبات')}</span></button>
-          <button type="button" className="mm-tile is-signout" onClick={() => { setMoreOpen(false); if (window.confirm(t('Sign out of TexPilot?', 'کیا آپ ٹیکس پائلٹ سے سائن آؤٹ کرنا چاہتے ہیں؟'))) signOutByHand(); }}><span className="mm-icon"><LogOut size={24} aria-hidden="true" /></span><span className="mm-label">{t('Sign out', 'سائن آؤٹ')}</span></button>
-        </div></section>
-      </nav>
+      {menuSeen && <>
+        <button type="button" className="mm-me" onClick={() => navigate('profile')}><Avatar name={me.name} large /><span><strong>{me.name}</strong><small>{t(...roleLabel[me.role])}{t(', ', '، ')}<bdi>{workspace.workspace.name}</bdi></small></span><ChevronRight size={20} aria-hidden="true" /></button>
+        <nav className="yf-phone-more-list mm-groups" aria-label={t('More sections', 'مزید حصے')}>
+          {jobGroups(moreSections).map(({ group, items }) => <section className="mm-group" key={group.en} aria-label={t(group.en, group.ur)}><h3 aria-hidden="true">{t(group.en, group.ur)}</h3><div className="mm-grid">
+            {items.map(({ id, en, ur, icon: Icon }) => <button key={id} type="button" className="mm-tile" aria-current={page === id ? 'page' : undefined} onClick={() => navigate(id)}><span className="mm-icon"><Icon size={24} aria-hidden="true" />{badge(id)}</span><span className="mm-label">{t(en, ur)}</span></button>)}
+          </div></section>)}
+          <section className="mm-group" aria-label={t('Account', 'اکاؤنٹ')}><h3 aria-hidden="true">{t('Account', 'اکاؤنٹ')}</h3><div className="mm-grid">
+            <button type="button" className="mm-tile" aria-current={page === settingsPage ? 'page' : undefined} onClick={() => navigate(settingsPage)}><span className="mm-icon"><Settings size={24} aria-hidden="true" /></span><span className="mm-label">{t('Settings', 'ترتیبات')}</span></button>
+            <button type="button" className="mm-tile is-signout" onClick={() => { setMoreOpen(false); if (window.confirm(t('Sign out of TexPilot?', 'کیا آپ ٹیکس پائلٹ سے سائن آؤٹ کرنا چاہتے ہیں؟'))) signOutByHand(); }}><span className="mm-icon"><LogOut size={24} aria-hidden="true" /></span><span className="mm-label">{t('Sign out', 'سائن آؤٹ')}</span></button>
+          </div></section>
+        </nav>
+      </>}
     </Sheet>
     <div className="live-main-shell"><header className="live-topbar" ref={topbarRef}>{brand}{backButton}<p className="live-topbar-title">{crumbName && crumbName !== pageTitle && <span className="yf-crumb-group">{crumbName}<ChevronRight size={14} aria-hidden="true" /></span>}{pageTitle}</p><div className="live-head-actions"><button className="yf-search" onClick={() => setPaletteOpen(true)} aria-label={`${t("Search")} ${shortcut}: ${t("Search pages and batches")}`} aria-keyshortcuts="Control+K Meta+K" title={`${t("Search")} (${shortcut})`}><Search size={20} aria-hidden="true" /><span>{t("Search")}</span>{" "}<kbd aria-hidden="true">{shortcut}</kbd></button>{actionIcons}</div></header>
     <main id="live-main" key={`${route}:${selected?.id || ''}:${action?.type || ''}`} className="live-content" data-page={action ? 'form' : selected ? 'batch' : page} tabIndex={-1}>

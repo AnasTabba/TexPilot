@@ -22,6 +22,7 @@ import './home-setup?styles';
 import './home-loads?styles';
 import { setupNeeded } from './home-setup-needed';
 import { lazyScreen } from './shared/lazy-screen';
+import { useAfterFirstPaint, usePhoneLayout } from './shared/after-paint';
 import './people-ui.css';
 import './WorkspaceDashboard.css';
 import './home-dashboard.css';
@@ -187,6 +188,11 @@ export function Dashboard({ member, inbox, reload, state, onChanged, onProduce }
   const { count: approvals, settled: approvalsSettled } = usePendingApprovals(isAdmin);
   const { open, blocked, failed, markRead } = useOpen(member, reload, state.movements);
   useFreshInbox(reload);
+  // Phones draw the first screen (greeting, counts, batches, the work waiting) first and the cards below it in the next
+  // frame: a cheap phone shows Home sooner and still gets every card. Recent activity is a laptop card (hidden on
+  // phones by home-recent.css), so a phone does not draw it at all. Laptops draw everything at once, as before.
+  const phone = usePhoneLayout();
+  const below = useAfterFirstPaint(phone);
   const attentionLive = queue.canAct && !queue.hidden;
   // Stock moved (a batch sent to production or finished from the app's own sheet): read the queue again at once, so
   // a row that is done does not wait for the next 30 s poll.
@@ -253,19 +259,21 @@ export function Dashboard({ member, inbox, reload, state, onChanged, onProduce }
       <AttentionWidget member={member} onChanged={onChanged} queue={queue} state={state} onProduce={onProduce} />
       {nothing && <div className="home-clear"><CheckCircle2 size={24} aria-hidden="true" /><p>{t('Nothing needs you right now.', 'اس وقت آپ کے لیے کوئی کام منتظر نہیں۔')}</p></div>}
     </section>
-    {member.role === 'dispatch' && <HomeLoads />}
-    <HomeRolls />
-    <StockMix state={state} />
-    <WeekChart state={state} />
-    <HomeRecent state={state} />
-    {moneyRole && <MoneyFigures member={member} />}
-    <Section title={t('Start', 'شروع کریں')} className="wd-start">
-      <nav aria-label={t('Main jobs', 'اہم کام')} className="wd-jobs"><ul>{JOBS[member.role].map(([enLabel, urLabel, to, Icon]) => <li key={to}><JobTile className="wd-job" icon={<Icon />} label={t(enLabel, urLabel)} hint={JOB_HINTS[to] ? t(...JOB_HINTS[to]) : undefined} onClick={() => { location.hash = `#/${to}`; }} /></li>)}</ul></nav>
-    </Section>
-    <a className="home-updates" href="#/notifications">
-      <Bell size={20} aria-hidden="true" />
-      <span><strong>{t('All notifications', 'تمام اطلاعات')}</strong><small>{routineUnread > 0 ? t(`${routineUnread} unread ${routineUnread === 1 ? 'update' : 'updates'}`, `${routineUnread} نہ پڑھی ہوئی تازہ کاری`) : t('Updates and history', 'تازہ کاری اور تاریخ')}</small></span>
-      <ChevronRight className="home-flip" size={20} aria-hidden="true" />
-    </a>
+    {below && <>
+      {member.role === 'dispatch' && <HomeLoads />}
+      <HomeRolls />
+      <StockMix state={state} />
+      <WeekChart state={state} />
+      {!phone && <HomeRecent state={state} />}
+      {moneyRole && <MoneyFigures member={member} />}
+      <Section title={t('Start', 'شروع کریں')} className="wd-start">
+        <nav aria-label={t('Main jobs', 'اہم کام')} className="wd-jobs"><ul>{JOBS[member.role].map(([enLabel, urLabel, to, Icon]) => <li key={to}><JobTile className="wd-job" icon={<Icon />} label={t(enLabel, urLabel)} hint={JOB_HINTS[to] ? t(...JOB_HINTS[to]) : undefined} onClick={() => { location.hash = `#/${to}`; }} /></li>)}</ul></nav>
+      </Section>
+      <a className="home-updates" href="#/notifications">
+        <Bell size={20} aria-hidden="true" />
+        <span><strong>{t('All notifications', 'تمام اطلاعات')}</strong><small>{routineUnread > 0 ? t(`${routineUnread} unread ${routineUnread === 1 ? 'update' : 'updates'}`, `${routineUnread} نہ پڑھی ہوئی تازہ کاری`) : t('Updates and history', 'تازہ کاری اور تاریخ')}</small></span>
+        <ChevronRight className="home-flip" size={20} aria-hidden="true" />
+      </a>
+    </>}
   </div>;
 }

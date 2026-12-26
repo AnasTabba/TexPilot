@@ -49,13 +49,14 @@ export default function CommandPalette({ items, open, onOpenChange }: { items: P
 
   return <dialog ref={dialog} className="yf-palette" aria-label={t('Search pages and batches')} onClose={() => { if (!dialog.current?.open) onOpenChange(false); }} onClick={event => { if (event.target === event.currentTarget) onOpenChange(false); }}>
     <div className="yf-palette-field"><Search size={20} aria-hidden="true" />
-      <input ref={input} type="text" role="combobox" aria-expanded="true" aria-controls={listId} aria-autocomplete="list" aria-activedescendant={shown.length ? `${listId}-${current}` : undefined} value={query} onChange={event => { setQuery(event.target.value); setActive(0); }} onKeyDown={onKey} placeholder={t('Go to a page or batch…')} aria-label={t('Search pages and batches')} autoComplete="off" />
+      <input ref={input} type="text" role="combobox" aria-expanded="true" aria-controls={listId} aria-autocomplete="list" aria-activedescendant={open && shown.length ? `${listId}-${current}` : undefined} value={query} onChange={event => { setQuery(event.target.value); setActive(0); }} onKeyDown={onKey} placeholder={t('Go to a page or batch…')} aria-label={t('Search pages and batches')} autoComplete="off" />
     </div>
     <ul id={listId} role="listbox" className="yf-palette-list" aria-label={t('Results')}>
-      {shown.map((item, index) => { const Icon = item.icon; return <li key={item.id} id={`${listId}-${index}`} role="option" aria-selected={index === current} onMouseEnter={() => setActive(index)} onClick={() => pick(item)}>
+      {/* Only while open: a closed palette's rows were drawn again on every page change. */}
+      {open && shown.map((item, index) => { const Icon = item.icon; return <li key={item.id} id={`${listId}-${index}`} role="option" aria-selected={index === current} onMouseEnter={() => setActive(index)} onClick={() => pick(item)}>
         <Icon size={20} aria-hidden="true" /><span className="yf-palette-label">{item.label}</span><span className="yf-palette-detail">{item.detail}</span>
       </li>; })}
-      {!shown.length && <li role="status" className="yf-palette-empty">{t('No page or batch matches.')}</li>}
+      {open && !shown.length && <li role="status" className="yf-palette-empty">{t('No page or batch matches.')}</li>}
     </ul>
     <p className="yf-palette-hint" aria-hidden="true"><span><kbd>↑</kbd><kbd>↓</kbd> {t('move')}</span><span><kbd>Enter</kbd> {t('open')}</span><span><kbd>Esc</kbd> {t('close')}</span></p>
   </dialog>;
