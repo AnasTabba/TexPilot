@@ -179,3 +179,16 @@ test('opening stock does not count toward the supervisor\'s 24-hour adjustment t
   const opening = f.sql.prepare("SELECT id FROM movements WHERE request_hash LIKE 'source:opening:%'").get().id;
   assert.equal((await f.call('/erp/stock/batches/reverse', { id: crypto.randomUUID(), movementId: opening, reason: 'Typed wrong' }, 'Saima')).status, 404);
 });
+
+test('the same request id in other letter case is the same id: never a 5xx that no retry can fix', async () => {
+  const f = await fixture(), cotton = await f.insertProduct(), denim = await f.insertProduct();
+  const id = crypto.randomUUID();
+  assert.equal((await f.call(path, { id, pin: PIN, rows: [row(cotton)] })).status, 201);
+  // Another list sent with the id in capitals: the id is taken (409), not a failed batch (5xx) the app would retry forever.
+  const upper = await f.call(path, { id: id.toUpperCase(), pin: PIN, rows: [row(denim)] });
+  assert.equal(upper.status, 409, upper.text);
+  // The same list with the id in capitals is the same import sent again.
+  const again = await f.call(path, { id: id.toUpperCase(), pin: PIN, rows: [row(cotton)] });
+  assert.equal(again.status, 200, again.text); assert.equal(again.data.replayed, true);
+  assert.equal(count(f, 'movements'), 1); assert.equal(lotsOf(f, denim).length, 0);
+});

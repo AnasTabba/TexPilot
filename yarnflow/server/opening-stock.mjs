@@ -49,7 +49,9 @@ export async function openingStockApi(request, env, member, data) {
   const db = env.DB, w = member.workspace_id, now = Date.now();
   viewer(member);
   keys(data, ['id', 'pin', 'rows']);
-  const id = recordId(data.id);
+  // A UUID in capitals is the same id: compared and stored in small letters, so the guards inside the batch (which match
+  // the movements' request_hash) and the replay check agree on it.
+  const id = recordId(data.id).toLowerCase();
   if (!Array.isArray(data.rows) || !data.rows.length || data.rows.length > OPENING_ROWS) fail(422, 'Send between 1 and 500 opening stock rows.');
   const rows = data.rows.map(rowOf);
   const seen = new Set();
