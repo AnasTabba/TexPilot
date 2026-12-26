@@ -189,3 +189,11 @@ test('a cost column named per bundle or per 10 lb is a problem, never read as a 
   assert.deepEqual(readCost('450/kg', 'Rate/Bundle', 'kg', 'PKR'), { perKgMinor: 45_000, notes: [] });
   assert.equal((readCost('200', 'Rate/lb', 'kg', 'PKR') as { perKgMinor: number }).perKgMinor, 44_092);
 });
+
+test('a batch named like a delivery waiting for inspection is a problem row; the OPENING name steps past it', () => {
+  const rows = [['Material', 'Qty', 'Batch'], ['Poly 150D', '40', 'LOT-7'], ['Cotton combed 30/1', '10', '']];
+  const match = matchFields(rows[0], STOCK_FIELDS);
+  const [named, unnamed] = buildStockPreview(rows, match.mapping, true, context({ arrivals: [{ product_id: 'p-poly', reference: 'LOT-7' }, { product_id: 'p-cotton', reference: 'OPENING' }] }));
+  assert.equal(named.status, 'problem'); assert.match(named.reasons[0][0], /waiting for inspection/);
+  assert.equal(unnamed.status, 'add'); assert.equal(unnamed.batch, 'OPENING-2');
+});

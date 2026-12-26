@@ -72,8 +72,8 @@ export default function OpeningStock({ state, onChanged, onReset, onMaterials }:
   // Materials with a batch already have stock history: they take no opening stock (the server refuses them too).
   const stocked = useMemo(() => new Set(state.lots.map(lot => lot.product_id)), [state.lots]);
   const preview = useMemo(() => !table || !mapping || !money.currency || tooMany ? null
-    : buildStockPreview(table.rows, mapping, hasHeader, { products: state.products, stocked, unit: draft.unit, stage: draft.stage, currency: money.currency }, table.numbers),
-  [table, mapping, hasHeader, state.products, stocked, draft.unit, draft.stage, money.currency, tooMany]);
+    : buildStockPreview(table.rows, mapping, hasHeader, { products: state.products, stocked, arrivals: state.qcArrivals ?? [], unit: draft.unit, stage: draft.stage, currency: money.currency }, table.numbers),
+  [table, mapping, hasHeader, state.products, stocked, state.qcArrivals, draft.unit, draft.stage, money.currency, tooMany]);
   const group = (status: StockRow['status']) => preview?.filter(row => row.status === status) ?? [];
   const toAdd = group('add'), skipped = group('skip'), unknown = group('unknown'), problems = group('problem');
   const totals = preview ? stockTotals(preview) : null;
@@ -131,8 +131,8 @@ export default function OpeningStock({ state, onChanged, onReset, onMaterials }:
       else if (status === 0 || status >= 500) setDraft(old => ({ ...old, result: { state: 'failed', retry: true, why: ['No answer from the server, so nothing is confirmed. Press Try again: the same list goes with the same request id, so it is never added twice.', 'سرور سے جواب نہیں آیا، اس لیے کچھ تصدیق نہیں ہوا۔ «دوبارہ کوشش کریں» دبائیں: یہی فہرست اسی درخواست نمبر کے ساتھ جاتی ہے، اس لیے دو بار شامل نہیں ہو گی۔'] } }));
       else {
         setDraft(old => ({ ...old, result: { state: 'failed', retry: false, why: [message, ''] } }));
-        // A material that got stock meanwhile: read the stock again so the list shows which rows are now skipped.
-        if (code === 'HAS_STOCK') await onChanged();
+        // A material that got stock, or a delivery registered, meanwhile: read the stock again so the list shows the rows.
+        if (code === 'HAS_STOCK' || code === 'LOT_REFERENCE') await onChanged();
       }
     } finally {
       setSending(false);

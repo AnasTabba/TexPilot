@@ -205,6 +205,9 @@ export interface StockContext {
   products: readonly StockProduct[];
   /** Materials that already have a batch (stock history): their rows are skipped. */
   stocked: ReadonlySet<string>;
+  /** Deliveries registered for inspection (product and lot reference): a batch may not take their name (the server
+   * refuses it, LOT_REFERENCE), or the delivery could not be received. */
+  arrivals?: readonly { product_id: string; reference: string }[];
   /** For rows without their own unit or stage. */
   unit: WeightUnit;
   stage: StockStage;
@@ -243,6 +246,7 @@ export function buildStockPreview(rows: readonly (readonly string[])[], mapping:
     const code = product.sku.trim().toLowerCase(), name = nameKey(product.name);
     byCode.set(code, [...(byCode.get(code) ?? []), product]); byName.set(name, [...(byName.get(name) ?? []), product]);
   }
+  const waiting = new Set((context.arrivals ?? []).map(a => `${a.product_id}|${a.reference}`));
   const batches = new Map<string, number>();
   const used = new Map<string, Set<string>>();
   const out = data.map((row, index): StockRow => {
@@ -289,6 +293,7 @@ export function buildStockPreview(rows: readonly (readonly string[])[], mapping:
       if (batches.has(key)) reasons.push([`Same material and batch as row ${batches.get(key)} of this list.`, `اس فہرست کی قطار ${batches.get(key)} جیسا ہی مٹیریل اور بیچ۔`]);
       else batches.set(key, line);
       const names = used.get(product.id) ?? new Set<string>(); names.add(batch.toLowerCase()); used.set(product.id, names);
+      if (waiting.has(`${product.id}|${batch}`)) reasons.push([`A delivery of this material waiting for inspection has the lot reference ${batch}. Give this batch another name.`, `اس مٹیریل کی ایک آمد جو معائنے کی منتظر ہے اس کا لاٹ حوالہ \u2066${batch}\u2069 ہے۔ اس بیچ کو کوئی اور نام دیں۔`]);
     }
     const status: StockStatus = unknown ? 'unknown' : reasons.length ? 'problem'
       : product && context.stocked.has(product.id) ? 'skip' : quantity.zero ? 'skip' : 'add';
@@ -304,7 +309,7 @@ export function buildStockPreview(rows: readonly (readonly string[])[], mapping:
     if (row.status !== 'add' || row.batch || !row.product) continue;
     const names = used.get(row.product.id) ?? new Set<string>();
     let batch = OPENING_BATCH;
-    for (let n = 2; names.has(batch.toLowerCase()); n++) batch = `${OPENING_BATCH}-${n}`;
+    for (let n = 2; names.has(batch.toLowerCase()) || waiting.has(`${row.product.id}|${batch}`); n++) batch = `${OPENING_BATCH}-${n}`;
     names.add(batch.toLowerCase()); used.set(row.product.id, names);
     row.batch = batch;
     row.notes.push([`No batch in the list: named it ${batch}.`, `فہرست میں بیچ نہیں تھا: اس کا نام ${batch} رکھا گیا۔`]);
