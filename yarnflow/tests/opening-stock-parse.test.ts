@@ -190,10 +190,12 @@ test('a cost column named per bundle or per 10 lb is a problem, never read as a 
   assert.equal((readCost('200', 'Rate/lb', 'kg', 'PKR') as { perKgMinor: number }).perKgMinor, 44_092);
 });
 
-test('a batch named like a delivery waiting for inspection is a problem row; the OPENING name steps past it', () => {
+test('a batch named like a delivery not yet received (waiting or rejected) is a problem row; the OPENING name steps past it', () => {
+  // The arrivals are every delivery the server would refuse the name of (GET /api/erp/import/opening-stock), so the
+  // reason must not say "waiting": a rejected delivery is listed too (review 27 Dec 2026).
   const rows = [['Material', 'Qty', 'Batch'], ['Poly 150D', '40', 'LOT-7'], ['Cotton combed 30/1', '10', '']];
   const match = matchFields(rows[0], STOCK_FIELDS);
   const [named, unnamed] = buildStockPreview(rows, match.mapping, true, context({ arrivals: [{ product_id: 'p-poly', reference: 'LOT-7' }, { product_id: 'p-cotton', reference: 'OPENING' }] }));
-  assert.equal(named.status, 'problem'); assert.match(named.reasons[0][0], /waiting for inspection/);
+  assert.equal(named.status, 'problem'); assert.equal(named.reasons[0][0], 'A delivery of this material registered for inspection, not yet received into stock, has the lot reference LOT-7. Give this batch another name.');
   assert.equal(unnamed.status, 'add'); assert.equal(unnamed.batch, 'OPENING-2');
 });

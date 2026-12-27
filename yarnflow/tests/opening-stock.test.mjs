@@ -220,3 +220,25 @@ test('two imports sent at the same moment cannot pass the hourly limit together'
   assert.deepEqual(answers.map(x => x.status).sort(), [201, 429], answers.map(x => x.text).join(' | '));
   assert.equal(count(f, 'movements'), 300);
 });
+
+test('the preview reads every delivery not yet received, rejected ones too, so it refuses what the server refuses', async () => {
+  // Review 27 Dec: the preview knew only the deliveries still waiting for inspection, while the server refuses a batch
+  // named like any delivery of that material not yet received into stock, a rejected one included (409 LOT_REFERENCE).
+  const f = await fixture();
+  const refOf = inspectionId => f.sql.prepare('SELECT l.reference FROM qc_inspections i JOIN qc_lots l ON l.id=i.lot_id WHERE i.id=?').get(inspectionId).reference;
+  const rejected = await f.submitted({ acceptedMilli: 1000 });
+  assert.equal((await f.call('/erp/qc/reports/decide', { pin: PIN, inspectionId: rejected.inspectionId, decision: 'reject', reason: 'The photos do not show the lot label' }, 'Saima')).status, 200);
+  const waiting = await f.submitted({ acceptedMilli: 1000 });
+  const productId = rejected.productId;
+  const refused = await f.call(path, body([row(productId, { batch: refOf(rejected.inspectionId) })]));
+  assert.equal(refused.status, 409, refused.text); assert.equal(refused.data.code, 'LOT_REFERENCE');
+  const listed = await f.call(path);
+  assert.equal(listed.status, 200, listed.text);
+  assert.deepEqual(listed.data.references.map(r => [r.product_id, r.reference]).sort(), [[productId, refOf(rejected.inspectionId)], [productId, refOf(waiting.inspectionId)]].sort());
+  assert.deepEqual(Object.keys(listed.data.references[0]).sort(), ['product_id', 'reference']);
+  // Only an admin brings in opening stock, so only an admin reads them.
+  for (const name of ['Saima', 'Pervaiz']) assert.equal((await f.call(path, undefined, name)).status, 403, name);
+  // Once the material has stock it takes no opening stock, so its deliveries are no longer listed.
+  assert.equal((await f.call('/erp/qc/reports/decide', { pin: PIN, inspectionId: waiting.inspectionId, decision: 'accept' }, 'Saima')).status, 200);
+  assert.deepEqual((await f.call(path)).data.references, []);
+});

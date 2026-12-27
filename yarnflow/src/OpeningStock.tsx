@@ -45,11 +45,28 @@ function useCurrency() {
   return { currency, failed, retry: () => setAttempt(n => n + 1) };
 }
 
+type Reference = { product_id: string; reference: string };
+/** The lot references of deliveries not yet received (GET /api/erp/import/opening-stock): waiting, rejected or any other,
+ * the same list the server refuses a batch name from (LOT_REFERENCE). Until it answers the preview waits; if it cannot
+ * be read, the deliveries still waiting (in the workspace) are used and the server's own check still holds. */
+function useReferences() {
+  const [references, setReferences] = useState<readonly Reference[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let live = true;
+    inventoryRequest<{ references: Reference[] }>('/erp/import/opening-stock').then(r => { if (live) { setReferences(r.references); setFailed(false); } }, () => { if (live) setFailed(true); });
+    return () => { live = false; };
+  }, [attempt]);
+  return { references, ready: !!references || failed, reload: () => setAttempt(n => n + 1) };
+}
+
 export default function OpeningStock({ state, onChanged, onReset, onMaterials }: { state: WorkspaceState; onChanged: () => Promise<void> | void; onReset: () => void; onMaterials: () => void }) {
   const { t, language, fromServer } = useLanguage();
   const owner = useContext(KeptDraftOwner);
   const [draft, setDraft] = useKeptDraft<StockDraft>(KEY, () => ({ ...EMPTY }));
   const money = useCurrency();
+  const deliveries = useReferences();
   const [problem, setProblem] = useState<Pair | null>(null);
   const [pasted, setPasted] = useState('');
   const [sending, setSending] = useState(false);
@@ -71,9 +88,10 @@ export default function OpeningStock({ state, onChanged, onReset, onMaterials }:
   const tooMany = !!table && (table.more || dataCount > MAX_ROWS);
   // Materials with a batch already have stock history: they take no opening stock (the server refuses them too).
   const stocked = useMemo(() => new Set(state.lots.map(lot => lot.product_id)), [state.lots]);
-  const preview = useMemo(() => !table || !mapping || !money.currency || tooMany ? null
-    : buildStockPreview(table.rows, mapping, hasHeader, { products: state.products, stocked, arrivals: state.qcArrivals ?? [], unit: draft.unit, stage: draft.stage, currency: money.currency }, table.numbers),
-  [table, mapping, hasHeader, state.products, stocked, state.qcArrivals, draft.unit, draft.stage, money.currency, tooMany]);
+  const arrivals = useMemo(() => [...(deliveries.references ?? []), ...(state.qcArrivals ?? [])], [deliveries.references, state.qcArrivals]);
+  const preview = useMemo(() => !table || !mapping || !money.currency || !deliveries.ready || tooMany ? null
+    : buildStockPreview(table.rows, mapping, hasHeader, { products: state.products, stocked, arrivals, unit: draft.unit, stage: draft.stage, currency: money.currency }, table.numbers),
+  [table, mapping, hasHeader, state.products, stocked, arrivals, deliveries.ready, draft.unit, draft.stage, money.currency, tooMany]);
   const group = (status: StockRow['status']) => preview?.filter(row => row.status === status) ?? [];
   const toAdd = group('add'), skipped = group('skip'), unknown = group('unknown'), problems = group('problem');
   const totals = preview ? stockTotals(preview) : null;
@@ -132,6 +150,7 @@ export default function OpeningStock({ state, onChanged, onReset, onMaterials }:
       else {
         setDraft(old => ({ ...old, result: { state: 'failed', retry: false, why: [message, ''] } }));
         // A material that got stock, or a delivery registered, meanwhile: read the stock again so the list shows the rows.
+        if (code === 'LOT_REFERENCE') deliveries.reload();
         if (code === 'HAS_STOCK' || code === 'LOT_REFERENCE') await onChanged();
       }
     } finally {

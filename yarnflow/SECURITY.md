@@ -584,7 +584,11 @@ of "Bring in your lists" (`#/import/stock`, and a link on Stock). No schema chan
 - **No clash with a delivery waiting for inspection** (review fix, 26 Dec 2026). A delivery registered for inspection
   becomes a batch named by its lot reference when it is accepted. An opening batch of the same material with that name
   would make the acceptance fail for good, so the import is refused (409 `LOT_REFERENCE`, checked before and inside the
-  batch) and the admin names the batch differently. The request id is compared in small letters, so the id sent in
+  batch) and the admin names the batch differently. "Waiting" here means any delivery of that material not yet received
+  into stock, a rejected one included (it can still be accepted later). The preview reads exactly that list from
+  `GET /api/erp/import/opening-stock` (admin only, the deliveries of materials with no stock yet, review fix 27 Dec 2026:
+  it knew only the deliveries still waiting, so a rejected delivery's reference passed the preview and was refused on
+  Add), flags such a batch and names a batch without one around them (OPENING-2, …). The request id is compared in small letters, so the id sent in
   capitals is the same id (409, or the first answer back), never a failed batch that Try again cannot fix.
 - **Marked, and not counted as anything else.** Each row is one approved batch (no source, `inventory_type` raw or
   finished), one `receive` movement and its delta, written set-based (`openingQueries` in `server/stock-ledger.mjs`,

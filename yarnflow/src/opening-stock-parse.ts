@@ -205,8 +205,9 @@ export interface StockContext {
   products: readonly StockProduct[];
   /** Materials that already have a batch (stock history): their rows are skipped. */
   stocked: ReadonlySet<string>;
-  /** Deliveries registered for inspection (product and lot reference): a batch may not take their name (the server
-   * refuses it, LOT_REFERENCE), or the delivery could not be received. */
+  /** Deliveries registered for inspection and not yet received into stock, waiting, rejected or any other (product and
+   * lot reference; GET /api/erp/import/opening-stock): a batch may not take their name (the server refuses it,
+   * LOT_REFERENCE), or the delivery could not be received. The automatic OPENING name steps past them too. */
   arrivals?: readonly { product_id: string; reference: string }[];
   /** For rows without their own unit or stage. */
   unit: WeightUnit;
@@ -293,7 +294,7 @@ export function buildStockPreview(rows: readonly (readonly string[])[], mapping:
       if (batches.has(key)) reasons.push([`Same material and batch as row ${batches.get(key)} of this list.`, `اس فہرست کی قطار ${batches.get(key)} جیسا ہی مٹیریل اور بیچ۔`]);
       else batches.set(key, line);
       const names = used.get(product.id) ?? new Set<string>(); names.add(batch.toLowerCase()); used.set(product.id, names);
-      if (waiting.has(`${product.id}|${batch}`)) reasons.push([`A delivery of this material waiting for inspection has the lot reference ${batch}. Give this batch another name.`, `اس مٹیریل کی ایک آمد جو معائنے کی منتظر ہے اس کا لاٹ حوالہ \u2066${batch}\u2069 ہے۔ اس بیچ کو کوئی اور نام دیں۔`]);
+      if (waiting.has(`${product.id}|${batch}`)) reasons.push([`A delivery of this material registered for inspection, not yet received into stock, has the lot reference ${batch}. Give this batch another name.`, `اس مٹیریل کی ایک آمد جو معائنے کے لیے درج ہے اور ابھی اسٹاک میں وصول نہیں ہوئی، اس کا لاٹ حوالہ \u2066${batch}\u2069 ہے۔ اس بیچ کو کوئی اور نام دیں۔`]);
     }
     const status: StockStatus = unknown ? 'unknown' : reasons.length ? 'problem'
       : product && context.stocked.has(product.id) ? 'skip' : quantity.zero ? 'skip' : 'add';

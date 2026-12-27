@@ -37,6 +37,25 @@ export const HAS_STOCK = 'A material in this list already has stock in TexPilot.
 const REUSED = 'This request ID was already used for different values.';
 export const LOT_REFERENCE = 'A batch in this list has the same lot reference as a delivery of that material registered for inspection. Give the batch another name.';
 
+// A delivery registered for inspection that is not yet stock: waiting, in a draft, rejected or anything else, until its
+// accepted quantity is received (quality.mjs receiptQueries makes the lot with the qc_lot's own id). The import refuses
+// a batch named like one of these, and the preview reads the same list (openingReferences), so they always agree.
+const NOT_RECEIVED = 'NOT EXISTS(SELECT 1 FROM lots l WHERE l.id=q.id)';
+
+/**
+ * GET /api/erp/import/opening-stock (admin only, like the import): the lot references of every delivery not yet received
+ * of a material that has no stock yet, so the preview flags exactly the batches the import would refuse (LOT_REFERENCE)
+ * and names a batch without one around them (review fix 27 Dec 2026: it knew only the deliveries still waiting, so a
+ * rejected delivery's reference passed the preview and was refused on Add). A material with stock takes no opening
+ * stock, so its deliveries are left out, which also keeps the list short.
+ */
+export async function openingReferences(env, member) {
+  viewer(member);
+  const references = await all(env.DB, `SELECT q.product_id,q.reference FROM qc_lots q WHERE q.workspace_id=? AND ${NOT_RECEIVED}
+    AND NOT EXISTS(SELECT 1 FROM lots s WHERE s.workspace_id=q.workspace_id AND s.product_id=q.product_id) ORDER BY q.product_id,q.reference LIMIT 5000`, member.workspace_id);
+  return json({ references });
+}
+
 function rowOf(row) {
   if (!Array.isArray(row) || row.length !== 8) fail(422, 'Each opening stock row needs its eight values. Refresh the app and try again.');
   const [productId, batch, stage, grams, cartons, cones, location, cost] = row;
@@ -96,7 +115,7 @@ export async function openingStockApi(request, env, member, data) {
   // A delivery registered for inspection becomes a batch named by its lot reference when it is accepted (quality.mjs
   // receiptQueries). An opening batch with that name would leave the delivery unreceivable, so it is refused here.
   const pairs = JSON.stringify(rows.map(row => [row.productId, row.batch]));
-  const sameReference = 'SELECT 1 AS n FROM qc_lots q JOIN json_each(?) j ON q.product_id=json_extract(j.value,\'$[0]\') AND q.reference=json_extract(j.value,\'$[1]\') WHERE q.workspace_id=? AND NOT EXISTS(SELECT 1 FROM lots l WHERE l.id=q.id)';
+  const sameReference = `SELECT 1 AS n FROM qc_lots q JOIN json_each(?) j ON q.product_id=json_extract(j.value,'$[0]') AND q.reference=json_extract(j.value,'$[1]') WHERE q.workspace_id=? AND ${NOT_RECEIVED}`;
   const clashes = async () => !!await one(db, `${sameReference} LIMIT 1`, pairs, w);
   if (await clashes()) fail(409, LOT_REFERENCE, 'LOT_REFERENCE');
   const currency = (await settingsOf(db, w)).currency;
