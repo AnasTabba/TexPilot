@@ -1,11 +1,11 @@
 // The frame both outside portals share (buyers at #/buyer, suppliers at #/supplier): the factory's name at the top,
 // the signed-in company with an obvious Sign out, the sign-in page with what the portal is for, a password field with
 // Show and its rule in sight before typing, and server refusals as plain sentences in English and Urdu.
-import { useId, useState, type ReactNode } from 'react';
+import { useContext, useId, useState, type ReactNode } from 'react';
 import { Check, Eye, EyeOff, LogOut } from 'lucide-react';
 import { Cone } from './Cone';
 import { InventoryError } from './inventory-client';
-import { AsyncForm } from './shared/forms';
+import { AsyncForm, FormProblems } from './shared/forms';
 import { LanguageSelect, useLanguage } from './shared/i18n';
 import { isolate } from './shared/bidi';
 import './portal.css';
@@ -51,11 +51,13 @@ export function PasswordField({ label, value, onChange, isNew = false, rule = is
   const id = useId(), hint = useId();
   const [shown, setShown] = useState(false);
   const met = value.length >= PASSWORD_MIN && value.trim().length >= PASSWORD_MIN;
+  // A field the form's own check flagged (AsyncForm validate, listed above the fields) is marked invalid for a screen reader.
+  const invalid = useContext(FormProblems).some(item => name !== undefined && item[2] === name);
   return <div className="live-field portal-password-field">
     <label htmlFor={id}>{label}</label>
     <div className="portal-password" dir="ltr">
       <input id={id} name={name} type={shown ? 'text' : 'password'} autoComplete={isNew ? 'new-password' : 'current-password'} value={value} onChange={event => onChange(event.target.value)}
-        required minLength={PASSWORD_MIN} maxLength={128} dir="ltr" spellCheck={false} autoCapitalize="none" aria-describedby={rule ? hint : undefined} />
+        required minLength={PASSWORD_MIN} maxLength={128} dir="ltr" spellCheck={false} autoCapitalize="none" aria-describedby={rule ? hint : undefined} aria-invalid={invalid || undefined} />
       <button type="button" className="portal-reveal" aria-controls={id} aria-pressed={shown} aria-label={shown ? t('Hide password', 'پاس ورڈ چھپائیں') : t('Show password', 'پاس ورڈ دکھائیں')} onClick={() => setShown(!shown)}>
         {shown ? <EyeOff size={20} aria-hidden="true" /> : <Eye size={20} aria-hidden="true" />}
       </button>

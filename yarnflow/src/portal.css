@@ -24,6 +24,9 @@
 .portal-card .live-segments { width: 100%; }
 .portal-card .live-segments > button { flex: 1; min-height: 48px; }
 .portal-staff-link { justify-self: center; min-height: 44px; display: inline-flex; align-items: center; color: var(--ink-2); font-size: 15px; }
+/* "Not now, sign out" under the forced password change sits like "Factory staff? Sign in here": centred, the same size.
+   (Its rule was in portal-access.css, which the portal pages do not load, so it hugged the start edge.) */
+.portal-card .portal-not-now { justify-self: center; min-height: 44px; font-size: 15px; }
 .portal-ended { display: flex; gap: 10px; align-items: flex-start; }
 
 /* Password with Show; its rule is in sight before typing. */

@@ -63,8 +63,28 @@ test('a buyer from a list: the sales manager gives the login, the buyer must cho
   await expect(buyer.getByRole('heading', { name: 'Choose your own password' })).toBeVisible();
   await expect(buyer.getByRole('button', { name: 'Sign out', exact: true })).toHaveCount(0);
   expect((await buyer.request.get('/api/buyer/me')).status()).toBe(401);
-  await buyer.getByLabel('New password', { exact: true }).fill('ali traders own password');
-  await buyer.getByLabel('New password again', { exact: true }).fill('ali traders own password');
+  // Too short and not the same: the app's own list says both (no browser bubble), takes the focus, links to each field,
+  // and marks both fields invalid. Nothing is sent.
+  const newPassword = buyer.getByLabel('New password', { exact: true }), newAgain = buyer.getByLabel('New password again', { exact: true });
+  let sent = 0;
+  buyer.on('request', request => { if (request.url().endsWith('/api/buyer/password')) sent++; });
+  await newPassword.fill('short');
+  await newAgain.fill('shorter');
+  await newAgain.press('Enter');
+  const problems = buyer.locator('.live-problems');
+  await expect(problems).toBeFocused();
+  await expect(problems).toContainText('Check these 2 things before saving:');
+  await expect(newPassword).toHaveAttribute('aria-invalid', 'true');
+  await expect(newAgain).toHaveAttribute('aria-invalid', 'true');
+  await problems.getByRole('button', { name: 'The two passwords are not the same. Type the same password twice.' }).click();
+  await expect(newAgain).toBeFocused();
+  // Each fix drops its line at once; a fixed field is no longer marked.
+  await newPassword.fill('ali traders own password');
+  await expect(problems).toContainText('Check this before saving:');
+  await expect(newPassword).not.toHaveAttribute('aria-invalid', 'true');
+  expect(sent).toBe(0);
+  await newAgain.fill('ali traders own password');
+  await expect(problems).toHaveCount(0);
   await buyer.getByRole('button', { name: 'Save my password', exact: true }).click();
   await expect(buyer.getByText('Your own password is saved. Use it from now on.')).toBeVisible();
   await expect(buyer.getByRole('button', { name: 'Sign out', exact: true })).toBeVisible();
@@ -256,4 +276,8 @@ test('the reset reads in Urdu, and the sales manager sees no reset action', asyn
   await page.getByRole('dialog').getByRole('textbox').first().fill('2468');
   await expect(panel.locator('output.pa-password')).toBeVisible();
   await expect(panel).toContainText('پاس ورڈ ری سیٹ ہو گیا۔ نیا ابتدائی پاس ورڈ');
+  // The last day for the new password, inside that Urdu sentence, is an Urdu date (not "30 Dec 2026, 14:15").
+  const sentence = panel.locator('p').filter({ hasText: 'تک نیا پاس ورڈ چنیں گے' });
+  await expect(sentence).toHaveText(/(جنوری|فروری|مارچ|اپریل|مئی|جون|جولائی|اگست|ستمبر|اکتوبر|نومبر|دسمبر)/);
+  await expect(sentence).not.toHaveText(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/);
 });
