@@ -1,7 +1,7 @@
 import { Suspense, lazy, useCallback, useContext, useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { Boxes, Building2, Check, CircleCheck, CircleSlash, ClipboardPaste, Copy, FileSpreadsheet, PackageOpen, RotateCcw, TriangleAlert, UsersRound } from 'lucide-react';
 import { InventoryError, inventoryRequest, type Member, type WorkspaceState } from './inventory-client';
-import { useKeptDraft, forgetKept, keptStorage, writeKept, KeptDraftOwner } from './shared/kept-draft';
+import { useKeptDraft, forgetKept, keptStorage, readKept, writeKept, KeptDraftOwner } from './shared/kept-draft';
 import { useLanguage } from './shared/i18n';
 import { isolateIn } from './shared/bidi';
 import { ErrorState, LoadingCards } from './shared/ui';
@@ -24,6 +24,8 @@ import './import-lists.css';
 const OpeningStock = lazy(() => import('./OpeningStock'));
 
 const KEY = 'import.lists';
+/** Lists of another kind that were part-way when the address asked for a different one, by kind: kept, never dropped. */
+const PARKED = 'import.lists.parked';
 /** Why the admin added materials, which is otherwise the supervisor's or purchase manager's work (audited with each one). */
 const MATERIAL_REASON = 'Brought in from the factory list (Bring in your lists)';
 
@@ -43,6 +45,10 @@ const isKind = (value: string): value is ListKind => value === 'buyers' || value
 /** A list, or opening stock. */
 type Choice = ListKind | 'stock';
 const isChoice = (value: string): value is Choice => isKind(value) || value === 'stock';
+/** A list was read in, or sent: leaving it for another kind must keep it. */
+const hasWork = (draft: ImportDraft) => !!draft.text || !!draft.run;
+/** The address says which list this screen shows (#/import/stock from Stock); `location.replace` keeps Back working. */
+const showInAddress = (choice: Choice | '') => { const want = choice ? `#/import/${choice}` : '#/import'; if (location.hash !== want) location.replace(want); };
 
 const WORDS: Record<ListKind, { one: string; many: string; ur: string; list: Pair; open: string; openLabel: Pair; status: Pair }> = {
   buyers: { one: 'buyer', many: 'buyers', ur: 'خریدار', list: ['Buyers', 'خریدار'], open: '#/buyers/active', openLabel: ['Open buyers', 'خریدار کھولیں'],
@@ -88,6 +94,7 @@ export default function ImportLists({ member, state, tab, onChanged }: { member:
   const { t, language, fromServer } = useLanguage();
   const owner = useContext(KeptDraftOwner);
   const [draft, setDraft] = useKeptDraft<ImportDraft>(KEY, () => ({ ...EMPTY, kind: isChoice(tab) ? tab : '' }));
+  const [parked, setParked] = useKeptDraft<Record<string, ImportDraft>>(PARKED, {});
   const kind = isKind(draft.kind) ? draft.kind : null;
   const words = kind ? WORDS[kind] : null;
   const [reloadKey, setReloadKey] = useState(0);
@@ -129,8 +136,25 @@ export default function ImportLists({ member, state, tab, onChanged }: { member:
   const startAgain = () => {
     if (owner) forgetKept(keptStorage(), owner, KEY);
     setDraft({ ...EMPTY }); setProblem(null); setPasted(''); setShowAll({}); setCopied('');
+    showInAddress('');
   };
-  const choose = (next: Choice) => setDraft(old => ({ ...EMPTY, kind: next, ids: old.ids }));
+  // Another kind: a list part-way is parked under its kind (not dropped), and a parked list of the new kind comes back.
+  const switchTo = (next: Choice) => {
+    if (draft.kind === next) return;
+    const now = draft, back = parked[next];
+    setParked(old => {
+      const kept = { ...old };
+      delete kept[next];
+      if (now.kind && hasWork(now)) kept[now.kind] = now;
+      return kept;
+    });
+    setDraft(back ? { ...back, ids: { ...now.ids, ...back.ids } } : { ...EMPTY, kind: next, ids: now.ids });
+    setProblem(null); setPasted(''); setShowAll({}); setCopied('');
+  };
+  const choose = (next: Choice) => { switchTo(next); showInAddress(next); };
+  // The address wins (a link from Stock, Suppliers or Buyers, or Back): it names the list to show. Not while rows are
+  // being sent, since each answer is written into the list being sent; the switch waits until the sending stops.
+  useEffect(() => { if (isChoice(tab) && !running) switchTo(tab); }, [tab, running]); // eslint-disable-line react-hooks/exhaustive-deps
   const takeText = (text: string, fileName: string, utf8: boolean) => {
     setProblem(null);
     if (!readTable(text, 2).rows.length) { setProblem(['There are no rows in it.', 'اس میں کوئی قطار نہیں۔']); return; }
@@ -232,6 +256,15 @@ export default function ImportLists({ member, state, tab, onChanged }: { member:
   // ---- Screens -----------------------------------------------------------------------------------------------------
   if (member.role !== 'admin') return <section className="live-panel imp"><p>{t('Only an admin can bring in lists.', 'فہرستیں صرف ایڈمن لا سکتا ہے۔')}</p></section>;
 
+  // Lists kept from before, of another kind than the one shown: said plainly, each with the way back to it. Opening
+  // stock keeps its own draft (OpeningStock.tsx), so it is read from there.
+  const stockKept = draft.kind !== 'stock' && !!owner && !!readKept(keptStorage(), owner, 'import.stock', { text: '' }).text;
+  const keptKinds = KINDS.filter(item => item.kind !== draft.kind && (item.kind === 'stock' ? stockKept : !!parked[item.kind] && hasWork(parked[item.kind])));
+  const keptNote = keptKinds.map(item => <div key={item.kind} className="live-warning imp-kept" role="status">
+    <span>{t(`Your ${item.title[0].toLowerCase()} list from before is kept as you left it.`, `آپ کی پہلے والی «${item.title[1]}» کی فہرست ویسے ہی محفوظ ہے جیسے آپ نے چھوڑی تھی۔`)}</span>
+    <button type="button" className="button" disabled={running} onClick={() => choose(item.kind)}>{t(`Go back to ${item.title[0].toLowerCase()}`, `«${item.title[1]}» پر واپس جائیں`)}</button>
+  </div>);
+
   const kindPicker = <section className="live-panel imp-step" aria-labelledby="imp-kind">
     <h2 id="imp-kind">{t('What do you want to bring in?', 'آپ کیا لانا چاہتے ہیں؟')}</h2>
     <p className="imp-lead">{t('If you keep buyers, suppliers or materials in Excel, bring them in here instead of typing each one. Nothing is saved until you check the list and press Add.', 'اگر آپ خریدار، سپلائرز یا مٹیریل ایکسل میں رکھتے ہیں تو ہر ایک ٹائپ کرنے کے بجائے یہاں لے آئیں۔ فہرست دیکھ کر «شامل کریں» دبانے تک کچھ محفوظ نہیں ہوتا۔')}</p>
@@ -241,16 +274,17 @@ export default function ImportLists({ member, state, tab, onChanged }: { member:
   </section>;
 
   if (draft.kind === 'stock') return <div className="imp">
+    {keptNote}
     <Suspense fallback={<LoadingCards label={t('Opening…', 'کھل رہا ہے…')} cards={2} />}>
       <OpeningStock state={state} onChanged={onChanged} onReset={startAgain} onMaterials={() => choose('materials')} />
     </Suspense>
   </div>;
-  if (!kind || !words) return <div className="imp">{kindPicker}</div>;
+  if (!kind || !words) return <div className="imp">{keptNote}{kindPicker}</div>;
 
-  const head = <div className="imp-head">
+  const head = <><div className="imp-head">
     <p><span className="imp-kind-chip">{t(...words.list)}</span>{draft.fileName && <bdi className="imp-file">{draft.fileName}</bdi>}</p>
     <button type="button" className="button" onClick={startAgain} disabled={running}><RotateCcw size={18} aria-hidden="true" />{t('Start again', 'دوبارہ شروع کریں')}</button>
-  </div>;
+  </div>{keptNote}</>;
 
   // Sending, sent, or stopped part-way: the rows as they were when Add was pressed, each with what happened.
   if (draft.run) {

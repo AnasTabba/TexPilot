@@ -97,6 +97,40 @@ test('materials from Stock: a code made from the name, an existing material skip
   expect(after.lots.length).toBe(before.lots.length);
 });
 
+test('the address names the list: a link to Opening stock opens it while a buyers list is part-way, and that list is kept', async ({ page }) => {
+  await signIn(page);
+  await page.goto('/#/import/buyers');
+  await page.locator('input[type=file]').setInputFiles(csv('Name,City\nKept Buyer,Lahore\nOther Buyer,Karachi\n'));
+  await expect(tally(page)).toContainText('2 to add');
+  // The link from Stock lands on Opening stock, not on the buyers list that was waiting.
+  await page.goto('/#/inventory');
+  await page.getByRole('link', { name: 'Bring in opening stock from Excel' }).click();
+  await expect(page.getByRole('heading', { name: 'Your stock list' })).toBeVisible();
+  await expect(page).toHaveURL(/#\/import\/stock$/);
+  // The buyers list is not dropped: the screen says so and goes back to it, rows and all.
+  const kept = page.getByRole('status').filter({ hasText: 'Your buyers list from before is kept as you left it.' });
+  await expect(kept).toBeVisible();
+  await kept.getByRole('button', { name: 'Go back to buyers' }).click();
+  await expect(page).toHaveURL(/#\/import\/buyers$/);
+  await expect(tally(page)).toContainText('2 to add');
+  await expect(page.locator('.imp-name').filter({ hasText: 'Kept Buyer' })).toBeVisible();
+  // Typed in the address while the screen is already open: the address wins again (a pasted or bookmarked link).
+  await page.evaluate(() => { location.hash = '#/import/suppliers'; });
+  await expect(page.locator('.imp-kind-chip')).toHaveText('Suppliers');
+  await expect(page.getByRole('status').filter({ hasText: 'Your buyers list from before is kept' })).toBeVisible();
+  // Through an idle lock and a fresh load on the buyers address, the list is still there.
+  await page.reload();
+  await page.goto('/#/import/buyers');
+  await expect(tally(page)).toContainText('2 to add');
+  await expect(page.getByRole('status').filter({ hasText: /list from before is kept/ })).toHaveCount(0);
+  // Start again drops this list only; nothing else is kept, so the picker shows with no note, on the plain address.
+  await page.getByRole('button', { name: 'Start again' }).click();
+  await expect(page.getByRole('heading', { name: 'What do you want to bring in?' })).toBeVisible();
+  await expect(page).toHaveURL(/#\/import$/);
+  await expect(page.getByRole('status').filter({ hasText: /list from before is kept/ })).toHaveCount(0);
+  expect((await buyers(page)).map(b => b.name)).not.toContain('Kept Buyer');
+});
+
 test('a lost answer midway, an idle lock, then Try again: every buyer is added once', async ({ page }) => {
   await page.clock.install();
   await signIn(page);
