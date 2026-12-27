@@ -48,3 +48,16 @@ test('opening stock was in the store before TexPilot: it is neither received nor
   assert.equal(week.received.at(-1), 40_000);
   assert.equal(week.passed.at(-1), 0);
 });
+
+test('a stock adjustment is a correction, not a delivery: it is neither received nor passed', () => {
+  // Review 27 Dec: a supervisor's +50 kg correction on an old batch read as 50 kg received that day, and one on a batch
+  // from a QC arrival as 50 kg passed QC. A positive adjustment is a receive movement whose request_hash is
+  // `source:<adjustment id>` (server/stock.mjs adjustmentQueries).
+  const adjusted = (id: string, lotId: string, grams: number) => ({ ...receive(id, lotId, grams), request_hash: `source:7d0c3c1e-4b7a-4c55-9a52-${id.padStart(12, '0')}` });
+  const week = weekFigures({ serverTime: NOW, lots: [lot('old'), lot('rcv', 'qc_lot'), lot('fin')], balances: [], arrivals: [], qualityEvents: [],
+    movements: [adjusted('a1', 'old', 50_000), adjusted('a2', 'rcv', 25_000),
+      { ...receive('m1', 'rcv', 900_000), request_hash: 'source:0b9d2f0e-1111-4222-8333-444455556666:accepted' },
+      { ...receive('m2', 'fin', 40_000), to_stage: 'finished' as const, request_hash: 'source:finished:["p","fin",40000,0,0,""]' }] });
+  assert.equal(week.received.at(-1), 40_000);
+  assert.equal(week.passed.at(-1), 900_000);
+});
