@@ -134,3 +134,30 @@ for (const language of ['en', 'ur'] as const) {
     });
   }
 }
+
+// Review 27 Dec 2026: on Home's "Last 7 days" in Urdu the day names جمعرات and جمعہ sat almost touching at 360 px.
+// Each day's name is measured as drawn (its glyphs, not its box): names on the same line keep a clear gap, at 14 px.
+test('Urdu Home, 360 px: the week chart\'s day names keep apart, at 14 px or more', async ({ page }) => {
+  await page.addInitScript(() => { try { localStorage.setItem('yf-language', 'ur'); } catch { /* private mode */ } });
+  await signInAs(page, 'Anas');
+  // A week with something in it, so the chart is drawn: a finished batch entered today counts as received.
+  const products = (await (await page.request.get('/api/workspace')).json()).products as { id: string }[];
+  const saved = await page.request.post('/api/erp/stock/finished', { data: { id: crypto.randomUUID(), productId: products[0].id, batch: 'WEEK-1', grams: 25_000, interventionReason: 'Test week chart' }, headers: { Origin: new URL(page.url()).origin } });
+  expect(saved.ok(), await saved.text()).toBeTruthy();
+  await page.reload();
+  const days = page.locator('.hf-week:not([data-zero]) .hf-col-day');
+  await expect(days).toHaveCount(7);
+  await page.locator('.hf-week').screenshot({ path: test.info().outputPath('week-ur-360.png') });
+  const drawn = await days.evaluateAll(nodes => nodes.map(node => {
+    const range = document.createRange(); range.selectNodeContents(node);
+    return { rects: [...range.getClientRects()].filter(r => r.width > 0).map(r => r.toJSON() as DOMRect), size: parseFloat(getComputedStyle(node).fontSize), text: node.textContent };
+  }));
+  const rects = drawn.flatMap((day, i) => day.rects.map(rect => ({ ...rect, i, text: day.text })));
+  for (const day of drawn) expect(day.size, day.text ?? '').toBeGreaterThanOrEqual(14);
+  let closest = Infinity;
+  for (const a of rects) for (const b of rects) {
+    if (a.i >= b.i || Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) <= 2) continue; // other days, on the same line
+    closest = Math.min(closest, Math.max(a.left, b.left) - Math.min(a.right, b.right));
+  }
+  expect(closest, 'the smallest gap between two day names on one line, in px').toBeGreaterThanOrEqual(12);
+});

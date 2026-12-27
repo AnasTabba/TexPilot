@@ -111,6 +111,11 @@ function WeekChart({ state }: { state: WorkspaceState }) {
   const top = Math.max(1, ...received, ...passed);
   const weekday = dateFormat(language === 'ur' ? 'ur-PK' : 'en-GB', { weekday: language === 'ur' ? 'short' : 'narrow', timeZone: 'Asia/Karachi' });
   const longDay = dateFormat(language === 'ur' ? 'ur-PK-u-nu-latn' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'Asia/Karachi' });
+  // Urdu has no short day names (ur-PK's "short" is the whole word), and at 360 px جمعرات and جمعہ sat almost touching
+  // (review 27 Dec 2026). So in Urdu the names take turns on two lines: neighbours never share a line, each name stays
+  // whole and at 14 px, and no new CSS joins the first download. An empty line holds a zero-width space so both lines
+  // keep their height. Screen readers hear the full date from the hidden text beside it.
+  const stagger = language === 'ur';
   const passedWeek = passed.reduce((s, g) => s + g, 0), receivedWeek = received.reduce((s, g) => s + g, 0);
   // A week with nothing received or passed: one line instead of seven empty bars that look like a chart that failed to load.
   if (passedWeek === 0 && receivedWeek === 0) return <section className="home-figures hf-week" data-zero aria-labelledby="home-week-title">
@@ -129,7 +134,7 @@ function WeekChart({ state }: { state: WorkspaceState }) {
           <span data-series="received" style={{ height: `${(received[i] / top) * 100}%` }} />
           <span data-series="passed" style={{ height: `${(passed[i] / top) * 100}%` }} />
         </span>
-        <span className="hf-col-day" aria-hidden="true">{weekday.format(day)}</span>
+        <span className="hf-col-day" aria-hidden="true">{stagger ? i % 2 ? <>{'\u200b'}<br />{weekday.format(day)}</> : <>{weekday.format(day)}<br />{'\u200b'}</> : weekday.format(day)}</span>
         <span className="ui-sr-only">{longDay.format(day)}: {t('passed QC', 'QC پاس')} {weight(passed[i])} kg, {t('received', 'وصول')} {weight(received[i])} kg</span>
       </li>)}
     </ol>
