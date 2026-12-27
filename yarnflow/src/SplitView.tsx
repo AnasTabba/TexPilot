@@ -26,18 +26,31 @@ function usePhoneLayout() {
 // A reference code such as "RFQ-2026-0012", "INV-2026-0001" or "SO-2026-4C0D1C8E": capitals or digits joined by hyphens.
 const CODE = /[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+/g;
 /** Text with each reference code kept on one line: a browser may otherwise break "RFQ-2026-" / "0012" at a hyphen. */
-export function keepCodes(value: string): ReactNode {
-  // Typed as text, but it comes from the server: a missing reference or name shows as nothing, not a blank app.
-  const text = displayText(value);
+function codes(text: string, at: string): ReactNode[] {
   const parts: ReactNode[] = [];
   let last = 0;
   for (const match of text.matchAll(CODE)) {
     if (match.index > last) parts.push(text.slice(last, match.index));
-    parts.push(<span className="split-code">{match[0]}</span>);
+    parts.push(<span key={`${at}:${match.index}`} className="split-code">{match[0]}</span>);
     last = match.index + match[0].length;
   }
-  if (!parts.length) return text;
   if (last < text.length) parts.push(text.slice(last));
+  return parts;
+}
+/** Each isolated value (shared/bidi isolate, "Combed cotton Ne 30/1") becomes its own <bdi>: on an Urdu line it moves to the
+ * next line whole (sales-ui.css), instead of splitting so that half of it reads on the far side of an order number. */
+export function keepCodes(value: string): ReactNode {
+  // Typed as text, but it comes from the server: a missing reference or name shows as nothing, not a blank app.
+  const text = displayText(value);
+  if (!text.includes('\u2068') && !text.match(CODE)) return text;
+  const parts: ReactNode[] = [];
+  let last = 0;
+  for (const match of text.matchAll(/\u2068([^\u2068\u2069]*)\u2069/g)) {
+    if (match.index > last) parts.push(...codes(text.slice(last, match.index), `t${last}`));
+    parts.push(<bdi key={`b${match.index}`} className="split-value">{codes(match[1], `b${match.index}`)}</bdi>);
+    last = match.index + match[0].length;
+  }
+  if (last < text.length) parts.push(...codes(text.slice(last), `t${last}`));
   return <>{parts.map((part, i) => <Fragment key={i}>{part}</Fragment>)}</>;
 }
 

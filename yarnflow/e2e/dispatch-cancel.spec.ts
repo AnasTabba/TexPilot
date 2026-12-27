@@ -101,4 +101,10 @@ test('in Urdu: the cancel form, summary and Cancelled badge read in Urdu, right 
   await expect(page.getByRole('status').filter({ hasText: 'لوڈ منسوخ ہو گیا' })).toBeVisible();
   await page.goto('/#/dispatch-requests/all');
   await expect(page.getByRole('list').getByRole('button').filter({ hasText: 'Zeenat Garments' })).toContainText('منسوخ');
+  // On a 360 px phone the material stays whole on one line, not split so that half of it reads beyond the order number.
+  await page.setViewportSize({ width: 360, height: 800 });
+  const materials = page.locator('.split-row-text small .split-value').filter({ hasText: /Ne 30\/1/ });
+  await expect(materials.first()).toBeVisible();
+  for (const height of await materials.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().height))) expect(height).toBeLessThan(28);
+  await noSideways(page);
 });
