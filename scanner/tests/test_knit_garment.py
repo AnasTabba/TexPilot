@@ -48,7 +48,18 @@ def test_an_unsure_garment_changes_nothing():
 
 def test_other_garments_and_knit_answers_are_left_alone():
     assert fabric_type_answer(_scan(garment=("trousers", 0.95), fabric=DENIM))["label"] == "denim"
+    assert fabric_type_answer(_scan(garment=("shirt", 0.95), fabric=DENIM))["label"] == "denim"
     jersey = _h("jersey", 0.7, [("jersey", 0.7)])
     assert fabric_type_answer(_scan(fabric=jersey))["label"] == "jersey"
     knit = _h("knit", 0.8, [("knit", 0.8)])
     assert "note" not in structure_answer(_scan(structure=knit))
+
+
+def test_jeans_are_denim_and_a_hoodie_is_fleece():
+    lawn = _h("lawn", 0.6, [("lawn", 0.6), ("denim", 0.2), ("fleece", 0.1)])
+    ft = fabric_type_answer(_scan(garment=("jeans", 0.9), fabric=lawn))
+    assert ft["label"] == "denim" and "made of denim" in ft["note"]
+    assert structure_answer(_scan(garment=("jeans", 0.9), structure=LAWN))["label"] == "lawn"
+    ft = fabric_type_answer(_scan(garment=("hoodie", 0.9), fabric=lawn))
+    assert ft["label"] == "fleece" and "knitted" in ft["note"]
+    assert structure_answer(_scan(garment=("hoodie", 0.9), structure=LAWN))["label"] == "knit"
