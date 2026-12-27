@@ -88,6 +88,7 @@ html[dir="rtl"] .split-tabs button { padding: 0 16px 0 10px; }
 .split-detail { display: grid; align-content: start; gap: 16px; min-width: 0; }
 .split-detail:focus { outline: none; }
 .split-back { display: none; justify-self: start; }
+html[dir="rtl"] .split-back svg { transform: scaleX(-1); } /* Back points the way the reader goes back: right in Urdu. */
 .split-none { padding: 40px 24px; color: var(--ink-2); text-align: center; text-wrap: balance; }
 /* An empty list: one white card that says what it waits for or what to do, with the button for it. */
 .split-empty { display: grid; justify-items: center; gap: 12px; padding: 32px 20px; border-radius: var(--r-row); background: var(--panel); color: var(--ink-2); }
