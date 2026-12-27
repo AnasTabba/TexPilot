@@ -104,6 +104,34 @@ class StubPredictor:
         return VisionOutput(structure=None, treatment=None, fibre_family=None)
 
 
+#: Garments that are knitted, whatever the fabric heads say: a t-shirt is jersey or fleece knit.
+KNIT_GARMENTS = frozenset({"t_shirt"})
+KNIT_FABRIC_TYPES = frozenset({"jersey", "fleece"})
+KNIT_STRUCTURES = frozenset({"knit"})
+KNIT_GARMENT_MIN = 0.8  # the garment-type head's confidence needed to overrule a fabric head
+
+
+def _knit_garment(out: VisionOutput):
+    """The garment-type answer when it is a confident knitted garment, else None."""
+    g = (out.custom or {}).get("garment_type")
+    if g is not None and g.label in KNIT_GARMENTS and g.confidence >= KNIT_GARMENT_MIN:
+        return g
+    return None
+
+
+def _knit_note(g, said: str, chose: str | None) -> str:
+    garment = g.label.replace("_", "-")
+    if chose is None:
+        return (
+            f"The photo looks like a {garment} ({g.confidence:.0%}), which is knitted, but the "
+            f"fabric model said {said}; not sure."
+        )
+    return (
+        f"The photo looks like a {garment} ({g.confidence:.0%}), which is knitted, so {chose} "
+        f"was chosen over {said}."
+    )
+
+
 def fabric_type_answer(out: VisionOutput) -> dict | None:
     """The fabric type as {head, answered, label, confidence, candidates}. A head that declined
     is ``answered: False`` with label and confidence None: not sure, never a forced guess. Its
@@ -117,8 +145,18 @@ def fabric_type_answer(out: VisionOutput) -> dict | None:
         near = [(c, float(p)) for c, p in out.candidates.get(name, [])]
         return {"head": name, "answered": False, "label": None, "confidence": None,
                 "candidates": near}  # fmt: skip
-    return {"head": name, "answered": True, "label": h.label, "confidence": h.confidence,
-            "candidates": [(c, float(p)) for c, p in h.topk[:3]]}  # fmt: skip
+    ans = {"head": name, "answered": True, "label": h.label, "confidence": h.confidence,
+           "candidates": [(c, float(p)) for c, p in h.topk[:3]]}  # fmt: skip
+    g = _knit_garment(out)
+    if g is not None and h.label not in KNIT_FABRIC_TYPES:
+        knit = [(c, p) for c, p in h.topk if c in KNIT_FABRIC_TYPES]
+        if knit:
+            ans.update(label=knit[0][0], confidence=float(g.confidence))
+            ans["note"] = _knit_note(g, h.label, knit[0][0])
+        else:
+            ans.update(answered=False, label=None, confidence=None)
+            ans["note"] = _knit_note(g, h.label, None)
+    return ans
 
 
 def structure_answer(out: VisionOutput) -> dict | None:
@@ -127,6 +165,10 @@ def structure_answer(out: VisionOutput) -> dict | None:
     already reports its top-3 in ``candidates``). None when the structure head did not run."""
     if out.structure is not None:
         h = out.structure
+        g = _knit_garment(out)
+        if g is not None and h.label not in KNIT_STRUCTURES:
+            return {"label": "knit", "confidence": float(g.confidence), "unknown": False,
+                    "note": _knit_note(g, h.label, "knit")}  # fmt: skip
         return {"label": h.label, "confidence": h.confidence, "unknown": False}
     top = out.candidates.get("structure")
     if not top:
