@@ -67,7 +67,7 @@ html[dir="rtl"] .hf-legend b, html[dir="rtl"] .hf-pct { text-align: right; }
 html[dir="rtl"] .hf-week-totals strong { text-align: right; }
 .wh [data-series="received"] { background: #D7D7DB; }
 .wh [data-series="passed"] { background: var(--peach); }
-.hf-cols { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; margin: 2px 0 0; padding: 0; list-style: none; }
+.hf-cols { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin: 2px 0 0; padding: 0; list-style: none; }
 .hf-cols li { display: grid; justify-items: center; gap: 6px; min-width: 0; }
 .hf-col-bars { position: relative; display: flex; align-items: flex-end; justify-content: center; width: 100%; max-width: 34px; height: 92px; border-radius: 12px; background: #F8F8F9; box-shadow: inset 0 -3px 0 var(--seg); overflow: hidden; }
 .hf-col-bars > span { position: absolute; inset-inline: 0; bottom: 0; min-height: 0; border-radius: 12px; transform-origin: bottom; animation: hf-rise 600ms var(--ease-out) backwards; }
@@ -75,6 +75,7 @@ html[dir="rtl"] .hf-week-totals strong { text-align: right; }
 .hf-col-bars > span[style*="height: 0%"] { display: none; }
 @keyframes hf-rise { from { transform: scaleY(0); } }
 .hf-col-day { color: var(--ink-3); font-size: 14px; font-weight: 500; }
+html[lang="ur"] .hf-col-day { font-size: 13px; } /* جمعرات fits its column at 360 px instead of running into جمعہ. */
 .hf-cols li[data-today] .hf-col-day { color: var(--ink); font-weight: 700; }
 
 /* Action needed: white rounded cards with an icon tile and a clear status, like the batch cards. */
