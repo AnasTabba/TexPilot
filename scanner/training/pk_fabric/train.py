@@ -484,6 +484,16 @@ def run(settings: dict, out: Path = Path("/kaggle/working")) -> dict:
     p_prod, ot = by_product(p_crop, sel(te, key))
     yt = np.array([label_of[k] for k in ot])
     new = {"crop": scores(p_crop, y[te], n), "product": scores(p_prod, yt, n, thr)}
+    if settings.get("eval_views", True):  # whole photo vs scan-time weave crops (eval_views.py)
+        from training.pk_fabric.eval_views import eval_views
+
+        try:
+            new["scan_views"] = eval_views(
+                rows, work, classes, model, meta, W, b, int(settings.get("feat_batch", 128))
+            )
+            print("scan views:", json.dumps(new["scan_views"]), flush=True)
+        except Exception as exc:  # noqa: BLE001 -- the head is still saved without this check
+            print("scan views check failed:", exc, flush=True)
     cm = confusion(p_prod, yt, n)
     new["mixups"] = top_mixups(cm, classes)
     with open(out / "confusion.csv", "w", newline="") as f:
