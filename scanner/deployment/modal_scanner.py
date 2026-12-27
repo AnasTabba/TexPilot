@@ -22,6 +22,15 @@ scan_store = modal.Volume.from_name(f"{APP_NAME}-scans", create_if_missing=True)
 PK_FABRIC = (ROOT / "models/pk-fabric-v1").is_dir() and os.environ.get(
     "TEXPILOT_PK_FABRIC", "on"
 ).lower() not in ("off", "0", "no")
+# The fabric-type head reads weave close-ups at scan time, as it was taught
+# (services/vision/weave.py). The 27 Dec fabric run measured it on unseen shop products:
+# 32% -> 46% right per product, 31% -> 37% per photo
+# (docs/pk-fabric/20261227-103709-train-full). TEXPILOT_FABRIC_CROPS=off deploys without.
+FABRIC_CROPS = PK_FABRIC and os.environ.get("TEXPILOT_FABRIC_CROPS", "on").lower() not in (
+    "off",
+    "0",
+    "no",
+)
 
 
 def warm_models():
@@ -96,6 +105,19 @@ if PK_FABRIC:
     image = image.add_local_dir(
         ROOT / "models/pk-fabric-v1", "/app/models/pk-fabric-v1", copy=True
     ).env({"TEXPILOT_FABRIC_TYPE_HEAD": "/app/models/pk-fabric-v1"})
+if FABRIC_CROPS:
+    # services/vision/weave.py cuts the close-ups with training/pk_fabric/crops.py (numpy only).
+    image = (
+        image.add_local_file(
+            ROOT / "training/pk_fabric/__init__.py",
+            "/app/training/pk_fabric/__init__.py",
+            copy=True,
+        )
+        .add_local_file(
+            ROOT / "training/pk_fabric/crops.py", "/app/training/pk_fabric/crops.py", copy=True
+        )
+        .env({"TEXPILOT_FABRIC_CROPS": "1"})
+    )
 image = (
     image
     # PaddleOCR's OpenCV wheel imports libGL even for headless inference.

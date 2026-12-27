@@ -108,3 +108,15 @@ def test_models_target_fetches_both_retrained_models():
     text = (SCANNER / "Makefile").read_text()
     models = text.split("\nmodels:", 1)[1].split("\n\n", 1)[0]
     assert "$(MAKE) fault-v2" in models and "$(MAKE) pk-fabric" in models
+
+
+def test_the_weave_close_ups_ship_with_their_code():
+    """weave.py imports training/pk_fabric/crops.py; the switch is pointless without it."""
+    env, copies = _recipe()
+    assert env.get("TEXPILOT_FABRIC_CROPS") == "1"
+    shipped = {image for _, image, _ in copies}
+    assert "/app/training/pk_fabric/crops.py" in shipped
+    assert "/app/training/pk_fabric/__init__.py" in shipped
+    weave = (SCANNER / "services/vision/weave.py").read_text()
+    imported = set(re.findall(r"from (training\.[\w.]+) import", weave))
+    assert imported == {"training.pk_fabric.crops"}
