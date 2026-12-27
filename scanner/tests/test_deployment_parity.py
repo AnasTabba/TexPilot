@@ -120,3 +120,10 @@ def test_the_weave_close_ups_ship_with_their_code():
     weave = (SCANNER / "services/vision/weave.py").read_text()
     imported = set(re.findall(r"from (training\.[\w.]+) import", weave))
     assert imported == {"training.pk_fabric.crops"}
+
+
+def test_a_warm_container_is_only_kept_on_request():
+    """TEXPILOT_KEEP_WARM=1 keeps one container (it costs money); the default keeps none."""
+    text = RECIPE.read_text()
+    assert 'os.environ.get("TEXPILOT_KEEP_WARM", "off")' in text
+    assert "min_containers=1 if KEEP_WARM else 0," in text

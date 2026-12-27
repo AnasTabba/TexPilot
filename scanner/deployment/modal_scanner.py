@@ -28,6 +28,11 @@ PK_FABRIC = (ROOT / "models/pk-fabric-v1").is_dir() and os.environ.get(
 # (docs/pk-fabric/20261227-103709-train-full). TEXPILOT_FABRIC_CROPS=off deploys without.
 # Each close-up costs about one more whole-photo encoder pass (3.5 s on the 27 Dec live scan), so
 # TEXPILOT_FABRIC_CROPS_K=2 deploys with two close-ups instead of four, for a faster scan.
+# One container kept running between scans while TEXPILOT_KEEP_WARM=1 at deploy, e.g. for a
+# presentation: no restore wait on a scan after a pause. It costs Modal compute for every hour it
+# stays on, so deploy again without it afterwards. Off by default: containers stop 30 s after
+# a scan.
+KEEP_WARM = os.environ.get("TEXPILOT_KEEP_WARM", "off").strip().lower() in ("1", "on", "yes")
 FABRIC_CROPS_K = os.environ.get("TEXPILOT_FABRIC_CROPS_K", "4").strip()
 assert FABRIC_CROPS_K in ("1", "2", "3", "4"), "TEXPILOT_FABRIC_CROPS_K must be 1 to 4"
 FABRIC_CROPS = PK_FABRIC and os.environ.get("TEXPILOT_FABRIC_CROPS", "on").lower() not in (
@@ -160,7 +165,7 @@ class _LazyOcr:
     cpu=4,
     memory=8192,
     enable_memory_snapshot=True,
-    min_containers=0,
+    min_containers=1 if KEEP_WARM else 0,
     max_containers=1,
     scaledown_window=30,
     timeout=180,
