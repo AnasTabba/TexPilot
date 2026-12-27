@@ -868,5 +868,19 @@ def test_the_prepared_comparison_config_is_ready_to_run():
     loaded = run.load_config(env={}, baked={**settings, "mode": cfg["mode"]})
     assert loaded.mode == "compare" and loaded.iters == 0
     assert loaded.candidate_url.startswith("https://github.com/AnasTabba/TexPilot/releases/")
-    assert len(loaded.candidate_sha256) == 64 and loaded.candidate_url != run.SERVED_URL
+    candidates = run.compare_candidates(loaded.candidate_url, loaded.candidate_sha256)
+    assert [n for n, _, _ in candidates][:2] == ["candidate", "candidate_2"]
+    assert all(u != run.SERVED_URL for _, u, _ in candidates)
     assert cfg["kernel"] != "texpilot-retrain-v2"  # the daily run keeps its own kernel
+
+
+def test_compare_candidates_pairs_urls_and_hashes_in_order():
+    run = load("retrain_v2_candidates", HERE / "run.py")
+    a, b = "a" * 64, "B" * 64
+    assert run.compare_candidates("u1, u2", f"{a},{b}") == [
+        ("candidate", "u1", a),
+        ("candidate_2", "u2", b.lower()),
+    ]
+    for urls, shas in (("u1,u2", a), ("", ""), ("u1", "xyz")):
+        with pytest.raises(ValueError, match="candidate"):
+            run.compare_candidates(urls, shas)
