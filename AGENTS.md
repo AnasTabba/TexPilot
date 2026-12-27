@@ -18,7 +18,11 @@ answers 503), the accessibility sweep (`e2e/a11y-sweep.spec.ts`), the whole-fact
 (`e2e/factory-journey.spec.ts`) and label photos read with retries (`src/shared/photo-code.ts`). The full e2e run takes
 about 20-25 minutes on one worker. Waiting on the branch since 26 Dec: two speed passes for slow phones (lazier screens,
 Home renders its first card first, unused CSS removed; see the 26 Dec plan entry and the first-load budget test, which
-now leaves about 5.7 KB of CSS headroom; keep new styles out of the first download where you can).
+now leaves about 5.7 KB of CSS headroom; keep new styles out of the first download where you can). Also waiting since
+26-27 Dec: an admin reset for a forgotten portal password (SECURITY.md 3.2c), opening-stock import from Excel
+(`#/import/stock`, SECURITY.md 3.13; opening batches are marked by the `source:opening:` movement prefix and show as
+"Opening stock", never as QC approved), and an Urdu/360 px layout pass on the newest screens. The full e2e run is
+328 tests.
 Two database buttons on GitHub wait for Anas: `apply-rolls-table.yml` and `apply-dispatch-cancellations.yml`;
 never run them yourself. To try it, `git fetch origin claude/fyp-upgrades && git checkout claude/fyp-upgrades`.
 Don't push to it; it is folded into `main` when Anas says yes.
