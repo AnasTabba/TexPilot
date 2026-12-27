@@ -65,18 +65,23 @@ export function rejectionReasons(rows: Rejection[], noReason: string): ReasonRow
 }
 
 // ---- Stock: what is on hand and how long it has been here ------------------------------------------------------
-export type StockLot = { id: string; batch: string; product_id: string; created_at: number };
+export type StockLot = { id: string; batch: string; product_id: string; created_at: number; opening_at?: number | null };
 export type Balance = { lot_id: string; stage: string; grams: number };
-export type AgeBucket = 'fresh' | 'month' | 'two' | 'old';
-export const AGE_BUCKETS: { key: AgeBucket; en: string; ur: string; upTo: number }[] = [
+export type AgeBucket = 'fresh' | 'month' | 'two' | 'old' | 'opening';
+export const AGE_BUCKETS: { key: Exclude<AgeBucket, 'opening'>; en: string; ur: string; upTo: number }[] = [
   { key: 'fresh', en: 'Under 30 days', ur: '30 دن سے کم', upTo: 30 },
   { key: 'month', en: '30 to 60 days', ur: '30 سے 60 دن', upTo: 60 },
   { key: 'two', en: '60 to 90 days', ur: '60 سے 90 دن', upTo: 90 },
   { key: 'old', en: 'Over 90 days', ur: '90 دن سے زیادہ', upTo: Infinity },
 ];
-export type AgedLot = { id: string; batch: string; product: string; grams: number; stages: Record<string, number>; days: number; bucket: AgeBucket };
+/** Opening stock (server/opening-stock.mjs) was in the store before TexPilot, which keeps no date for when it arrived: its
+ * batch's date is the import day. Counted from there, years-old yarn read "1 day, under 30 days" (review 27 Dec 2026),
+ * so it has a bucket of its own, after the ones with an age, and no number of days. */
+export const OPENING_BUCKET = { key: 'opening' as const, en: 'Opening stock, age unknown', ur: 'شروع کا اسٹاک، عمر معلوم نہیں' };
+export type AgedLot = { id: string; batch: string; product: string; grams: number; stages: Record<string, number>; days: number | null; bucket: AgeBucket };
 
-/** Batches with stock on hand, oldest first, each with its age in whole days since the batch was received. */
+/** Batches with stock on hand, oldest first, each with its age in whole days since the batch was received; opening stock
+ * (no age) last, largest first. */
 export function stockAgeing(lots: StockLot[], balances: Balance[], products: { id: string; name: string }[], now: number): AgedLot[] {
   const names = new Map(products.map(product => [product.id, product.name]));
   const byLot = new Map<string, Record<string, number>>();
@@ -86,16 +91,17 @@ export function stockAgeing(lots: StockLot[], balances: Balance[], products: { i
     stages[balance.stage] = (stages[balance.stage] ?? 0) + balance.grams;
     byLot.set(balance.lot_id, stages);
   }
-  return lots.flatMap(lot => {
+  return lots.flatMap((lot): AgedLot[] => {
     const stages = byLot.get(lot.id);
     const grams = stages ? Object.values(stages).reduce((sum, value) => sum + value, 0) : 0;
     if (grams <= 0) return [];
+    const base = { id: lot.id, batch: lot.batch, product: names.get(lot.product_id) ?? '', grams, stages: stages! };
+    if (lot.opening_at != null) return [{ ...base, days: null, bucket: OPENING_BUCKET.key }];
     const days = Math.max(0, Math.floor((karachiDayStart(now) - karachiDayStart(lot.created_at)) / DAY));
-    const bucket = AGE_BUCKETS.find(entry => days < entry.upTo)!.key;
-    return [{ id: lot.id, batch: lot.batch, product: names.get(lot.product_id) ?? '', grams, stages: stages!, days, bucket }];
-  }).sort((a, b) => b.days - a.days || b.grams - a.grams);
+    return [{ ...base, days, bucket: AGE_BUCKETS.find(entry => days < entry.upTo)!.key }];
+  }).sort((a, b) => (a.days === null ? 1 : 0) - (b.days === null ? 1 : 0) || (b.days ?? 0) - (a.days ?? 0) || b.grams - a.grams);
 }
-export const gramsByBucket = (lots: AgedLot[]) => Object.fromEntries(AGE_BUCKETS.map(entry => [entry.key, lots.filter(lot => lot.bucket === entry.key).reduce((sum, lot) => sum + lot.grams, 0)])) as Record<AgeBucket, number>;
+export const gramsByBucket = (lots: AgedLot[]) => Object.fromEntries([...AGE_BUCKETS, OPENING_BUCKET].map(entry => [entry.key, lots.filter(lot => lot.bucket === entry.key).reduce((sum, lot) => sum + lot.grams, 0)])) as Record<AgeBucket, number>;
 
 // ---- Money owed by buyers ------------------------------------------------------------------------------------
 export type Invoice = { id: string; number: string; buyer_id: string; issued_at: number; due_at: number | null; currency: string;

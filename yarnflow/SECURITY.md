@@ -601,7 +601,11 @@ of "Bring in your lists" (`#/import/stock`, and a link on Stock). No schema chan
   Reverse (it is not a finished-batch entry). It writes no purchase receipt, QC arrival, sale, dispatch, approval request
   or `inventory_adjustments` row, so it is not a delivery, a sale or a write-off: the 24-hour adjustment total (3.4),
   Analytics' adjustments and the supplier figures never see it. Analytics' stock on hand does include it, because it is.
-  Known limit: Analytics' stock age counts from the import day (a batch's age is its creation time).
+  Analytics' stock age does not guess its age (review fix 27 Dec 2026; it used to count from the import day, so
+  years-old yarn read "under 30 days"): TexPilot keeps no arrival date for it, so opening stock has its own bucket,
+  "Opening stock, age unknown", is left out of "oldest" and "under 60 days", and its CSV row says the age is not known.
+  A reasoned stock adjustment, also a receive movement (`source:<adjustment id>`), is not a delivery either: Home's
+  "Last 7 days" counts it neither as received nor as passed QC.
 - **Approved stock.** Opening batches are `approved`, ready for production and dispatch: the admin vouches for stock the
   factory already uses (listed for the owner in section 5). Raw or finished per row or for the whole list; stock still in
   production cannot come in (it is a problem row).

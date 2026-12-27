@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { origin } from './helpers';
+import { apiPost, origin } from './helpers';
 import { seedAnalytics, type AnalyticsSeed } from './analytics-seed';
 import { ownerWindow } from '../src/owner-analytics';
 
@@ -169,6 +169,23 @@ test.describe('laptop (1366 x 768)', () => {
     // At a glance: a dash for each figure with nothing behind it yet, never "0 kg" or a green "None".
     await expect(page.locator('.ak-glance-value')).toHaveText(['—', '—', '—', '—']);
     await noSideways(page);
+  });
+
+  test('opening stock has no age: its own bucket, not among the oldest, and the CSV says the age is not known', async ({ page }) => {
+    // Review 27 Dec: opening stock was aged from the import day, so years-old yarn read "under 30 days".
+    await openAnalytics(page, { seed: false });
+    const product = crypto.randomUUID();
+    await apiPost(page, '/products', { id: product, sku: 'OC-30', name: 'Opening Cotton 30/1', interventionReason: 'Setting up the factory for the test' });
+    await apiPost(page, '/erp/import/opening-stock', { id: crypto.randomUUID(), pin: '2468', rows: [[product, 'OPENING', 'raw', 1_250_000, 0, 0, '', null]] });
+    await page.reload();
+    await expect(page.locator('.ak-q[aria-busy="true"]')).toHaveCount(0);
+    const stock = question(page, 'stock');
+    await expect(stock.locator('.ak-takeaway')).toHaveText('All stock on hand is opening stock. It was in the store before TexPilot, so its age is not known.');
+    await expect(stock.locator('.ak-legend')).toContainText('Opening stock, age unknown');
+    await expect(stock.locator('.ak-legend > div', { hasText: 'Under 30 days' })).toContainText('0 kg');
+    await expect(stock.getByText('Oldest batches')).toHaveCount(0);
+    const csv = await csvOf(page, 'stock');
+    expect(csv.rows[1].split(',').slice(0, 4)).toEqual(['OPENING', 'Opening Cotton 30/1', 'Not known (opening stock)', '1250']);
   });
 });
 

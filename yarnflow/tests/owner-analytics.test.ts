@@ -2,7 +2,7 @@
 // rejection reasons and the CSV the owner downloads.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lateOrders, openInvoices, ownerWindow, owedByBuyer, rejectionReasons, rejectionsBySupplier, rupeesOf, stockAgeing, toCsv, type Rejection } from '../src/owner-analytics.ts';
+import { gramsByBucket, lateOrders, openInvoices, ownerWindow, owedByBuyer, rejectionReasons, rejectionsBySupplier, rupeesOf, stockAgeing, toCsv, type Rejection } from '../src/owner-analytics.ts';
 
 const H = 3_600_000, DAY = 24 * H;
 const karachi = (y: number, m: number, d: number, h = 0) => Date.UTC(y, m - 1, d, h) - 5 * H;
@@ -30,6 +30,21 @@ test('stock age counts whole factory days per batch with stock, oldest first; em
   const aged = stockAgeing(lots, balances, [{ id: 'p', name: 'Cotton' }], now);
   assert.deepEqual(aged.map(lot => [lot.batch, lot.days, lot.bucket, lot.grams]), [['LOT-2', 110, 'old', 200], ['LOT-3', 66, 'two', 300], ['LOT-1', 1, 'fresh', 1500]]);
   assert.deepEqual(aged[2].stages, { raw: 1000, finished: 500 });
+});
+
+test('opening stock has no age in TexPilot: its own bucket, never "under 30 days", and after the batches with an age', () => {
+  // Review 27 Dec: a batch brought in as opening stock today read "1 day" and "Under 30 days" however old the yarn is.
+  const now = karachi(2026, 12, 27, 9);
+  const opened = karachi(2026, 12, 26, 15);
+  const lots = [
+    { id: 'o1', batch: 'OPENING', product_id: 'p', created_at: opened, opening_at: opened },
+    { id: 'o2', batch: 'B-7', product_id: 'p', created_at: opened, opening_at: opened },
+    { id: 'r', batch: 'LOT-9', product_id: 'p', created_at: karachi(2026, 12, 20), opening_at: null },
+  ];
+  const balances = [{ lot_id: 'o1', stage: 'raw', grams: 4000 }, { lot_id: 'o2', stage: 'finished', grams: 9000 }, { lot_id: 'r', stage: 'raw', grams: 700 }];
+  const aged = stockAgeing(lots, balances, [{ id: 'p', name: 'Cotton' }], now);
+  assert.deepEqual(aged.map(lot => [lot.batch, lot.days, lot.bucket]), [['LOT-9', 7, 'fresh'], ['B-7', null, 'opening'], ['OPENING', null, 'opening']]);
+  assert.deepEqual(gramsByBucket(aged), { fresh: 700, month: 0, two: 0, old: 0, opening: 13000 });
 });
 
 test('money owed: void and paid invoices left out, days late from the due day, buyers with the most overdue first', () => {

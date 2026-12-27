@@ -7,8 +7,8 @@ import { factoryDateTime } from './shared/clock';
 import { isolateIn, joinParts } from './shared/bidi';
 import { AnalyticsSection, BarList, StackedBar, downloadCsv, useReportingData, useSources, type AdminReport, type Segment, type Tone } from './AnalyticsKit';
 import {
-  AGE_BUCKETS, OWED_BUCKETS, OWNER_PERIODS, WAITING_STATUSES, csvDate, gramsByBucket, inWindow, isOwnerPeriod, kgOf, lateOrders, openInvoices, owedByBuyer, ownerWindow,
-  rejectionReasons, rejectionsBySupplier, rupeesOf, stockAgeing, type Balance, type DispatchRow, type Invoice, type OpenOrder, type OwnerPeriod, type Rejection, type SalesOrder, type StockLot,
+  AGE_BUCKETS, OPENING_BUCKET, OWED_BUCKETS, OWNER_PERIODS, WAITING_STATUSES, csvDate, gramsByBucket, inWindow, isOwnerPeriod, kgOf, lateOrders, openInvoices, owedByBuyer, ownerWindow,
+  rejectionReasons, rejectionsBySupplier, rupeesOf, stockAgeing, type AgedLot, type Balance, type DispatchRow, type Invoice, type OpenOrder, type OwnerPeriod, type Rejection, type SalesOrder, type StockLot,
 } from './owner-analytics';
 
 // The owner's Analytics screen: the questions a factory owner asks, each answered by one figure, a line in words and,
@@ -141,6 +141,10 @@ export function AdminAnalytics({ member }: { member: Member }) {
   const ageGrams = gramsByBucket(aged);
   const over60 = ageGrams.two + ageGrams.old;
   const stageGrams = (stage: string) => aged.reduce((sum, lot) => sum + (lot.stages[stage] ?? 0), 0);
+  // Opening stock has no age in TexPilot (owner-analytics.ts OPENING_BUCKET): it is counted on hand, in its own bucket,
+  // and left out of "oldest" and "under 60 days", which would be a guess.
+  const dated = aged.filter((lot): lot is AgedLot & { days: number } => lot.days !== null);
+  const openingGrams = ageGrams.opening;
 
   // ---- Dispatch in the period, what waits now, and open orders past their date ----
   const dispatches = sources.dispatch.value?.dispatches ?? [];
@@ -247,16 +251,20 @@ export function AdminAnalytics({ member }: { member: Member }) {
         figure={aged.length ? <B>{qty(onHand)}</B> : undefined}
         sub={aged.length ? ([['raw', t('Raw', 'خام')], ['wip', t('In production', 'زیرِ تیاری')], ['cops', t('Cops', 'کاپس')], ['finished', t('Finished', 'تیار')]] as const).filter(([stage]) => stageGrams(stage)).map(([stage, name]) => <span key={stage} className="ak-part">{name} <B>{qty(stageGrams(stage))}</B></span>).reduce<ReactNode[]>((list, part, index) => index ? [...list, <span key={`s${index}`} aria-hidden="true" className="ak-dot"> · </span>, part] : [part], []) : undefined}
         takeaway={!aged.length ? t('No stock yet. Batches you receive show here with how long they have been in the factory.', 'ابھی کوئی اسٹاک نہیں۔ موصول ہونے والے بیچ یہاں اس کے ساتھ نظر آئیں گے کہ وہ کتنے دن سے فیکٹری میں ہیں۔')
-          : over60 ? sentence(<><B>{qty(over60)}</B> has been here over 60 days. Use or sell it first.</>, <><B>{qty(over60)}</B> مال 60 دن سے زیادہ پرانا ہے۔ اسے پہلے استعمال کریں یا بیچیں۔</>)
-            : sentence(<>All stock is under 60 days old. Oldest: <B>{aged[0].batch}</B>, <B>{aged[0].days === 1 ? '1 day' : `${aged[0].days} days`}</B>.</>, <>سارا اسٹاک 60 دن سے کم پرانا ہے۔ سب سے پرانا: <B>{aged[0].batch}</B>، <B>{aged[0].days}</B> دن۔</>)}
+          : !dated.length ? t('All stock on hand is opening stock. It was in the store before TexPilot, so its age is not known.', 'موجودہ سارا اسٹاک شروع کا اسٹاک ہے۔ یہ ٹیکس پائلٹ سے پہلے اسٹور میں تھا، اس لیے اس کی عمر معلوم نہیں۔')
+          : <>{over60 ? sentence(<><B>{qty(over60)}</B> has been here over 60 days. Use or sell it first.</>, <><B>{qty(over60)}</B> مال 60 دن سے زیادہ پرانا ہے۔ اسے پہلے استعمال کریں یا بیچیں۔</>)
+            : openingGrams ? sentence(<>All stock received in TexPilot is under 60 days old. Oldest: <B>{dated[0].batch}</B>, <B>{dated[0].days === 1 ? '1 day' : `${dated[0].days} days`}</B>.</>, <>ٹیکس پائلٹ میں موصول سارا اسٹاک 60 دن سے کم پرانا ہے۔ سب سے پرانا: <B>{dated[0].batch}</B>، <B>{dated[0].days}</B> دن۔</>)
+            : sentence(<>All stock is under 60 days old. Oldest: <B>{dated[0].batch}</B>, <B>{dated[0].days === 1 ? '1 day' : `${dated[0].days} days`}</B>.</>, <>سارا اسٹاک 60 دن سے کم پرانا ہے۔ سب سے پرانا: <B>{dated[0].batch}</B>، <B>{dated[0].days}</B> دن۔</>)}
+            {openingGrams > 0 && <> {sentence(<><B>{qty(openingGrams)}</B> is opening stock, age unknown.</>, <><B>{qty(openingGrams)}</B> شروع کا اسٹاک ہے، عمر معلوم نہیں۔</>)}</>}</>}
         csv={aged.length ? () => downloadCsv(`texpilot-stock-age-${stamp}.csv`, [
           [t('Batch', 'بیچ'), t('Material', 'مواد'), t('Days in stock', 'اسٹاک میں دن'), t('On hand kg', 'موجود کلو'), t('Raw kg', 'خام کلو'), t('In production kg', 'زیرِ تیاری کلو'), t('Finished kg', 'تیار کلو')],
-          ...aged.map(lot => [lot.batch, lot.product, lot.days, kgOf(lot.grams), kgOf(lot.stages.raw ?? 0), kgOf((lot.stages.wip ?? 0) + (lot.stages.cops ?? 0)), kgOf(lot.stages.finished ?? 0)]),
+          ...aged.map(lot => [lot.batch, lot.product, lot.days ?? t('Not known (opening stock)', 'معلوم نہیں (شروع کا اسٹاک)'), kgOf(lot.grams), kgOf(lot.stages.raw ?? 0), kgOf((lot.stages.wip ?? 0) + (lot.stages.cops ?? 0)), kgOf(lot.stages.finished ?? 0)]),
         ]) : undefined}>
-        {aged.length > 0 && <StackedBar segments={AGE_BUCKETS.map((bucket, index) => ({ key: bucket.key, label: t(bucket.en, bucket.ur), value: ageGrams[bucket.key], text: qty(ageGrams[bucket.key]), tone: (['pale', 'stone', 'warn', 'bad'] as Tone[])[index] }))} />}
-        {aged.length > 0 && <>
+        {aged.length > 0 && <StackedBar segments={[...AGE_BUCKETS.map((bucket, index) => ({ key: bucket.key, label: t(bucket.en, bucket.ur), value: ageGrams[bucket.key], text: qty(ageGrams[bucket.key]), tone: (['pale', 'stone', 'warn', 'bad'] as Tone[])[index] })),
+          ...(openingGrams ? [{ key: OPENING_BUCKET.key, label: t(OPENING_BUCKET.en, OPENING_BUCKET.ur), value: openingGrams, text: qty(openingGrams), tone: 'kraft' as Tone }] : [])]} />}
+        {dated.length > 0 && <>
           <h3 className="ak-group-title">{t('Oldest batches', 'سب سے پرانے بیچ')}</h3>
-          <Rows label={t('Oldest batches', 'سب سے پرانے بیچ')} rows={aged.slice(0, 3).map(lot => ({ key: lot.id, name: <B>{lot.batch}</B>, detail: <><B>{lot.product}</B>{t(', ', '، ')}{lot.days === 1 ? t('1 day', '1 دن') : t(`${lot.days} days`, `${lot.days} دن`)}</>, figure: <B>{qty(lot.grams)}</B>, tone: lot.days >= 60 ? 'warn' : undefined }))} />
+          <Rows label={t('Oldest batches', 'سب سے پرانے بیچ')} rows={dated.slice(0, 3).map(lot => ({ key: lot.id, name: <B>{lot.batch}</B>, detail: <><B>{lot.product}</B>{t(', ', '، ')}{lot.days === 1 ? t('1 day', '1 دن') : t(`${lot.days} days`, `${lot.days} دن`)}</>, figure: <B>{qty(lot.grams)}</B>, tone: lot.days >= 60 ? 'warn' : undefined }))} />
         </>}
       </Question>
 
