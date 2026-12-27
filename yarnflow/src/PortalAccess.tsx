@@ -13,6 +13,7 @@ import { useLanguage } from './shared/i18n';
 import { isolate } from './shared/bidi';
 import { useKeptDraft, useKeptRequestId } from './shared/kept-draft';
 import { factoryTime } from './erp-client';
+import { factoryDateTime } from './shared/clock';
 import './portal-access.css';
 
 type Kind = 'buyer' | 'supplier';
@@ -38,7 +39,8 @@ export function PortalAccess({ kind, record, member }: { kind: Kind; record: Por
   useEffect(() => { setLogin(undefined); setShown(null); setOpen(''); if (allowed) load(); }, [load, allowed]);
   if (!allowed) return null;
   const portal = `${location.origin}/#/${kind}`, who = record.contact_name || record.name;
-  const until = (time: number | null) => time === null ? '' : isolate(factoryTime(time));
+  // Inside an Urdu sentence the date is an Urdu date ("30 دسمبر 2026، 02:15 PM"), like every other Urdu date in the app.
+  const until = (time: number | null) => time === null ? '' : factoryDateTime(time, 'ur', { day: 'numeric', month: 'short', year: 'numeric' });
   const shownAs = (given: Given) => { setShown(given); setCopied(false); setLogin(given.login); setOpen(''); };
   const copy = async (value: string) => { try { await navigator.clipboard.writeText(value); setCopied(true); } catch { setCopied(false); } };
   return <section className="live-panel pa-panel" aria-labelledby={`pa-${record.id}`}>
