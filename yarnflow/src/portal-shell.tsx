@@ -105,14 +105,19 @@ export function ChooseOwnPassword({ current, send, onDone, onSignOut }: { curren
   return <>
     <AsyncForm title={t('Choose your own password', 'اپنا پاس ورڈ چنیں')} detail={t('The factory gave you a starting password. Choose your own now; after that the starting password stops working.', 'فیکٹری نے آپ کو ابتدائی پاس ورڈ دیا تھا۔ اب اپنا پاس ورڈ چنیں؛ اس کے بعد ابتدائی پاس ورڈ کام نہیں کرے گا۔')}
       submit={t('Save my password', 'میرا پاس ورڈ محفوظ کریں')} note={t('Only you know this password. The factory cannot see it.', 'یہ پاس ورڈ صرف آپ جانتے ہیں۔ فیکٹری اسے نہیں دیکھ سکتی۔')}
+      // The app's own list in the reader's language, instead of the browser's bubble (English on most phones).
+      validate={() => [
+        ...(password.trim().length < PASSWORD_MIN ? [[`The new password needs at least ${PASSWORD_MIN} characters.`, `نئے پاس ورڈ میں کم از کم ${PASSWORD_MIN} حروف ہونے چاہییں۔`, 'new-password'] as const] : []),
+        ...(again !== password ? [['The two passwords are not the same. Type the same password twice.', 'دونوں پاس ورڈ ایک جیسے نہیں۔ ایک ہی پاس ورڈ دو بار لکھیں۔', 'new-password-again'] as const] : []),
+      ]}
       onSubmit={async () => {
         if (password !== again) throw new Error(t('The passwords do not match.', 'پاس ورڈ ایک جیسے نہیں ہیں۔'));
         const squash = (value: string) => value.toLowerCase().replace(/[\s_-]/g, '');
         if (password === current || squash(password).includes(squash(current))) throw new Error(t('Choose a password that is different from the starting password.', 'ایسا پاس ورڈ چنیں جو ابتدائی پاس ورڈ سے مختلف ہو۔'));
         await send({ currentPassword: current, newPassword: password }); setPassword(''); setAgain(''); await onDone();
       }}>
-      <PasswordField label={t('New password', 'نیا پاس ورڈ')} value={password} onChange={setPassword} isNew />
-      <PasswordField label={t('New password again', 'نیا پاس ورڈ دوبارہ')} value={again} onChange={setAgain} isNew rule={false} />
+      <PasswordField label={t('New password', 'نیا پاس ورڈ')} value={password} onChange={setPassword} isNew name="new-password" />
+      <PasswordField label={t('New password again', 'نیا پاس ورڈ دوبارہ')} value={again} onChange={setAgain} isNew rule={false} name="new-password-again" />
     </AsyncForm>
     <button type="button" className="live-text-button portal-not-now" onClick={onSignOut}>{t('Not now, sign out', 'ابھی نہیں، سائن آؤٹ کریں')}</button>
   </>;
