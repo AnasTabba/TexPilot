@@ -242,3 +242,19 @@ test('the preview reads every delivery not yet received, rejected ones too, so i
   assert.equal((await f.call('/erp/qc/reports/decide', { pin: PIN, inspectionId: waiting.inspectionId, decision: 'accept' }, 'Saima')).status, 200);
   assert.deepEqual((await f.call(path)).data.references, []);
 });
+
+test('the workspace marks each opening batch with when and by whom it came in, past the latest 100 movements too', async () => {
+  // Review 27 Dec: the batch page called opening stock "inspected" and "QC approved", and Analytics aged it from the
+  // import day. Both read the workspace, whose movements are only the latest 100, so the mark comes with the batch.
+  const f = await fixture(), cotton = await f.insertProduct();
+  const finished = await f.addFinished();
+  const sent = body(Array.from({ length: 120 }, (_, i) => row(cotton, { batch: `B${i}`, grams: 1000 })));
+  assert.equal((await f.call(path, sent)).status, 201);
+  const { lots, movements } = (await f.call('/workspace', undefined, 'Saima')).data;
+  const move = f.sql.prepare("SELECT created_at,actor_name FROM movements WHERE request_hash LIKE 'source:opening:%' LIMIT 1").get();
+  const opening = lots.filter(l => l.product_id === cotton);
+  assert.equal(opening.length, 120);
+  assert.ok(opening.some(l => !movements.some(m => m.lot_id === l.id)), 'some opening batches are past the latest 100 movements');
+  for (const lot of opening) assert.deepEqual([lot.opening_at, lot.opening_by], [move.created_at, move.actor_name]);
+  assert.deepEqual([lots.find(l => l.id === finished).opening_at, lots.find(l => l.id === finished).opening_by], [null, null]);
+});

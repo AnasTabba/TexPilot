@@ -79,7 +79,12 @@ async function snapshot(db, member) {
   const [workspace, products, lots, balances, movements, members, inspections, qualityEvents, photos, pending, qcArrivals, arrivals] = await Promise.all([
     first(db, 'SELECT * FROM workspaces WHERE id=?', w),
     rows(db, 'SELECT * FROM products WHERE workspace_id=? ORDER BY name', w),
-    rows(db, 'SELECT * FROM lots WHERE workspace_id=? ORDER BY created_at DESC,id DESC', w),
+    // Opening stock (server/opening-stock.mjs) is marked on its batch, with when and by whom it came in: the batch page
+    // and Analytics' stock age must know it even when its movement is older than the latest 100. The import writes the
+    // lot and its one movement with the same time, so the join finds that movement through the workspace-time index.
+    rows(db, `SELECT l.*,m.created_at AS opening_at,m.actor_name AS opening_by FROM lots l
+      LEFT JOIN movements m ON m.workspace_id=l.workspace_id AND m.created_at=l.created_at AND m.lot_id=l.id AND m.request_hash LIKE 'source:opening:%'
+      WHERE l.workspace_id=? ORDER BY l.created_at DESC,l.id DESC`, w),
     rows(db, 'SELECT b.* FROM balances b JOIN lots l ON l.id=b.lot_id WHERE l.workspace_id=?', w),
     rows(db, 'SELECT * FROM movements WHERE workspace_id=? ORDER BY created_at DESC,id DESC LIMIT 100', w),
     rows(db, "SELECT name,portal_role AS role,created_at AS joined_at FROM users WHERE workspace_id=? AND status='active' AND deactivated_at IS NULL AND portal_role IS NOT NULL ORDER BY created_at", w),

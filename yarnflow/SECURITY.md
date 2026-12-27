@@ -594,7 +594,10 @@ of "Bring in your lists" (`#/import/stock`, and a link on Stock). No schema chan
   finished), one `receive` movement and its delta, written set-based (`openingQueries` in `server/stock-ledger.mjs`,
   through `json_each`, a fixed handful of statements for any number of rows). The movement's `request_hash` starts
   `source:opening:<import id>:`; that marks it: the batch history, History and Recent activity say "Opening stock" and
-  "Before TexPilot", Home's "Last 7 days" counts it neither as received nor as passed QC, and the batch page offers no
+  "Before TexPilot"; the workspace marks each opening batch with when and by whom it came in (`opening_at`,
+  `opening_by`, read through that movement, so it holds past the latest 100 movements), and the batch page and the
+  Stock list call it "Opening stock" instead of "QC approved", say who brought it in and when, and name no inspection
+  step (review fix 27 Dec 2026: it was never inspected in TexPilot); Home's "Last 7 days" counts it neither as received nor as passed QC, and the batch page offers no
   Reverse (it is not a finished-batch entry). It writes no purchase receipt, QC arrival, sale, dispatch, approval request
   or `inventory_adjustments` row, so it is not a delivery, a sale or a write-off: the 24-hour adjustment total (3.4),
   Analytics' adjustments and the supplier figures never see it. Analytics' stock on hand does include it, because it is.

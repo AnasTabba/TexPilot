@@ -56,6 +56,11 @@ export const STOCK_STATUS_LABEL: Record<StockStatusKind, [string, string]> = {
   empty: ['No stock left', 'اسٹاک ختم'],
 };
 export const PARTLY_DISPATCHED_LABEL: [string, string] = ['Part dispatched', 'کچھ حصہ روانہ'];
+/** Opening stock (server/opening-stock.mjs) is approved without an inspection: it was in the store before TexPilot. While
+ * its stock is on hand its tag says so instead of "QC approved", which it never was (review 27 Dec 2026). */
+export const OPENING_STOCK_LABEL: [string, string] = ['Opening stock', 'شروع کا اسٹاک'];
+export const stockLabel = (status: Pick<StockStatus, 'kind'>, opening: boolean): [string, string] =>
+  opening && status.kind === 'approved' ? OPENING_STOCK_LABEL : STOCK_STATUS_LABEL[status.kind];
 
 const TONE: Record<StockStatusKind, StockTone> = { awaiting_delivery: 'neutral', needs_inspection: 'warn', hold: 'bad', approved: 'ok', dispatched: 'done', empty: 'neutral' };
 

@@ -287,11 +287,26 @@ test('opening stock from Stock: preview, materials not in TexPilot left out on r
   expect(after.balances.find((b: { lot_id: string; stage: string }) => b.lot_id === b1.id && b.stage === 'raw').grams).toBe(1_250_000);
   // The batch page names it opening stock, from before TexPilot, with its place and cost, and offers no Reverse.
   await page.getByRole('link', { name: 'Open stock' }).click();
+  // The Stock list calls them opening stock from before TexPilot, not "QC approved" from an unrecorded supplier.
+  await expect(page.locator('.ws-status', { hasText: 'Opening stock' })).toHaveCount(3);
+  await expect(page.getByText('Before TexPilot').first()).toBeVisible();
   await page.goto(`/#/inventory/${b1.id}`);
   const history = page.locator('.bp-move').filter({ hasText: 'Opening stock' });
   await expect(history).toContainText('Before TexPilot');
   await expect(history).toContainText('Godown 2 · PKR 450.00/kg');
   await expect(history.getByRole('button', { name: 'Reverse' })).toHaveCount(0);
+  // Never inspected or QC approved in TexPilot, so the page does not say it was: it is opening stock, from before
+  // TexPilot, brought in on this day by this admin, with no inspection step (review 27 Dec 2026).
+  const hero = page.locator('.bp-hero');
+  await expect(hero.locator('.ui-status')).toHaveText('Opening stock');
+  await expect(hero.locator('.bp-meta')).toContainText('Opening stock, before TexPilot');
+  await expect(hero.locator('.bp-meta')).toContainText(/Brought in by Anas, \d{1,2} \w{3}/);
+  await expect(hero).not.toContainText(/QC approved|Received/);
+  await expect(page.locator('.bp-next')).not.toContainText('passed QC');
+  await expect(page.locator('.bp-next')).toContainText('Opening stock, not inspected in TexPilot');
+  await page.locator('.bp-more > summary').click();
+  await expect(page.locator('.bp-more')).toContainText('Opening stock was in the store before TexPilot, so it has no inspection here.');
+  await expect(page.locator('.bp-more')).not.toContainText('before approving the batch');
   // Bringing the same list in again adds nothing: those materials now have stock.
   await page.goto('/#/import/stock');
   await page.getByRole('button', { name: 'Start again' }).click();

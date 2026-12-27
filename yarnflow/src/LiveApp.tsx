@@ -51,7 +51,7 @@ import { usePrintSheet } from './shared/print-sheet';
 import { announceIdleLock, announceSignOut, clearPendingSignOut, IDLE_LOCK_KEY, markPendingSignOut, pendingSignOut, postLogout, PENDING_SIGN_OUT_KEY, SIGNED_OUT_KEY } from './shared/session';
 import { Cone, materialHue } from './Cone';
 import { EmptyState, RowCard, Sheet, StatusTag } from './shared/ui';
-import { PARTLY_DISPATCHED_LABEL, STOCK_STATUS_LABEL, inFilter, lotStockStatus, type NextStepKey } from './stock-status';
+import { PARTLY_DISPATCHED_LABEL, inFilter, lotStockStatus, stockLabel, type NextStepKey } from './stock-status';
 import { adjustProblems, finishedProblems, inspectionProblems, productProblems } from './stock-validation';
 import { dockLabel, phoneBarIds } from './stock-nav';
 import { useScrolledFlag } from './shared/scrolled-flag';
@@ -261,9 +261,11 @@ function LotDetail({ lot, state, onAction, onProduce, onFinish, onDispatch, onCh
   const stock = lotStockStatus(lot, state.balances, state.movements, !!evidence?.inspections.length);
   // Action rules below keep their original meaning: "dispatched" is any dispatch on record.
   const dispatched = stock.dispatchedEver;
-  // A later milestone implies the earlier ones (legacy batches skipped recording some of them).
-  const steps: [string, boolean][] = [t("Received"), t("Inspected"), lot.quality === 'hold' ? t("On QC hold") : t("QC approved"), t("In production"), t("Finished"), t("Dispatched")]
-    .map((label, i) => [label, stock.milestones[i]]);
+  // Opening stock (server/opening-stock.mjs) was in the store before TexPilot and was never inspected or QC approved here:
+  // the page says when it came in and who brought it in, and names no inspection step (review 27 Dec 2026). The batch
+  // carries the mark from the server; its movement, when among the latest 100, is the fallback for an older server.
+  const openingMove = lotMoves.find(isOpening);
+  const opening = lot.opening_at != null ? { at: lot.opening_at, by: lot.opening_by ?? '' } : openingMove ? { at: openingMove.created_at, by: openingMove.actor_name } : null;
   const actions = { inspection: [t("Add inspection"), ClipboardCheck, 'inspect'], adjust: [t("Adjust stock"), ArrowRightLeft, 'waste'] } as const;
   type Step = keyof typeof actions;
   // Inspectors inspect through the Inspections page, so the old inspection note is not offered to them.
@@ -277,7 +279,7 @@ function LotDetail({ lot, state, onAction, onProduce, onFinish, onDispatch, onCh
     inspect: [t("Inspect this batch"), t("Record the care label and a physical check. QC approval comes after."), 'inspection'],
     hold: [t("On QC hold"), t("The supervisor approves a batch by accepting its inspection report."), null],
     await_qc: [t("Waiting for QC approval"), t("The supervisor approves a batch by accepting its inspection report."), null],
-    to_production: [t("Send to production"), t("This batch passed QC. Move it into production next."), null],
+    to_production: [t("Send to production"), opening ? t('Opening stock, not inspected in TexPilot: it was in the store before. Move it into production next.', 'شروع کا اسٹاک، ٹیکس پائلٹ میں اس کا معائنہ نہیں ہوا: یہ پہلے سے اسٹور میں تھا۔ اگلا قدم اسے پیداوار میں بھیجنا ہے۔') : t("This batch passed QC. Move it into production next."), null],
     finish: [t("Finish production", 'پیداوار مکمل کریں'), t("Record the yarn that came off the machines as finished stock.", 'مشینوں سے نکلا دھاگہ تیار اسٹاک کے طور پر درج کریں۔'), null],
     dispatch: [t("Ready to dispatch", 'ڈسپیچ کے لیے تیار'), t("Dispatch raises a request for this stock; the sales manager approves it before it leaves.", 'ڈسپیچ اس اسٹاک کی درخواست بھیجتا ہے؛ جانے سے پہلے سیلز مینیجر منظوری دیتا ہے۔'), null],
     dispatched: [t("Dispatched"), t("This batch has left the factory. Nothing is waiting on it.", 'یہ بیچ فیکٹری سے جا چکا ہے۔ اس پر کچھ منتظر نہیں۔'), null],
@@ -285,10 +287,10 @@ function LotDetail({ lot, state, onAction, onProduce, onFinish, onDispatch, onCh
   };
   const next = nextText[stock.next];
   // QC-passed raw stock goes to production next; the button only shows for people who can start production.
-  const toProduce = lot.quality === 'approved' && !steps[3][1];
+  const toProduce = lot.quality === 'approved' && !stock.milestones[3];
   // Finishing is also offered beside the dispatch step when finished stock already exists and work in progress remains.
   const finishMore = !!onFinish && !toFinish && at('wip') > 0;
-  const toDispatch = !toFinish && steps[3][1] && at('finished') > 0;
+  const toDispatch = !toFinish && stock.milestones[3] && at('finished') > 0;
   const NextIcon = next[2] ? actions[next[2]][1] : toProduce ? Factory : toFinish ? CheckCircle2 : toDispatch || dispatched ? Truck : ShieldCheck;
   // Once a batch has been dispatched it never goes back into production; leftover stock can only be adjusted.
   const produceMore = !!onProduce && !toProduce && !dispatched;
@@ -299,7 +301,7 @@ function LotDetail({ lot, state, onAction, onProduce, onFinish, onDispatch, onCh
   const others = (Object.keys(actions) as Step[]).filter(type => type !== next[2] && allowed(type)
     && !(dispatched && type === 'inspection'));
   const notes = [...(evidence?.inspections || []).map(i => ({ id: i.id, at: i.created_at, kind: 'inspection' as const, i })), ...(evidence?.qualityEvents || []).map(e => ({ id: e.id, at: e.created_at, kind: 'quality' as const, e }))].sort((a, b) => b.at - a.at);
-  const status = <StatusTag tone={stock.tone} label={t(...STOCK_STATUS_LABEL[stock.kind])} icon={stock.kind === 'dispatched' ? Truck : undefined} />;
+  const status = <StatusTag tone={stock.tone} label={t(...stockLabel(stock, !!opening))} icon={stock.kind === 'dispatched' ? Truck : undefined} />;
   const primaryAction = nextAllowed && next[2] ? { label: actions[next[2]][0], onClick: () => onAction({ type: next[2]!, lotId: lot.id }), icon: (() => { const NextIcon = actions[next[2]!][1]; return <NextIcon aria-hidden="true" />; })() }
     : toProduce && onProduce ? { label: t('To production'), onClick: onProduce, icon: <Factory aria-hidden="true" /> }
     : toFinish && onFinish ? { label: t('Mark finished', 'تیار درج کریں'), onClick: onFinish, icon: <CheckCircle2 aria-hidden="true" /> }
@@ -345,7 +347,8 @@ function LotDetail({ lot, state, onAction, onProduce, onFinish, onDispatch, onCh
         <div className="bp-split-bar" aria-hidden="true">{total > 0 ? split.filter(([, , grams]) => grams > 0).map(([key, , grams]) => <span key={key} data-stage={key} style={{ flexGrow: grams }} />) : <span data-stage="empty" style={{ flexGrow: 1 }} />}</div>
         <dl className="bp-split-legend">{split.map(([key, label, grams]) => <div key={key} data-stage={key}><dt>{label}</dt><dd dir="ltr">{weight(grams)} <small>kg</small></dd></div>)}</dl>
       </div>
-      <p className="bp-meta"><span>{lot.supplier ? <bdi>{lot.supplier}</bdi> : t('Supplier not recorded', 'سپلائر درج نہیں')}</span><span>{t('Received', 'موصول ہوا')} {when.format(lot.created_at, language)}</span></p>
+      {opening ? <p className="bp-meta"><span>{t('Opening stock, before TexPilot', 'شروع کا اسٹاک، ٹیکس پائلٹ سے پہلے')}</span><span>{t('Brought in by', 'شامل کیا:')} <bdi>{opening.by || t('System', 'سسٹم')}</bdi>{listComma(language)}<time dateTime={new Date(opening.at).toISOString()}>{when.format(opening.at, language)}</time></span></p>
+        : <p className="bp-meta"><span>{lot.supplier ? <bdi>{lot.supplier}</bdi> : t('Supplier not recorded', 'سپلائر درج نہیں')}</span><span>{t('Received', 'موصول ہوا')} {when.format(lot.created_at, language)}</span></p>}
       <div className="bp-actions">
         {primaryAction && <button type="button" className="bp-pill is-primary" onClick={primaryAction.onClick}>{primaryAction.label}{primaryAction.icon}</button>}
         <button type="button" className="bp-pill yf-more-button" aria-label={t('More actions', 'مزید کام')} onClick={() => setMoreOpen(true)}><Menu size={18} aria-hidden="true" />{primaryAction ? t('More', 'مزید') : t('More actions', 'مزید کام')}</button>
@@ -369,7 +372,7 @@ function LotDetail({ lot, state, onAction, onProduce, onFinish, onDispatch, onCh
         {notes.length ? <ol className="bp-timeline yf-timeline">{notes.map(n => n.kind === 'inspection'
           ? <li key={n.id}><span className="bp-node"><ClipboardCheck size={18} aria-hidden="true" /></span><div className="bp-move"><strong>{n.i.source === 'manual' ? t("Manual inspection") : t("TexPilot evidence")}</strong><span className="bp-note">{n.i.note}{n.i.label_text ? `, ${t('Label', 'لیبل')}: ${n.i.label_text}` : ''}</span><span className="bp-who">{n.i.actor_name}, <time>{when.format(n.at, language)}</time></span></div></li>
           : <li key={n.id}><span className="bp-node"><ShieldCheck size={18} aria-hidden="true" /></span><div className="bp-move"><strong><QualityBadge value={n.e.status} /></strong><span className="bp-note">{n.e.note}</span><span className="bp-who">{n.e.actor_name}, <time>{when.format(n.at, language)}</time></span></div></li>)}</ol>
-          : evidence && !evidenceError && <p className="bp-empty">{t("No inspection notes yet. Record the label and physical checks before approving the batch.")}</p>}
+          : evidence && !evidenceError && <p className="bp-empty">{opening ? t('Opening stock was in the store before TexPilot, so it has no inspection here.', 'شروع کا اسٹاک ٹیکس پائلٹ سے پہلے اسٹور میں تھا، اس لیے یہاں اس کا کوئی معائنہ نہیں۔') : t("No inspection notes yet. Record the label and physical checks before approving the batch.")}</p>}
         {evidence?.nextOffset != null && <button className="bp-pill" onClick={() => void loadEvidence()} disabled={evidenceBusy}>{evidenceBusy ? t("Loading…") : t("Load older batch evidence")}</button>}
       </details>
     </section>
@@ -767,8 +770,8 @@ export default function LiveApp() {
     const arrivalGrams = (a: { open_milli: number; unit: 'kg' | 'tonne' }) => a.open_milli * (a.unit === 'tonne' ? 1000 : 1);
     // Status as a small coloured dot and a word (the same words and tones as before, from stock-status.ts).
     const dot = (tone: string, label: string) => <span className="ws-status" data-tone={tone}><span className="ws-dot" aria-hidden="true" />{label}</span>;
-    const lotTag = (lot: StockLot) => { const status = statusOf(lot); return dot(status.tone, t(...STOCK_STATUS_LABEL[status.kind])); };
-    const lotDetail = (lot: StockLot) => [lot.supplier || t('Supplier not recorded', 'سپلائر درج نہیں'), ...(statusOf(lot).partlyDispatched ? [t(...PARTLY_DISPATCHED_LABEL)] : [])].join(listComma(language));
+    const lotTag = (lot: StockLot) => { const status = statusOf(lot); return dot(status.tone, t(...stockLabel(status, lot.opening_at != null))); };
+    const lotDetail = (lot: StockLot) => [lot.supplier || (lot.opening_at != null ? t('Before TexPilot', 'ٹیکس پائلٹ سے پہلے') : t('Supplier not recorded', 'سپلائر درج نہیں')), ...(statusOf(lot).partlyDispatched ? [t(...PARTLY_DISPATCHED_LABEL)] : [])].join(listComma(language));
     // "Combed cotton Ne 30/1": the material on the title line and its count on the quiet line, so both read whole on a phone.
     const splitCount = (name: string): [string, string] => { const whole = yarnName(name); const found = whole.match(/^(.*?)[\s\u00a0]+((?:Ne|Nm|Tex)[\s\u00a0]*\d.*)$/); return found ? [found[1], found[2]] : [whole, '']; };
     const batchCount = (n: number) => n === 1 ? t('1 batch', '1 بیچ') : t(`${n} batches`, `${n} بیچ`);
