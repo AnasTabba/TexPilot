@@ -78,7 +78,7 @@ export default function OpeningStock({ state, onChanged, onReset, onMaterials }:
   const toAdd = group('add'), skipped = group('skip'), unknown = group('unknown'), problems = group('problem');
   const totals = preview ? stockTotals(preview) : null;
   const request = preview ? stockRequest(preview) : null;
-  const blocked: Pair | null = !draft.utf8 ? ['Save the file as "CSV UTF-8" and choose it again to add this stock.', 'یہ اسٹاک شامل کرنے کے لیے فائل "CSV UTF-8" میں محفوظ کر کے دوبارہ منتخب کریں۔']
+  const blocked: Pair | null = !draft.utf8 ? ['Save the file as "CSV UTF-8" and choose it again to add this stock.', 'یہ اسٹاک شامل کرنے کے لیے فائل "\u2066CSV\u00a0UTF-8\u2069" میں محفوظ کر کے دوبارہ منتخب کریں۔']
     : problems.length ? ['Fix the rows with problems in Excel and bring the file in again. Opening stock goes in all at once, so nothing is added while a row has a problem.', 'جن قطاروں میں مسئلہ ہے انہیں ایکسل میں ٹھیک کر کے فائل دوبارہ لائیں۔ شروع کا اسٹاک ایک ساتھ آتا ہے، اس لیے جب تک کسی قطار میں مسئلہ ہو کچھ شامل نہیں ہوتا۔']
     : unknown.length && !draft.skipUnknown ? ['Some materials are not in TexPilot. Bring them in first, or tick "Leave these rows out".', 'کچھ مٹیریل ٹیکس پائلٹ میں نہیں۔ پہلے انہیں لائیں، یا «یہ قطاریں چھوڑ دیں» پر نشان لگائیں۔']
     : request && !request.fits ? [`This list is too big to send at once. Split it into two files, keeping all the rows of a material in the same file (at most ${OPENING_ROWS} rows).`, `یہ فہرست ایک ساتھ بھیجنے کے لیے بہت بڑی ہے۔ اسے دو فائلوں میں بانٹیں اور ایک مٹیریل کی سب قطاریں ایک ہی فائل میں رکھیں (زیادہ سے زیادہ ${OPENING_ROWS} قطاریں)۔`]
@@ -146,13 +146,14 @@ export default function OpeningStock({ state, onChanged, onReset, onMaterials }:
     const parts: [string, 'ltr' | 'auto'][] = [
       [row.batch ? `${t('Batch', 'بیچ')} ${row.batch}` : '', 'auto'],
       [row.status === 'unknown' ? '' : stageText(row.stage), 'auto'],
-      [row.grams ? `${(row.grams / 1000).toLocaleString('en-PK', { maximumFractionDigits: 3 })} kg` : '', 'ltr'],
+      [row.grams ? `${(row.grams / 1000).toLocaleString('en-PK', { maximumFractionDigits: 3 })}\u00a0kg` : '', 'ltr'],
       [row.cartons ? `${row.cartons} ${t('cartons', 'کارٹن')}` : '', 'auto'], [row.cones ? `${row.cones} ${t('cones', 'کونز')}` : '', 'auto'],
       [row.location, 'auto'],
-      [row.costPerKgMinor !== null && money.currency ? `${money.currency} ${moneyText(row.costPerKgMinor)}/kg` : '', 'ltr'],
+      [row.costPerKgMinor !== null && money.currency ? `${money.currency}\u00a0${moneyText(row.costPerKgMinor)}/kg` : '', 'ltr'],
     ];
+    // A weight or a cost never breaks between its number and its unit, and a line never starts with the dot.
     const shown = parts.filter(([text]) => text);
-    return shown.length ? shown.map(([text, dir], i) => <span key={i}>{i > 0 && ' · '}<bdi dir={dir}>{text}</bdi></span>) : null;
+    return shown.length ? shown.map(([text, dir], i) => <span key={i}>{i > 0 && '\u00a0· '}<bdi dir={dir}>{text}</bdi></span>) : null;
   };
   const rowList = (name: string, rows: StockRow[], tone: 'add' | 'skip' | 'problem') => {
     const shown = showAll[name] ? rows : rows.slice(0, SHOW);
@@ -205,7 +206,7 @@ export default function OpeningStock({ state, onChanged, onReset, onMaterials }:
       <div className="imp-source">
         <div className="imp-way">
           <h3><FileSpreadsheet size={20} aria-hidden="true" />{t('Choose a CSV file', 'CSV فائل منتخب کریں')}</h3>
-          <p>{t('In Excel choose File, Save a copy, then "CSV UTF-8". Keep the first row for column names.', 'ایکسل میں File، پھر Save a copy، پھر "CSV UTF-8" چنیں۔ پہلی قطار میں کالموں کے نام رہنے دیں۔')}</p>
+          <p>{t('In Excel choose File, Save a copy, then "CSV UTF-8". Keep the first row for column names.', 'ایکسل میں \u2066File\u2069، پھر \u2066Save a copy\u2069، پھر "\u2066CSV\u00a0UTF-8\u2069" چنیں۔ پہلی قطار میں کالموں کے نام رہنے دیں۔')}</p>
           <label className="button primary imp-file-button">{t('Choose file', 'فائل منتخب کریں')}<input type="file" accept=".csv,.tsv,.txt,text/csv,text/plain,text/tab-separated-values" onChange={event => void chooseFile(event)} className="ui-sr-only" /></label>
         </div>
         <div className="imp-way">
@@ -237,7 +238,7 @@ export default function OpeningStock({ state, onChanged, onReset, onMaterials }:
   const failed = draft.result?.state === 'failed' ? draft.result : null;
   return <>
     {head}
-    {!draft.utf8 && <p className="live-error" role="alert"><TriangleAlert size={18} aria-hidden="true" />{t('This file was not saved as "CSV UTF-8", so its Urdu letters are lost and nothing can be added from it. In Excel choose File, Save a copy, then "CSV UTF-8", and choose that file.', 'یہ فائل "CSV UTF-8" میں محفوظ نہیں تھی، اس لیے اس کے اردو حروف ضائع ہو گئے ہیں اور اس سے کچھ شامل نہیں ہو سکتا۔ ایکسل میں File، پھر Save a copy، پھر "CSV UTF-8" چنیں اور وہ فائل منتخب کریں۔')}</p>}
+    {!draft.utf8 && <p className="live-error" role="alert"><TriangleAlert size={18} aria-hidden="true" />{t('This file was not saved as "CSV UTF-8", so its Urdu letters are lost and nothing can be added from it. In Excel choose File, Save a copy, then "CSV UTF-8", and choose that file.', 'یہ فائل "\u2066CSV\u00a0UTF-8\u2069" میں محفوظ نہیں تھی، اس لیے اس کے اردو حروف ضائع ہو گئے ہیں اور اس سے کچھ شامل نہیں ہو سکتا۔ ایکسل میں \u2066File\u2069، پھر \u2066Save a copy\u2069، پھر "\u2066CSV\u00a0UTF-8\u2069" چنیں اور وہ فائل منتخب کریں۔')}</p>}
     {table.wide && <p className="live-warning" role="status">{t(`Only the first ${MAX_COLUMNS} columns are read.`, `صرف پہلے ${count(MAX_COLUMNS)} کالم پڑھے جاتے ہیں۔`)}</p>}
     <section className="live-panel imp-step" aria-labelledby="ost-columns">
       <details className="imp-columns" open={unsure || undefined}>

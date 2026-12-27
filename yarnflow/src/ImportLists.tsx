@@ -213,7 +213,7 @@ export default function ImportLists({ member, state, tab, onChanged }: { member:
       : [[v.contactName, 'auto'], [v.phone, 'ltr'], [v.email, 'ltr'], [v.city, 'auto'],
         [kind === 'suppliers' && row.payload ? (row.payload.categories as string[]).map(id => { const c = existing.categories.find(x => x.id === id); return c ? t(c.name, c.urdu_name) : id; }).join(language === 'ur' ? '، ' : ', ') : '', 'auto']]) as [string, 'ltr' | 'auto'][];
     const shown = parts.filter(([text]) => text);
-    return shown.length ? shown.map(([text, dir], i) => <span key={i}>{i > 0 && ' · '}<bdi dir={dir}>{text}</bdi></span>) : null;
+    return shown.length ? shown.map(([text, dir], i) => <span key={i}>{i > 0 && '\u00a0· '}<bdi dir={dir}>{text}</bdi></span>) : null;
   };
   const rowList = (group: string, rows: PreviewRow[], tone: 'add' | 'skip' | 'problem') => {
     const shown = showAll[group] ? rows : rows.slice(0, SHOW);
@@ -296,10 +296,11 @@ export default function ImportLists({ member, state, tab, onChanged }: { member:
           <p className="imp-lead">{t('Some rows were not sent, or got no answer. Press Try again: rows already saved are not added twice.', 'کچھ قطاریں نہیں بھیجی گئیں یا ان کا جواب نہیں آیا۔ «دوبارہ کوشش کریں» دبائیں: پہلے سے محفوظ قطاریں دوبارہ شامل نہیں ہوں گی۔')}</p>
           <button type="button" className="button primary" onClick={tryAgain}><RotateCcw size={18} aria-hidden="true" />{t(`Try again (${retryable.length})`, `دوبارہ کوشش کریں (${count(retryable.length)})`)}</button>
         </div>}
+        {/* Done: the list it went into is the next step (as on Opening stock); the copy is for the office. */}
         {!running && <div className="imp-actions">
-          <button type="button" className="button" onClick={() => void copy()}><Copy size={18} aria-hidden="true" />{copied === 'done' ? t('Copied', 'کاپی ہو گیا') : t('Copy the result', 'نتیجہ کاپی کریں')}</button>
-          {finished && <a className="button" href={words.open}>{t(...words.openLabel)}</a>}
+          {finished && <a className="button primary" href={words.open}>{t(...words.openLabel)}</a>}
           {finished && <button type="button" className="button" onClick={startAgain}>{t('Bring in another list', 'ایک اور فہرست لائیں')}</button>}
+          <button type="button" className="button" onClick={() => void copy()}><Copy size={18} aria-hidden="true" />{copied === 'done' ? t('Copied', 'کاپی ہو گیا') : t('Copy the result', 'نتیجہ کاپی کریں')}</button>
         </div>}
         {copied === 'manual' && <label className="imp-copy">{t('Copy this text:', 'یہ متن کاپی کریں:')}<textarea readOnly value={copyText} rows={6} onFocus={event => event.currentTarget.select()} /></label>}
       </section>
@@ -317,7 +318,7 @@ export default function ImportLists({ member, state, tab, onChanged }: { member:
       <div className="imp-source">
         <div className="imp-way">
           <h3><FileSpreadsheet size={20} aria-hidden="true" />{t('Choose a CSV file', 'CSV فائل منتخب کریں')}</h3>
-          <p>{t('In Excel choose File, Save a copy, then "CSV UTF-8". Keep the first row for column names.', 'ایکسل میں File، پھر Save a copy، پھر "CSV UTF-8" چنیں۔ پہلی قطار میں کالموں کے نام رہنے دیں۔')}</p>
+          <p>{t('In Excel choose File, Save a copy, then "CSV UTF-8". Keep the first row for column names.', 'ایکسل میں \u2066File\u2069، پھر \u2066Save a copy\u2069، پھر "\u2066CSV\u00a0UTF-8\u2069" چنیں۔ پہلی قطار میں کالموں کے نام رہنے دیں۔')}</p>
           <label className="button primary imp-file-button">{t('Choose file', 'فائل منتخب کریں')}<input type="file" accept=".csv,.tsv,.txt,text/csv,text/plain,text/tab-separated-values" onChange={event => void chooseFile(event)} className="ui-sr-only" /></label>
         </div>
         <div className="imp-way">
@@ -354,7 +355,7 @@ export default function ImportLists({ member, state, tab, onChanged }: { member:
   const needsCategory = kind === 'suppliers' && (mapping?.categories ?? -1) < 0;
   return <div className="imp">
     {head}
-    {!draft.utf8 && <p className="live-error" role="alert"><TriangleAlert size={18} aria-hidden="true" />{t('This file was not saved as "CSV UTF-8", so its Urdu letters are lost and nothing can be added from it. In Excel choose File, Save a copy, then "CSV UTF-8", and choose that file.', 'یہ فائل "CSV UTF-8" میں محفوظ نہیں تھی، اس لیے اس کے اردو حروف ضائع ہو گئے ہیں اور اس سے کچھ شامل نہیں ہو سکتا۔ ایکسل میں File، پھر Save a copy، پھر "CSV UTF-8" چنیں اور وہ فائل منتخب کریں۔')}</p>}
+    {!draft.utf8 && <p className="live-error" role="alert"><TriangleAlert size={18} aria-hidden="true" />{t('This file was not saved as "CSV UTF-8", so its Urdu letters are lost and nothing can be added from it. In Excel choose File, Save a copy, then "CSV UTF-8", and choose that file.', 'یہ فائل "\u2066CSV\u00a0UTF-8\u2069" میں محفوظ نہیں تھی، اس لیے اس کے اردو حروف ضائع ہو گئے ہیں اور اس سے کچھ شامل نہیں ہو سکتا۔ ایکسل میں \u2066File\u2069، پھر \u2066Save a copy\u2069، پھر "\u2066CSV\u00a0UTF-8\u2069" چنیں اور وہ فائل منتخب کریں۔')}</p>}
     {table.wide && <p className="live-warning" role="status">{t(`Only the first ${MAX_COLUMNS} columns are read.`, `صرف پہلے ${count(MAX_COLUMNS)} کالم پڑھے جاتے ہیں۔`)}</p>}
     <section className="live-panel imp-step" aria-labelledby="imp-columns">
       <details className="imp-columns" open={unsure || undefined}>
@@ -394,7 +395,7 @@ export default function ImportLists({ member, state, tab, onChanged }: { member:
         {skipped.length > 0 && <section className="imp-group" aria-labelledby="imp-g-skip"><h3 id="imp-g-skip">{t(`Already there, skipped (${skipped.length})`, `پہلے سے موجود، چھوڑ دیے جائیں گے (${count(skipped.length)})`)}</h3>{rowList('skip', skipped, 'skip')}</section>}
         {problems.length > 0 && <section className="imp-group" aria-labelledby="imp-g-problem"><h3 id="imp-g-problem">{t(`Problems, not added (${problems.length})`, `مسائل، شامل نہیں ہوں گے (${count(problems.length)})`)}</h3>{rowList('problem', problems, 'problem')}</section>}
         <div className="imp-go">
-          <p>{!draft.utf8 ? t('Save the file as "CSV UTF-8" and choose it again to add these rows.', 'ان قطاروں کو شامل کرنے کے لیے فائل "CSV UTF-8" میں محفوظ کر کے دوبارہ منتخب کریں۔') : toAdd.length ? t(`${toAdd.length} ${plural(toAdd.length)} will be added. Nothing is saved until you press the button.`, `${count(toAdd.length)} ${words.ur} شامل ہوں گے۔ بٹن دبانے تک کچھ محفوظ نہیں ہوتا۔`) : t('There is nothing new to add from this list.', 'اس فہرست میں شامل کرنے کو کچھ نیا نہیں۔')}</p>
+          <p>{!draft.utf8 ? t('Save the file as "CSV UTF-8" and choose it again to add these rows.', 'ان قطاروں کو شامل کرنے کے لیے فائل "\u2066CSV\u00a0UTF-8\u2069" میں محفوظ کر کے دوبارہ منتخب کریں۔') : toAdd.length ? t(`${toAdd.length} ${plural(toAdd.length)} will be added. Nothing is saved until you press the button.`, `${count(toAdd.length)} ${words.ur} شامل ہوں گے۔ بٹن دبانے تک کچھ محفوظ نہیں ہوتا۔`) : t('There is nothing new to add from this list.', 'اس فہرست میں شامل کرنے کو کچھ نیا نہیں۔')}</p>
           <button type="button" className="button primary" disabled={!toAdd.length || running || !draft.utf8} onClick={() => void start()}>{t(`Add ${toAdd.length} ${plural(toAdd.length)}`, `${count(toAdd.length)} ${words.ur} شامل کریں`)}</button>
         </div>
       </>}

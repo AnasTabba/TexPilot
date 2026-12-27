@@ -219,7 +219,7 @@ export function normalisePhone(value: string | undefined): { phone: string; more
   if (digits.length <= 10) {
     const shown = cleanCell(number);
     return { phone: shown, more, problem: [`The phone number "${shown}" has no 0 or a country code in front, so it is not clear which number it is (Excel may have dropped the 0). Write it like 042 35761234, 0300 1234567 or +92 300 1234567.`,
-      `فون نمبر "\u2066${shown}\u2069" کے شروع میں 0 یا ملک کا کوڈ نہیں، اس لیے واضح نہیں کہ یہ کون سا نمبر ہے (ہو سکتا ہے ایکسل نے 0 ہٹا دیا ہو)۔ اسے \u2066042 35761234\u2069، \u20660300 1234567\u2069 یا \u2066+92 300 1234567\u2069 کی طرح لکھیں۔`] };
+      `فون نمبر "\u2066${shown}\u2069" کے شروع میں 0 یا ملک کا کوڈ نہیں، اس لیے واضح نہیں کہ یہ کون سا نمبر ہے (ہو سکتا ہے ایکسل نے 0 ہٹا دیا ہو)۔ اسے \u2066042\u00a035761234\u2069، \u20660300\u00a01234567\u2069 یا \u2066+92\u00a0300\u00a01234567\u2069 کی طرح لکھیں۔`] };
   }
   return { phone: '+' + digits, more };
 }
@@ -316,7 +316,7 @@ export function buildPreview(kind: ListKind, rows: readonly (readonly string[])[
       values.phone = phone;
       if (more) notes.push(['Only the first phone number is kept.', 'صرف پہلا فون نمبر رکھا گیا ہے۔']);
       if (problem) reasons.push(problem);
-      else if (phone && !PHONE.test(phone)) reasons.push([`The phone number "${phone}" cannot be read. Write it like 0300 1234567 or +92 300 1234567.`, `فون نمبر "\u2066${phone}\u2069" پڑھا نہیں جا سکا۔ اسے \u20660300 1234567\u2069 یا \u2066+92 300 1234567\u2069 کی طرح لکھیں۔`]);
+      else if (phone && !PHONE.test(phone)) reasons.push([`The phone number "${phone}" cannot be read. Write it like 0300 1234567 or +92 300 1234567.`, `فون نمبر "\u2066${phone}\u2069" پڑھا نہیں جا سکا۔ اسے \u20660300\u00a01234567\u2069 یا \u2066+92\u00a0300\u00a01234567\u2069 کی طرح لکھیں۔`]);
     }
     if (formula) notes.push(['Formula signs (= + - @) at the start of a cell were removed.', 'خانے کے شروع سے فارمولے کے نشان (= + - @) ہٹا دیے گئے۔']);
     const nameMax = kind === 'materials' ? 160 : 120;

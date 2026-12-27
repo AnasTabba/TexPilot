@@ -69,6 +69,7 @@ a.ws-add { text-decoration: none; }
 .imp-bar > span { display: block; border-radius: inherit; background: var(--peach); transition: inline-size .2s var(--ease-out); }
 .imp-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .imp-actions .imp-lead { flex-basis: 100%; }
+@media (max-width: 640px) { .imp-actions .button { flex: 1 1 100%; } } /* One column of equal buttons on a phone. */
 .imp-copy { display: grid; gap: 6px; font-size: 14px; color: var(--ink-2); }
 
 /* The one button, with what it will do, stays in reach above the phone bar. */
