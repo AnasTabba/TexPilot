@@ -68,7 +68,7 @@ export const urdu: Record<string, string> = {
   'Every stock movement, oldest records kept.': 'اسٹاک کی ہر نقل و حرکت، پرانے ریکارڈ سمیت۔', 'Answers to common questions.': 'عام سوالوں کے جواب۔',
   'Who can sign in, and what each person can record.': 'کون سائن اِن کرسکتا ہے اور کون کیا درج کرسکتا ہے۔', 'Your access, and the records everyone shares.': 'آپ کی اجازتیں اور سب کا مشترکہ ریکارڈ۔',
   'New material': 'نیا مٹیریل', 'Retry connection': 'دوبارہ کنیکٹ کریں', 'You are offline. Entries are not saved until the connection is back.': 'انٹرنیٹ بند ہے۔ کنکشن بحال ہونے تک اندراج محفوظ نہیں ہوں گے۔',
-  'Correction after saving': 'محفوظ کرنے کے بعد تصحیح', 'Undo entry': 'اندراج واپس کریں', 'Dismiss message': 'پیغام بند کریں', 'Show': 'دکھائیں', 'Search': 'تلاش', 'Material, batch or supplier': 'مٹیریل، بیچ یا سپلائر',
+  'Correction after saving': 'محفوظ کرنے کے بعد تصحیح', 'Undo entry': 'اندراج واپس کریں', 'Dismiss message': 'پیغام بند کریں', 'Show': 'دکھائیں', 'Search': 'تلاش',
   'Common questions': 'عام سوالات', 'How do I receive stock?': 'اسٹاک کیسے وصول کروں؟',
   'The purchase manager registers an arrival, the inspector inspects it, and the supervisor accepts the report. Only then does the stock appear in the batch.': 'خریداری مینیجر آمد درج کرتا ہے، انسپکٹر معائنہ کرتا ہے اور سپروائزر رپورٹ قبول کرتا ہے۔ اس کے بعد ہی اسٹاک بیچ میں نظر آتا ہے۔',
   'How does quality approval work?': 'کوالٹی کی منظوری کیسے ہوتی ہے؟',

@@ -351,3 +351,23 @@ for (const language of ['en', 'ur'] as const) {
     expect(new Set(rows.statuses).size, `statuses end on one line: ${rows.statuses}`).toBe(1);
   });
 }
+
+test('on a 360 px phone the Stock search hint is read whole, in English and in Urdu', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await signIn(page);
+  for (const language of ['en', 'ur']) {
+    await page.evaluate(value => localStorage.setItem('yf-language', value), language);
+    await page.goto('/#/inventory');
+    await page.reload();
+    const search = page.locator('.ws-search input');
+    await expect(search).toHaveAttribute('placeholder', language === 'en' ? 'Material, batch, supplier' : 'مٹیریل، بیچ، سپلائر');
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    // The hint's own width, in the input's font, against the room the input has: nothing is cut off at the end.
+    const [room, needed] = await search.evaluate((input: HTMLInputElement) => {
+      const style = getComputedStyle(input), context = document.createElement('canvas').getContext('2d')!;
+      context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+      return [input.clientWidth, context.measureText(input.placeholder).width];
+    });
+    expect(needed).toBeLessThanOrEqual(room);
+  }
+});
