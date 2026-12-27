@@ -7,7 +7,7 @@ import { ArrowRight, FileSpreadsheet, ScanLine, Boxes, CheckCheck, ClipboardList
 import { QualityBadge, movedName, when, yarnName } from './WorkspaceDashboard';
 import { isolate, listComma } from './shared/bidi';
 import { moveIcon } from './icons';
-import { isOpening } from './opening-move';
+import { isOpening, keepAmounts } from './opening-move';
 import { Dashboard, Notifications, type Inbox, type Notice } from './Notifications';
 import { WAKE_GAP_MS, WAKE_WAIT_MS, unseenStockNotice } from './shared/fresh-stock';
 import { NoticeToast } from './NoticeToast';
@@ -326,7 +326,7 @@ function LotDetail({ lot, state, onAction, onProduce, onFinish, onDispatch, onCh
         <strong>{openingStock ? t('Opening stock', 'شروع کا اسٹاک') : t(movedName[m.action] || m.action)}{reversedBy && <StatusTag tone="neutral" label={t('Reversed', 'الٹ دیا گیا')} />}</strong>
         {(from || to) && <span className="bp-stages">{from && <span>{from}</span>}{from && to && <ArrowRight size={14} aria-hidden="true" className="bp-arrow" />}{to && <span>{to}</span>}</span>}
         <span className="bp-who"><bdi>{m.actor_name || t('System', 'سسٹم')}</bdi>{listComma(language)}<time dateTime={new Date(m.created_at).toISOString()}>{when.format(m.created_at, language)}</time>{m.cartons || m.cones ? `${listComma(language)}${m.cartons} ${t('cartons', 'کارٹن')}${listComma(language)}${m.cones} ${t('cones', 'کونز')}` : ''}</span>
-        {m.note && <span className="bp-note">{isReversal ? t('Reason', 'وجہ') : t('Note', 'نوٹ')}: <bdi>{m.note}</bdi></span>}
+        {m.note && <span className="bp-note">{isReversal ? t('Reason', 'وجہ') : t('Note', 'نوٹ')}: <bdi>{openingStock ? keepAmounts(m.note) : m.note}</bdi></span>}
         {reversible && <ReverseControl keepAs={`lot.reverse:${m.id}`} label={t("Reverse", 'واپس کریں')} confirm={isBatch ? t("Reverse batch entry", 'بیچ کا اندراج واپس کریں') : t("Reverse movement", 'یہ اندراج واپس کریں')} impact={impact} isAdmin={state.member.role === 'admin'} adminIntervention run={async ({ id, reason, interventionReason }) => { await api(isBatch ? '/erp/stock/batches/reverse' : '/erp/stock/transfers/reverse', { id, movementId: m.id, reason, ...(interventionReason ? { interventionReason } : {}) }); await onChanged(isBatch ? t("Batch entry reversed. Its finished stock is taken back out.", 'بیچ کا اندراج واپس ہو گیا۔ اس کا تیار اسٹاک واپس نکال لیا گیا۔') : t("Movement reversed. Stock is back where it was.", 'اندراج واپس ہو گیا۔ اسٹاک پہلی جگہ پر واپس ہے۔')); }} />}
       </div>
       <span className="bp-kg" dir="ltr">{kgOf}<small> kg</small></span>
@@ -340,7 +340,7 @@ function LotDetail({ lot, state, onAction, onProduce, onFinish, onDispatch, onCh
         <div className="bp-title"><h2>{yarnName(product?.name || t("Material"))}</h2><p>{t('Batch', 'بیچ')} <bdi>{lot.batch}</bdi></p></div>
         {status}
       </header>
-      <p className="bp-weight"><span className="yf-sr-only">{t('Weight in stock', 'اسٹاک کا وزن')}</span><strong dir="ltr">{weight(total)}</strong><span className="bp-unit">kg</span></p>
+      <p className="bp-weight"><span className="yf-sr-only">{t('Weight in stock', 'اسٹاک کا وزن')}</span><span dir="ltr"><strong>{weight(total)}</strong> <span className="bp-unit">kg</span></span></p>
       <div className="bp-split">
         <div className="bp-split-bar" aria-hidden="true">{total > 0 ? split.filter(([, , grams]) => grams > 0).map(([key, , grams]) => <span key={key} data-stage={key} style={{ flexGrow: grams }} />) : <span data-stage="empty" style={{ flexGrow: 1 }} />}</div>
         <dl className="bp-split-legend">{split.map(([key, label, grams]) => <div key={key} data-stage={key}><dt>{label}</dt><dd dir="ltr">{weight(grams)} <small>kg</small></dd></div>)}</dl>
@@ -806,7 +806,7 @@ export default function LiveApp() {
         <div className="hx-body">
           <strong>{isOpening(m) ? t('Opening stock', 'شروع کا اسٹاک') : t(movedName[m.action] || m.action)}</strong>
           <button className="live-text-button hx-batch" onClick={() => { navigate('inventory', m.lot_id); }}><bdi>{yarnName(productName(m.lot_id))}</bdi>{listComma(language)}<bdi>{batchName(m.lot_id)}</bdi></button>
-          <span className="hx-meta">{m.from_stage ? t(stageName[m.from_stage]) : isOpening(m) ? t('Before TexPilot', 'ٹیکس پائلٹ سے پہلے') : t('External')} {language === 'ur' ? '←' : '→'} {m.to_stage ? t(stageName[m.to_stage]) : m.action === 'waste' ? t('Waste') : t('Dispatched')}{listComma(language)}<bdi>{m.actor_name}</bdi>{m.note && <>{listComma(language)}<q dir="auto">{m.note}</q></>}</span>
+          <span className="hx-meta">{m.from_stage ? t(stageName[m.from_stage]) : isOpening(m) ? t('Before TexPilot', 'ٹیکس پائلٹ سے پہلے') : t('External')} {language === 'ur' ? '←' : '→'} {m.to_stage ? t(stageName[m.to_stage]) : m.action === 'waste' ? t('Waste') : t('Dispatched')}{listComma(language)}<bdi>{m.actor_name}</bdi>{m.note && <>{listComma(language)}<q dir="auto">{isOpening(m) ? keepAmounts(m.note) : m.note}</q></>}</span>
         </div>
         <div className="hx-side"><span className="hx-kg" dir="ltr">{weight(m.grams)} <small>kg</small></span><time dir="ltr" dateTime={new Date(m.created_at).toISOString()}>{clock.format(m.created_at)}</time></div>
       </li>; })}</ol>
