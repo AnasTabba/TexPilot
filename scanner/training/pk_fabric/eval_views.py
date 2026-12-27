@@ -6,6 +6,14 @@ gives it up to four textured windows cut by services/vision/weave.py, with no cl
 model, only the garment box (here the whole photo, the hardest case). This scores both, per photo
 and per product (photos of a product averaged), on the run's test products, with the head the
 run just fitted. Called from train.run when the setting ``eval_views`` is on (default).
+
+Also recorded, to decide how the scanner should use the close-ups:
+- ``per_class``: product-level F1 per fabric for whole photo, close-ups and both averaged;
+- ``variants``: product scores with only two close-ups a photo (a faster scan) and with whole
+  photo and close-ups averaged;
+- ``mixups``: the most common wrong close-up answers (cambric/lawn, khaddar/slub/karandi ...);
+- ``cpu_latency``: encoder time on CPU, 4 threads as the Modal scanner has, for one whole photo
+  against four and two close-ups, so the scan-time cost is measured, not guessed.
 """
 
 from __future__ import annotations
@@ -22,6 +30,51 @@ def _scores(probs: np.ndarray, y: np.ndarray, n: int) -> dict:
     pred = probs.argmax(1)
     f1, _ = macro_f1(y, pred, n)
     return {"n": int(len(y)), "top1": float((pred == y).mean()), "macro_f1": float(f1)}
+
+
+def _per_class(probs: np.ndarray, y: np.ndarray, classes: list[str]) -> dict:
+    from training.pk_fabric.train import macro_f1
+
+    _, f1s = macro_f1(y, probs.argmax(1), len(classes))
+    return {
+        c: round(f, 3) for i, (c, f) in enumerate(zip(classes, f1s, strict=True)) if (y == i).any()
+    }
+
+
+def _cpu_latency(model, meta: dict, photos: list, crops: list, threads: int = 4, reps: int = 3):
+    """Median ms of one encoder pass on CPU for 1 whole photo, 4 and 2 close-ups (fp32)."""
+    import copy
+    import statistics
+    import time
+
+    import torch
+
+    from services.vision.backbone import pool_features, preprocess
+
+    torch.set_num_threads(threads)
+    cpu = copy.deepcopy(model).float().cpu().eval()
+
+    def batch(views):
+        x = [preprocess(v, meta["mean"], meta["std"], meta["img_size"], meta["crop_pct"])
+             for v in views]  # fmt: skip
+        return torch.from_numpy(np.stack(x))
+
+    def ms(views):
+        x = batch(views)
+        with torch.no_grad():
+            pool_features(cpu, x)  # warm-up
+            times = []
+            for _ in range(reps):
+                t = time.perf_counter()
+                pool_features(cpu, x)
+                times.append(1000 * (time.perf_counter() - t))
+        return round(statistics.median(times), 1)
+
+    out = {"threads": threads, "photos": len(photos)}
+    out["whole_1"] = statistics.median(ms([p]) for p in photos)
+    out["crops_4"] = statistics.median(ms(c[:4]) for c in crops if len(c) >= 4)
+    out["crops_2"] = statistics.median(ms(c[:2]) for c in crops if len(c) >= 2)
+    return out
 
 
 def _by_product(probs: np.ndarray, keys: list[str], y: np.ndarray):
@@ -51,20 +104,26 @@ def eval_views(
     from PIL import Image
 
     from services.vision.weave import weave_crops
-    from training.pk_fabric.train import features, softmax
+    from training.pk_fabric.train import confusion, features, softmax, top_mixups
 
     cid = {c: i for i, c in enumerate(classes)}
     test = [r for r in rows if r["split"] == "test" and r.get("fabric") in cid]
     test = sorted(test, key=lambda r: r["path"])[:max_photos]
     temp.mkdir(parents=True, exist_ok=True)
-    crop_paths, crop_owner = [], []
+    crop_paths, crop_owner, crop_rank = [], [], []
+    sample_photos, sample_crops = [], []  # a few, for the CPU timing
     for i, r in enumerate(test):
         img = np.asarray(Image.open(work / r["path"]).convert("RGB"))
-        for j, patch in enumerate(weave_crops(img, None)):
+        patches = weave_crops(img, None)
+        for j, patch in enumerate(patches):
             p = temp / f"{i}_{j}.jpg"
             Image.fromarray(patch).save(p, quality=95)
             crop_paths.append(p)
             crop_owner.append(i)
+            crop_rank.append(j)
+        if len(patches) >= 4 and len(sample_photos) < 4:
+            sample_photos.append(img)
+            sample_crops.append(patches)
     y = np.array([cid[r["fabric"]] for r in test])
     keys = [f"{r['store']}:{r['product_id']}" for r in test]
     n = len(classes)
@@ -89,4 +148,27 @@ def eval_views(
             "photo": _scores(p_mix, y, n),
             "product": _scores(pm, ym, n),
         }
+        rank = np.array(crop_rank)
+        two = np.stack([pc[(owner == i) & (rank < 2)].mean(0) for i in have])
+        p_two = p_whole.copy()
+        p_two[have] = two
+        p_both = p_whole.copy()
+        p_both[have] = (p_scan + p_whole[have]) / 2
+        p2, y2 = _by_product(p_two, keys, y)
+        pb, yb = _by_product(p_both, keys, y)
+        out["variants"] = {
+            "crops_2_product": _scores(p2, y2, n),
+            "whole_and_crops_product": _scores(pb, yb, n),
+        }
+        out["per_class"] = {
+            "whole": _per_class(pw, yw, classes),
+            "crops": _per_class(pm, ym, classes),
+            "whole_and_crops": _per_class(pb, yb, classes),
+        }
+        out["mixups"] = top_mixups(confusion(pm, ym, n), classes)
+    if model is not None and sample_photos:
+        try:
+            out["cpu_latency"] = _cpu_latency(model, meta, sample_photos, sample_crops)
+        except Exception as exc:  # noqa: BLE001 -- timing is a note, never a reason to fail
+            out["cpu_latency"] = {"error": str(exc)[:200]}
     return out

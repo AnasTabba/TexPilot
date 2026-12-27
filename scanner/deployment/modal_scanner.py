@@ -26,6 +26,10 @@ PK_FABRIC = (ROOT / "models/pk-fabric-v1").is_dir() and os.environ.get(
 # (services/vision/weave.py). The 27 Dec fabric run measured it on unseen shop products:
 # 32% -> 46% right per product, 31% -> 37% per photo
 # (docs/pk-fabric/20261227-103709-train-full). TEXPILOT_FABRIC_CROPS=off deploys without.
+# Each close-up costs about one more whole-photo encoder pass (3.5 s on the 27 Dec live scan), so
+# TEXPILOT_FABRIC_CROPS_K=2 deploys with two close-ups instead of four, for a faster scan.
+FABRIC_CROPS_K = os.environ.get("TEXPILOT_FABRIC_CROPS_K", "4").strip()
+assert FABRIC_CROPS_K in ("1", "2", "3", "4"), "TEXPILOT_FABRIC_CROPS_K must be 1 to 4"
 FABRIC_CROPS = PK_FABRIC and os.environ.get("TEXPILOT_FABRIC_CROPS", "on").lower() not in (
     "off",
     "0",
@@ -118,6 +122,13 @@ if FABRIC_CROPS:
         )
         .env({"TEXPILOT_FABRIC_CROPS": "1"})
     )
+    # Literal values, so tests/test_deployment_parity.py can read them.
+    if FABRIC_CROPS_K == "1":
+        image = image.env({"TEXPILOT_FABRIC_CROPS_K": "1"})
+    elif FABRIC_CROPS_K == "2":
+        image = image.env({"TEXPILOT_FABRIC_CROPS_K": "2"})
+    elif FABRIC_CROPS_K == "3":
+        image = image.env({"TEXPILOT_FABRIC_CROPS_K": "3"})
 image = (
     image
     # PaddleOCR's OpenCV wheel imports libGL even for headless inference.

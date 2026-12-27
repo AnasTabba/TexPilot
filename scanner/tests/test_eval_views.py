@@ -26,3 +26,7 @@ def test_scan_views_scores_whole_photos_and_crops(tmp_path, monkeypatch):
     assert out["whole"]["photo"]["n"] == 6 and out["whole"]["product"]["n"] == 3
     assert out["scan_crops"]["photo"]["n"] == 6
     assert 0.0 <= out["scan_crops"]["product"]["top1"] <= 1.0
+    assert set(out["variants"]) == {"crops_2_product", "whole_and_crops_product"}
+    assert set(out["per_class"]["crops"]) <= {"khaddar", "lawn"}
+    assert isinstance(out["mixups"], list)
+    assert "cpu_latency" not in out  # no model: nothing to time

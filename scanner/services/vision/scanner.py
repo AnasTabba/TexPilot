@@ -45,11 +45,17 @@ class ScannerPredictor:
         # images (e.g. scanner-v4's SigLIP2) lose ~11 pts top-1 on the white-filled cut-out.
         self.whole_photo = whole_photo
         # The fabric-type head reads weave close-ups, as in training (services/vision/weave.py).
-        # Off until scripts/eval_fabric_views.py shows a gain on real photos.
-        # Turn on with TEXPILOT_FABRIC_CROPS=1.
+        # Turned on with TEXPILOT_FABRIC_CROPS=1 (the Modal deploy sets it). Each close-up is one
+        # more encoder pass, about as long as the whole photo's (fabric_model in timings_ms), so
+        # TEXPILOT_FABRIC_CROPS_K (1-4, default 4) trades accuracy for scan time.
         if fabric_crops is None:
             fabric_crops = os.environ.get("TEXPILOT_FABRIC_CROPS", "").strip() in ("1", "on")
         self.fabric_crops = fabric_crops
+        try:
+            k = int(os.environ.get("TEXPILOT_FABRIC_CROPS_K", "4"))
+        except ValueError:
+            k = 4
+        self.fabric_crops_k = min(max(k, 1), 4)
         self.fabric_presence = fabric_presence
         self.min_det_score = detector.default_min_score if min_det_score is None else min_det_score
 
@@ -129,7 +135,8 @@ class ScannerPredictor:
 
             box = garment.box if garment else None
             t = time.perf_counter()
-            crops = self._try(notes, "weave crops", lambda: weave_crops(image, box))
+            k = self.fabric_crops_k
+            crops = self._try(notes, "weave crops", lambda: weave_crops(image, box, k=k))
             timings["weave_crops"] = round(1000 * (time.perf_counter() - t), 1)
             if crops:
                 cached["fabric_views"] = crops
