@@ -111,8 +111,15 @@ class Config:
     quiet: bool = False
 
 
+_STARTED = [time.time()]  # build() resets it; stage lines carry the minutes since
+
+
 def log(cfg: Config, msg: str) -> None:
+    """Print ``msg``; a stage line ("[load] ...") also gets the build's elapsed minutes, so a
+    run's log shows where the build time goes (43 of 60 build minutes on 26 Dec, unsplit)."""
     if not cfg.quiet:
+        if msg.startswith("["):
+            msg = f"{msg} (+{(time.time() - _STARTED[0]) / 60:.1f} min)"
         print(msg, flush=True)
 
 
@@ -837,7 +844,7 @@ def build(cfg: Config) -> dict:
     if cfg.image_format not in ("png", "jpg"):
         raise ValueError(f"image_format must be png or jpg, not {cfg.image_format!r}")
     IMAGE_EXT = "." + cfg.image_format
-    t0 = time.time()
+    t0 = _STARTED[0] = time.time()
     chosen = resolve(cfg.sources)
     _prepare_out(cfg)
     stats = _new_stats(cfg)
