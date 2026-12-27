@@ -1,0 +1,300 @@
+  6500/7069
+  7000/7069
+source fabrid: /tmp/texpilot-raw/fabrid
+[download] bdfd9: https://data.mendeley.com/public-files/datasets/z49cc7zvfc/files/ce1231c0-4ecc-4f60-a45e-41b1ec1e061e/file_downloaded
+[download] bdfd9: extracted 1 archive(s)
+source bdfd9: /tmp/texpilot-raw/bdfd9
+[download] mendeley 6574nhzm8x v1: 1017 files
+  500/1017
+  1000/1017
+source fabricspot: /tmp/texpilot-raw/fabricspot
+[download] mendeley 4fcvnr77sb v1: 97 files
+source dme: /tmp/texpilot-raw/dme
+[download] msminhas_fabricdefect: https://codeload.github.com/msminhas93/FabricDefect/zip/4407a2986c3669e7b68bff1c84daab0a637e1931
+[download] msminhas_fabricdefect: extracted 1 archive(s)
+source msminhas_fabricdefect: /tmp/texpilot-raw/msminhas_fabricdefect/FabricDefect/FabricDefect-4407a2986c3669e7b68bff1c84daab0a637e1931/FabricDataset
+source mendeley_663j: /tmp/texpilot-raw/mendeley_663j
+source annotated_textile_fabric: /tmp/texpilot-raw/annotated_textile_fabric/FabricsCompositionDataset/FabricsCompositionDataset
+[download] mendeley 3vc56ddjhw v2: 1301 files
+  500/1301
+  1000/1301
+SKIP source cottonfabricimagebd: download failed: sha256 mismatch for https://data.mendeley.com/public-files/datasets/3vc56ddjhw/files/4f1a062b-3215-45eb-b1e4-64a50a15fca8/file_downloaded: expected cefba39cec6e3322a4210d0e9a6a4a62073905e890f3734f3166bf50c91e4236, got 6f242ac58406e1342b30d9b02b98ac89566c11543735e3c6d11f131cbbf2f3d0 (395 bytes, other)
+[download] textileclass7: https://data.mendeley.com/public-files/datasets/m2h53zr39s/files/54b04aca-afe9-4a9c-a41a-b8cf331b95fe/file_downloaded
+[download] textileclass7: extracted 1 archive(s)
+source textileclass7: /tmp/texpilot-raw/textileclass7
+source biodegradable_fabrics: /tmp/texpilot-raw/biodegradable_fabrics
+disk free (GB) before build: {'/tmp': 2492.0, '/kaggle/working': 19.3}
+no earlier built set with this build key attached; building
+$ /usr/bin/python3 -m training.fault.dataset.build --raw /tmp/texpilot-raw --out /tmp/texpilot-fabric-v1 --sources wfdd,mvtec,aitex,fabric_stain,itd,raw_fabrid,fabrid,bdfd9,fabricspot,dme,msminhas_fabricdefect,mendeley_663j,annotated_textile_fabric,textileclass7,biodegradable_fabrics --synthetic-per-category 40 --phone-copies 1 --seed 2026 --max-side 1024 --image-format jpg --overwrite --hard-negative-cap 2500 --no-source-caps
+[index] wfdd: 4101 items (3860 good, 241 defect)
+[index] mvtec: 739 items (593 good, 146 defect)
+[index] aitex: 2423 items (2256 good, 167 defect)
+[index] fabric_stain: 466 items (68 good, 398 defect)
+[index] itd: 5532 items (4903 good, 629 defect)
+[index] raw_fabrid: 709 items (507 good, 202 defect)
+[index] fabrid: 5116 items (1424 good, 3692 defect)
+[index] bdfd9: 1088 items (2 good, 1086 defect)
+[index] fabricspot: 1014 items (36 good, 978 defect)
+[index] dme: 97 items (17 good, 80 defect)
+[index] msminhas_fabricdefect: 24 items (0 good, 24 defect)
+[index] mendeley_663j: 4854 items (3781 good, 1073 defect)
+[index] annotated_textile_fabric: 1760 items (1760 good, 0 defect)
+[index] textileclass7: hard negatives capped to 2500
+[index] textileclass7: 2500 items (2500 good, 0 defect)
+[index] biodegradable_fabrics: 900 items (900 good, 0 defect)
+[load] 31323 images with 4 workers (max side 1024)
+  load: 500/31323
+  load: 1000/31323
+  load: 1500/31323
+  load: 2000/31323
+  load: 2500/31323
+  load: 3000/31323
+  load: 3500/31323
+  load: 4000/31323
+  load: 4500/31323
+  load: 5000/31323
+  load: 5500/31323
+  load: 6000/31323
+  load: 6500/31323
+  load: 7000/31323
+  load: 7500/31323
+  load: 8000/31323
+  load: 8500/31323
+  load: 9000/31323
+  load: 9500/31323
+  load: 10000/31323
+  load: 10500/31323
+  load: 11000/31323
+  load: 11500/31323
+  load: 12000/31323
+  load: 12500/31323
+  load: 13000/31323
+  load: 13500/31323
+  load: 14000/31323
+  load: 14500/31323
+  load: 15000/31323
+  load: 15500/31323
+  load: 16000/31323
+  load: 16500/31323
+  load: 17000/31323
+  load: 17500/31323
+  load: 18000/31323
+  load: 18500/31323
+  load: 19000/31323
+  load: 19500/31323
+  load: 20000/31323
+  load: 20500/31323
+  load: 21000/31323
+  load: 21500/31323
+  load: 22000/31323
+  load: 22500/31323
+  load: 23000/31323
+  load: 23500/31323
+  load: 24000/31323
+  load: 24500/31323
+  load: 25000/31323
+  load: 25500/31323
+  load: 26000/31323
+  load: 26500/31323
+  load: 27000/31323
+  load: 27500/31323
+  load: 28000/31323
+  load: 28500/31323
+  load: 29000/31323
+  load: 29500/31323
+  load: 30000/31323
+  load: 30500/31323
+  load: 31000/31323
+[dedupe] 30961 images (hash <= 4, corr >= 0.9)
+[dedupe] kept 24453, removed 6508
+[split] 92 categories, eval_only: ['bdfd9__all', 'mendeley_663j__exp', 'mendeley_663j__moratuwa', 'mendeley_663j__s1280x720', 'mendeley_663j__s640x360', 'msminhas_fabricdefect__all']
+[write] 24163 real images
+[synth] 3440 synthetic defects over 92 categories
+  synth: 500/3440
+  synth: 1000/3440
+  synth: 1500/3440
+  synth: 2000/3440
+  synth: 2500/3440
+  synth: 3000/3440
+[phone] 39766 phone-capture images (12163 train copies)
+  phone: 500/39766
+  phone: 1000/39766
+  phone: 1500/39766
+  phone: 2000/39766
+  phone: 2500/39766
+  phone: 3000/39766
+  phone: 3500/39766
+  phone: 4000/39766
+  phone: 4500/39766
+  phone: 5000/39766
+  phone: 5500/39766
+  phone: 6000/39766
+  phone: 6500/39766
+  phone: 7000/39766
+  phone: 7500/39766
+  phone: 8000/39766
+  phone: 8500/39766
+  phone: 9000/39766
+  phone: 9500/39766
+  phone: 10000/39766
+  phone: 10500/39766
+  phone: 11000/39766
+  phone: 11500/39766
+  phone: 12000/39766
+  phone: 12500/39766
+  phone: 13000/39766
+  phone: 13500/39766
+  phone: 14000/39766
+  phone: 14500/39766
+  phone: 15000/39766
+  phone: 15500/39766
+  phone: 16000/39766
+  phone: 16500/39766
+  phone: 17000/39766
+  phone: 17500/39766
+  phone: 18000/39766
+  phone: 18500/39766
+  phone: 19000/39766
+  phone: 19500/39766
+  phone: 20000/39766
+  phone: 20500/39766
+  phone: 21000/39766
+  phone: 21500/39766
+  phone: 22000/39766
+  phone: 22500/39766
+  phone: 23000/39766
+  phone: 23500/39766
+  phone: 24000/39766
+  phone: 24500/39766
+  phone: 25000/39766
+  phone: 25500/39766
+  phone: 26000/39766
+  phone: 26500/39766
+  phone: 27000/39766
+  phone: 27500/39766
+  phone: 28000/39766
+  phone: 28500/39766
+  phone: 29000/39766
+  phone: 29500/39766
+  phone: 30000/39766
+  phone: 30500/39766
+  phone: 31000/39766
+  phone: 31500/39766
+  phone: 32000/39766
+  phone: 32500/39766
+  phone: 33000/39766
+  phone: 33500/39766
+  phone: 34000/39766
+  phone: 34500/39766
+  phone: 35000/39766
+  phone: 35500/39766
+  phone: 36000/39766
+  phone: 36500/39766
+  phone: 37000/39766
+  phone: 37500/39766
+  phone: 38000/39766
+  phone: 38500/39766
+  phone: 39000/39766
+  phone: 39500/39766
+[done] 67659 manifest rows in 3147.2s -> /tmp/texpilot-fabric-v1
+RESULT {"stage": "dataset", "categories": 184, "sources": ["aitex", "annotated_textile_fabric", "bdfd9", "biodegradable_fabrics", "dme", "fabric_stain", "fabricspot", "fabrid", "itd", "mendeley_663j", "msminhas_fabricdefect", "mvtec", "raw_fabrid", "textileclass7", "wfdd"], "train": 31526, "calib": 4963, "test_good": 10682, "test_real_defects": 13318, "test_synthetic_defects": 6880, "phone_copies_moved_to_original_split": 2566}
+
+=== train (02:11:06 UTC) ===
+$ git clone -q https://github.com/guojiajeremy/Dinomaly /kaggle/working/repos/Dinomaly
+$ git -C /kaggle/working/repos/Dinomaly checkout -q 1f252be03a918789b19848f0ca37166e7c28dada
+WEIGHT dinov2_vitb14_reg4_pretrain.pth 346393545
+SKIP full training length: 2000 of 10000 iterations fit -1 min on 2 GPU(s)
+train capped at 24000 tiles: 12498 of 29921 photos, round-robin over fabrics
+TRAIN_PLAN {"model": "fault-texpilot-v2", "train_photos": 29921, "train_photos_used": 12498, "train_tiles": 24000, "max_tiles_per_photo": 3, "categories": 170, "iters": 2000, "iters_wanted": 10000, "estimated_fit_minutes": 21.7}
+DDP scratch dir: /tmp
+/kaggle/working/repos/Dinomaly/dinov2/layers/swiglu_ffn.py:51: UserWarning: xFormers is not available (SwiGLU)
+  warnings.warn("xFormers is not available (SwiGLU)")
+/kaggle/working/repos/Dinomaly/dinov2/layers/attention.py:33: UserWarning: xFormers is not available (Attention)
+  warnings.warn("xFormers is not available (Attention)")
+/kaggle/working/repos/Dinomaly/dinov2/layers/block.py:38: UserWarning: xFormers is not available (Block)
+  warnings.warn("xFormers is not available (Block)")
+/usr/local/lib/python3.13/dist-packages/timm/models/layers/__init__.py:49: FutureWarning: Importing from timm.models.layers is deprecated, please import via timm.layers
+  warnings.warn(f"Importing from {__name__} is deprecated, please import via timm.layers", FutureWarning)
+RESULT {"model": "fault-texpilot-v2", "train_photos": 29921, "train_photos_used": 12498, "train_tiles": 24000, "max_tiles_per_photo": 3, "categories": 170, "iters": 2000, "iters_wanted": 10000, "estimated_fit_minutes": 21.7, "gpus": 2, "fit_minutes": 23.9, "training_provenance": {"world_size": 2, "global_batch_size": 16, "local_batch_size": 8, "optimizer_steps": 2000, "attempts": 2000, "skipped_updates": 0, "dropped_nonfinite_losses": 0, "seed": 2026, "rank_dropout_seeds": [2026, 2027], "global_hard_mining": true}, "gpu_peak_gib": 0.55}
+WEIGHTS_KEPT /kaggle/working/tmp/weights.pt 245736823
+
+=== evaluate (02:35:08 UTC) ===
+evaluation of every photo would take ~309 min; -7 min left
+SKIP dinomaly_v2__real: needs ~46 min, -0 min allowed
+SKIP dinomaly_v2__held_out_real: needs ~43 min, -0 min allowed
+SKIP dinomaly_v2__synthetic: needs ~84 min, -0 min allowed
+SKIP dinomaly_v2 served view: ~55 min, -40 min allowed
+
+=== export (02:48:24 UTC) ===
+RESULT {"stage": "export", "valid": true, "bytes": 618806441}
+
+=== served_reference (02:48:25 UTC) ===
+SKIP reference__real: needs ~46 min, 0 min allowed
+SKIP reference__held_out_real: needs ~43 min, 0 min allowed
+SKIP served_v2: needs ~0 min, -20 min left
+
+=== export_memory (02:48:25 UTC) ===
+SKIP memory banks: no factory photos attached (texpilot-factory)
+
+=== evaluate_memory (02:48:25 UTC) ===
+SKIP memory_k1: needs ~386 min, too little time left
+SKIP memory_k4: needs ~386 min, too little time left
+SKIP memory_k16: needs ~386 min, too little time left
+
+=== baseline_wfdd_only (02:48:25 UTC) ===
+SKIP baseline: needs ~118 min, -20 min left; BASELINE=on forces it
+
+=== report (02:48:25 UTC) ===
+# Fault model v2 retrain: 20261227-005835-full
+
+Kernel `anastabba/texpilot-retrain-v2`, mode **full**, branch `main`, commit `b11865f4b876cecbc64b8aed1cc689310ddaa56d`. Started 2026-12-27T00:58:35+00:00, 112.0 min. GPU: Tesla T4.
+
+Note: daily retrain (Anas, 20 Dec: train every day; 15-20k fault photos). Week to 26 Dec: 1.5 GPU h a day, the rest of the 30 h to the fabric model (24.9 of 30 GPU h left until Sat 02 Jan 00:00 UTC; budget 1.5 h)
+
+## Dataset
+
+184 fabrics from 15 sources (aitex, annotated_textile_fabric, bdfd9, biodegradable_fabrics, dme, fabric_stain, fabricspot, fabrid, itd, mendeley_663j, msminhas_fabricdefect, mvtec, raw_fabrid, textileclass7, wfdd). Train 31526, calib 4963, test good 10682, real defects 13318, synthetic defects 6880. Built in 52.5 min. Full counts: stats.json and DATASET_CARD.md.
+Images not kept as output: packed into texpilot-fabric-v1.tar (11.4 GB).
+
+## Training: fault-texpilot-v2
+
+12498 of 29921 good photos (24000 tiles, 170 fabrics), 2000 iterations, 23.9 min, GPU peak 0.55 GiB.
+
+Reference: fault-wfdd-v1 (served) on the WFDD original test split, 444 photos: macro F1 0.871 (pooled over photos, fixed threshold; v2 numbers use the rebuilt split and per-fabric calibration, so compare with the WFDD-only baseline below when it ran).
+
+## Exported model
+
+`model/fault-texpilot-v2` (619 MB), default threshold 0.1664 (0.5 % false alarms on 17250 calibration tiles of 4780 good photos, tiled as the scanner does), unfamiliar-fabric gate 0.1435, memory banks none, validation passed.
+
+## Skipped
+
+- source factory: not found under /tmp/texpilot-raw; upload texpilot-factory
+- source cottonfabricimagebd: download failed: sha256 mismatch for https://data.mendeley.com/public-files/datasets/3vc56ddjhw/files/4f1a062b-3215-45eb-b1e4-64a50a15fca8/file_downloaded: expected cefba39cec6e3322a4210d0e9a6a4a62073905e890f3734f3166bf50c91e4236, got 6f242ac58406e1342b30d9b02b98ac89566c11543735e3c6d11f131cbbf2f3d0 (395 bytes, other)
+- full training length: 2000 of 10000 iterations fit -1 min on 2 GPU(s)
+- dinomaly_v2__real: needs ~46 min, -0 min allowed
+- dinomaly_v2__held_out_real: needs ~43 min, -0 min allowed
+- dinomaly_v2__synthetic: needs ~84 min, -0 min allowed
+- dinomaly_v2 served view: ~55 min, -40 min allowed
+- reference__real: needs ~46 min, 0 min allowed
+- reference__held_out_real: needs ~43 min, 0 min allowed
+- served_v2: needs ~0 min, -20 min left
+- memory banks: no factory photos attached (texpilot-factory)
+- memory_k1: needs ~386 min, too little time left
+- memory_k4: needs ~386 min, too little time left
+- memory_k16: needs ~386 min, too little time left
+- baseline: needs ~118 min, -20 min left; BASELINE=on forces it
+
+## Stages
+
+| Stage | Status | Minutes |
+|---|---|---:|
+| setup | ok | 0.29 |
+| build | ok | 72.23 |
+| train | ok | 24.03 |
+| evaluate | ok | 13.26 |
+| export | ok | 0.02 |
+| served_reference | ok | 0.01 |
+| export_memory | ok | 0.0 |
+| evaluate_memory | ok | 0.0 |
+| baseline_wfdd_only | ok | 0.0 |
+
