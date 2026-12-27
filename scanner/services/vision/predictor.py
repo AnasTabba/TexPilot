@@ -104,6 +104,53 @@ class StubPredictor:
         return VisionOutput(structure=None, treatment=None, fibre_family=None)
 
 
+#: Garments whose fabric is settled by what they are, whatever the fabric heads say. Each maps to
+#: the fabric types it can be (the 24-fabric head's names) and whether it is knitted. A t-shirt,
+#: polo, hoodie or sweater is knitted; jeans are denim. Other garments (shirt, kurta, suit ...)
+#: can be many fabrics, so they are left to the heads.
+GARMENT_FABRICS: dict[str, tuple[frozenset[str], bool]] = {
+    "t_shirt": (frozenset({"jersey", "fleece"}), True),
+    "polo": (frozenset({"jersey"}), True),
+    "hoodie": (frozenset({"fleece", "jersey"}), True),
+    "sweater": (frozenset({"wool", "fleece", "jersey"}), True),
+    "jeans": (frozenset({"denim"}), False),
+}
+GARMENT_NAMES = {
+    "t_shirt": "a t-shirt",
+    "polo": "a polo shirt",
+    "hoodie": "a hoodie",
+    "sweater": "a sweater",
+    "jeans": "jeans",
+}
+KNIT_STRUCTURES = frozenset({"knit"})
+GARMENT_MIN = 0.8  # the garment-type head's confidence needed to overrule a fabric head
+
+
+def _settled_garment(out: VisionOutput):
+    """(garment answer, allowed fabric types, knitted) for a confident such garment, else None."""
+    g = (out.custom or {}).get("garment_type")
+    if g is not None and g.label in GARMENT_FABRICS and g.confidence >= GARMENT_MIN:
+        return (g, *GARMENT_FABRICS[g.label])
+    return None
+
+
+def _garment_note(g, said: str, chose: str | None, why: str) -> str:
+    garment = GARMENT_NAMES.get(g.label, g.label.replace("_", " "))
+    if chose is None:
+        return (
+            f"The photo looks like {garment} ({g.confidence:.0%}), which is {why}, but the "
+            f"fabric model said {said}; not sure."
+        )
+    return (
+        f"The photo looks like {garment} ({g.confidence:.0%}), which is {why}, so {chose} was "
+        f"chosen over {said}."
+    )
+
+
+def _why(allowed: frozenset[str], knit: bool) -> str:
+    return "knitted" if knit else "made of " + " or ".join(sorted(allowed))
+
+
 def fabric_type_answer(out: VisionOutput) -> dict | None:
     """The fabric type as {head, answered, label, confidence, candidates}. A head that declined
     is ``answered: False`` with label and confidence None: not sure, never a forced guess. Its
@@ -117,8 +164,19 @@ def fabric_type_answer(out: VisionOutput) -> dict | None:
         near = [(c, float(p)) for c, p in out.candidates.get(name, [])]
         return {"head": name, "answered": False, "label": None, "confidence": None,
                 "candidates": near}  # fmt: skip
-    return {"head": name, "answered": True, "label": h.label, "confidence": h.confidence,
-            "candidates": [(c, float(p)) for c, p in h.topk[:3]]}  # fmt: skip
+    ans = {"head": name, "answered": True, "label": h.label, "confidence": h.confidence,
+           "candidates": [(c, float(p)) for c, p in h.topk[:3]]}  # fmt: skip
+    settled = _settled_garment(out)
+    if settled is not None and h.label not in settled[1]:
+        g, allowed, knit = settled
+        pick = [(c, p) for c, p in h.topk if c in allowed]
+        if pick:
+            ans.update(label=pick[0][0], confidence=float(g.confidence))
+            ans["note"] = _garment_note(g, h.label, pick[0][0], _why(allowed, knit))
+        else:
+            ans.update(answered=False, label=None, confidence=None)
+            ans["note"] = _garment_note(g, h.label, None, _why(allowed, knit))
+    return ans
 
 
 def structure_answer(out: VisionOutput) -> dict | None:
@@ -127,6 +185,11 @@ def structure_answer(out: VisionOutput) -> dict | None:
     already reports its top-3 in ``candidates``). None when the structure head did not run."""
     if out.structure is not None:
         h = out.structure
+        settled = _settled_garment(out)
+        if settled is not None and settled[2] and h.label not in KNIT_STRUCTURES:
+            g = settled[0]
+            return {"label": "knit", "confidence": float(g.confidence), "unknown": False,
+                    "note": _garment_note(g, h.label, "knit", "knitted")}  # fmt: skip
         return {"label": h.label, "confidence": h.confidence, "unknown": False}
     top = out.candidates.get("structure")
     if not top:

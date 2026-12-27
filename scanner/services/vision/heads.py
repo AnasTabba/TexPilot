@@ -321,7 +321,10 @@ class LinearHeads:
         *,
         backbone_features: np.ndarray | None = None,
         backbone_ms: float = 0.0,
+        fabric_views: list[np.ndarray] | None = None,
     ) -> VisionOutput:
+        """``fabric_views``: weave close-ups (services/vision/weave.py) for the fabric-type head
+        alone, which was trained on such crops; the other heads keep ``views``."""
         clock = time.perf_counter()
         f = self.features(views) if backbone_features is None else backbone_features
         probs = {n: head_probs(f, self.specs[n]) for n in HEAD_NAMES if n in self.specs}
@@ -355,8 +358,19 @@ class LinearHeads:
                 clock = time.perf_counter()
                 by_encoder[self.custom_encoder.encoder_id] = self.custom_encoder.features(views)
                 timings["taught_model"] = round(1000 * (time.perf_counter() - clock), 1)
+        crop_features = None
+        sm = self.structure_model
+        if fabric_views and self.fabric_type and sm is not None and sm.probe is not None:
+            clock = time.perf_counter()
+            crop_features = sm.features(fabric_views)
+            timings["fabric_type_crops"] = round(1000 * (time.perf_counter() - clock), 1)
         for head in (h for h in self.custom if h.encoder in by_encoder):
-            p = head.probs(by_encoder[head.encoder])
+            use_crops = (
+                crop_features is not None
+                and head.name == self.fabric_type
+                and head.encoder == self.structure_model.encoder_id
+            )
+            p = head.probs(crop_features if use_crops else by_encoder[head.encoder])
             custom[head.name] = decide(p, head.classes, head.threshold)
             if custom[head.name] is None:
                 candidates[head.name] = closest(p, head.classes)

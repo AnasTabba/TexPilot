@@ -36,6 +36,8 @@ class StructureAnswer(BaseModel):
     label: str
     confidence: float = Field(ge=0.0, le=1.0)
     unknown: bool
+    # Additive: why the answer differs from the structure head, e.g. a t-shirt is knitted.
+    note: str | None = None
 
 
 class FabricTypeAnswer(BaseModel):
@@ -48,6 +50,8 @@ class FabricTypeAnswer(BaseModel):
     label: str | None = None
     confidence: float | None = Field(default=None, ge=0.0, le=1.0)
     candidates: list[tuple[str, float]] = []
+    # Additive: why the answer differs from the head's own top class, e.g. a t-shirt is knitted.
+    note: str | None = None
 
 
 class GarmentPrediction(BaseModel):
