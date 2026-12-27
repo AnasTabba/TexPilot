@@ -239,6 +239,12 @@ machine is the **16 Dec** 15-class head (threshold 0.78), which has **no** georg
 marina or satin class at all. The Makefile's default download (`PK_FABRIC_URL`) is the **20 Dec**
 24-class release. I couldn't see which one the deployed server runs. Check that before the demo.
 
+*Checked 28 Dec:* the deploy command the scanner task gives (on `claude/scanner-depth-3` and on main)
+runs `make fault-v2 pk-fabric` first. That target deletes the old `models/pk-fabric-v1`, downloads the
+20 Dec 24-class release, checks its SHA-256 against the Makefile, and `deployment/modal_scanner.py`
+then bundles that folder. So a deploy run with that command serves the 24-class head; the 16 Dec copy
+only matters if someone deploys without running `make pk-fabric` first.
+
 ---
 
 ## 4. Next steps, ranked
@@ -253,7 +259,7 @@ Gains are estimates. Where a number is computed from a run file, it says so.
 | 2 | **Show an honest per-class table with the 95% intervals** (section 1) and say plainly which classes are reliable. | Credibility. Avoids a juror finding the 0.30 on their own. | Slides only. |
 | 3 | **Lead with "right 90% of the time when it answers, and it says not sure otherwise"** (15.8% answered), next to the 57% forced-answer top-1. | Turns the abstain rule into the story it is. | None. |
 | 4 | **Demo on strong classes** (denim, wash-and-wear, jersey, fleece, wool, velvet, chiffon). Don't demo georgette, crepe or marina live. | Avoids a live miss on a class with 9–16 test products. | None. |
-| 5 | **Confirm which head the deployed server loads** (16 Dec, 15 classes, vs 20 Dec or later, 24 classes) and that the slides quote that head's numbers. | Prevents quoting 24-class numbers for a 15-class model. | Minutes. Config check by the owning session. |
+| 5 | ~~**Confirm which head the deployed server loads**~~ (checked: the given deploy command fetches the 20 Dec 24-class head) (16 Dec, 15 classes, vs 20 Dec or later, 24 classes) and that the slides quote that head's numbers. | Prevents quoting 24-class numbers for a 15-class model. | Minutes. Config check by the owning session. |
 
 ### After the presentation
 
