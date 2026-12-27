@@ -75,7 +75,6 @@ html[dir="rtl"] .hf-week-totals strong { text-align: right; }
 .hf-col-bars > span[style*="height: 0%"] { display: none; }
 @keyframes hf-rise { from { transform: scaleY(0); } }
 .hf-col-day { color: var(--ink-3); font-size: 14px; font-weight: 500; }
-html[lang="ur"] .hf-col-day { font-size: 13px; } /* جمعرات fits its column at 360 px instead of running into جمعہ. */
 .hf-cols li[data-today] .hf-col-day { color: var(--ink); font-weight: 700; }
 
 /* Action needed: white rounded cards with an icon tile and a clear status, like the batch cards. */
