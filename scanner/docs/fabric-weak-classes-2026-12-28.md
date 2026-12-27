@@ -194,6 +194,11 @@ class is the cheapest label-noise check (section 4).
   So no whole-photo vs close-up result exists yet in `docs/pk-fabric` or `docs/retrain-v2`. The
   next training run will write it under `new_head.scan_views` in `metrics.json`. Until then the gap
   between the test numbers above and what a live scan sees is **unmeasured**.
+- **Update, 27 Dec evening (scanner task):** that check has since run in a separate fabric run that
+  included it. On products the model never saw, scan-time close-ups raised right answers from 32 % to
+  46 % against the whole photo. The scanner task turned close-ups on in the deploy prepared on branch
+  `claude/scanner-depth-3`; they reach live scans only once that deploy is run. Per-class numbers from
+  that check are not in this write-up.
 
 ---
 
