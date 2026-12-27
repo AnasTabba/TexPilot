@@ -7,6 +7,7 @@ never guesses.
 from __future__ import annotations
 
 import logging
+import os
 import time
 from dataclasses import replace
 from pathlib import Path
@@ -29,6 +30,7 @@ class ScannerPredictor:
         heads,
         min_det_score: float | None = None,
         whole_photo: bool = False,
+        fabric_crops: bool | None = None,
         fault=None,
         fabric_presence: FabricPresence | None = None,
     ):
@@ -42,6 +44,12 @@ class ScannerPredictor:
         # Classify the whole photo, not the garment cut-out: heads trained on whole catalog
         # images (e.g. scanner-v4's SigLIP2) lose ~11 pts top-1 on the white-filled cut-out.
         self.whole_photo = whole_photo
+        # The fabric-type head reads weave close-ups, as in training (services/vision/weave.py).
+        # Off until scripts/eval_fabric_views.py shows a gain on real photos.
+        # Turn on with TEXPILOT_FABRIC_CROPS=1.
+        if fabric_crops is None:
+            fabric_crops = os.environ.get("TEXPILOT_FABRIC_CROPS", "").strip() in ("1", "on")
+        self.fabric_crops = fabric_crops
         self.fabric_presence = fabric_presence
         self.min_det_score = detector.default_min_score if min_det_score is None else min_det_score
 
@@ -116,6 +124,15 @@ class ScannerPredictor:
             if backbone_features is not None and self.whole_photo
             else {}
         )
+        if self.fabric_crops and getattr(self.heads, "fabric_type", None):
+            from services.vision.weave import weave_crops
+
+            box = garment.box if garment else None
+            t = time.perf_counter()
+            crops = self._try(notes, "weave crops", lambda: weave_crops(image, box))
+            timings["weave_crops"] = round(1000 * (time.perf_counter() - t), 1)
+            if crops:
+                cached["fabric_views"] = crops
         heads = self._try(notes, "fabric heads", lambda: self.heads.predict(views, **cached))
         fault = None
         if self.fault is not None:
