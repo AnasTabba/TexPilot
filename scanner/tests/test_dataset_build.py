@@ -1251,3 +1251,47 @@ def test_html_in_place_of_a_file_is_retried_over_http(tmp_path, monkeypatch):
     monkeypatch.setattr(S.time, "sleep", lambda s: None)
     out = S.fetch("https://example.org/f.zip", tmp_path / "f.zip", pin)
     assert out.read_bytes() == good and len(calls) == 2
+
+
+def test_mendeley_download_survives_a_few_bad_files_and_skips_empty_ones(tmp_path) -> None:
+    files = tmp_path / "remote"
+    files.mkdir()
+    names = [f"img{i}.png" for i in range(60)]
+    for i, name in enumerate(names):
+        (files / name).write_bytes(_png_bytes(i % 7 + 1))
+    (files / "img0.txt").write_bytes(b"0 0.5 0.5 0.1 0.1\n")
+    (files / "err.png").write_bytes(b'{"error":"expired"}')  # what arrives for a bad file
+
+    def entry(name: str, served: str | None = None, sha: str | None = None) -> dict:
+        p = files / (served or name)
+        return {
+            "filename": name,
+            "content_details": {
+                "download_url": p.as_uri(),
+                "sha256_hash": sha or S.sha256_file(files / name if not served else p),
+            },
+        }
+
+    listed = [entry(n) for n in names[1:]] + [entry("img0.txt")]
+    # img0.png: the server sends a short error body instead of the photo
+    listed.append(entry("img0.png", served="err.png", sha=S.sha256_file(files / "img0.png")))
+    listed.append(entry("empty.txt", served="missing.txt", sha=S.EMPTY_SHA256))
+    api = {"folders/1": [], "files?folder_id=root&version=1": listed}
+    logs: list[str] = []
+    n = S.download_mendeley(
+        "ds", 1, tmp_path / "dl", log=logs.append, get_json=lambda u: api[u.split("/ds/", 1)[1]]
+    )
+    dl = tmp_path / "dl"
+    assert (dl / "empty.txt").read_bytes() == b""  # empty files are written, not fetched
+    assert not (dl / "img0.png").exists() and not (dl / "img0.txt").exists()  # pair dropped
+    assert (dl / "img1.png").is_file() and n == 60  # 59 photos + empty.txt, img0.txt dropped
+    assert any("expired" in line for line in logs)  # the server's words reach the log
+
+    # most files bad: the source is skipped with what the server said
+    bad = [entry(n, served="err.png", sha=S.sha256_file(files / n)) for n in names]
+    api["files?folder_id=root&version=1"] = bad
+    with pytest.raises(S.DownloadError, match="files failed"):
+        S.download_mendeley(
+            "ds", 1, tmp_path / "dl2", log=logs.append,
+            get_json=lambda u: api[u.split("/ds/", 1)[1]],
+        )  # fmt: skip

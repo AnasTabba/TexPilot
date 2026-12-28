@@ -8,5 +8,9 @@
   "budget_hours": 3.0,
   "paused_until": "2026-12-26T00:00:00+00:00",
   "pause_reason": "21 Dec: the 20-21 Dec run overran its 3.3 h by 4 h+, leaving 9.8 of the week's 30 GPU h, needed by the fabric fine-tune; daily fault runs resume at the weekly reset",
-  "every_days": 2
+  "every_days": 2,
+  "kernel_sources": [
+    "anastabba/texpilot-retrain-v2"
+  ],
+  "kernel_sources_note": "the previous run's packed dataset (texpilot-fabric-v1.tar and its .key) is reused when its build key matches, instead of a 45-60 min rebuild; remove this line if Kaggle refuses the push"
 }
