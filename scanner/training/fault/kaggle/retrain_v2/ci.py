@@ -272,14 +272,39 @@ def parse_quota(text: str):
     return used, limit, left, reset
 
 
-def daily_budget(left: float, reset, now, agreed: float | None = None) -> float:
+def last_full_run(docs: Path):
+    """UTC start of the newest full run collected under ``docs`` (its run_id.txt), or None."""
+    from datetime import datetime, timezone
+
+    starts = []
+    for f in docs.glob("*-full*/run_id.txt"):
+        m = re.match(r"(\d{8}-\d{6})-full", f.read_text().strip())
+        if m:
+            starts.append(
+                datetime.strptime(m.group(1), "%Y%m%d-%H%M%S").replace(tzinfo=timezone.utc)
+            )
+    return max(starts, default=None)
+
+
+def too_soon(last, now, every_days: int) -> bool:
+    """True while the last full run started less than ``every_days`` days ago, less 8 hours of
+    slack for a late GitHub cron (the 20:40 UTC cron has fired up to 3.5 h late)."""
+    if every_days <= 1 or last is None:
+        return False
+    return (now - last).total_seconds() < every_days * 86400 - 8 * 3600
+
+
+def daily_budget(
+    left: float, reset, now, agreed: float | None = None, every_days: int = 1
+) -> float:
     """GPU hours for today's run. With ``agreed`` (kaggle-daily.json budget_hours, the share
     agreed with the fabric retrain for the week): that, or less when the week can't afford it.
     Without: what is left this week, less a reserve, shared evenly over the days before the
     quota resets (today's included), less the fabric retrain's daily share. Never more than one
     Kaggle session."""
     seconds = max(0.0, (reset - now).total_seconds())
-    runs_left = max(1, int(-(-seconds // 86400)))  # ceil: days until the reset, today included
+    days_left = max(1, int(-(-seconds // 86400)))  # ceil: days until the reset, today included
+    runs_left = max(1, -(-days_left // max(1, every_days)))  # one run every ``every_days`` days
     even = max(0.0, left - RESERVE_HOURS) / runs_left
     share = min(float(agreed), even) if agreed else even - OTHER_DAILY_HOURS
     return round(min(MAX_SESSION_HOURS, max(0.0, share)), 2)
@@ -295,6 +320,14 @@ def cmd_daily(a) -> None:
         summary(f"Daily retrain paused until {paused} (kaggle-daily.json).")
         output(go="false", reason=f"paused until {paused}")
         return
+    every = int(base.get("every_days") or 1)
+    last = last_full_run(Path(a.docs))
+    if too_soon(last, datetime.now(timezone.utc), every):
+        summary(
+            f"Daily retrain skipped: runs every {every} days; last started {last:%d %b %H:%M} UTC."
+        )
+        output(go="false", reason=f"every {every} days; last run {last:%d %b %H:%M} UTC")
+        return
     state, _ = status(strict=False)
     if state in RUNNING:
         summary(f"Daily retrain skipped: `{KERNEL}` is still {state}; it is collected later.")
@@ -308,7 +341,7 @@ def cmd_daily(a) -> None:
     else:
         used, limit, left, reset = quota
         agreed = base.get("budget_hours")
-        hours = daily_budget(left, reset, datetime.now(timezone.utc), agreed)
+        hours = daily_budget(left, reset, datetime.now(timezone.utc), agreed, every)
         note = f"{left:.1f} of {limit:.0f} GPU h left until {reset:%a %d %b %H:%M} UTC"
     if hours < MIN_DAILY_HOURS:
         summary(f"Daily retrain skipped: {note}, {hours} h per day is under {MIN_DAILY_HOURS} h.")
@@ -630,6 +663,7 @@ def main(argv=None) -> None:
     p.add_argument("--base", default=".github/kaggle-daily.json")
     p.add_argument("--out", required=True)
     p.add_argument("--fallback-hours", type=float, default=3.0)
+    p.add_argument("--docs", default="scanner/docs/retrain-v2")
     p = sub.add_parser("wait")
     p.add_argument("--minutes", type=float, default=320)
     p.add_argument("--interval", type=int, default=60)
