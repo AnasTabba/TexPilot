@@ -359,6 +359,7 @@ class LinearHeads:
                 by_encoder[self.custom_encoder.encoder_id] = self.custom_encoder.features(views)
                 timings["taught_model"] = round(1000 * (time.perf_counter() - clock), 1)
         crop_features = None
+        fabric_type_probs = None
         sm = self.structure_model
         if fabric_views and self.fabric_type and sm is not None and sm.probe is not None:
             clock = time.perf_counter()
@@ -372,6 +373,10 @@ class LinearHeads:
             )
             p = head.probs(crop_features if use_crops else by_encoder[head.encoder])
             custom[head.name] = decide(p, head.classes, head.threshold)
+            if head.name == self.fabric_type:  # for its family and answer set (fabric_sets.py)
+                view = f"crops{len(fabric_views)}" if use_crops else "whole"
+                fabric_type_probs = {"probs": p, "classes": head.classes,
+                                     "digest": head.digest, "view": view}  # fmt: skip
             if custom[head.name] is None:
                 candidates[head.name] = closest(p, head.classes)
         return VisionOutput(
@@ -380,4 +385,5 @@ class LinearHeads:
             custom=custom,
             timings_ms=timings,
             fabric_type_head=self.fabric_type if self.fabric_type in custom else None,
+            fabric_type_probs=fabric_type_probs,
         )

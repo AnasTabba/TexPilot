@@ -40,6 +40,12 @@ class StructureAnswer(BaseModel):
     note: str | None = None
 
 
+class FabricFamily(BaseModel):
+    label: str  # "sheer", "light cotton" ... or a type that is its own family, e.g. "denim"
+    confidence: float = Field(ge=0.0, le=1.0)
+    types: list[str] = []  # the family's types this head knows
+
+
 class FabricTypeAnswer(BaseModel):
     """The fabric type (khaddar, lawn, karandi ...) from the served fabric-type head.
     answered=false: the head declined, so label and confidence are null (not sure); candidates
@@ -52,6 +58,14 @@ class FabricTypeAnswer(BaseModel):
     candidates: list[tuple[str, float]] = []
     # Additive: why the answer differs from the head's own top class, e.g. a t-shirt is knitted.
     note: str | None = None
+    # Additive: the family of look-alike types (services/vision/fabric_sets.py), e.g. "sheer"
+    # with chiffon, georgette, organza and net, and its summed probability. Shown even when the
+    # exact type is unsure.
+    family: FabricFamily | None = None
+    # Additive: the types that together hold the right one on ``set_coverage`` of photos
+    # (split conformal prediction, calibrated per head and view). Empty when not calibrated.
+    answer_set: list[str] = []
+    set_coverage: float | None = Field(default=None, ge=0.0, le=1.0)
 
 
 class GarmentPrediction(BaseModel):

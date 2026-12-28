@@ -9,6 +9,10 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Protocol, runtime_checkable
 
+import numpy as np
+
+from services.vision.fabric_sets import COVERAGE, answer_set, calibrated_q, family_of, top_family
+
 NO_FABRIC_FOUND = "NO_FABRIC_FOUND"
 
 
@@ -83,6 +87,9 @@ class VisionOutput:
     # Which ``custom`` head answers the fabric type (services/vision/fabric_type.py); None when
     # no fabric-type head ran.
     fabric_type_head: str | None = None
+    # That head's full probabilities, classes, digest and view ("whole" or "crops<k>"), for the
+    # family and the answer set (services/vision/fabric_sets.py); None when it didn't run.
+    fabric_type_probs: dict | None = None
 
 
 @runtime_checkable
@@ -163,9 +170,10 @@ def fabric_type_answer(out: VisionOutput) -> dict | None:
     if h is None:
         near = [(c, float(p)) for c, p in out.candidates.get(name, [])]
         return {"head": name, "answered": False, "label": None, "confidence": None,
-                "candidates": near}  # fmt: skip
+                "candidates": near} | _family_and_set(out, name)  # fmt: skip
     ans = {"head": name, "answered": True, "label": h.label, "confidence": h.confidence,
            "candidates": [(c, float(p)) for c, p in h.topk[:3]]}  # fmt: skip
+    ans |= _family_and_set(out, name)
     settled = _settled_garment(out)
     if settled is not None and h.label not in settled[1]:
         g, allowed, knit = settled
@@ -176,7 +184,32 @@ def fabric_type_answer(out: VisionOutput) -> dict | None:
         else:
             ans.update(answered=False, label=None, confidence=None)
             ans["note"] = _garment_note(g, h.label, None, _why(allowed, knit))
+        # The garment overrules the photo's fabric reading, so the head's set and family no
+        # longer describe the answer: the family follows the chosen type, and no set is shown.
+        ans.pop("answer_set", None)
+        ans.pop("set_coverage", None)
+        if pick:
+            ans["family"] = {"label": family_of(pick[0][0]), "confidence": float(g.confidence),
+                             "types": [pick[0][0]]}  # fmt: skip
+        else:
+            ans.pop("family", None)
     return ans
+
+
+def _family_and_set(out: VisionOutput, name: str) -> dict:
+    """{family, answer_set, set_coverage} from the fabric-type head's full probabilities; the
+    set only where the run calibrated this head and view (services/vision/fabric_sets.py)."""
+    ft = out.fabric_type_probs
+    if not ft or out.fabric_type_head != name:
+        return {}
+    probs, classes = np.asarray(ft["probs"], float), list(ft["classes"])
+    fam, fp, types = top_family(probs, classes)
+    extra: dict = {"family": {"label": fam, "confidence": fp, "types": types}}
+    q = calibrated_q(ft.get("digest"), ft.get("view"))
+    if q is not None:
+        extra["answer_set"] = answer_set(probs, classes, q)
+        extra["set_coverage"] = COVERAGE
+    return extra
 
 
 def structure_answer(out: VisionOutput) -> dict | None:

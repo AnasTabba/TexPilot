@@ -404,6 +404,10 @@ def scores(probs: np.ndarray, y: np.ndarray, n: int, threshold: float | None = N
 
 
 def run(settings: dict, out: Path = Path("/kaggle/working")) -> dict:
+    if settings.get("eval_served"):  # check and calibrate the served head instead of training
+        from training.pk_fabric.eval_served import run as eval_served
+
+        return eval_served(settings, out)
     run_id = settings.get("run_id") or time.strftime("%Y%m%d-%H%M%S") + "-train"
     print("RUN_ID", run_id, flush=True)
     t0 = time.time()
