@@ -123,7 +123,7 @@ def test_a_declined_fabric_type_is_reported_as_not_sure():
     r = _scan(vision)
     assert r.fabric_type.model_dump() == {
         "head": "local_fabric_pk", "answered": False, "label": None, "confidence": None,
-        "candidates": near, "note": None,
+        "candidates": near, "note": None, "family": None, "answer_set": [], "set_coverage": None,
     }  # fmt: skip
     assert r.custom == {"local_fabric_pk": None}  # the taught-head view is unchanged
 
@@ -167,5 +167,5 @@ def test_the_scan_api_sends_the_not_sure_answer():
     assert r.status_code == 200
     assert r.json()["fabric_type"] == {
         "head": "local_fabric_pk", "answered": False, "label": None, "confidence": None,
-        "candidates": [], "note": None,
+        "candidates": [], "note": None, "family": None, "answer_set": [], "set_coverage": None,
     }  # fmt: skip
