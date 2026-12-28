@@ -72,7 +72,10 @@ MODEL_NAME = "fault-texpilot-v2"
 TIMM = "timm==1.0.30"
 SEED = 2026
 GIB = 1024**3
-KEEP_DATASET_BELOW = 12 * GIB
+#: Largest built set packed into the output (Kaggle keeps about 20 GB of /kaggle/working). The
+#: 28 Dec set was 12.2 GiB, over the old 12 GiB, so no tar was kept and the next run could not
+#: reuse it (reuse_build); the free-space check below still guards the disk.
+KEEP_DATASET_BELOW = 16 * GIB
 # Measured on a Kaggle T4 with AMP, batch 16 (kaggle/full_a2.py pilot): 1.232 s per iteration,
 # 104 s per 1872 evaluation tiles. Rounded up for the estimates printed before each stage.
 SECONDS_PER_ITER = 1.3
@@ -1791,7 +1794,7 @@ class Pipeline:
                 # Loose images make Kaggle's output listing page through thousands of files and
                 # the download gets rate-limited (429), so ship the set as one tar or drop it.
                 free = shutil.disk_usage(WORK).free
-                if size <= KEEP_DATASET_BELOW and free > size * 1.1:
+                if size <= KEEP_DATASET_BELOW and free > size * 1.1 + GIB:
                     import tarfile
 
                     archive = WORK / f"{self.out.name}.tar"
