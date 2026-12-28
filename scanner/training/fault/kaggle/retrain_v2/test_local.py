@@ -868,5 +868,55 @@ def test_the_prepared_comparison_config_is_ready_to_run():
     loaded = run.load_config(env={}, baked={**settings, "mode": cfg["mode"]})
     assert loaded.mode == "compare" and loaded.iters == 0
     assert loaded.candidate_url.startswith("https://github.com/AnasTabba/TexPilot/releases/")
-    assert len(loaded.candidate_sha256) == 64 and loaded.candidate_url != run.SERVED_URL
+    candidates = run.compare_candidates(loaded.candidate_url, loaded.candidate_sha256)
+    assert [n for n, _, _ in candidates][:2] == ["candidate", "candidate_2"]
+    assert all(u != run.SERVED_URL for _, u, _ in candidates)
     assert cfg["kernel"] != "texpilot-retrain-v2"  # the daily run keeps its own kernel
+
+
+def test_daily_gate_can_run_every_other_day(monkeypatch, tmp_path):
+    from datetime import datetime, timedelta, timezone
+
+    ci = load("retrain_v2_ci_every", HERE / "ci.py")
+    docs = tmp_path / "docs"
+    (docs / "2026-12-28-full").mkdir(parents=True)
+    (docs / "2026-12-28-full" / "run_id.txt").write_text("20261228-001647-full\n")
+    (docs / "2026-12-27-compare").mkdir()
+    (docs / "2026-12-27-compare" / "run_id.txt").write_text("20261227-123002-compare\n")
+    last = ci.last_full_run(docs)
+    assert last == datetime(
+        2026, 12, 28, 0, 16, 47, tzinfo=timezone.utc
+    )  # compare runs don't count
+    assert ci.too_soon(last, last + timedelta(hours=20), 2)  # the next evening's cron: skip
+    assert not ci.too_soon(last, last + timedelta(hours=44), 2)  # two evenings on: run
+    assert not ci.too_soon(last, last + timedelta(hours=20), 1)  # daily: always run
+    assert not ci.too_soon(None, last, 2)
+    reset = datetime(2027, 1, 2, tzinfo=timezone.utc)
+    now = datetime(2026, 12, 29, 20, 40, tzinfo=timezone.utc)  # 4 days left: 2 runs every 2 days
+    assert ci.daily_budget(11.0, reset, now, 3.0, 2) == 3.0
+    assert ci.daily_budget(11.0, reset, now, 3.0, 1) == 2.5
+
+    recent = datetime.now(timezone.utc) - timedelta(hours=2)  # a run that started 2 h ago
+    (docs / "2099-01-01-full").mkdir()
+    (docs / "2099-01-01-full" / "run_id.txt").write_text(f"{recent:%Y%m%d-%H%M%S}-full\n")
+    base = tmp_path / "daily.json"
+    base.write_text('{"every_days": 2, "budget_hours": 3.0}')
+    gh = tmp_path / "gh.txt"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(gh))
+    monkeypatch.setattr(
+        ci, "status", lambda strict=True: pytest.fail("no Kaggle call when skipped")
+    )
+    ci.main(["daily", "--base", str(base), "--out", str(tmp_path / "x.json"), "--docs", str(docs)])
+    assert "go=false" in gh.read_text() and "every 2 days" in gh.read_text()
+
+
+def test_compare_candidates_pairs_urls_and_hashes_in_order():
+    run = load("retrain_v2_candidates", HERE / "run.py")
+    a, b = "a" * 64, "B" * 64
+    assert run.compare_candidates("u1, u2", f"{a},{b}") == [
+        ("candidate", "u1", a),
+        ("candidate_2", "u2", b.lower()),
+    ]
+    for urls, shas in (("u1,u2", a), ("", ""), ("u1", "xyz")):
+        with pytest.raises(ValueError, match="candidate"):
+            run.compare_candidates(urls, shas)

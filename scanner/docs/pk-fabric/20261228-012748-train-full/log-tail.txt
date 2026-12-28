@@ -1,0 +1,250 @@
+model.safetensors: reconstructing file: 100%|##########|  109MB /  109MB, 10.7MB/s  
+
+Loading weights:   0%|          | 0/380 [00:00<?, ?it/s]
+Loading weights:  70%|######9   | 265/380 [00:00<00:00, 2649.26it/s]
+Loading weights: 100%|##########| 380/380 [00:00<00:00, 2666.88it/s]
+crops: 8/57458 photos, 13 crops, 7 s
+crops: 408/57458 photos, 570 crops, 26 s
+crops: 808/57458 photos, 1129 crops, 44 s
+crops: 1208/57458 photos, 1681 crops, 62 s
+crops: 1608/57458 photos, 2224 crops, 79 s
+crops: 2008/57458 photos, 2790 crops, 97 s
+crops: 2408/57458 photos, 3315 crops, 116 s
+crops: 2808/57458 photos, 3841 crops, 133 s
+crops: 3208/57458 photos, 4387 crops, 152 s
+crops: 3608/57458 photos, 4967 crops, 171 s
+crops: 4008/57458 photos, 5552 crops, 189 s
+crops: 4408/57458 photos, 6117 crops, 208 s
+crops: 4808/57458 photos, 6674 crops, 226 s
+crops: 5208/57458 photos, 7215 crops, 245 s
+crops: 5608/57458 photos, 7833 crops, 265 s
+crops: 6008/57458 photos, 8396 crops, 284 s
+crops: 6408/57458 photos, 8976 crops, 303 s
+crops: 6808/57458 photos, 9550 crops, 322 s
+crops: 7208/57458 photos, 10070 crops, 341 s
+crops: 7608/57458 photos, 10652 crops, 360 s
+crops: 8008/57458 photos, 11237 crops, 379 s
+crops: 8408/57458 photos, 11807 crops, 397 s
+crops: 8808/57458 photos, 12373 crops, 416 s
+crops: 9208/57458 photos, 12927 crops, 435 s
+crops: 9608/57458 photos, 13509 crops, 454 s
+crops: 10008/57458 photos, 14058 crops, 473 s
+crops: 10408/57458 photos, 14619 crops, 492 s
+crops: 10808/57458 photos, 15199 crops, 510 s
+crops: 11208/57458 photos, 15799 crops, 529 s
+crops: 11608/57458 photos, 16339 crops, 547 s
+crops: 12008/57458 photos, 16908 crops, 566 s
+crops: 12408/57458 photos, 17467 crops, 585 s
+crops: 12808/57458 photos, 18088 crops, 604 s
+crops: 13208/57458 photos, 18620 crops, 623 s
+crops: 13608/57458 photos, 19243 crops, 643 s
+crops: 14008/57458 photos, 19850 crops, 662 s
+crops: 14408/57458 photos, 20387 crops, 680 s
+crops: 14808/57458 photos, 20980 crops, 699 s
+crops: 15208/57458 photos, 21533 crops, 718 s
+crops: 15608/57458 photos, 22136 crops, 737 s
+crops: 16008/57458 photos, 22725 crops, 755 s
+crops: 16408/57458 photos, 23295 crops, 774 s
+crops: 16808/57458 photos, 23832 crops, 793 s
+crops: 17208/57458 photos, 24409 crops, 811 s
+crops: 17608/57458 photos, 24945 crops, 830 s
+crops: 18008/57458 photos, 25495 crops, 848 s
+crops: 18408/57458 photos, 26014 crops, 867 s
+crops: 18808/57458 photos, 26557 crops, 885 s
+crops: 19208/57458 photos, 27118 crops, 904 s
+crops: 19608/57458 photos, 27669 crops, 922 s
+crops: 20008/57458 photos, 28177 crops, 941 s
+crops: 20408/57458 photos, 28699 crops, 959 s
+crops: 20808/57458 photos, 29262 crops, 978 s
+crops: 21208/57458 photos, 29853 crops, 997 s
+crops: 21608/57458 photos, 30425 crops, 1016 s
+crops: 22008/57458 photos, 31019 crops, 1035 s
+crops: 22408/57458 photos, 31628 crops, 1054 s
+crops: 22808/57458 photos, 32243 crops, 1073 s
+crops: 23208/57458 photos, 32790 crops, 1091 s
+crops: 23608/57458 photos, 33341 crops, 1110 s
+crops: 24008/57458 photos, 33924 crops, 1129 s
+crops: 24408/57458 photos, 34487 crops, 1147 s
+crops: 24808/57458 photos, 35052 crops, 1165 s
+crops: 25208/57458 photos, 35621 crops, 1183 s
+crops: 25608/57458 photos, 36224 crops, 1202 s
+crops: 26008/57458 photos, 36794 crops, 1220 s
+crops: 26408/57458 photos, 37339 crops, 1238 s
+crops: 26808/57458 photos, 37915 crops, 1256 s
+crops: 27208/57458 photos, 38472 crops, 1274 s
+crops: 27608/57458 photos, 39023 crops, 1292 s
+crops: 28008/57458 photos, 39603 crops, 1310 s
+crops: 28408/57458 photos, 40190 crops, 1328 s
+crops: 28808/57458 photos, 40698 crops, 1346 s
+crops: 29208/57458 photos, 41251 crops, 1364 s
+crops: 29608/57458 photos, 41846 crops, 1382 s
+crops: 30008/57458 photos, 42396 crops, 1401 s
+crops: 30408/57458 photos, 42907 crops, 1418 s
+crops: 30808/57458 photos, 43524 crops, 1437 s
+crops: 31208/57458 photos, 44080 crops, 1456 s
+crops: 31608/57458 photos, 44636 crops, 1473 s
+crops: 32008/57458 photos, 45197 crops, 1492 s
+crops: 32408/57458 photos, 45785 crops, 1510 s
+crops: 32808/57458 photos, 46375 crops, 1528 s
+crops: 33208/57458 photos, 46942 crops, 1546 s
+crops: 33608/57458 photos, 47539 crops, 1565 s
+crops: 34008/57458 photos, 48076 crops, 1583 s
+crops: 34408/57458 photos, 48656 crops, 1601 s
+crops: 34808/57458 photos, 49213 crops, 1619 s
+crops: 35208/57458 photos, 49779 crops, 1638 s
+crops: 35608/57458 photos, 50310 crops, 1657 s
+crops: 36008/57458 photos, 50869 crops, 1676 s
+crops: 36408/57458 photos, 51392 crops, 1695 s
+crops: 36808/57458 photos, 51948 crops, 1714 s
+crops: 37208/57458 photos, 52534 crops, 1733 s
+crops: 37608/57458 photos, 53117 crops, 1752 s
+crops: 38008/57458 photos, 53697 crops, 1771 s
+crops: 38408/57458 photos, 54259 crops, 1789 s
+crops: 38808/57458 photos, 54810 crops, 1808 s
+crops: 39208/57458 photos, 55402 crops, 1827 s
+crops: 39608/57458 photos, 55988 crops, 1846 s
+crops: 40008/57458 photos, 56505 crops, 1865 s
+crops: 40408/57458 photos, 57042 crops, 1883 s
+crops: 40808/57458 photos, 57574 crops, 1902 s
+crops: 41208/57458 photos, 58082 crops, 1920 s
+crops: 41608/57458 photos, 58617 crops, 1939 s
+crops: 42008/57458 photos, 59180 crops, 1958 s
+crops: 42408/57458 photos, 59700 crops, 1976 s
+crops: 42808/57458 photos, 60269 crops, 1995 s
+crops: 43208/57458 photos, 60835 crops, 2013 s
+crops: 43608/57458 photos, 61332 crops, 2032 s
+crops: 44008/57458 photos, 61853 crops, 2050 s
+crops: 44408/57458 photos, 62359 crops, 2069 s
+crops: 44808/57458 photos, 62876 crops, 2087 s
+crops: 45208/57458 photos, 63415 crops, 2106 s
+crops: 45608/57458 photos, 64013 crops, 2125 s
+crops: 46008/57458 photos, 64545 crops, 2144 s
+crops: 46408/57458 photos, 65115 crops, 2163 s
+crops: 46808/57458 photos, 65686 crops, 2182 s
+crops: 47208/57458 photos, 66253 crops, 2201 s
+crops: 47608/57458 photos, 66721 crops, 2219 s
+crops: 48008/57458 photos, 67279 crops, 2238 s
+crops: 48408/57458 photos, 67846 crops, 2257 s
+crops: 48808/57458 photos, 68370 crops, 2276 s
+crops: 49208/57458 photos, 68897 crops, 2294 s
+crops: 49608/57458 photos, 69414 crops, 2312 s
+crops: 50008/57458 photos, 70002 crops, 2331 s
+crops: 50408/57458 photos, 70525 crops, 2349 s
+crops: 50808/57458 photos, 71037 crops, 2368 s
+crops: 51208/57458 photos, 71568 crops, 2386 s
+crops: 51608/57458 photos, 72105 crops, 2405 s
+crops: 52008/57458 photos, 72694 crops, 2423 s
+crops: 52408/57458 photos, 73169 crops, 2442 s
+crops: 52808/57458 photos, 73729 crops, 2462 s
+crops: 53208/57458 photos, 74281 crops, 2481 s
+crops: 53608/57458 photos, 74821 crops, 2500 s
+crops: 54008/57458 photos, 75314 crops, 2518 s
+crops: 54408/57458 photos, 75838 crops, 2537 s
+crops: 54808/57458 photos, 76361 crops, 2555 s
+crops: 55208/57458 photos, 76909 crops, 2574 s
+crops: 55608/57458 photos, 77467 crops, 2592 s
+crops: 56008/57458 photos, 78071 crops, 2610 s
+crops: 56408/57458 photos, 78592 crops, 2628 s
+crops: 56808/57458 photos, 79110 crops, 2647 s
+crops: 57208/57458 photos, 79626 crops, 2665 s
+classes: ['cambric', 'chiffon', 'cotton', 'crepe', 'denim', 'dobby', 'fleece', 'georgette', 'jacquard', 'jersey', 'karandi', 'khaddar', 'lawn', 'linen', 'marina', 'net', 'organza', 'satin', 'silk', 'slub', 'velvet', 'viscose', 'wash_and_wear', 'wool'] dropped: {'boski': 26, 'cottel': 6, 'dhanak': 2}
+features: 128/79722, 11 s
+features: 6528/79722, 158 s
+features: 12928/79722, 310 s
+features: 19328/79722, 469 s
+features: 25728/79722, 629 s
+features: 32128/79722, 788 s
+features: 38528/79722, 947 s
+features: 44928/79722, 1107 s
+features: 51328/79722, 1266 s
+features: 57728/79722, 1426 s
+features: 64128/79722, 1586 s
+features: 70528/79722, 1745 s
+features: 76928/79722, 1905 s
+C=0.01: val product macro F1 0.5470
+C=0.03: val product macro F1 0.5484
+C=0.1: val product macro F1 0.5498
+C=0.3: val product macro F1 0.5523
+C=1.0: val product macro F1 0.5538
+features: 128/67803, 5 s
+features: 6528/67803, 165 s
+features: 12928/67803, 325 s
+features: 19328/67803, 484 s
+features: 25728/67803, 644 s
+features: 32128/67803, 803 s
+features: 38528/67803, 963 s
+features: 44928/67803, 1123 s
+features: 51328/67803, 1283 s
+features: 57728/67803, 1442 s
+features: 64128/67803, 1602 s
+C=0.01: val product macro F1 0.5436
+C=0.03: val product macro F1 0.5538
+C=0.1: val product macro F1 0.5537
+C=0.3: val product macro F1 0.5529
+C=1.0: val product macro F1 0.5593
+mirrored crops: val product macro F1 0.5593 vs 0.5538 without
+features: 128/4000, 6 s
+features: 128/15930, 5 s
+features: 6528/15930, 164 s
+features: 12928/15930, 323 s
+scan views: {"photos": 4000, "scan_crops_total": 15930, "whole": {"photo": {"n": 4000, "top1": 0.3175, "macro_f1": 0.2821041284621776}, "product": {"n": 942, "top1": 0.3365180467091295, "macro_f1": 0.28674091443349253}}, "scan_crops": {"photos_with_crops": 3998, "photo_with_crops_only": {"n": 3998, "top1": 0.3706853426713357, "macro_f1": 0.3297077517061587}, "whole_same_photos": {"n": 3998, "top1": 0.3174087043521761, "macro_f1": 0.2820512832995797}, "photo": {"n": 4000, "top1": 0.37075, "macro_f1": 0.3297383008745515}, "product": {"n": 942, "top1": 0.46390658174097665, "macro_f1": 0.4269462411513678}}}
+# Fabric-type retrain on Pakistani shop photos (20261228-012748-train-full)
+
+57458 photos, 79722 weave crops, 24 classes, encoder `vit_so400m_patch16_siglip_384.v2_webli+lora-625a9fe1`. Test = products never seen in training.
+
+| Head | Test products | Macro F1 | Top-1 | Answered | Right when answering |
+|---|---:|---:|---:|---:|---:|
+| Installed local_fabric (17 classes) | 1884 | 0.212 | 27.5% | 9.6% | 53.0% |
+| New PK head | 1884 | **0.557** | **57.2%** | 15.7% | 89.5% |
+
+Product = average over the product's test crops. Crop-level: new 0.455 macro F1, 46.7% top-1; installed 0.181, 22.5%.
+
+On test products whose fabric the installed head knows (cambric, chiffon, denim, fleece, jacquard, jersey, karandi, khaddar, lawn, linen, satin, silk, slub, velvet): installed 0.413 macro F1 / 41.4%, new 0.631 / 59.1%.
+
+For reference, the installed head scored 0.625 macro F1 on its own (older) shop test split; that number is not on these photos.
+
+| Class | New head F1 | Installed F1 |
+|---|---:|---:|
+| cambric | 0.517 | 0.214 |
+| chiffon | 0.675 | 0.486 |
+| cotton | 0.540 | 0.000 |
+| crepe | 0.391 | 0.000 |
+| denim | 0.868 | 0.805 |
+| dobby | 0.449 | 0.000 |
+| fleece | 0.790 | 0.561 |
+| georgette | 0.303 | 0.000 |
+| jacquard | 0.570 | 0.399 |
+| jersey | 0.782 | 0.224 |
+| karandi | 0.536 | 0.341 |
+| khaddar | 0.522 | 0.369 |
+| lawn | 0.444 | 0.339 |
+| linen | 0.484 | 0.213 |
+| marina | 0.400 | 0.000 |
+| net | 0.468 | 0.000 |
+| organza | 0.517 | 0.000 |
+| satin | 0.393 | 0.132 |
+| silk | 0.454 | 0.286 |
+| slub | 0.456 | 0.078 |
+| velvet | 0.709 | 0.642 |
+| viscose | 0.439 | 0.000 |
+| wash_and_wear | 0.880 | 0.000 |
+| wool | 0.770 | 0.000 |
+
+Most common mix-ups (new head, test products):
+
+| True fabric | Answered as | Products | Share of the true fabric |
+|---|---|---:|---:|
+| cambric | lawn | 21 | 19.3% |
+| jacquard | dobby | 16 | 14.4% |
+| organza | net | 15 | 15.6% |
+| cotton | jersey | 13 | 11.9% |
+| chiffon | net | 12 | 9.9% |
+| khaddar | karandi | 12 | 11.1% |
+| khaddar | slub | 12 | 11.1% |
+| organza | chiffon | 12 | 12.5% |
+| lawn | cambric | 10 | 10.6% |
+| linen | karandi | 10 | 10.0% |
+
+Dropped (too few products): {'boski': 26, 'cottel': 6, 'dhanak': 2}.
+Run time 203.8 min (78.8 min finding crops).
+

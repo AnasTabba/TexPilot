@@ -415,6 +415,16 @@ def tile_count(path: str) -> int:
     return len(tile_boxes(h, w))
 
 
+def compare_candidates(urls: str, shas: str) -> list[tuple[str, str, str]]:
+    """(name, url, sha256) per candidate of MODE=compare: comma-separated, paired in order."""
+    u = [x.strip() for x in str(urls).split(",") if x.strip()]
+    h = [x.strip().lower() for x in str(shas).split(",") if x.strip()]
+    if not u or len(u) != len(h) or not all(re.fullmatch(r"[0-9a-f]{64}", x) for x in h):
+        raise ValueError("compare needs candidate_url and a 64-hex candidate_sha256 for each")
+    names = [CANDIDATE_NAME] + [f"{CANDIDATE_NAME}_{i}" for i in range(2, len(u) + 1)]
+    return list(zip(names, u, h, strict=True))
+
+
 def tile_pick(n: int, k: int, key: str) -> list[int]:
     """Indices of the ``k`` tiles (of ``n``) a photo gives to training, seeded by ``key``; all of
     them when ``k`` is 0 or at least ``n``."""
@@ -1578,17 +1588,24 @@ class Pipeline:
                 self.pair_results(SERVED_NAME, "dinomaly_v2")
 
     def compare_models(self) -> None:
-        """MODE=compare: the served model and a candidate release on the same real photos."""
+        """MODE=compare: the served model and one or more candidate releases on the same real
+        photos, one dataset build for all (candidate_url / candidate_sha256 may be
+        comma-separated lists, paired in order: 'candidate', 'candidate_2', ...)."""
         with self.stage("compare"):
-            cfg = self.cfg
-            if not cfg.candidate_url or not re.fullmatch(r"[0-9a-f]{64}", cfg.candidate_sha256):
-                raise ValueError("compare needs candidate_url and a 64-hex candidate_sha256")
-            seen, unseen = self.reference_views(models=2)
+            candidates = compare_candidates(self.cfg.candidate_url, self.cfg.candidate_sha256)
+            seen, unseen = self.reference_views(models=1 + len(candidates))
             self.score_exported(SERVED_NAME, SERVED_URL, SERVED_SHA256, seen, unseen)
-            self.score_exported(
-                CANDIDATE_NAME, cfg.candidate_url, cfg.candidate_sha256, seen, unseen
-            )
+            for name, url, sha in candidates:
+                self.score_exported(name, url, sha, seen, unseen)
             self.pair_results(SERVED_NAME, CANDIDATE_NAME)
+            results = self.metrics["results"]
+            results["served_vs_candidates"] = {
+                name: {
+                    kind: ((results.get(f"{name}{suffix}") or {}).get("groups") or {}).get("all")
+                    for kind, suffix in (("real", "__real"), ("held_out", "__held_out_real"))
+                }
+                for name, _, _ in candidates
+            }
 
     def evaluate_baseline(self) -> None:
         """The served recipe (Dinomaly ViT-B unified, AMP, same iterations) on WFDD only, scored on
@@ -2006,6 +2023,12 @@ def headline(m: dict) -> list[dict]:
         scores("candidate__held_out_real", "all"), "-", {})  # fmt: skip
     add("candidate (same photos)", "real, WFDD", scores("candidate__real", "source:wfdd"),
         "-", {})  # fmt: skip
+    for i in range(2, 6):  # further candidates of one comparison run
+        name = f"candidate_{i}"
+        add(f"candidate {i} (same photos)", "real, all trained fabrics",
+            scores(f"{name}__real", "all"), "-", {})  # fmt: skip
+        add(f"candidate {i} (same photos)", "real, held-out sources",
+            scores(f"{name}__held_out_real", "all"), "-", {})  # fmt: skip
     add("WFDD-only baseline", "real, WFDD", scores("dinomaly_wfdd_only__real", "all"),
         "WFDD", served("dinomaly_wfdd_only", "source:wfdd"))  # fmt: skip
     add("WFDD-only baseline", "-", {}, "all fabrics", served("dinomaly_wfdd_only", "all"))
