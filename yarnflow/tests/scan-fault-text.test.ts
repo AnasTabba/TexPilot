@@ -48,6 +48,7 @@ import {
   FABRIC_TYPE_UNSURE,
   HINT_LINE,
   fabricTypeName,
+  fabricTypeLine,
   faultVerdict,
   foundByText,
   hintSentence,
@@ -172,4 +173,17 @@ test("fabric type names and the not-sure row", () => {
   assert.equal(FABRIC_TYPE_UNSURE.name.en, "Not sure");
   assert.equal(FABRIC_TYPE_UNSURE.line.en, "Fabric type wasn't clear from this photo");
   assert.ok(FABRIC_TYPE_UNSURE.name.ur && FABRIC_TYPE_UNSURE.line.ur);
+});
+
+test("fabricTypeLine shows a family of look-alikes and a set of more than one type", () => {
+  const line = fabricTypeLine({
+    family: { label: "sheer", confidence: 0.92, types: ["chiffon", "georgette", "net", "organza"] },
+    answer_set: ["chiffon", "georgette"],
+    set_coverage: 0.9,
+  });
+  assert.equal(line?.en, "Sheer family, 92% sure · Chiffon or Georgette, right 9 times in 10");
+  assert.ok(line?.ur.includes("10 میں سے 9"));
+  // A single-type family and a one-type set add nothing to the answer itself.
+  assert.equal(fabricTypeLine({ family: { label: "denim", confidence: 0.9, types: ["denim"] }, answer_set: ["denim"], set_coverage: 0.9 }), null);
+  assert.equal(fabricTypeLine({}), null);
 });

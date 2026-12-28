@@ -19,6 +19,11 @@ export interface FabricType {
   confidence: number | null;
   /** What a head that declined was weighing: details only, never the answer. */
   candidates: [string, number][];
+  /** The family of look-alike types ("sheer", "light cotton" ...) and its summed probability. */
+  family?: { label: string; confidence: number; types: string[] } | null;
+  /** Types that together hold the right one on `set_coverage` of photos (conformal prediction). */
+  answer_set?: string[];
+  set_coverage?: number | null;
 }
 export interface ScanResult {
   scan_id: string;
@@ -340,9 +345,25 @@ export function parseFabricType(value: unknown): FabricType | null {
   const near = Array.isArray(value.candidates)
     ? value.candidates.filter((p): p is [string, number] => Array.isArray(p) && p.length === 2 && typeof p[0] === "string" && score(p[1]))
     : [];
-  if (!value.answered) return { head: value.head, answered: false, label: null, confidence: null, candidates: near };
+  const extra = fabricTypeExtra(value);
+  if (!value.answered) return { head: value.head, answered: false, label: null, confidence: null, candidates: near, ...extra };
   if (typeof value.label !== "string" || !value.label || !score(value.confidence)) return null;
-  return { head: value.head, answered: true, label: value.label, confidence: value.confidence, candidates: near };
+  return { head: value.head, answered: true, label: value.label, confidence: value.confidence, candidates: near, ...extra };
+}
+/** The optional family and answer set; anything malformed is left out, never a reason to drop the answer. */
+function fabricTypeExtra(value: Record<string, unknown>): Pick<FabricType, "family" | "answer_set" | "set_coverage"> {
+  const out: Pick<FabricType, "family" | "answer_set" | "set_coverage"> = {};
+  const f = value.family;
+  if (record(f) && typeof f.label === "string" && f.label && score(f.confidence)) {
+    const types = Array.isArray(f.types) ? f.types.filter((x): x is string => typeof x === "string" && !!x) : [];
+    out.family = { label: f.label, confidence: f.confidence, types };
+  }
+  const set = Array.isArray(value.answer_set) ? value.answer_set.filter((x): x is string => typeof x === "string" && !!x) : [];
+  if (set.length && score(value.set_coverage)) {
+    out.answer_set = set;
+    out.set_coverage = value.set_coverage;
+  }
+  return out;
 }
 async function request<T>(
   url: string,

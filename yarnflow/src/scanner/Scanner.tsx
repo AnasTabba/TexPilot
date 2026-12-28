@@ -49,6 +49,7 @@ import {
   HINT_LINE,
   HINT_TITLE,
   fabricTypeName,
+  fabricTypeLine,
   faultHeadline,
   faultVerdict,
   structureText,
@@ -991,10 +992,14 @@ export default function Scanner({
     const ft = result.fabric_type;
     if (ft) {
       const named = (l: string) => { const n = fabricTypeName(l); return t(n.en, n.ur); };
+      // Family and answer set, when the scanner sends them: "Sheer family, 92% sure · Chiffon or Georgette".
+      const extra = fabricTypeLine(ft);
       rows.splice(1, 0, ft.answered && ft.label && ft.confidence !== null
-        ? { key: "fabric_type", title: t("Fabric type", "کپڑے کی قسم"), icon: Layers, guess: [ft.label, ft.confidence] as [string, number], name: named }
+        ? { key: "fabric_type", title: t("Fabric type", "کپڑے کی قسم"), icon: Layers, guess: [ft.label, ft.confidence] as [string, number], name: named,
+            ...(extra ? { line: t(extra.en, extra.ur) } : {}) }
         : { key: "fabric_type", title: t("Fabric type", "کپڑے کی قسم"), icon: Layers, guess: null, unsure: true,
-            text: t(FABRIC_TYPE_UNSURE.name.en, FABRIC_TYPE_UNSURE.name.ur), line: t(FABRIC_TYPE_UNSURE.line.en, FABRIC_TYPE_UNSURE.line.ur) });
+            text: t(FABRIC_TYPE_UNSURE.name.en, FABRIC_TYPE_UNSURE.name.ur),
+            line: extra ? t(extra.en, extra.ur) : t(FABRIC_TYPE_UNSURE.line.en, FABRIC_TYPE_UNSURE.line.ur) });
     }
     const sure = (p: number | null) => p === null
       ? <span className="sc-card-side"><small>{t("No answer", "جواب نہیں")}</small></span>

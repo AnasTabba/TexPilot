@@ -413,3 +413,15 @@ test("Fabric type: an answer, an explicit not sure, and older scanners without t
   for (const bad of [{ ...answered, confidence: 3 }, { ...answered, label: null }, { answered: true }, "khaddar"])
     assert.equal(parseFabricType(bad), null);
 });
+
+test("parseFabricType keeps the family and the answer set, and drops malformed ones", () => {
+  const base = { head: "local_fabric_pk", answered: false, label: null, confidence: null, candidates: [] };
+  const ok = parseFabricType({ ...base, family: { label: "sheer", confidence: 0.9, types: ["chiffon", "net"] },
+    answer_set: ["chiffon", "net"], set_coverage: 0.9 });
+  assert.deepEqual(ok?.family, { label: "sheer", confidence: 0.9, types: ["chiffon", "net"] });
+  assert.deepEqual(ok?.answer_set, ["chiffon", "net"]);
+  const bad = parseFabricType({ ...base, family: { label: "sheer", confidence: 7 }, answer_set: ["chiffon"], set_coverage: null });
+  assert.equal(bad?.family, undefined);
+  assert.equal(bad?.answer_set, undefined);
+  assert.equal(bad?.answered, false);
+});

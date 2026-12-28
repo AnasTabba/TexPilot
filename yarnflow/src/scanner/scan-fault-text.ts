@@ -192,6 +192,45 @@ const FABRIC_TYPES: Record<string, Pair> = {
 };
 
 /** A fabric-type label (khaddar, wash_and_wear ...) in both languages; an unknown one keeps its own words. */
+const FABRIC_FAMILIES: Record<string, Pair> = {
+  sheer: { en: "Sheer", ur: "باریک" },
+  shiny: { en: "Shiny", ur: "چمکدار" },
+  "light cotton": { en: "Light cotton", ur: "ہلکی سوتی" },
+  "winter weave": { en: "Winter weave", ur: "سردیوں کی بُنائی" },
+  "patterned weave": { en: "Patterned weave", ur: "نقش دار بُنائی" },
+  knit: { en: "Knit", ur: "بُنا ہوا" },
+};
+
+type FabricExtra = {
+  family?: { label: string; confidence: number; types: string[] } | null;
+  answer_set?: string[];
+  set_coverage?: number | null;
+};
+
+/** The line under the fabric type: its family when that groups several look-alike types, and the
+ * answer set when it holds more than one type, e.g. "Sheer family, 92% sure · Chiffon or Georgette,
+ * right 9 times in 10". Null when there is nothing beyond the answer itself. */
+export function fabricTypeLine(ft: FabricExtra): Pair | null {
+  const parts: Pair[] = [];
+  const fam = ft.family;
+  if (fam && fam.types.length > 1 && Object.hasOwn(FABRIC_FAMILIES, fam.label)) {
+    const n = FABRIC_FAMILIES[fam.label];
+    const pct = `${Math.round(fam.confidence * 100)}%`;
+    parts.push({ en: `${n.en} family, ${pct} sure`, ur: `${n.ur} قسم، ${pct} یقین` });
+  }
+  const set = ft.answer_set ?? [];
+  if (set.length > 1 && ft.set_coverage) {
+    const names = set.map(fabricTypeName);
+    const times = Math.round(ft.set_coverage * 10);
+    parts.push({
+      en: `${names.map((x) => x.en).join(" or ")}, right ${times} times in 10`,
+      ur: `${names.map((x) => x.ur).join(" یا ")}، 10 میں سے ${times} بار درست`,
+    });
+  }
+  if (!parts.length) return null;
+  return { en: parts.map((x) => x.en).join(" · "), ur: parts.map((x) => x.ur).join(" · ") };
+}
+
 export function fabricTypeName(label: string): Pair {
   const key = label.trim().toLowerCase().replace(/[\s-]+/g, "_").replace(/&/g, "and");
   if (Object.hasOwn(FABRIC_TYPES, key)) return FABRIC_TYPES[key];
