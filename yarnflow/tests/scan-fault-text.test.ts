@@ -186,4 +186,8 @@ test("fabricTypeLine shows a family of look-alikes and a set of more than one ty
   // A single-type family and a one-type set add nothing to the answer itself.
   assert.equal(fabricTypeLine({ family: { label: "denim", confidence: 0.9, types: ["denim"] }, answer_set: ["denim"], set_coverage: 0.9 }), null);
   assert.equal(fabricTypeLine({}), null);
+  // A long set is left out; the family still shows.
+  const long = fabricTypeLine({ family: { label: "sheer", confidence: 0.6, types: ["chiffon", "net"] },
+    answer_set: ["chiffon", "net", "organza", "georgette"], set_coverage: 0.9 });
+  assert.equal(long?.en, "Sheer family, 60% sure");
 });

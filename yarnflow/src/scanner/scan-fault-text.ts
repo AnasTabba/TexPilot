@@ -208,7 +208,7 @@ type FabricExtra = {
 };
 
 /** The line under the fabric type: its family when that groups several look-alike types, and the
- * answer set when it holds more than one type, e.g. "Sheer family, 92% sure · Chiffon or Georgette,
+ * answer set when it holds two or three types, e.g. "Sheer family, 92% sure · Chiffon or Georgette,
  * right 9 times in 10". Null when there is nothing beyond the answer itself. */
 export function fabricTypeLine(ft: FabricExtra): Pair | null {
   const parts: Pair[] = [];
@@ -219,7 +219,8 @@ export function fabricTypeLine(ft: FabricExtra): Pair | null {
     parts.push({ en: `${n.en} family, ${pct} sure`, ur: `${n.ur} قسم، ${pct} یقین` });
   }
   const set = ft.answer_set ?? [];
-  if (set.length > 1 && ft.set_coverage) {
+  // A long set ("one of 9 fabrics") tells the reader nothing, so only a short one is shown.
+  if (set.length > 1 && set.length <= 3 && ft.set_coverage) {
     const names = set.map(fabricTypeName);
     const times = Math.round(ft.set_coverage * 10);
     parts.push({
