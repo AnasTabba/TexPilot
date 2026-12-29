@@ -33,6 +33,10 @@ def test_view_metrics_scores_families_and_checks_coverage_on_unseen_products():
     assert c["calib_photos"] + c["eval_photos"] == n
     assert c["coverage"] >= 0.87 and c["mean_set_size"] >= 1
     assert set(c["per_type"]) == set(CLASSES)
+    lv = m["levels"]
+    assert set(lv) == {"0.9", "0.8", "0.7", "0.5"}
+    assert lv["0.5"]["type"]["mean_set_size"] <= lv["0.9"]["type"]["mean_set_size"]
+    assert lv["0.9"]["family"]["coverage"] >= 0.85
     head = {"name": "h", "digest": "d", "classes": CLASSES}
     cal = {"d": {"crops4": c["cut_off"]}}
     md = report({"run_id": "r", "head": head, "views": {"crops4": m}, "calibration": cal})

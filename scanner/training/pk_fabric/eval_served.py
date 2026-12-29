@@ -90,6 +90,7 @@ def view_metrics(p: np.ndarray, y: np.ndarray, keys: list[str], classes) -> dict
         m = y[ev] == i
         if m.any():
             per_type[c] = {"n": int(m.sum()), "coverage": round(float(covered[m].mean()), 3)}
+    out["levels"] = coverage_levels(p, y, cal, ev, F, yf)
     out["conformal"] = {
         "target": COVERAGE,
         "cut_off": q,
@@ -101,6 +102,43 @@ def view_metrics(p: np.ndarray, y: np.ndarray, keys: list[str], classes) -> dict
         "set_size_counts": {str(k): int(v) for k, v in sorted(Counter(size.tolist()).items())},
         "per_type": per_type,
     }
+    return out
+
+
+LEVELS = (0.9, 0.8, 0.7, 0.5)
+
+
+def _sets(p: np.ndarray, q: float) -> np.ndarray:
+    inset = p >= 1.0 - q
+    inset[np.arange(len(p)), p.argmax(1)] = True  # never empty, as served
+    return inset
+
+
+def coverage_levels(p, y, cal, ev, F, yf, short: int = 3) -> dict:
+    """For each target coverage: the cut-off (fitted on calib), and on eval photos the coverage,
+    mean set size, share of sets with at most ``short`` types and how often those short sets hold
+    the right type (a scan can show a set only when it is short). Also family-level sets."""
+    from services.vision.fabric_sets import calibration_q
+
+    out = {}
+    for level in LEVELS:
+        row = {}
+        for name, P, Y in (("type", p, y), ("family", F, yf)):
+            q = calibration_q(1.0 - P[cal, Y[cal]], level)
+            inset = _sets(P[ev], q)
+            size = inset.sum(1)
+            hit = inset[np.arange(ev.sum()), Y[ev]]
+            small = size <= short
+            row[name] = {
+                "cut_off": q,
+                "coverage": float(hit.mean()),
+                "mean_set_size": float(size.mean()),
+                "short_share": float(small.mean()),
+                "short_coverage": float(hit[small].mean()) if small.any() else None,
+                "single_share": float((size == 1).mean()),
+                "single_right": float(hit[size == 1].mean()) if (size == 1).any() else None,
+            }
+        out[str(level)] = row
     return out
 
 
@@ -245,6 +283,24 @@ def report(m: dict) -> str:
             f"{v['family_top1_product']:.1%} | {c['coverage']:.1%} | {c['mean_set_size']:.2f} | "
             f"{c['single_type_share']:.1%} | {c['cut_off']:.4f} |"
         )
+    lines += [
+        "",
+        "Smaller sets (four close-ups): target coverage, measured coverage, mean size, "
+        "share of photos with a set of at most 3, and how often those short sets are right.",
+        "",
+        "| Target | Sets of | Cut-off | Coverage | Mean size | Short share | Short right "
+        "| Single share | Single right |",
+        "|---|---|---:|---:|---:|---:|---:|---:|---:|",
+    ]
+    for level, row in m["views"].get("crops4", {}).get("levels", {}).items():
+        for kind, r in row.items():
+            sr = "-" if r["short_coverage"] is None else f"{r['short_coverage']:.1%}"
+            si = "-" if r["single_right"] is None else f"{r['single_right']:.1%}"
+            lines.append(
+                f"| {float(level):.0%} | {kind} | {r['cut_off']:.4f} | {r['coverage']:.1%} "
+                f"| {r['mean_set_size']:.2f} | {r['short_share']:.1%} | {sr} "
+                f"| {r['single_share']:.1%} | {si} |"
+            )
     lines += ["", "Per-type coverage of the sets (four close-ups):", "",
               "| Type | Photos | Coverage |", "|---|---:|---:|"]  # fmt: skip
     for t, v in sorted(m["views"].get("crops4", {}).get("conformal", {}).get("per_type", {})
