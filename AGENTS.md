@@ -23,6 +23,10 @@ now leaves about 5.7 KB of CSS headroom; keep new styles out of the first downlo
 (`#/import/stock`, SECURITY.md 3.13; opening batches are marked by the `source:opening:` movement prefix and show as
 "Opening stock", never as QC approved), and an Urdu/360 px layout pass on the newest screens. The full e2e run is
 328 tests.
+**Freeze until the 31 Dec presentation (Anas, 27 Dec):** no new app screens, features or speed work, and nothing new to
+the preview or live app. Work only on scanner depth, and the scanner models belong to the scanner task (branch
+`claude/scanner-depth-3` and main); don't change them in parallel. The weak-fabric analysis is in
+`scanner/docs/fabric-weak-classes-2026-12-28.md`.
 Two database buttons on GitHub wait for Anas: `apply-rolls-table.yml` and `apply-dispatch-cancellations.yml`;
 never run them yourself. To try it, `git fetch origin claude/fyp-upgrades && git checkout claude/fyp-upgrades`.
 Don't push to it; it is folded into `main` when Anas says yes.
