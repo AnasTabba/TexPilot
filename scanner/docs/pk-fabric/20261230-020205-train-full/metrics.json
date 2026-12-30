@@ -1,0 +1,561 @@
+{
+ "run_id": "20261230-020205-train-full",
+ "config": {
+  "branch": "main",
+  "commit": "a13281bb96eaaa78e554a5b0bfb5111ddfa66eef",
+  "hours": 4.5,
+  "kernel": "anastabba/texpilot-pk-fabric-train",
+  "max_images": 3000,
+  "max_photos_per_class": 3000,
+  "mode": "full",
+  "note": "retrain on 105,492 photos (relabelled), at most 3000 per fabric, 16 shops",
+  "run_id": "20261230-020205-train-full",
+  "sources": [
+   "anastabba/texpilot-pk-shop-scrape-b",
+   "anastabba/texpilot-pk-shop-scrape-202612202100",
+   "anastabba/texpilot-pk-shop-scrape-202612212225",
+   "anastabba/texpilot-pk-shop-scrape-202612222042",
+   "anastabba/texpilot-pk-shop-scrape-202612232028",
+   "anastabba/texpilot-pk-shop-scrape-202612242029",
+   "anastabba/texpilot-pk-shop-scrape-202612252026",
+   "anastabba/texpilot-pk-shop-scrape-202612261918",
+   "anastabba/texpilot-pk-shop-scrape-202612271927",
+   "anastabba/texpilot-pk-shop-scrape-202612290023",
+   "anastabba/texpilot-pk-shop-scrape-202612292145"
+  ],
+  "stage": "train"
+ },
+ "classes": [
+  "cambric",
+  "chiffon",
+  "cotton",
+  "crepe",
+  "denim",
+  "dobby",
+  "fleece",
+  "georgette",
+  "jacquard",
+  "jersey",
+  "karandi",
+  "khaddar",
+  "lawn",
+  "linen",
+  "marina",
+  "net",
+  "organza",
+  "satin",
+  "silk",
+  "slub",
+  "velvet",
+  "viscose",
+  "wash_and_wear",
+  "wool"
+ ],
+ "dropped_classes": {
+  "boski": 26,
+  "dhanak": 3,
+  "cottel": 6
+ },
+ "encoder": "vit_so400m_patch16_siglip_384.v2_webli+lora-625a9fe1",
+ "served_encoder": true,
+ "new_head": {
+  "crop": {
+   "n": 11955,
+   "top1": 0.46415725637808447,
+   "macro_f1": 0.4520763961904663,
+   "per_class_f1": [
+    0.3803486529318542,
+    0.5490483162518301,
+    0.4161849710982659,
+    0.2926829268292683,
+    0.773678963110668,
+    0.3363711681855841,
+    0.6809338521400778,
+    0.12955465587044535,
+    0.45709946848899013,
+    0.6421471172962226,
+    0.4720812182741117,
+    0.4538216560509554,
+    0.33169129720853857,
+    0.38371040723981903,
+    0.26609442060085836,
+    0.3889845094664372,
+    0.4465366509751177,
+    0.3025936599423631,
+    0.33962264150943394,
+    0.37657864523536166,
+    0.6466552315608919,
+    0.3318140382862352,
+    0.7536585365853659,
+    0.6979405034324943
+   ]
+  },
+  "product": {
+   "n": 1895,
+   "top1": 0.5651715039577836,
+   "macro_f1": 0.5499590048671325,
+   "per_class_f1": [
+    0.494949494949495,
+    0.6721991701244814,
+    0.48,
+    0.36363636363636365,
+    0.8478260869565217,
+    0.4419889502762431,
+    0.7804878048780488,
+    0.3125,
+    0.5781990521327014,
+    0.7706422018348624,
+    0.5434782608695652,
+    0.5314009661835749,
+    0.44954128440366975,
+    0.4777777777777778,
+    0.3870967741935484,
+    0.4358974358974359,
+    0.4972375690607735,
+    0.39285714285714285,
+    0.4444444444444444,
+    0.460431654676259,
+    0.7071823204419889,
+    0.4482758620689655,
+    0.9206349206349206,
+    0.7603305785123967
+   ],
+   "answered": 0.14406332453825857,
+   "right_when_answering": 0.9047619047619048
+  },
+  "scan_views": {
+   "photos": 4000,
+   "scan_crops_total": 15931,
+   "whole": {
+    "photo": {
+     "n": 4000,
+     "top1": 0.3225,
+     "macro_f1": 0.2831877779496503
+    },
+    "product": {
+     "n": 939,
+     "top1": 0.35250266240681577,
+     "macro_f1": 0.2971485546522075
+    }
+   },
+   "scan_crops": {
+    "photos_with_crops": 3998,
+    "photo_with_crops_only": {
+     "n": 3998,
+     "top1": 0.3769384692346173,
+     "macro_f1": 0.3288066133176712
+    },
+    "whole_same_photos": {
+     "n": 3998,
+     "top1": 0.3224112056028014,
+     "macro_f1": 0.28316824335973506
+    },
+    "photo": {
+     "n": 4000,
+     "top1": 0.377,
+     "macro_f1": 0.32877274986504224
+    },
+    "product": {
+     "n": 939,
+     "top1": 0.46751863684771033,
+     "macro_f1": 0.42047127602792955
+    }
+   },
+   "variants": {
+    "crops_2_product": {
+     "n": 939,
+     "top1": 0.4366347177848775,
+     "macro_f1": 0.38317428097142525
+    },
+    "whole_and_crops_product": {
+     "n": 939,
+     "top1": 0.4217252396166134,
+     "macro_f1": 0.3840680228589446
+    }
+   },
+   "per_class": {
+    "whole": {
+     "cambric": 0.057,
+     "chiffon": 0.64,
+     "cotton": 0.25,
+     "crepe": 0.036,
+     "denim": 0.767,
+     "dobby": 0.12,
+     "fleece": 0.4,
+     "georgette": 0.25,
+     "jacquard": 0.286,
+     "jersey": 0.0,
+     "karandi": 0.306,
+     "khaddar": 0.133,
+     "lawn": 0.136,
+     "linen": 0.419,
+     "net": 0.537,
+     "organza": 0.32,
+     "satin": 0.192,
+     "silk": 0.182,
+     "slub": 0.065,
+     "velvet": 0.633,
+     "viscose": 0.132,
+     "wash_and_wear": 0.765,
+     "wool": 0.207
+    },
+    "crops": {
+     "cambric": 0.34,
+     "chiffon": 0.675,
+     "cotton": 0.455,
+     "crepe": 0.118,
+     "denim": 0.773,
+     "dobby": 0.35,
+     "fleece": 0.333,
+     "georgette": 0.308,
+     "jacquard": 0.395,
+     "jersey": 0.857,
+     "karandi": 0.443,
+     "khaddar": 0.038,
+     "lawn": 0.444,
+     "linen": 0.456,
+     "net": 0.485,
+     "organza": 0.474,
+     "satin": 0.143,
+     "silk": 0.446,
+     "slub": 0.105,
+     "velvet": 0.698,
+     "viscose": 0.242,
+     "wash_and_wear": 0.84,
+     "wool": 0.25
+    },
+    "whole_and_crops": {
+     "cambric": 0.158,
+     "chiffon": 0.664,
+     "cotton": 0.333,
+     "crepe": 0.072,
+     "denim": 0.759,
+     "dobby": 0.267,
+     "fleece": 0.4,
+     "georgette": 0.182,
+     "jacquard": 0.314,
+     "jersey": 0.8,
+     "karandi": 0.393,
+     "khaddar": 0.131,
+     "lawn": 0.353,
+     "linen": 0.475,
+     "net": 0.536,
+     "organza": 0.426,
+     "satin": 0.222,
+     "silk": 0.299,
+     "slub": 0.121,
+     "velvet": 0.672,
+     "viscose": 0.143,
+     "wash_and_wear": 0.842,
+     "wool": 0.273
+    }
+   },
+   "mixups": [
+    {
+     "true": "organza",
+     "predicted": "chiffon",
+     "count": 24,
+     "share_of_true": 0.296
+    },
+    {
+     "true": "linen",
+     "predicted": "lawn",
+     "count": 23,
+     "share_of_true": 0.253
+    },
+    {
+     "true": "karandi",
+     "predicted": "marina",
+     "count": 12,
+     "share_of_true": 0.143
+    },
+    {
+     "true": "khaddar",
+     "predicted": "lawn",
+     "count": 11,
+     "share_of_true": 0.25
+    },
+    {
+     "true": "linen",
+     "predicted": "marina",
+     "count": 11,
+     "share_of_true": 0.121
+    },
+    {
+     "true": "dobby",
+     "predicted": "jacquard",
+     "count": 10,
+     "share_of_true": 0.213
+    },
+    {
+     "true": "cambric",
+     "predicted": "lawn",
+     "count": 9,
+     "share_of_true": 0.321
+    },
+    {
+     "true": "organza",
+     "predicted": "silk",
+     "count": 9,
+     "share_of_true": 0.111
+    },
+    {
+     "true": "silk",
+     "predicted": "chiffon",
+     "count": 9,
+     "share_of_true": 0.129
+    },
+    {
+     "true": "khaddar",
+     "predicted": "karandi",
+     "count": 8,
+     "share_of_true": 0.182
+    }
+   ],
+   "cpu_latency": {
+    "threads": 4,
+    "photos": 4,
+    "whole_1": 2678.35,
+    "crops_4": 10955.35,
+    "crops_2": 5109.9
+   }
+  },
+  "mixups": [
+   {
+    "true": "cambric",
+    "predicted": "lawn",
+    "count": 22,
+    "share_of_true": 0.202
+   },
+   {
+    "true": "organza",
+    "predicted": "net",
+    "count": 16,
+    "share_of_true": 0.165
+   },
+   {
+    "true": "jacquard",
+    "predicted": "dobby",
+    "count": 15,
+    "share_of_true": 0.135
+   },
+   {
+    "true": "cotton",
+    "predicted": "jersey",
+    "count": 13,
+    "share_of_true": 0.118
+   },
+   {
+    "true": "organza",
+    "predicted": "chiffon",
+    "count": 13,
+    "share_of_true": 0.134
+   },
+   {
+    "true": "khaddar",
+    "predicted": "karandi",
+    "count": 12,
+    "share_of_true": 0.11
+   },
+   {
+    "true": "chiffon",
+    "predicted": "net",
+    "count": 11,
+    "share_of_true": 0.092
+   },
+   {
+    "true": "khaddar",
+    "predicted": "slub",
+    "count": 11,
+    "share_of_true": 0.101
+   },
+   {
+    "true": "lawn",
+    "predicted": "cambric",
+    "count": 11,
+    "share_of_true": 0.117
+   },
+   {
+    "true": "net",
+    "predicted": "organza",
+    "count": 11,
+    "share_of_true": 0.149
+   }
+  ],
+  "product_shared_only": {
+   "n": 1258,
+   "top1": 0.589825119236884,
+   "macro_f1": 0.629238465013332,
+   "per_class_f1": [
+    0.5355191256830601,
+    0.7363636363636363,
+    0.0,
+    0.0,
+    0.861878453038674,
+    0.0,
+    0.8311688311688312,
+    0.0,
+    0.6288659793814433,
+    0.84,
+    0.5780346820809249,
+    0.5583756345177665,
+    0.4827586206896552,
+    0.5341614906832298,
+    0.0,
+    0.0,
+    0.0,
+    0.4489795918367347,
+    0.5060240963855421,
+    0.49612403100775193,
+    0.7710843373493976,
+    0.0,
+    0.0,
+    0.0
+   ]
+  }
+ },
+ "installed_head": {
+  "classes": [
+   "cambric",
+   "canvas",
+   "chiffon",
+   "denim",
+   "fleece",
+   "jacquard",
+   "jersey",
+   "karandi",
+   "khaddar",
+   "knit",
+   "lawn",
+   "linen",
+   "satin",
+   "silk",
+   "slub",
+   "twill",
+   "velvet"
+  ],
+  "shared_classes": [
+   "cambric",
+   "chiffon",
+   "denim",
+   "fleece",
+   "jacquard",
+   "jersey",
+   "karandi",
+   "khaddar",
+   "lawn",
+   "linen",
+   "satin",
+   "silk",
+   "slub",
+   "velvet"
+  ],
+  "crop": {
+   "n": 11955,
+   "top1": 0.22509410288582182,
+   "macro_f1": 0.18060743408951807,
+   "per_class_f1": [
+    0.1726457399103139,
+    0.3857046527309508,
+    0.0,
+    0.0,
+    0.7274611398963731,
+    0.0,
+    0.5095890410958904,
+    0.0,
+    0.31496062992125984,
+    0.24695652173913044,
+    0.2627986348122867,
+    0.30971786833855797,
+    0.24571036376115304,
+    0.15830388692579506,
+    0.0,
+    0.0,
+    0.0,
+    0.10741687979539642,
+    0.23770491803278687,
+    0.09628610729023383,
+    0.559322033898305,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  "product": {
+   "n": 1895,
+   "top1": 0.2754617414248021,
+   "macro_f1": 0.2112135507769272,
+   "per_class_f1": [
+    0.21428571428571427,
+    0.48760330578512395,
+    0.0,
+    0.0,
+    0.7861271676300579,
+    0.0,
+    0.5614035087719298,
+    0.0,
+    0.39588688946015427,
+    0.22413793103448276,
+    0.33948339483394835,
+    0.3726235741444867,
+    0.3406113537117904,
+    0.20388349514563106,
+    0.0,
+    0.0,
+    0.0,
+    0.1320754716981132,
+    0.28421052631578947,
+    0.0761904761904762,
+    0.6506024096385542,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "answered": 0.09498680738786279,
+   "right_when_answering": 0.5388888888888889
+  },
+  "product_shared_only": {
+   "n": 1258,
+   "top1": 0.4149443561208267,
+   "macro_f1": 0.41245944156292186,
+   "per_class_f1": [
+    0.2222222222222222,
+    0.5870646766169154,
+    0.0,
+    0.0,
+    0.8242424242424242,
+    0.0,
+    0.5614035087719298,
+    0.0,
+    0.5292096219931272,
+    0.22413793103448276,
+    0.39316239316239315,
+    0.4188034188034188,
+    0.3804878048780488,
+    0.25766871165644173,
+    0.0,
+    0.0,
+    0.0,
+    0.16470588235294117,
+    0.416988416988417,
+    0.0975609756097561,
+    0.6967741935483871,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  }
+ },
+ "installed_reference_old_split": {
+  "head": "local_fabric",
+  "test_macro_f1": 0.625,
+  "test_top1": 0.6742
+ },
+ "photos": 57607,
+ "crops": 79812,
+ "minutes": 219.7,
+ "crop_minutes": 80.7
+}
