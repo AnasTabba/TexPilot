@@ -224,3 +224,29 @@ agrees_with_expected, note}. Use it as a photo's `scale` with `source: "weave"`.
   its models. Past that it answers `INSUFFICIENT_EVIDENCE` with a `TIMEOUT` flag. A stuck call
   cannot be killed in Python, so while two are still stuck new scans answer at once instead of
   queueing behind them.
+
+## 16-31 Dec: making each answer honest (slide-ready numbers)
+
+Each line is something a juror can check in this repo. Test photos are shop catalogue photos of
+products never seen in training; labels come from the shops' listings, not checked by hand; none
+are phone photos.
+
+| Change | Before | After | Evidence |
+|---|---|---|---|
+| Pattern hints on clean cloth (real photos) | 22% of clean photos flagged | 5.6% at the chosen threshold | `docs/pattern-hint-threshold-2026-12-17.md` |
+| Clean cloth the fault model never saw | "check by eye" on 121 of 125 real uploads (v1) | "No faults found" when the fabric is clean | `services/vision/fault_verdict.py`, 16 Dec |
+| Fabric type head (24 Pakistani fabrics) | 17-class head, 27.5% top-1 per product | 57.2% top-1, 0.557 macro F1; right 90% of the time when it answers | `docs/pk-fabric/20261227-103709-train-full` |
+| Reading the weave as the head was taught (close-ups) | whole photo: 32% right per product | 4 close-ups: 46% per product (31% -> 37% per photo) | same run, `scan_views` |
+| Garment settles the fabric | t-shirt read as denim 82% and lawn 89% (first live scan, 27 Dec) | a confident t-shirt, polo, hoodie or sweater reads knit; jeans read denim | `tests/test_knit_garment.py` |
+| Fault model swap considered | served v2 (16 Dec) | kept: defect F1 0.77 vs 0.73 for the 21 Dec retrain on the same real photos | `docs/retrain-v2/2026-12-27-compare` |
+| Fabric family first | exact type only | "Sheer family, 92% sure": family right on 43-47% of single photos, 49% per product | `docs/fabric-answer-sets-2026-12-29.md` |
+| Answer sets with a guarantee (conformal prediction) | one guess | measured, not shipped: a 90% promise needs about 10 of 24 types per photo | same |
+
+How to say it: the scanner is right about 9 times in 10 when it names a fabric, and says "not
+sure" the rest of the time; one shop photo is genuinely ambiguous (the conformal table shows by
+how much), so the honest answer is often the family. The 57% figure is per product on
+training-style crops; a single scanned photo gets about 30% for the exact type.
+
+Scan time: four close-ups add about one encoder pass each (3.5 s on the 27 Dec live scan, 4 CPUs).
+`TEXPILOT_FABRIC_CROPS_K=2` halves that; `TEXPILOT_KEEP_WARM=1` removes the start-up wait during a
+demo (it costs Modal compute while on).
