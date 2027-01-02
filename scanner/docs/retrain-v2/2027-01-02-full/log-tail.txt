@@ -1,0 +1,300 @@
+  load: 3000/28774
+  load: 3500/28774
+  load: 4000/28774
+  load: 4500/28774
+  load: 5000/28774
+  load: 5500/28774
+  load: 6000/28774
+  load: 6500/28774
+  load: 7000/28774
+  load: 7500/28774
+  load: 8000/28774
+  load: 8500/28774
+  load: 9000/28774
+  load: 9500/28774
+  load: 10000/28774
+  load: 10500/28774
+  load: 11000/28774
+  load: 11500/28774
+  load: 12000/28774
+  load: 12500/28774
+  load: 13000/28774
+  load: 13500/28774
+  load: 14000/28774
+  load: 14500/28774
+  load: 15000/28774
+  load: 15500/28774
+  load: 16000/28774
+  load: 16500/28774
+  load: 17000/28774
+  load: 17500/28774
+  load: 18000/28774
+  load: 18500/28774
+  load: 19000/28774
+  load: 19500/28774
+  load: 20000/28774
+  load: 20500/28774
+  load: 21000/28774
+  load: 21500/28774
+  load: 22000/28774
+  load: 22500/28774
+  load: 23000/28774
+  load: 23500/28774
+  load: 24000/28774
+  load: 24500/28774
+  load: 25000/28774
+  load: 25500/28774
+  load: 26000/28774
+  load: 26500/28774
+  load: 27000/28774
+  load: 27500/28774
+  load: 28000/28774
+  load: 28500/28774
+[dedupe] 28412 images (hash <= 4, corr >= 0.9) (+18.0 min)
+[dedupe] kept 22139, removed 6273 (+28.4 min)
+[split] 85 categories, eval_only: ['bdfd9__all', 'mendeley_663j__exp', 'mendeley_663j__moratuwa', 'mendeley_663j__s1280x720', 'mendeley_663j__s640x360', 'msminhas_fabricdefect__all'] (+28.4 min)
+[write] 21884 real images (+28.5 min)
+[synth] 3160 synthetic defects over 85 categories (+28.5 min)
+  synth: 500/3160
+  synth: 1000/3160
+  synth: 1500/3160
+  synth: 2000/3160
+  synth: 2500/3160
+  synth: 3000/3160
+[phone] 35621 phone-capture images (10577 train copies) (+31.8 min)
+  phone: 500/35621
+  phone: 1000/35621
+  phone: 1500/35621
+  phone: 2000/35621
+  phone: 2500/35621
+  phone: 3000/35621
+  phone: 3500/35621
+  phone: 4000/35621
+  phone: 4500/35621
+  phone: 5000/35621
+  phone: 5500/35621
+  phone: 6000/35621
+  phone: 6500/35621
+  phone: 7000/35621
+  phone: 7500/35621
+  phone: 8000/35621
+  phone: 8500/35621
+  phone: 9000/35621
+  phone: 9500/35621
+  phone: 10000/35621
+  phone: 10500/35621
+  phone: 11000/35621
+  phone: 11500/35621
+  phone: 12000/35621
+  phone: 12500/35621
+  phone: 13000/35621
+  phone: 13500/35621
+  phone: 14000/35621
+  phone: 14500/35621
+  phone: 15000/35621
+  phone: 15500/35621
+  phone: 16000/35621
+  phone: 16500/35621
+  phone: 17000/35621
+  phone: 17500/35621
+  phone: 18000/35621
+  phone: 18500/35621
+  phone: 19000/35621
+  phone: 19500/35621
+  phone: 20000/35621
+  phone: 20500/35621
+  phone: 21000/35621
+  phone: 21500/35621
+  phone: 22000/35621
+  phone: 22500/35621
+  phone: 23000/35621
+  phone: 23500/35621
+  phone: 24000/35621
+  phone: 24500/35621
+  phone: 25000/35621
+  phone: 25500/35621
+  phone: 26000/35621
+  phone: 26500/35621
+  phone: 27000/35621
+  phone: 27500/35621
+  phone: 28000/35621
+  phone: 28500/35621
+  phone: 29000/35621
+  phone: 29500/35621
+  phone: 30000/35621
+  phone: 30500/35621
+  phone: 31000/35621
+  phone: 31500/35621
+  phone: 32000/35621
+  phone: 32500/35621
+  phone: 33000/35621
+  phone: 33500/35621
+  phone: 34000/35621
+  phone: 34500/35621
+  phone: 35000/35621
+  phone: 35500/35621
+[done] 60920 manifest rows in 3098.4s -> /tmp/texpilot-fabric-v1 (+51.6 min)
+RESULT {"stage": "dataset", "categories": 170, "sources": ["aitex", "annotated_textile_fabric", "bdfd9", "biodegradable_fabrics", "dme", "fabric_stain", "fabricspot", "fabrid", "itd", "mendeley_663j", "msminhas_fabricdefect", "mvtec", "raw_fabrid", "wfdd"], "train": 27261, "calib": 4470, "test_good": 9290, "test_real_defects": 13324, "test_synthetic_defects": 6320, "phone_copies_moved_to_original_split": 2250}
+
+=== train (03:13:14 UTC) ===
+$ git clone -q https://github.com/guojiajeremy/Dinomaly /kaggle/working/repos/Dinomaly
+$ git -C /kaggle/working/repos/Dinomaly checkout -q 1f252be03a918789b19848f0ca37166e7c28dada
+WEIGHT dinov2_vitb14_reg4_pretrain.pth 346393545
+SKIP full training length: 3700 of 10000 iterations fit 40 min on 2 GPU(s)
+train capped at 24000 tiles: 11566 of 25653 photos, round-robin over fabrics
+TRAIN_PLAN {"model": "fault-texpilot-v2", "train_photos": 25653, "train_photos_used": 11566, "train_tiles": 24000, "max_tiles_per_photo": 3, "categories": 156, "iters": 3700, "iters_wanted": 10000, "estimated_fit_minutes": 40.1}
+DDP scratch dir: /tmp
+/kaggle/working/repos/Dinomaly/dinov2/layers/swiglu_ffn.py:51: UserWarning: xFormers is not available (SwiGLU)
+  warnings.warn("xFormers is not available (SwiGLU)")
+/kaggle/working/repos/Dinomaly/dinov2/layers/attention.py:33: UserWarning: xFormers is not available (Attention)
+  warnings.warn("xFormers is not available (Attention)")
+/kaggle/working/repos/Dinomaly/dinov2/layers/block.py:38: UserWarning: xFormers is not available (Block)
+  warnings.warn("xFormers is not available (Block)")
+/usr/local/lib/python3.13/dist-packages/timm/models/layers/__init__.py:49: FutureWarning: Importing from timm.models.layers is deprecated, please import via timm.layers
+  warnings.warn(f"Importing from {__name__} is deprecated, please import via timm.layers", FutureWarning)
+RESULT {"model": "fault-texpilot-v2", "train_photos": 25653, "train_photos_used": 11566, "train_tiles": 24000, "max_tiles_per_photo": 3, "categories": 156, "iters": 3700, "iters_wanted": 10000, "estimated_fit_minutes": 40.1, "gpus": 2, "fit_minutes": 41.7, "training_provenance": {"world_size": 2, "global_batch_size": 16, "local_batch_size": 8, "optimizer_steps": 3700, "attempts": 3700, "skipped_updates": 0, "dropped_nonfinite_losses": 0, "seed": 2026, "rank_dropout_seeds": [2026, 2027], "global_hard_mining": true}, "gpu_peak_gib": 0.55}
+WEIGHTS_KEPT /kaggle/working/tmp/weights.pt 245736823
+
+=== evaluate (03:55:03 UTC) ===
+evaluation of every photo would take ~306 min; 58 min left
+SKIP dinomaly_v2__real: needs ~46 min, 5 min allowed
+SKIP dinomaly_v2__held_out_real: needs ~43 min, 5 min allowed
+SKIP dinomaly_v2__synthetic: needs ~83 min, 9 min allowed
+SKIP dinomaly_v2 served view (part): ~49 min; capped at 50 per fabric
+dinomaly_v2 served view: 4722 photos (12 eval-only fabrics), ~19 min at most
+RESULT {"eval": "dinomaly_v2__clean", "group": "all", "photos": 4270, "false_alarms_default": 112, "false_alarm_rate_default": 0.0262, "photos_with_own_threshold": 4266, "false_alarm_rate_own_threshold": 0.0452, "check_by_eye": 9, "check_by_eye_rate": 0.0021, "served_false_alarm_rate": 0.0241}
+RESULT {"eval": "dinomaly_v2__clean", "group": "kind:defect", "photos": 2676, "false_alarms_default": 64, "false_alarm_rate_default": 0.0239, "photos_with_own_threshold": 2672, "false_alarm_rate_own_threshold": 0.0228, "check_by_eye": 9, "check_by_eye_rate": 0.0034, "served_false_alarm_rate": 0.0206}
+RESULT {"eval": "dinomaly_v2__clean", "group": "kind:hard_negative", "photos": 1594, "false_alarms_default": 48, "false_alarm_rate_default": 0.0301, "photos_with_own_threshold": 1594, "false_alarm_rate_own_threshold": 0.0828, "check_by_eye": 0, "check_by_eye_rate": 0.0, "served_false_alarm_rate": 0.0301}
+RESULT {"eval": "dinomaly_v2__clean", "group": "held_out", "photos": 100, "false_alarms_default": 43, "false_alarm_rate_default": 0.43, "photos_with_own_threshold": 100, "false_alarm_rate_own_threshold": 0.0, "check_by_eye": 7, "check_by_eye_rate": 0.07, "served_false_alarm_rate": 0.36}
+RESULT {"eval": "dinomaly_v2__clean", "group": "unseen_fabric", "photos": 104, "false_alarms_default": 45, "false_alarm_rate_default": 0.4327, "photos_with_own_threshold": 100, "false_alarm_rate_own_threshold": 0.0, "check_by_eye": 7, "check_by_eye_rate": 0.0673, "served_false_alarm_rate": 0.3654}
+RESULT {"eval": "dinomaly_v2__clean", "group": "not_phone", "photos": 2135, "false_alarms_default": 67, "false_alarm_rate_default": 0.0314, "photos_with_own_threshold": 2133, "false_alarm_rate_own_threshold": 0.0469, "check_by_eye": 6, "check_by_eye_rate": 0.0028, "served_false_alarm_rate": 0.0286}
+RESULT {"eval": "dinomaly_v2__clean", "group": "phone", "photos": 2135, "false_alarms_default": 45, "false_alarm_rate_default": 0.0211, "photos_with_own_threshold": 2133, "false_alarm_rate_own_threshold": 0.0436, "check_by_eye": 3, "check_by_eye_rate": 0.0014, "served_false_alarm_rate": 0.0197}
+RESULT {"eval": "dinomaly_v2__eval_only", "categories": 12, "n_good": 4, "n_defect": 452, "defect_f1": 0.5567, "auroc": 0.59, "pixel_auroc": null, "false_alarms_per_1000": 500.0, "macro_f1_two_class_pooled": 0.2888}
+
+=== export (04:22:31 UTC) ===
+RESULT {"stage": "export", "valid": true, "bytes": 616203115}
+
+=== served_reference (04:22:32 UTC) ===
+SKIP reference__real: needs ~46 min, 8 min allowed
+SKIP reference__held_out_real: needs ~43 min, 11 min allowed
+SKIP served_v2: needs ~0 min, 31 min left
+
+=== export_memory (04:22:33 UTC) ===
+SKIP memory banks: no factory photos attached (texpilot-factory)
+
+=== evaluate_memory (04:22:33 UTC) ===
+SKIP memory_k1: needs ~383 min, too little time left
+SKIP memory_k4: needs ~383 min, too little time left
+SKIP memory_k16: needs ~383 min, too little time left
+
+=== baseline_wfdd_only (04:22:33 UTC) ===
+SKIP baseline: needs ~118 min, 31 min left; BASELINE=on forces it
+
+=== report (04:22:33 UTC) ===
+# Fault model v2 retrain: 20270102-015337-full
+
+Kernel `anastabba/texpilot-retrain-v2`, mode **full**, branch `main`, commit `9ddb47398b36eee0811c7db6972d3828f24090af`. Started 2027-01-02T01:53:37+00:00, 150.8 min. GPU: Tesla T4.
+
+Note: fault retrain every other day, 3 GPU h a run (Anas, 28 Dec: every other day; replaces daily 1.5 h runs, which ran out of time before scoring) (30.0 of 30 GPU h left until Sat 09 Jan 00:00 UTC; budget 3.0 h)
+
+## Headline
+
+Defect F1 and AUROC are means over fabrics at each fabric's calibrated threshold (bench.py); clean photos go through the scanner's own tiling: a false alarm is a clean photo scored over the exported default threshold, and 'check by eye' is a photo whose map median is over the unfamiliar-fabric gate, where the scanner gives up on the trained threshold (the served v1 did that for 121 of 125 real uploads).
+
+| Model | Defects scored | Defect F1 | Macro F1 (2-class) | AUROC | Clean photos | False alarms (default thr.) | Check by eye |
+|---|---|---:|---:|---:|---|---:|---:|
+| v2 | real, all trained fabrics | - | - | - | all fabrics (4270) | 2.6 % | 0.2 % |
+| v2 | real, held-out sources | - | - | - | held-out sources (100) | 43.0 % | 7.0 % |
+| v2 | real, WFDD | - | - | - | WFDD (400) | 1.5 % | 0.0 % |
+| v1 served (reference) | WFDD original test split, 444 photos | - | 0.871 | - | real phone uploads (125) | - | 96.8 % |
+
+## Dataset
+
+170 fabrics from 14 sources (aitex, annotated_textile_fabric, bdfd9, biodegradable_fabrics, dme, fabric_stain, fabricspot, fabrid, itd, mendeley_663j, msminhas_fabricdefect, mvtec, raw_fabrid, wfdd). Train 27261, calib 4470, test good 9290, real defects 13324, synthetic defects 6320. Built in 51.7 min. Full counts: stats.json and DATASET_CARD.md.
+Images not kept as output: packed into texpilot-fabric-v1.tar (11.2 GB).
+
+## Training: fault-texpilot-v2
+
+11566 of 25653 good photos (24000 tiles, 156 fabrics), 3700 iterations, 41.7 min, GPU peak 0.55 GiB.
+
+## Results
+
+Threshold per fabric at 0.5 % false alarms on held-out good photos (bench.py). Defect F1, AUROC and false alarms are means over fabrics; two-class macro F1 is pooled over photos (the measure of the served model's 0.871). __real has no synthetic defects, __synthetic only synthetic ones, __real_plus_synthetic both (no AUROC: it cannot be pooled from rows). __eval_only: fabrics with no train or calib photos, which bench skips, scored with the scanner's tiling at the exported default threshold (a defect is found when the photo's largest tile score is over it). Groups: all, source:<id>, phone / not_phone, held_out.
+
+| Evaluation | Group | Fabrics | Good | Defect | Defect F1 | AUROC | False alarms /1000 | Macro F1 (2-class) |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| dinomaly_v2__eval_only | all | 12 | 4 | 452 | 0.557 | 0.590 | 500.000 | 0.289 |
+| dinomaly_v2__eval_only | source:bdfd9 | 2 | 4 | 100 | 0.400 | 0.590 | 500.000 | 0.228 |
+| dinomaly_v2__eval_only | not_phone | 6 | 2 | 226 | 0.652 | 0.620 | 500.000 | 0.326 |
+| dinomaly_v2__eval_only | phone | 6 | 2 | 226 | 0.462 | 0.560 | 500.000 | 0.247 |
+| dinomaly_v2__eval_only | source:mendeley_663j | 8 | 0 | 304 | 0.680 | - | - | 0.324 |
+| dinomaly_v2__eval_only | source:msminhas_fabricdefect | 2 | 0 | 48 | 0.220 | - | - | 0.111 |
+
+## Clean fabric false alarms and 'check by eye'
+
+Every clean test photo (test/good) scored as the scanner scores a scan (export.served_map). Columns: share over the exported default threshold; share over the fabric's own calibrated threshold, for fabrics with calib photos; share whose map median is over max_map_median, where the scanner falls back to its self-relative rule and shows 'check by eye' (served v1: 121 of 125 real uploads); share the scanner would actually call a fault. kind:hard_negative is clean, patterned or unfamiliar fabric; held_out / unseen_fabric were never trained on.
+
+### dinomaly_v2: default threshold 0.146, gate (max_map_median) 0.114, at most 50 photos per fabric
+
+| Group | Clean photos | False alarms, default thr. | Own-fabric thr. (photos) | Check by eye | Scanner verdict false alarms |
+|---|---:|---:|---:|---:|---:|
+| all | 4270 | 2.6 % | 4.5 % (4266) | **0.2 %** (9) | 2.4 % |
+| kind:defect | 2676 | 2.4 % | 2.3 % (2672) | **0.3 %** (9) | 2.1 % |
+| kind:hard_negative | 1594 | 3.0 % | 8.3 % (1594) | **0.0 %** (0) | 3.0 % |
+| held_out | 100 | 43.0 % | 0.0 % (100) | **7.0 %** (7) | 36.0 % |
+| unseen_fabric | 104 | 43.3 % | 0.0 % (100) | **6.7 %** (7) | 36.5 % |
+| not_phone | 2135 | 3.1 % | 4.7 % (2133) | **0.3 %** (6) | 2.9 % |
+| phone | 2135 | 2.1 % | 4.4 % (2133) | **0.1 %** (3) | 2.0 % |
+| source:aitex | 700 | 0.0 % | 3.0 % (700) | **0.0 %** (0) | 0.0 % |
+| source:annotated_textile_fabric | 1056 | 3.5 % | 8.6 % (1056) | **0.0 %** (0) | 3.5 % |
+| source:bdfd9 | 4 | 50.0 % | - (0) | **0.0 %** (0) | 50.0 % |
+| source:biodegradable_fabrics | 538 | 2.0 % | 7.6 % (538) | **0.0 %** (0) | 2.0 % |
+| source:dme | 10 | 0.0 % | 40.0 % (10) | **0.0 %** (0) | 0.0 % |
+| source:fabric_stain | 40 | 0.0 % | 2.5 % (40) | **0.0 %** (0) | 0.0 % |
+| source:fabricspot | 22 | 36.4 % | 22.7 % (22) | **9.1 %** (2) | 27.3 % |
+| source:fabrid | 100 | 43.0 % | 0.0 % (100) | **7.0 %** (7) | 36.0 % |
+| source:itd | 1000 | 0.0 % | 1.0 % (1000) | **0.0 %** (0) | 0.0 % |
+| source:mendeley_663j | 100 | 3.0 % | 5.0 % (100) | **0.0 %** (0) | 3.0 % |
+| source:mvtec | 200 | 1.0 % | 2.5 % (200) | **0.0 %** (0) | 1.0 % |
+| source:raw_fabrid | 100 | 0.0 % | 2.0 % (100) | **0.0 %** (0) | 0.0 % |
+| source:wfdd | 400 | 1.5 % | 2.0 % (400) | **0.0 %** (0) | 1.5 % |
+
+Reference: fault-wfdd-v1 (served) on the WFDD original test split, 444 photos: macro F1 0.871 (pooled over photos, fixed threshold; v2 numbers use the rebuilt split and per-fabric calibration, so compare with the WFDD-only baseline below when it ran).
+
+## Exported model
+
+`model/fault-texpilot-v2` (616 MB), default threshold 0.1456 (0.5 % false alarms on 16757 calibration tiles of 4287 good photos, tiled as the scanner does), unfamiliar-fabric gate 0.1138, memory banks none, validation passed.
+
+## Skipped
+
+- source factory: not found under /tmp/texpilot-raw; upload texpilot-factory
+- source cottonfabricimagebd: download failed: Mendeley 3vc56ddjhw v2: 34 of 1301 files failed, e.g. download failed: https://data.mendeley.com/public-files/datasets/3vc56ddjhw/files/a5187d67-8267-441d-b5ed-97a6a00d0983/file_downloaded: HTTP Error 502: Bad Gateway
+- source textileclass7: download failed: unknown archive type: /tmp/texpilot-raw/textileclass7/Fabric Classification.v2.zip
+- full training length: 3700 of 10000 iterations fit 40 min on 2 GPU(s)
+- dinomaly_v2__real: needs ~46 min, 5 min allowed
+- dinomaly_v2__held_out_real: needs ~43 min, 5 min allowed
+- dinomaly_v2__synthetic: needs ~83 min, 9 min allowed
+- dinomaly_v2 served view (part): ~49 min; capped at 50 per fabric
+- reference__real: needs ~46 min, 8 min allowed
+- reference__held_out_real: needs ~43 min, 11 min allowed
+- served_v2: needs ~0 min, 31 min left
+- memory banks: no factory photos attached (texpilot-factory)
+- memory_k1: needs ~383 min, too little time left
+- memory_k4: needs ~383 min, too little time left
+- memory_k16: needs ~383 min, too little time left
+- baseline: needs ~118 min, 31 min left; BASELINE=on forces it
+
+## Stages
+
+| Stage | Status | Minutes |
+|---|---|---:|
+| setup | ok | 0.28 |
+| build | ok | 79.34 |
+| train | ok | 41.81 |
+| evaluate | ok | 27.47 |
+| export | ok | 0.02 |
+| served_reference | ok | 0.01 |
+| export_memory | ok | 0.0 |
+| evaluate_memory | ok | 0.0 |
+| baseline_wfdd_only | ok | 0.0 |
+
